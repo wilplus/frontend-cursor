@@ -272,7 +272,7 @@ function Wait({ sessionId, onReady, onFailed }: {
       if (!status) {
         misses += 1;
         if (misses >= 4 || tries > 240) { giveUp(); return; }
-        timer = window.setTimeout(() => void look(), 3000);
+        timer = setTimeout(() => void look(), 3000);
         return;
       }
       misses = 0;
@@ -280,7 +280,7 @@ function Wait({ sessionId, onReady, onFailed }: {
       if (status.status === "failed" || empty) { fail.current(); return; }
       if (status.status === "ready") { ready.current(); return; }
       if (tries > 240) { giveUp(); return; }
-      timer = window.setTimeout(() => void look(), 3000);
+      timer = setTimeout(() => void look(), 3000);
     };
     void look();
     return () => { stopped = true; clearTimeout(timer); };
