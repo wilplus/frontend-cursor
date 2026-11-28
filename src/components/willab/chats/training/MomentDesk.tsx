@@ -8,7 +8,7 @@ import { fileName, useRecorder } from "./ShapeFix";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath } from "./speakingPatterns";
 
-/* The admin place that replaces Act it and the Corpus tab (N720).
+/* The admin place that replaces Act it and the Corpus tab (N722).
    Waiting room, record a moment, the before and after, and the library.
    The recording still goes through the acted import. The after is the
    same Praat-guided rewrite. Nothing here is a new pipeline. */

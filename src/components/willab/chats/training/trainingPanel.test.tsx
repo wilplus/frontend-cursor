@@ -16,8 +16,8 @@ OUTCOME
   O5  AI Audio: the founder records the line the right way, hears it back
       in their own voice copy, and Keep saves the words they said (N706).
   O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
-      name, Act it, its length, and whether the VV suite is off or active (N720).
-  O7  The library lists accepted moments. An empty library says so (N720).
+      name, Act it, its length, and whether the VV suite is off or active (N722).
+  O7  The library lists accepted moments. An empty library says so (N722).
   O8  On a labelled clip, Generate the right way shows the new line and
       plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
@@ -33,7 +33,7 @@ PROVES   O1 -> "one question per screen"
          O7 -> "the waiting room lists a moment and opens its before and after"
          O8 -> "generate the right way shows the line and plays it"
          O11 -> "a dropped check can be tried again, and one recording is enough"
-WHY      Backend N704: the founder's whole Training panel. Backend N720:
+WHY      Backend N704: the founder's whole Training panel. Backend N722:
          the Corpus tab is gone. Waiting room and Library take its place,
          and Act it's place. Backend N719: a dropped check says so, and
          Try again asks after the same recording.

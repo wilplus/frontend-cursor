@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 const response = relayLenient();
 
-/** Measure, accept, remove, or build the after of one acted moment (N720). */
+/** Measure, accept, remove, or build the after of one acted moment (N722). */
 export async function POST(
   request: NextRequest,
   { params }: { params: { session: string } },
