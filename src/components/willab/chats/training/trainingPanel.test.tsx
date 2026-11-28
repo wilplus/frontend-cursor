@@ -30,6 +30,9 @@ OUTCOME
   O10 On a labelled corpus clip, Generate the right way shows the new line
       and plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
+  O11 A check that cannot get through leaves "Writing out your words…" and
+      says it could not finish. Try again asks after the same recording,
+      and the words show without loading every acted recording (N719).
 PROVES   O1 -> "one question per screen"
          O2 -> "a tool saves the clip and its tool; None saves the three"
          O3 -> "past answers can be undone"
@@ -40,6 +43,7 @@ PROVES   O1 -> "one question per screen"
          O8 -> "a recording that is not written out shows the failure"
          O9 -> "an imported longer take keeps the chosen moment"
          O10 -> "generate the right way shows the line and plays it"
+         O11 -> "a dropped check can be tried again, and one recording is enough"
 WHY      Backend N704: the founder's whole Training panel. Backend N710:
          on the corpus the label is the mistake's name. A poll that never
          answers must not leave Act it on "Writing out your words…".
@@ -256,10 +260,10 @@ it("an acted mistake and its right way are recorded as one measured pair", async
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
-    if (url.includes("/training-imports/")) {
+    if (/\/acted\/acted-/.test(url)) {
       const id = url.split("/").pop();
       return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { status: "ready", snippet_count: 1, session_id: id } };
+        body: id === "acted-2" ? right : error };
     }
     if (url.endsWith("/acted")) {
       if (options?.method === "POST") {
@@ -388,10 +392,10 @@ it("a recording that is not written out shows the failure", async () => {
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
-    if (url.includes("/training-imports/")) {
+    if (url.includes("/acted/acted-1")) {
       if (sent) polls.push(options?.timeoutMs ?? 0);
       return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { status: failed ? "failed" : "processing", snippet_count: 0 } };
+        body: { session_id: "acted-1", status: failed ? "failed" : "processing", pattern: "Rushing", role: "error", clips: [] } };
     }
     if (url.endsWith("/acted")) {
       if (options?.method === "POST") {
@@ -437,6 +441,81 @@ it("a recording that is not written out shows the failure", async () => {
   }
 });
 
+it("a dropped check can be tried again, and one recording is enough", async () => {
+  class FakeRecorder {
+    state = "inactive"; mimeType = "audio/webm";
+    ondataavailable: ((e: { data: Blob }) => void) | null = null;
+    onstop: (() => void) | null = null;
+    start() { this.state = "recording"; }
+    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["a"], { type: "audio/webm" }) }); this.onstop?.(); }
+  }
+  vi.stubGlobal("MediaRecorder", FakeRecorder);
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true,
+    value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) } });
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:drop", revokeObjectURL: () => undefined }));
+  const waits: Array<() => Promise<void>> = [];
+  const realTimeout = global.setTimeout.bind(global);
+  vi.spyOn(global, "setTimeout").mockImplementation(((fn: TimerHandler, ms?: number) => {
+    if (ms === 3000) { waits.push(fn as () => Promise<void>); return 0 as unknown as ReturnType<typeof setTimeout>; }
+    return realTimeout(fn as () => void, ms);
+  }) as unknown as typeof setTimeout);
+  let sent = false;
+  let ready = false;
+  const asked: string[] = [];
+  const clip = { snippet_id: "a1", words: "We start in March.", duration_ms: 18000, start_offset_ms: 0, src: "https://a",
+    vv: { version: "vv-1", vocal: { speech_rate_wpm: 140 }, verbal: { words: 4 } } };
+  const base = vi.mocked(bffFetch).getMockImplementation()!;
+  vi.mocked(bffFetch).mockImplementation(async (path, options) => {
+    const url = String(path);
+    if (url.includes("/acted/acted-1")) {
+      asked.push(url);
+      if (!ready) return { kind: "response", ok: false, status: 502, headers: new Headers(), body: null };
+      return { kind: "response", ok: true, status: 200, headers: new Headers(),
+        body: { session_id: "acted-1", status: "ready", pattern: "Rushing", role: "error", clips: [clip] } };
+    }
+    if (url.includes("/training-imports/")) throw new Error("the whole library must not be polled");
+    if (url.endsWith("/acted") && options?.method !== "POST") {
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { recordings: [], names: [] } };
+    }
+    if (url.endsWith("/acted") && options?.method === "POST") {
+      sent = true;
+      return { kind: "response", ok: true, status: 202, body: { session_id: "acted-1" }, headers: new Headers() };
+    }
+    return base(path, options);
+  });
+  try {
+    await act(async () => root.render(<TrainingPanel />));
+    await settle();
+    await press("Act it");
+    const own = host.querySelector<HTMLInputElement>("input[aria-label='Your own name']")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
+      own.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Continue");
+    await press("Record the mistake");
+    await stopBar();
+    await press("Keep");
+    expect(sent).toBe(true);
+    for (let i = 0; i < 6 && waits.length; i += 1) {
+      const next = waits.shift()!;
+      await act(async () => { await next(); });
+    }
+    expect(host.textContent).toContain("Couldn’t finish writing out that recording.");
+    expect(host.textContent).not.toContain("Writing out your words…");
+    expect(asked.length).toBeGreaterThanOrEqual(4);
+    expect(asked.every((url) => url.includes("/acted/acted-1"))).toBe(true);
+    ready = true;
+    await press("Try again");
+    await settle();
+    expect(host.textContent).toContain("We start in March.");
+    expect(host.textContent).toContain("Record it the right way");
+  } finally {
+    vi.unstubAllGlobals();
+    vi.mocked(global.setTimeout).mockRestore();
+  }
+});
+
 it("an imported longer take keeps the chosen moment", async () => {
   const clips = [
     { snippet_id: "a1", words: "We start.", duration_ms: 3000, start_offset_ms: 0, src: "https://a" },
@@ -446,9 +525,9 @@ it("an imported longer take keeps the chosen moment", async () => {
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
-    if (url.includes("/training-imports/")) {
+    if (url.includes("/acted/acted-1")) {
       return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { status: "ready", snippet_count: clips.length } };
+        body: { session_id: "acted-1", state: "tense", pattern: "Rushing", status: "ready", role: "error", clips } };
     }
     if (url.endsWith("/acted")) {
       if (options?.method === "POST") {

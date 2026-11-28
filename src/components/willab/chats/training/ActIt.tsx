@@ -25,13 +25,15 @@ type Acted = { recordings: ActedRecording[]; names: string[] };
 type Step = "name" | "error" | "waitError" | "pick" | "correct" | "waitCorrect" | "pickCorrect" | "pair";
 
 const ACTED_PATH = `${speakingPatternPath}/acted`;
+const WAIT_COPY = {
+  en: { failed: "Couldn’t finish writing out that recording.", retry: "Try again" },
+  pl: { failed: "Nie udało się spisać tego nagrania.", retry: "Spróbuj ponownie" },
+};
 const STATE = "tense";
 const STATE_LINE = "Tense (high arousal, negative)";
 /** Long enough for several moments. The import lane cuts them (N711). */
 const MAX_SECONDS = 180;
 const POLL_MS = 3000;
-/** One poll must end. A measure that never returned left this screen up. */
-const POLL_TIMEOUT_MS = 45_000;
 /** Whisper is allowed ten minutes. Three minutes reported a take that was
  *  still being written out (a longer take, or a slow list). */
 const WAIT_MS = 12 * 60 * 1000;
@@ -41,14 +43,15 @@ async function readActed(timeoutMs?: number): Promise<Acted> {
   return patternRequest<Acted>(ACTED_PATH, "GET", undefined, timeoutMs);
 }
 
-/** One import's state. The full acted list signs every clip, so polling it
- *  timed out and the page declared a still-running take a failure. */
-async function readStatus(sessionId: string): Promise<{ status?: string; snippet_count?: number } | null> {
-  const result = await bffFetch(`/api/v2/coach/training-imports/${encodeURIComponent(sessionId)}`, {
+/** This one recording. The full acted list signs every clip, so polling it
+ *  timed out and the page never left "Writing out your words…". */
+async function readOne(sessionId: string): Promise<ActedRecording | null> {
+  const result = await bffFetch(`${ACTED_PATH}/${encodeURIComponent(sessionId)}`, {
     cache: "no-store", timeoutMs: 15_000,
   });
   if (result.kind !== "response" || !result.ok) return null;
-  return result.body as { status?: string; snippet_count?: number };
+  const body = result.body as ActedRecording | null;
+  return body && typeof body.session_id === "string" ? body : null;
 }
 
 const needsPick = (recording: ActedRecording) => recording.clips.length > 1 && !recording.snippet_id;
@@ -140,8 +143,12 @@ export default function ActIt() {
     {step === "error" ? <RecordStep key="error" title="Record the mistake" again="Record again" name={name}
       fields={{ pattern: name.trim(), language }} onBack={() => setStep("name")}
       onSent={(id) => { setSent(id); setStep("waitError"); }} onNotice={setNotice} /> : null}
-    {step === "waitError" ? <Waiting sessionId={sent} onFailed={failed} onReady={(found, names) => {
-      setActed((was) => was ? { ...was, names } : was);
+    {step === "waitError" ? <Waiting sessionId={sent} onFailed={failed} onReady={(found) => {
+      setActed((was) => was ? {
+        ...was,
+        names: was.names.includes(found.pattern) ? was.names : [...was.names, found.pattern],
+        recordings: [found, ...was.recordings.filter((row) => row.session_id !== found.session_id)],
+      } : was);
       const clip = found.clips[0];
       const picked = needsPick(found) ? found : { ...found, snippet_id: clip?.snippet_id };
       setError(picked);
@@ -248,40 +255,52 @@ function RecordStep({ title, again, name, fields, onBack, onSent, onNotice }: {
   </>;
 }
 
-/** Waits while the import lane writes this recording out and measures it. */
+/** Waits while the import lane writes this one recording out. A check that
+ *  cannot get through — a dropped connection included — says so and Try
+ *  again asks after the same recording. */
 function Waiting({ sessionId, onReady, onFailed }: {
-  sessionId: string; onReady: (recording: ActedRecording, names: string[]) => void; onFailed: () => void;
+  sessionId: string; onReady: (recording: ActedRecording) => void; onFailed: () => void;
 }) {
+  const locale = useUiLocale();
+  const copy = WAIT_COPY[locale === "pl" ? "pl" : "en"];
   const ready = useRef(onReady);
   const failed = useRef(onFailed);
   ready.current = onReady;
   failed.current = onFailed;
+  const [stuck, setStuck] = useState(0);
+  const [line, setLine] = useState("");
   useEffect(() => {
     let stopped = false;
     let tries = 0;
+    let misses = 0;
     const started = Date.now();
     let timer: ReturnType<typeof setTimeout>;
+    const giveUp = () => { if (!stopped) setLine(copy.failed); };
     const look = async () => {
       tries += 1;
-      const status = await readStatus(sessionId).catch(() => null);
+      const mine = await readOne(sessionId).catch(() => null);
       if (stopped) return;
-      const empty = status?.status === "ready" && !status.snippet_count;
-      if (status?.status === "failed" || empty) { failed.current(); return; }
-      if (status?.status === "ready") {
-        const got = await readActed(POLL_TIMEOUT_MS).catch(() => null);
-        if (stopped) return;
-        const mine = got?.recordings.find((r) => r.session_id === sessionId);
-        if (mine?.status === "ready" && mine.clips.length) { ready.current(mine, got?.names ?? []); return; }
-        if (mine?.status === "failed" || (mine?.status === "ready" && !mine.clips.length)) {
-          failed.current(); return;
-        }
+      if (!mine) {
+        misses += 1;
+        if (misses >= 4 || tries >= POLL_TRIES || Date.now() - started >= WAIT_MS) { giveUp(); return; }
+        timer = setTimeout(() => void look(), POLL_MS);
+        return;
       }
-      if (tries >= POLL_TRIES || Date.now() - started >= WAIT_MS) { failed.current(); return; }
+      misses = 0;
+      const empty = mine.status === "ready" && !mine.clips.length;
+      if (mine.status === "failed" || empty) { failed.current(); return; }
+      if (mine.status === "ready" && mine.clips.length) { ready.current(mine); return; }
+      if (tries >= POLL_TRIES || Date.now() - started >= WAIT_MS) { giveUp(); return; }
       timer = setTimeout(() => void look(), POLL_MS);
     };
     void look();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [sessionId]);
+  }, [sessionId, stuck, copy.failed]);
+  if (line) return <>
+    <Bubble role="alert">{line}</Bubble>
+    <button type="button" data-act-retry="" className={`${choiceBubble(true)} self-start`}
+      onClick={() => { setLine(""); setStuck((n) => n + 1); }}>{copy.retry}</button>
+  </>;
   return <Bubble role="status">Writing out your words…</Bubble>;
 }
 
