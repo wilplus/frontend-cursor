@@ -2616,6 +2616,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-11-28 · N718 · A new speaker's first screen is a short warm-up. The mic is on. One question at a time, and Skip. A bar fills as they speak. At about a minute the chat says they are ready, and official recording unlocks. The line while it is locked: "A short chat comes first, so later takes are compared with your own voice." Three modes, chosen in code: small talk until the baseline exists or until this session has a recording; appraisal after an intervention or practice; evaluative when they ask whether it is working or whether the listener would buy, which first asks who is listening and where. Someone who already has a take is not sent through the warm-up. FE (this PR)
 - 2026-11-28 · N716 · One feature at a time. A function that is not in the take flow is proposed for deletion and removed only after a yes. The list is the backend's deletion proposal. FE (this PR)
 - 2026-11-28 · N715 · A finished take opens as soon as the Ideal Text is ready. The chat then names the closest error and its right way, and the mic is ready to try it. The reply says whether the try moved closer or further. FE (this PR)
 - 2026-11-28 · N714 · A presentation take no longer looks for memorable moments. The wait drops "Finding feedback moments". A try-it reply can add which suite the attempt sits with, in words. FE (this PR)
