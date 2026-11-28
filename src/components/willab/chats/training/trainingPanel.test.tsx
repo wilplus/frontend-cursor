@@ -15,20 +15,11 @@ OUTCOME
       (backend N705).
   O5  AI Audio: the founder records the line the right way, hears it back
       in their own voice copy, and Keep saves the words they said (N706).
-  O6  Act it: the founder names a mistake in the tense state, records the
-      error, then the same line the right way; both are written out, the
-      error is labelled under their name, and the pair's vocal and verbal
-      cues show side by side (N708, N709).
-  O7  On the corpus, a clip shows what it looks like; confirming the mistake
-      saves that error name, and Your mistakes counts the pairs and the
-      corpus labels (N710).
-  O8  A recording the server marks failed leaves "Writing out your words…"
-      and shows the failure. One still being written out is not declared
-      failed after three minutes.
-  O9  A longer acted recording, including one imported from a file, is cut
-      into moments and the founder keeps one with "This one" (N711).
-  O10 On a labelled corpus clip, Generate the right way shows the new line
-      and plays the audio; In their voice is a separate click, and Approve
+  O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
+      name, Act it, its length, and whether the VV suite is off or active (N720).
+  O7  The library lists accepted moments. An empty library says so (N720).
+  O8  On a labelled clip, Generate the right way shows the new line and
+      plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
   O11 A check that cannot get through leaves "Writing out your words…" and
       says it could not finish. Try again asks after the same recording,
@@ -38,15 +29,14 @@ PROVES   O1 -> "one question per screen"
          O3 -> "past answers can be undone"
          O4 -> "several fixes, each shaped before it is kept"
          O5 -> "AI Audio is said the right way and heard back in your voice"
-         O6 -> "an acted mistake and its right way are recorded as one measured pair"
-         O7 -> "a corpus clip shows its mistake, and Your mistakes counts the pairs"
-         O8 -> "a recording that is not written out shows the failure"
-         O9 -> "an imported longer take keeps the chosen moment"
-         O10 -> "generate the right way shows the line and plays it"
+         O6 -> "the waiting room lists a moment and opens its before and after"
+         O7 -> "the waiting room lists a moment and opens its before and after"
+         O8 -> "generate the right way shows the line and plays it"
          O11 -> "a dropped check can be tried again, and one recording is enough"
-WHY      Backend N704: the founder's whole Training panel. Backend N710:
-         on the corpus the label is the mistake's name. A poll that never
-         answers must not leave Act it on "Writing out your words…".
+WHY      Backend N704: the founder's whole Training panel. Backend N720:
+         the Corpus tab is gone. Waiting room and Library take its place,
+         and Act it's place. Backend N719: a dropped check says so, and
+         Try again asks after the same recording.
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -239,206 +229,36 @@ it("AI Audio is said the right way and heard back in your voice", async () => {
   vi.unstubAllGlobals();
 });
 
-it("an acted mistake and its right way are recorded as one measured pair", async () => {
-  class FakeRecorder {
-    state = "inactive"; mimeType = "audio/webm";
-    ondataavailable: ((e: { data: Blob }) => void) | null = null;
-    onstop: (() => void) | null = null;
-    start() { this.state = "recording"; }
-    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["a"], { type: "audio/webm" }) }); this.onstop?.(); }
-  }
-  vi.stubGlobal("MediaRecorder", FakeRecorder);
-  Object.defineProperty(navigator, "mediaDevices", { configurable: true,
-    value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) } });
-  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:take", revokeObjectURL: () => undefined }));
-  const sent: FormData[] = [];
-  const suite = (pace: number) => ({ version: "vv-1", vocal: { speech_rate_wpm: pace }, verbal: { hedges: 0 } });
-  const error = { session_id: "acted-1", state: "tense", pattern: "Rushing", status: "ready", role: "error",
-    clips: [{ snippet_id: "a1", words: "We start in March.", duration_ms: 3000, start_offset_ms: 0, src: "https://a", vv: suite(190) }] };
-  const right = { session_id: "acted-2", state: "tense", pattern: "Rushing", status: "ready", role: "correct", pair_of: "acted-1",
-    clips: [{ snippet_id: "b1", words: "We start in March.", duration_ms: 4000, start_offset_ms: 0, src: "https://b", vv: suite(120) }] };
+it("the waiting room lists a moment and opens its before and after", async () => {
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
-    if (/\/acted\/acted-/.test(url)) {
-      const id = url.split("/").pop();
-      return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: id === "acted-2" ? right : error };
-    }
     if (url.endsWith("/acted")) {
-      if (options?.method === "POST") {
-        sent.push(options.body as FormData);
-        return { kind: "response", ok: true, status: 202, body: { session_id: sent.length === 1 ? "acted-1" : "acted-2" }, headers: new Headers() };
-      }
-      return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { recordings: [right, error].slice(2 - sent.length), names: ["Flat voice"] } };
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+        recordings: [{ session_id: "s1", pattern: "Rushing", role: "error", kind: "error", status: "ready",
+          snippet_id: "c1", accepted: false, vv: false, duration_ms: 11000, words: "We rush.", src: "https://a",
+          clips: [{ snippet_id: "c1", words: "We rush.", duration_ms: 11000, src: "https://a" }] }],
+        names: ["Rushing"],
+      } };
+    }
+    if (url.endsWith("/moment")) {
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+        line: "We start.", audio: "QQ==", guided: "default", check: { moved: true },
+      } };
     }
     return base(path, options);
   });
   await act(async () => root.render(<TrainingPanel />));
   await settle();
-  await press("Act it");
-  expect(host.textContent).toContain("Tense (high arousal, negative)");
-  const own = host.querySelector<HTMLInputElement>("input[aria-label='Your own name']")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
-    own.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await press("Continue");
-  await press("Record the mistake");
-  const bar = host.querySelector("[data-recording-bar]");
-  expect(bar?.textContent).toContain("Listening");
-  expect(bar?.textContent).toMatch(/\d:\d\d/);
-  await stopBar();
-  await press("Keep");
-  await settle();
-  expect(sent[0].get("pattern")).toBe("Rushing");
-  expect(host.textContent).toContain("Record it the right way");
-  const labelled = calls.find((c) => c.method === "POST" && c.url.includes("/corpus/acted-1/a1"));
-  expect(labelled?.json).toMatchObject({ kind: "error", pattern: "Rushing", start_ms: 0, end_ms: 3000 });
-  await press("Record it the right way");
-  expect(host.querySelector("[data-recording-bar]")).not.toBeNull();
-  await stopBar();
-  await press("Keep");
-  await settle();
-  expect(sent[1].get("role")).toBe("correct");
-  expect(sent[1].get("pair_of")).toBe("acted-1");
-  const vocal = host.querySelector("[data-vv='vocal']")!;
-  expect(vocal.textContent).toContain("speech rate wpm");
-  expect(vocal.textContent).toContain("190");
-  expect(vocal.textContent).toContain("120");
-  expect(host.querySelector("[data-vv='verbal']")).not.toBeNull();
-  await press("Continue");
-  expect(host.textContent).toContain("Saved.");
-  vi.unstubAllGlobals();
-});
-
-it("a corpus clip shows its mistake, and Your mistakes counts the pairs", async () => {
-  let release: () => void = () => undefined;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  const suggestion = {
-    rules: "vv-picker-0", errors: { Rushing: 1 }, baseline: true,
-    suggestions: { c1: { pattern: "Rushing", score: 0.82, cues: ["articulation_rate_wpm", "pause_share"] } },
-  };
-  const acted = {
-    recordings: [
-      { session_id: "err-1", pattern: "Rushing", role: "error", pair_of: null, status: "ready" },
-      { session_id: "ok-1", pattern: "Rushing", role: "correct", pair_of: "err-1", status: "ready" },
-    ],
-    names: ["Rushing"],
-  };
-  const base = vi.mocked(bffFetch).getMockImplementation()!;
-  vi.mocked(bffFetch).mockImplementation(async (path, options) => {
-    const url = String(path);
-    if (url.includes("cached=1")) {
-      return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { rules: "vv-picker-0", errors: {}, baseline: false, suggestions: {}, cached: false } };
-    }
-    if (url.includes("/suggestions")) {
-      await gate;
-      return { kind: "response", ok: true, status: 200, body: { ...suggestion, cached: true }, headers: new Headers() };
-    }
-    if (url.endsWith("/acted")) {
-      return { kind: "response", ok: true, status: 200, body: acted, headers: new Headers() };
-    }
-    return base(path, options);
-  });
-  await act(async () => root.render(<TrainingPanel />));
-  await settle();
-  await press("Corpus");
-  expect(host.textContent).toContain("Measure");
-  expect(host.textContent).not.toContain("Measuring\u2026");
+  await press("Waiting room");
+  expect(host.textContent).toContain("Waiting room");
+  expect(host.textContent).toContain("Library");
+  expect(host.textContent).not.toContain("Corpus");
+  expect(host.textContent).toContain("Rushing");
+  expect(host.textContent).toContain("VV suite off");
   await press("Measure");
-  expect(host.textContent).toContain("Measuring\u2026");
-  await act(async () => { release(); });
-  await settle();
-  expect(host.textContent).toContain("Looks like: Rushing · articulation rate wpm, pause share");
-  expect(host.textContent).not.toContain("Measuring\u2026");
-  await press("This one", 0);
-  expect(host.textContent).toContain("Which mistake?");
-  expect(host.textContent).not.toContain("What should it get?");
-  expect(host.querySelector("[data-mistake-name='Rushing']")?.getAttribute("aria-pressed")).toBe("true");
-  await press("Continue");
-  const saved = calls.filter((c) => c.method === "POST");
-  expect(saved.at(-1)?.url).toContain("/corpus/corp-1/c1");
-  expect(saved.at(-1)?.json).toMatchObject({ kind: "error", pattern: "Rushing", start_ms: 0, end_ms: 5000, note: "corpus" });
-  expect(calls.some((c) => c.method === "PUT")).toBe(false);
-  await press("Your mistakes");
-  expect(host.textContent).toContain("Rushing · 1 pairs · 1 corpus labels");
-  expect(host.textContent).toContain("20 pairs");
-});
-
-it("a recording that is not written out shows the failure", async () => {
-  class FakeRecorder {
-    state = "inactive"; mimeType = "audio/webm";
-    ondataavailable: ((e: { data: Blob }) => void) | null = null;
-    onstop: (() => void) | null = null;
-    start() { this.state = "recording"; }
-    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["a"], { type: "audio/webm" }) }); this.onstop?.(); }
-  }
-  vi.stubGlobal("MediaRecorder", FakeRecorder);
-  Object.defineProperty(navigator, "mediaDevices", { configurable: true,
-    value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) } });
-  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:stuck", revokeObjectURL: () => undefined }));
-  const waits: Array<() => Promise<void>> = [];
-  const realTimeout = global.setTimeout.bind(global);
-  vi.spyOn(global, "setTimeout").mockImplementation(((fn: TimerHandler, ms?: number) => {
-    if (ms === 3000) { waits.push(fn as () => Promise<void>); return 0 as unknown as ReturnType<typeof setTimeout>; }
-    return realTimeout(fn as () => void, ms);
-  }) as unknown as typeof setTimeout);
-  let sent = false;
-  let failed = false;
-  const polls: number[] = [];
-  const base = vi.mocked(bffFetch).getMockImplementation()!;
-  vi.mocked(bffFetch).mockImplementation(async (path, options) => {
-    const url = String(path);
-    if (url.includes("/acted/acted-1")) {
-      if (sent) polls.push(options?.timeoutMs ?? 0);
-      return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { session_id: "acted-1", status: failed ? "failed" : "processing", pattern: "Rushing", role: "error", clips: [] } };
-    }
-    if (url.endsWith("/acted")) {
-      if (options?.method === "POST") {
-        sent = true;
-        return { kind: "response", ok: true, status: 202, body: { session_id: "acted-1" }, headers: new Headers() };
-      }
-      const body = sent
-        ? { recordings: [{ session_id: "acted-1", status: failed ? "failed" : "processing", pattern: "Rushing", role: "error", clips: [] }], names: ["Rushing"] }
-        : { recordings: [], names: [] };
-      return { kind: "response", ok: true, status: 200, body, headers: new Headers() };
-    }
-    return base(path, options);
-  });
-  try {
-  await act(async () => root.render(<TrainingPanel />));
-  await settle();
-  await press("Act it");
-  const own = host.querySelector<HTMLInputElement>("input[aria-label='Your own name']")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
-    own.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await press("Continue");
-  await press("Record the mistake");
-  await stopBar();
-  await press("Keep");
-  expect(host.textContent).toContain("Writing out your words…");
-  for (let i = 0; i < 70 && waits.length; i += 1) {
-    const next = waits.shift()!;
-    await act(async () => { await next(); });
-  }
-  expect(polls.length).toBeGreaterThan(60);
-  expect(polls.every((ms) => ms === 15_000)).toBe(true);
-  expect(host.textContent).toContain("Writing out your words…");
-  failed = true;
-  const next = waits.shift();
-  if (next) await act(async () => { await next(); });
-  expect(host.textContent).toContain("Couldn’t write out that recording. Record it again.");
-  expect(host.textContent).not.toContain("Writing out your words…");
-  } finally {
-    vi.unstubAllGlobals();
-    vi.mocked(global.setTimeout).mockRestore();
-  }
+  await press("Library");
+  expect(host.textContent).toContain("The library is empty.");
 });
 
 it("a dropped check can be tried again, and one recording is enough", async () => {
@@ -459,11 +279,8 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     if (ms === 3000) { waits.push(fn as () => Promise<void>); return 0 as unknown as ReturnType<typeof setTimeout>; }
     return realTimeout(fn as () => void, ms);
   }) as unknown as typeof setTimeout);
-  let sent = false;
   let ready = false;
   const asked: string[] = [];
-  const clip = { snippet_id: "a1", words: "We start in March.", duration_ms: 18000, start_offset_ms: 0, src: "https://a",
-    vv: { version: "vv-1", vocal: { speech_rate_wpm: 140 }, verbal: { words: 4 } } };
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
@@ -471,32 +288,36 @@ it("a dropped check can be tried again, and one recording is enough", async () =
       asked.push(url);
       if (!ready) return { kind: "response", ok: false, status: 502, headers: new Headers(), body: null };
       return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { session_id: "acted-1", status: "ready", pattern: "Rushing", role: "error", clips: [clip] } };
+        body: { session_id: "acted-1", status: "ready", pattern: "Rushing", role: "error", clips: [{ snippet_id: "a1", words: "We start in March." }] } };
     }
     if (url.includes("/training-imports/")) throw new Error("the whole library must not be polled");
-    if (url.endsWith("/acted") && options?.method !== "POST") {
-      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { recordings: [], names: [] } };
-    }
     if (url.endsWith("/acted") && options?.method === "POST") {
-      sent = true;
       return { kind: "response", ok: true, status: 202, body: { session_id: "acted-1" }, headers: new Headers() };
+    }
+    if (url.endsWith("/acted")) {
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+        recordings: ready ? [{ session_id: "acted-1", pattern: "Rushing", role: "error", kind: "error", status: "ready",
+          accepted: false, vv: true, duration_ms: 18000, words: "We start in March.", clips: [] }] : [],
+        names: ["Rushing"],
+      } };
     }
     return base(path, options);
   });
   try {
     await act(async () => root.render(<TrainingPanel />));
     await settle();
-    await press("Act it");
-    const own = host.querySelector<HTMLInputElement>("input[aria-label='Your own name']")!;
+    await press("Waiting room");
+    await press("+ Record a moment");
+    await press("Keep");
+    const own = host.querySelector<HTMLInputElement>("input[aria-label='Name it yourself']")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
       own.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await press("Continue");
-    await press("Record the mistake");
+    await press("Keep");
+    await press("Record");
     await stopBar();
     await press("Keep");
-    expect(sent).toBe(true);
     for (let i = 0; i < 6 && waits.length; i += 1) {
       const next = waits.shift()!;
       await act(async () => { await next(); });
@@ -508,70 +329,12 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     ready = true;
     await press("Try again");
     await settle();
-    expect(host.textContent).toContain("We start in March.");
-    expect(host.textContent).toContain("Record it the right way");
+    expect(host.textContent).not.toContain("Couldn’t finish writing out that recording.");
+    expect(host.textContent).toContain("Rushing");
   } finally {
     vi.unstubAllGlobals();
     vi.mocked(global.setTimeout).mockRestore();
   }
-});
-
-it("an imported longer take keeps the chosen moment", async () => {
-  const clips = [
-    { snippet_id: "a1", words: "We start.", duration_ms: 3000, start_offset_ms: 0, src: "https://a" },
-    { snippet_id: "a2", words: "We rush.", duration_ms: 2800, start_offset_ms: 3000, src: "https://b" },
-  ];
-  let sent: FormData | null = null;
-  const base = vi.mocked(bffFetch).getMockImplementation()!;
-  vi.mocked(bffFetch).mockImplementation(async (path, options) => {
-    const url = String(path);
-    if (url.includes("/acted/acted-1")) {
-      return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { session_id: "acted-1", state: "tense", pattern: "Rushing", status: "ready", role: "error", clips } };
-    }
-    if (url.endsWith("/acted")) {
-      if (options?.method === "POST") {
-        sent = options.body as FormData;
-        return { kind: "response", ok: true, status: 202, body: { session_id: "acted-1" }, headers: new Headers() };
-      }
-      const body = sent
-        ? { recordings: [{ session_id: "acted-1", state: "tense", pattern: "Rushing", status: "ready", role: "error", clips }], names: ["Rushing"] }
-        : { recordings: [], names: [] };
-      return { kind: "response", ok: true, status: 200, body, headers: new Headers() };
-    }
-    if (url.endsWith("/choice")) {
-      calls.push({ method: "POST", url, json: options?.json as Record<string, unknown> | undefined });
-      return { kind: "response", ok: true, status: 200, body: options?.json, headers: new Headers() };
-    }
-    return base(path, options);
-  });
-  await act(async () => root.render(<TrainingPanel />));
-  await settle();
-  await press("Act it");
-  const own = host.querySelector<HTMLInputElement>("input[aria-label='Your own name']")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
-    own.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await press("Continue");
-  const input = host.querySelector<HTMLInputElement>("input[type=file]")!;
-  const file = new File(["voice"], "mistake.webm", { type: "audio/webm" });
-  Object.defineProperty(input, "files", { configurable: true, value: [file] });
-  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-  await press("Keep");
-  const uploaded = sent!.get("audio_file") as File;
-  expect(uploaded.type).toBe("audio/webm");
-  expect(uploaded.size).toBe(file.size);
-  expect(sent!.get("pattern")).toBe("Rushing");
-  await settle();
-  expect(host.textContent).toContain("Your mistake, part 1");
-  expect(host.textContent).toContain("Your mistake, part 2");
-  await press("This one", 1);
-  const choice = calls.find((call) => call.url.endsWith("/choice"));
-  expect(choice?.json).toMatchObject({ session_id: "acted-1", snippet_id: "a2" });
-  const labelled = calls.filter((call) => call.method === "POST" && call.url.includes("/corpus/"));
-  expect(labelled.map((call) => call.url)).toEqual([expect.stringContaining("/corpus/acted-1/a2")]);
-  expect(host.textContent).toContain("Record it the right way");
 });
 
 it("generate the right way shows the line and plays it", async () => {

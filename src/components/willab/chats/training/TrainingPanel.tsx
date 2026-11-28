@@ -8,7 +8,7 @@ import { fetchConfidenceQueueResult, fetchTrainingImportsPage } from "@/services
 import WalkPlayer from "../../walk/WalkPlayer";
 import CalibrationCorpusUpload from "./CalibrationCorpusUpload";
 import PickerCheck from "./PickerCheck";
-import ActIt from "./ActIt";
+import MomentDesk from "./MomentDesk";
 import { AiAudioScreen, RephraseScreen, SniperScreen } from "./ShapeFix";
 import { InterventionReview } from "./InterventionReview";
 import { Bubble, choiceBubble } from "./ui";
@@ -307,15 +307,15 @@ export default function TrainingPanel() {
   if (view === "mistakes") return <YourMistakes onBack={() => setView("panel")} />;
 
   const switcher = <div className="flex gap-2">
-    {(["take", "corpus"] as const).map((id) => <button key={id} type="button" aria-pressed={!acting && source === id}
-      className={choiceBubble(!acting && source === id)} onClick={() => { setActing(false); setSource(id); }}>{id === "take" ? "App Takes" : "Corpus"}</button>)}
+    <button type="button" aria-pressed={!acting && source === "take"} className={choiceBubble(!acting && source === "take")}
+      onClick={() => { setActing(false); setSource("take"); }}>App Takes</button>
     <button type="button" data-train-act="" aria-pressed={acting} className={choiceBubble(acting)}
-      onClick={() => setActing(true)}>Act it</button>
+      onClick={() => setActing(true)}>Waiting room</button>
   </div>;
   if (acting) {
     return <section data-training-panel="" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
       {switcher}
-      <ActIt />
+      <MomentDesk />
     </section>;
   }
 
@@ -349,8 +349,6 @@ export default function TrainingPanel() {
       <PickerCheck key={labels.length} />
       <div className="flex flex-wrap gap-4 text-[15px]">
         <button type="button" className="underline" onClick={() => setView("past")}>Your past answers</button>
-        <button type="button" className="underline" onClick={() => setView("mistakes")}>Your mistakes</button>
-        {source === "corpus" ? <button type="button" className="underline" onClick={() => setView("import")}>Import audio</button> : null}
       </div>
     </div>
   </section>;
