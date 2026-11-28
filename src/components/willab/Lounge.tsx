@@ -160,6 +160,8 @@ import {
 } from "./LoungeStrengths";
 import { answerSundayNote, type SalesStep } from "@/services/api/voiceNotebook";
 import { postWillQuestion, transcribeChatAnswer, type SpokenChatAnswer } from "@/services/api/willQuestion";
+import { fetchVvBaseline, type VvBaseline } from "@/services/api/vvBaseline";
+import WarmupBar from "./WarmupBar";
 import { keepChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
   CHAT_FAILURE_BODY,
@@ -1570,6 +1572,13 @@ export default function Lounge({
   // line, as for any Take still landing.
   const resending = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
   const takeInFlight = [analysing, resending].some(Boolean);
+  const [warmup, setWarmup] = useState<VvBaseline | null>(null);
+  useEffect(() => {
+    if (!thread.signedIn) return;
+    let live = true;
+    void fetchVvBaseline().then((row) => { if (live && row) setWarmup(row); });
+    return () => { live = false; };
+  }, [thread.signedIn, botThinking]);
 
   // One's own chat (backend N582, the chat builder's ring): Will's offer,
   // the builder's way in, and whether "Set up my chat ›" can begin it.
@@ -2637,9 +2646,10 @@ export default function Lounge({
       <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
       <div ref={setRecordingDock} className="peer empty:hidden" />
       <div className="peer-[:not(:empty)]:hidden">
+        {warmup ? <WarmupBar status={warmup} onSkip={(word) => { void handleSend({ text: word, durationMs: 0 }); }} /> : null}
         <LoungeComposer key={composerScope}
           place={place} openChat={openChat} draft={draft} plan={plan} keyLine={keyLine} notebook={notebook}
-          held={recordBarHeld(takeInFlight, thread, plan.recordWaits)}
+          held={recordBarHeld(takeInFlight, thread, plan.recordWaits) || warmup?.recording_locked === true}
           busy={botThinking || !outbox.ready}
           citation={citation} voice={reviewVoice} memberComposer={memberInput(member, memberState.reviewing, draft)}
           clearCitation={() => setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null)}
