@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import RecordingBar from "../../RecordingBar";
@@ -13,6 +15,7 @@ import { patternInput, patternRequest, speakingPatternPath } from "./speakingPat
    The recording still goes through the acted import. The after is the
    same Praat-guided rewrite. Nothing here is a new pipeline. */
 
+export type DeskRoom = "waiting" | "library";
 type Clip = { snippet_id: string; words: string; duration_ms: number; src: string | null; vv?: unknown };
 type Row = {
   session_id: string; pattern: string; role?: string; kind?: string; status: string;
@@ -26,8 +29,6 @@ const ACTED = `${speakingPatternPath}/acted`;
 const MAX_SECONDS = 180;
 
 const COPY = {
-  waiting: ["Waiting room", "Poczekalnia"],
-  library: ["Library", "Biblioteka"],
   errors: ["Errors", "Błędy"],
   praises: ["Praises", "Pochwały"],
   record: ["Record a moment", "Nagraj moment"],
@@ -58,11 +59,17 @@ const COPY = {
   back: ["Back", "Wstecz"],
   empty: ["Nothing is waiting.", "Nic nie czeka."],
   emptyLib: ["The library is empty.", "Biblioteka jest pusta."],
+  loading: ["Loading…", "Wczytywanie…"],
+  micUnavailable: ["The microphone is unavailable. Check access and try again.", "Mikrofon jest niedostępny. Sprawdź uprawnienia i spróbuj ponownie."],
   writing: ["Writing out your words…", "Spisuję Twoje słowa…"],
   failed: ["Couldn’t write out that recording. Record it again.", "Nie udało się spisać tego nagrania. Nagraj jeszcze raz."],
   stuck: ["Couldn’t finish writing out that recording.", "Nie udało się spisać tego nagrania."],
   retry: ["Try again", "Spróbuj ponownie"],
 } as const;
+
+const action = "inline-flex min-h-11 max-w-full items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-50";
+const primaryAction = `${action} bg-foreground text-background hover:bg-foreground/90`;
+const quietAction = `${action} text-foreground hover:bg-muted`;
 
 function say(locale: string, key: keyof typeof COPY): string {
   const pair = COPY[key];
@@ -78,10 +85,9 @@ async function loadDesk(): Promise<Desk> {
   return patternRequest<Desk>(ACTED);
 }
 
-export default function MomentDesk() {
+export default function MomentDesk({ room, navigation }: { room: DeskRoom; navigation: ReactNode }) {
   const locale = useUiLocale();
   const [desk, setDesk] = useState<Desk | null>(null);
-  const [room, setRoom] = useState<"waiting" | "library">("waiting");
   const [kind, setKind] = useState<"error" | "praise">("error");
   const [screen, setScreen] = useState<"list" | "record" | "moment">("list");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -102,24 +108,28 @@ export default function MomentDesk() {
 
   return <div data-moment-desk="" className="flex flex-col gap-4">
     {screen === "list" ? <>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={room === "waiting"} className={choiceBubble(room === "waiting")}
-          onClick={() => setRoom("waiting")}>{say(locale, "waiting")}</button>
-        <button type="button" aria-pressed={room === "library"} className={choiceBubble(room === "library")}
-          onClick={() => setRoom("library")}>{say(locale, "library")}</button>
+      {navigation}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="inline-flex gap-0.5 rounded-lg bg-muted p-0.5">
+          {(["error", "praise"] as const).map((option) => <button key={option} type="button"
+            aria-pressed={kind === option} className={cn(action, kind === option
+              ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+            onClick={() => setKind(option)}>{say(locale, option === "error" ? "errors" : "praises")}</button>)}
+        </div>
+        <button type="button" data-record-moment="" className={primaryAction}
+          onClick={() => { setNotice(""); setScreen("record"); }}>
+          <Plus className="size-4 shrink-0" aria-hidden />
+          {say(locale, "record")}
+        </button>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={kind === "error"} className={choiceBubble(kind === "error")}
-          onClick={() => setKind("error")}>{say(locale, "errors")}</button>
-        <button type="button" aria-pressed={kind === "praise"} className={choiceBubble(kind === "praise")}
-          onClick={() => setKind("praise")}>{say(locale, "praises")}</button>
-        <button type="button" data-record-moment="" className={`${choiceBubble(true)} ml-auto`}
-          onClick={() => { setNotice(""); setScreen("record"); }}>+ {say(locale, "record")}</button>
-      </div>
-      {shown.length === 0 ? <Bubble>{say(locale, room === "waiting" ? "empty" : "emptyLib")}</Bubble> : null}
-      {shown.map((row) => <MomentRow key={row.session_id} locale={locale} row={row} library={room === "library"}
-        onOpen={() => { setOpenId(row.session_id); setScreen("moment"); }}
-        onMeasured={refresh} onRemoved={refresh} />)}
+      {!desk && !notice ? <p role="status" className="m-0 py-6 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
+      {desk && (shown.length ? <div className="divide-y divide-border border-y border-border">
+        {shown.map((row) => <MomentRow key={row.session_id} locale={locale} row={row} library={room === "library"}
+          onOpen={() => { setOpenId(row.session_id); setScreen("moment"); }}
+          onMeasured={refresh} onRemoved={refresh} />)}
+      </div> : <p className="m-0 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+        {say(locale, room === "waiting" ? "empty" : "emptyLib")}
+      </p>)}
     </> : null}
     {screen === "record" ? <RecordMoment locale={locale} kind={kind} onBack={() => setScreen("list")}
       onSaved={() => { setScreen("list"); refresh(); }} /> : null}
@@ -142,18 +152,19 @@ function MomentRow({ locale, row, library, onOpen, onMeasured, onRemoved }: {
       if (action === "remove") onRemoved();
     } finally { setBusy(false); }
   };
-  return <div data-moment-row={row.session_id} className="flex flex-col gap-1 border-b border-border py-2">
-    <div className="flex items-center justify-between gap-2">
-      <span className="font-semibold">{row.pattern || say(locale, "record")}</span>
-      <span className="text-[14px] text-muted-foreground">{`Act it · ${clock(row.duration_ms || 0)}`}</span>
+  return <div data-moment-row={row.session_id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-3">
+    <div className="min-w-0 flex-1 basis-48">
+      <p className="m-0 break-words font-semibold">{row.pattern || say(locale, "record")}</p>
+      <p className="m-0 mt-1 text-[13px] leading-relaxed text-muted-foreground">
+        {`Act it · ${clock(row.duration_ms || 0)} · ${say(locale, "recorded")} · ${say(locale, row.vv ? "on" : "off")}${row.accepted ? ` · ${say(locale, "accepted")}` : ""}`}
+      </p>
     </div>
-    <p className="m-0 text-[14px] text-muted-foreground">
-      {`${say(locale, "recorded")} · ${row.vv ? say(locale, "on") : say(locale, "off")}${row.accepted ? ` · ${say(locale, "accepted")}` : ""}`}
-    </p>
-    <div className="flex flex-wrap gap-2">
-      {!row.vv ? <button type="button" className={choiceBubble(true)} disabled={busy} onClick={() => void act("measure")}>{say(locale, "measure")}</button> : null}
-      {row.vv ? <button type="button" className={choiceBubble(true)} onClick={onOpen}>{say(locale, "open")}</button> : null}
-      {library ? <button type="button" className={choiceBubble(false)} disabled={busy} onClick={() => void act("remove")}>{say(locale, "remove")}</button> : null}
+    <div className="flex flex-wrap items-center gap-1">
+      {!row.vv ? <button type="button" className={quietAction} disabled={busy} onClick={() => void act("measure")}>{say(locale, "measure")}</button> : null}
+      {row.vv ? <button type="button" className={quietAction} onClick={onOpen}>
+        {say(locale, "open")}<ChevronRight className="size-4" aria-hidden />
+      </button> : null}
+      {library ? <button type="button" className={quietAction} disabled={busy} onClick={() => void act("remove")}>{say(locale, "remove")}</button> : null}
     </div>
   </div>;
 }
@@ -167,6 +178,8 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
   const [sent, setSent] = useState("");
   const [notice, setNotice] = useState("");
   return <>
+    {step !== "rec" ? <button type="button" className={`${quietAction} self-start`}
+      onClick={step === "name" ? () => setStep("ask") : onBack}>{say(locale, "back")}</button> : null}
     {step === "ask" ? <>
       <h2 className="m-0 text-[20px] font-semibold">{say(locale, "which")}</h2>
       <div className="flex gap-2">
@@ -175,37 +188,38 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
         <button type="button" aria-pressed={picked === "praise"} className={choiceBubble(picked === "praise")}
           onClick={() => setPicked("praise")}>{say(locale, "praise")}</button>
       </div>
-      <button type="button" className={`${choiceBubble(true)} self-start`} onClick={() => setStep("name")}>{say(locale, "keep")}</button>
+      <button type="button" className={`${primaryAction} self-start`} onClick={() => setStep("name")}>{say(locale, "keep")}</button>
     </> : null}
     {step === "name" ? <>
       <h2 className="m-0 text-[20px] font-semibold">{say(locale, "name")}</h2>
       <input aria-label={say(locale, "name")} maxLength={100} value={name} className={patternInput}
         onChange={(event) => setName(event.target.value)} />
-      <button type="button" className={`${choiceBubble(true)} self-start`} disabled={!name.trim()}
+      <button type="button" className={`${primaryAction} self-start`} disabled={!name.trim()}
         onClick={() => setStep("rec")}>{say(locale, "keep")}</button>
     </> : null}
     {step === "rec" ? <Capture locale={locale} name={name.trim()} kind={picked}
-      onBack={() => setStep("name")} onSent={(id) => { setSent(id); setStep("wait"); }} onNotice={setNotice} /> : null}
+      onBack={() => setStep("name")} onSent={(id) => { setSent(id); setStep("wait"); }} /> : null}
     {step === "wait" ? <Wait sessionId={sent}
       onFailed={() => { setNotice(say(locale, "failed")); setStep("rec"); }} onReady={onSaved} /> : null}
-    <button type="button" className={choiceBubble(false)} onClick={onBack}>{say(locale, "back")}</button>
     {notice ? <Bubble role="alert">{notice}</Bubble> : null}
   </>;
 }
 
-function Capture({ locale, name, kind, extra, onBack, onSent, onNotice }: {
+function Capture({ locale, name, kind, extra, onBack, onSent }: {
   locale: string; name: string; kind: "error" | "praise"; extra?: Record<string, string>;
-  onBack: () => void; onSent: (id: string) => void; onNotice: (line: string) => void;
+  onBack: () => void; onSent: (id: string) => void;
 }) {
   const [audio, setAudio] = useState<Blob | null>(null);
   const [heard, setHeard] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
   const mic = useRecorder(MAX_SECONDS, (blob) => { setAudio(blob); setHeard(URL.createObjectURL(blob)); });
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => () => { if (heard) URL.revokeObjectURL(heard); }, [heard]);
   const keep = async () => {
     if (!audio) return;
     setSending(true);
+    setNotice("");
     const form = new FormData();
     form.append("audio_file", audio, fileName(audio));
     form.append("state", "tense");
@@ -218,30 +232,38 @@ function Capture({ locale, name, kind, extra, onBack, onSent, onNotice }: {
     const id = result.kind === "response" && result.ok ? (result.body as { session_id?: string } | null)?.session_id : null;
     if (id) { onSent(id); return; }
     const body = result.kind === "response" ? result.body as { error?: string } | null : null;
-    onNotice(body?.error || say(locale, "failed"));
+    setNotice(body?.error || say(locale, "failed"));
   };
-  return <>
-    <h2 className="m-0 text-[20px] font-semibold">{say(locale, "record")}</h2>
-    {mic.recording
-      ? <RecordingBar elapsedMs={mic.elapsedMs} listening onStop={mic.stop} onTrash={mic.discard} />
-      : <div className="flex flex-wrap gap-2">
-          <button type="button" data-act-record="" className={choiceBubble(!audio)} disabled={sending}
-            onClick={() => void mic.start()}>{say(locale, "rec")}</button>
-          <button type="button" className={choiceBubble(false)} disabled={sending}
-            onClick={() => file.current?.click()}>{say(locale, "import")}</button>
-        </div>}
+  return <div className="flex min-w-0 flex-col gap-4" data-moment-capture="">
+    {!mic.recording && !mic.requesting ? <button type="button" className={`${quietAction} self-start`}
+      disabled={sending} onClick={onBack}>{say(locale, "back")}</button> : null}
+    <div>
+      <h2 className="m-0 text-xl font-semibold tracking-tight">{say(locale, "record")}</h2>
+      <p className="m-0 mt-1 break-words text-sm text-muted-foreground">{name}</p>
+    </div>
+    {mic.recording ? <div className="sticky bottom-0 z-10 min-w-0 bg-background py-2">
+      <RecordingBar elapsedMs={mic.elapsedMs} onStop={mic.stop} onTrash={mic.discard} />
+    </div> : <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" data-act-record="" className={audio ? quietAction : primaryAction}
+          disabled={sending || mic.requesting} onClick={() => { setNotice(""); void mic.start(); }}>{say(locale, "rec")}</button>
+        <button type="button" className={quietAction} disabled={sending || mic.requesting}
+          onClick={() => file.current?.click()}>{say(locale, "import")}</button>
+      </div>
+      {mic.requesting ? <p role="status" className="m-0 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
+      {mic.denied ? <p role="alert" className="m-0 text-sm text-muted-foreground">{say(locale, "micUnavailable")}</p> : null}
+      {notice ? <p role="alert" className="m-0 text-sm text-muted-foreground">{notice}</p> : null}
+      {heard ? <audio controls src={heard} className="w-full" /> : null}
+      {audio ? <button type="button" data-act-keep="" className={`${primaryAction} self-start`}
+        disabled={sending || mic.requesting} onClick={() => void keep()}>{say(locale, "keep")}</button> : null}
+    </div>}
     <input ref={file} type="file" accept="audio/*" hidden onChange={(event) => {
       const picked = event.target.files?.[0];
       if (!picked) return;
+      setNotice("");
       setAudio(picked); setHeard(URL.createObjectURL(picked));
     }} />
-    {heard && !mic.recording ? <audio controls src={heard} className="w-full" /> : null}
-    <div className="flex gap-2">
-      <button type="button" data-act-keep="" className={choiceBubble(true)} disabled={!audio || sending || mic.recording}
-        onClick={() => void keep()}>{say(locale, "keep")}</button>
-      <button type="button" className={choiceBubble(false)} onClick={onBack}>{say(locale, "back")}</button>
-    </div>
-  </>;
+  </div>;
 }
 
 /** This one recording. A check that cannot get through says so, and Try again asks again (N719). */
@@ -323,6 +345,9 @@ function MomentPage({ locale, row, afterRow, onBack, onChange }: {
     onBack();
   };
   const src = made?.audio ? `data:audio/wav;base64,${made.audio}` : afterRow?.src || null;
+  if (better) return <Capture locale={locale} name={row.pattern} kind={row.kind === "praise" ? "praise" : "error"}
+    extra={{ role: "correct", pair_of: row.session_id }} onBack={() => setBetter(false)}
+    onSent={() => { setBetter(false); onChange(); void ask(); }} />;
   return <div data-moment-page="" className="flex flex-col gap-3">
     <button type="button" className="self-start text-[15px] underline" onClick={onBack}>{say(locale, "back")}</button>
     <h2 className="m-0 text-[20px] font-semibold">{say(locale, "before")}</h2>
@@ -334,9 +359,6 @@ function MomentPage({ locale, row, afterRow, onBack, onChange }: {
     {notice ? <Bubble role="status">{notice}</Bubble> : null}
     {!played ? <p className="m-0 text-[14px] text-muted-foreground">{say(locale, "playFirst")}</p> : null}
     <button type="button" className={`${choiceBubble(true)} self-start`} disabled={!played || busy} onClick={() => void accept()}>{say(locale, "accept")}</button>
-    {better ? <Capture locale={locale} name={row.pattern} kind={(row.kind as "error" | "praise") || "error"}
-      extra={{ role: "correct", pair_of: row.session_id }} onBack={() => setBetter(false)}
-      onSent={() => { setBetter(false); onChange(); void ask(); }} onNotice={setNotice} /> : null}
     <button type="button" className={`${choiceBubble(false)} self-start`} disabled={busy}
       onClick={() => setBetter(true)}>{say(locale, "better")}</button>
     <input aria-label={say(locale, "rewrite")} placeholder={say(locale, "rewrite")} value={line} className={patternInput}
