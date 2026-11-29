@@ -1039,8 +1039,8 @@ O7  The library lists accepted moments. An empty library says so (N722).
 O8  On a labelled clip, Generate the right way shows the new line and
 plays the audio; In their voice is a separate click, and Approve
 keeps it (N712, N713).
-O11 The active recording bar counts elapsed time before the moment is saved.
-A check that cannot get through leaves ""Writing out your words…"" and
+O11 The shared chat mic shows recording start, elapsed time and a finished
+draft before the moment is saved. A check that cannot get through leaves ""Writing out your words…"" and
 says it could not finish. Try again asks after the same recording,
 and the words show without loading every acted recording (N719).","O1 -> ""one question per screen""
 O2 -> ""a tool saves the clip and its tool; None saves the three""

@@ -5,8 +5,9 @@ import { ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
-import RecordingBar from "../../RecordingBar";
-import { fileName, useRecorder } from "./ShapeFix";
+import ChatComposer from "../ChatComposer";
+import { useComposerVoice } from "../useComposerVoice";
+import { fileName } from "./ShapeFix";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath } from "./speakingPatterns";
 
@@ -36,9 +37,12 @@ const COPY = {
   error: ["Error", "Błąd"],
   praise: ["Praise", "Pochwała"],
   name: ["Name it yourself", "Nazwij to sam"],
-  rec: ["Record", "Nagraj"],
   import: ["Import audio", "Wgraj nagranie"],
-  keep: ["Keep", "Zatrzymaj"],
+  next: ["Continue", "Dalej"],
+  keep: ["Save recording", "Zapisz nagranie"],
+  openingMic: ["Opening the microphone…", "Włączanie mikrofonu…"],
+  started: ["Recording started", "Nagrywanie rozpoczęte"],
+  finished: ["Recording finished", "Nagrywanie zakończone"],
   measure: ["Measure", "Zmierz"],
   open: ["Open", "Otwórz"],
   recorded: ["Recorded", "Nagrane"],
@@ -60,7 +64,6 @@ const COPY = {
   empty: ["Nothing is waiting.", "Nic nie czeka."],
   emptyLib: ["The library is empty.", "Biblioteka jest pusta."],
   loading: ["Loading…", "Wczytywanie…"],
-  micUnavailable: ["The microphone is unavailable. Check access and try again.", "Mikrofon jest niedostępny. Sprawdź uprawnienia i spróbuj ponownie."],
   writing: ["Writing out your words…", "Spisuję Twoje słowa…"],
   failed: ["Couldn’t write out that recording. Record it again.", "Nie udało się spisać tego nagrania. Nagraj jeszcze raz."],
   stuck: ["Couldn’t finish writing out that recording.", "Nie udało się spisać tego nagrania."],
@@ -188,14 +191,14 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
         <button type="button" aria-pressed={picked === "praise"} className={choiceBubble(picked === "praise")}
           onClick={() => setPicked("praise")}>{say(locale, "praise")}</button>
       </div>
-      <button type="button" className={`${primaryAction} self-start`} onClick={() => setStep("name")}>{say(locale, "keep")}</button>
+      <button type="button" className={`${primaryAction} self-start`} onClick={() => setStep("name")}>{say(locale, "next")}</button>
     </> : null}
     {step === "name" ? <>
       <h2 className="m-0 text-[20px] font-semibold">{say(locale, "name")}</h2>
       <input aria-label={say(locale, "name")} maxLength={100} value={name} className={patternInput}
         onChange={(event) => setName(event.target.value)} />
       <button type="button" className={`${primaryAction} self-start`} disabled={!name.trim()}
-        onClick={() => setStep("rec")}>{say(locale, "keep")}</button>
+        onClick={() => setStep("rec")}>{say(locale, "next")}</button>
     </> : null}
     {step === "rec" ? <Capture locale={locale} name={name.trim()} kind={picked}
       onBack={() => setStep("name")} onSent={(id) => { setSent(id); setStep("wait"); }} /> : null}
@@ -209,15 +212,14 @@ function Capture({ locale, name, kind, extra, onBack, onSent }: {
   locale: string; name: string; kind: "error" | "praise"; extra?: Record<string, string>;
   onBack: () => void; onSent: (id: string) => void;
 }) {
-  const [audio, setAudio] = useState<Blob | null>(null);
-  const [heard, setHeard] = useState<string | null>(null);
+  const [imported, setImported] = useState<{ audio: File; src: string } | null>(null);
   const [sending, setSending] = useState(false);
+  const [micLive, setMicLive] = useState(false);
   const [notice, setNotice] = useState("");
-  const mic = useRecorder(MAX_SECONDS, (blob) => { setAudio(blob); setHeard(URL.createObjectURL(blob)); });
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => () => { if (heard) URL.revokeObjectURL(heard); }, [heard]);
-  const keep = async () => {
-    if (!audio) return;
+  useEffect(() => () => { if (imported) URL.revokeObjectURL(imported.src); }, [imported]);
+
+  const keep = async (audio: Blob): Promise<boolean> => {
     setSending(true);
     setNotice("");
     const form = new FormData();
@@ -227,41 +229,60 @@ function Capture({ locale, name, kind, extra, onBack, onSent }: {
     form.append("language", locale === "pl" ? "pl" : "en");
     form.append("kind", kind);
     for (const [key, value] of Object.entries(extra ?? {})) form.append(key, value);
-    const result = await bffFetch(ACTED, { method: "POST", body: form, timeoutMs: 55_000 });
-    setSending(false);
-    const id = result.kind === "response" && result.ok ? (result.body as { session_id?: string } | null)?.session_id : null;
-    if (id) { onSent(id); return; }
-    const body = result.kind === "response" ? result.body as { error?: string } | null : null;
-    setNotice(body?.error || say(locale, "failed"));
+    try {
+      const result = await bffFetch(ACTED, { method: "POST", body: form, timeoutMs: 55_000 });
+      const id = result.kind === "response" && result.ok ? (result.body as { session_id?: string } | null)?.session_id : null;
+      if (id) { onSent(id); return true; }
+      const body = result.kind === "response" ? result.body as { error?: string } | null : null;
+      setNotice(body?.error || say(locale, "failed"));
+      return false;
+    } finally { setSending(false); }
   };
+
+  const voice = useComposerVoice({
+    maxSeconds: MAX_SECONDS, held: sending, onSend: keep,
+    onStream: () => {
+      setMicLive(true);
+      setImported(null);
+      setNotice("");
+      return () => setMicLive(false);
+    },
+  });
+  const recording = voice.recording && (micLive ? voice.recording : {
+    ...voice.recording, center: <span role="status">{say(locale, "openingMic")}</span>,
+  });
+  const recorded = voice.voiceDraft;
+  const draft = recorded ? {
+    ...recorded,
+    discard: () => { recorded.discard(); setNotice(""); },
+  } : imported ? {
+    preview: <audio controls preload="metadata" src={imported.src} className="h-10 w-40 sm:w-52" />,
+    send: () => keep(imported.audio),
+    discard: () => { setImported(null); setNotice(""); },
+  } : undefined;
+  const error = voice.error || notice;
+  const status = recording && micLive ? say(locale, "started") : !recording && voice.voiceDraft ? say(locale, "finished") : "";
   return <div className="flex min-w-0 flex-col gap-4" data-moment-capture="">
-    {!mic.recording && !mic.requesting ? <button type="button" className={`${quietAction} self-start`}
+    {!recording ? <button type="button" className={`${quietAction} self-start`}
       disabled={sending} onClick={onBack}>{say(locale, "back")}</button> : null}
     <div>
       <h2 className="m-0 text-xl font-semibold tracking-tight">{say(locale, "record")}</h2>
       <p className="m-0 mt-1 break-words text-sm text-muted-foreground">{name}</p>
     </div>
-    {mic.recording ? <div className="sticky bottom-0 z-10 min-w-0 bg-background py-2">
-      <RecordingBar elapsedMs={mic.elapsedMs} onStop={mic.stop} onTrash={mic.discard} />
-    </div> : <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" data-act-record="" className={audio ? quietAction : primaryAction}
-          disabled={sending || mic.requesting} onClick={() => { setNotice(""); void mic.start(); }}>{say(locale, "rec")}</button>
-        <button type="button" className={quietAction} disabled={sending || mic.requesting}
-          onClick={() => file.current?.click()}>{say(locale, "import")}</button>
-      </div>
-      {mic.requesting ? <p role="status" className="m-0 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
-      {mic.denied ? <p role="alert" className="m-0 text-sm text-muted-foreground">{say(locale, "micUnavailable")}</p> : null}
-      {notice ? <p role="alert" className="m-0 text-sm text-muted-foreground">{notice}</p> : null}
-      {heard ? <audio controls src={heard} className="w-full" /> : null}
-      {audio ? <button type="button" data-act-keep="" className={`${primaryAction} self-start`}
-        disabled={sending || mic.requesting} onClick={() => void keep()}>{say(locale, "keep")}</button> : null}
-    </div>}
+    <div className="sticky bottom-0 z-10 min-w-0 bg-background py-2">
+      <ChatComposer voiceRequired mic={voice.mic} recording={recording} voiceDraft={draft} busy={sending}
+        sendLabel={say(locale, "keep")} formAttrs={{ "data-training-recorder": "" }}
+        files={recording ? undefined : [{ label: say(locale, "import"), open: () => file.current?.click() }]}
+        above={<p role="status" className="m-0 px-1 pb-1 text-sm text-muted-foreground">{status}</p>}
+        status={error ? <p role="alert" className="m-0 px-1 pb-1 text-sm text-destructive">{error}</p> : undefined} />
+    </div>
     <input ref={file} type="file" accept="audio/*" hidden onChange={(event) => {
       const picked = event.target.files?.[0];
-      if (!picked) return;
+      event.target.value = "";
+      if (!picked || recording || sending) return;
+      voice.voiceDraft?.discard();
       setNotice("");
-      setAudio(picked); setHeard(URL.createObjectURL(picked));
+      setImported({ audio: picked, src: URL.createObjectURL(picked) });
     }} />
   </div>;
 }
