@@ -21,7 +21,8 @@ OUTCOME
   O8  On a labelled clip, Generate the right way shows the new line and
       plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
-  O11 A check that cannot get through leaves "Writing out your words…" and
+  O11 The active recording bar counts elapsed time before the moment is saved.
+      A check that cannot get through leaves "Writing out your words…" and
       says it could not finish. Try again asks after the same recording,
       and the words show without loading every acted recording (N719).
 PROVES   O1 -> "one question per screen"
@@ -251,8 +252,10 @@ it("the waiting room lists a moment and opens its before and after", async () =>
   await act(async () => root.render(<TrainingPanel />));
   await settle();
   await press("Waiting room");
-  expect(host.textContent).toContain("Waiting room");
-  expect(host.textContent).toContain("Library");
+  const sectionButtons = [...host.querySelectorAll("button")].filter((button) =>
+    ["App Takes", "Waiting room", "Library"].includes(button.textContent?.trim() ?? ""));
+  expect(sectionButtons.map((button) => button.textContent?.trim())).toEqual(["App Takes", "Waiting room", "Library"]);
+  expect(sectionButtons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
   expect(host.textContent).not.toContain("Corpus");
   expect(host.textContent).toContain("Rushing");
   expect(host.textContent).toContain("VV suite off");
@@ -307,7 +310,7 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     await act(async () => root.render(<TrainingPanel />));
     await settle();
     await press("Waiting room");
-    await press("+ Record a moment");
+    await press("Record a moment");
     await press("Keep");
     const own = host.querySelector<HTMLInputElement>("input[aria-label='Name it yourself']")!;
     await act(async () => {
@@ -315,8 +318,17 @@ it("a dropped check can be tried again, and one recording is enough", async () =
       own.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await press("Keep");
-    await press("Record");
-    await stopBar();
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      await press("Record");
+      const bar = host.querySelector("[data-recording-bar]");
+      expect(bar?.textContent).toContain("0:00");
+      await act(async () => { vi.advanceTimersByTime(2250); });
+      expect(bar?.textContent).toContain("0:02");
+      await stopBar();
+    } finally {
+      vi.useRealTimers();
+    }
     await press("Keep");
     for (let i = 0; i < 6 && waits.length; i += 1) {
       const next = waits.shift()!;

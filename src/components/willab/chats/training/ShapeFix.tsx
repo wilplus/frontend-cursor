@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCorpusClip } from "@/hooks/useCorpusClip";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { withSessionBearer } from "@/lib/api/sessionBearer";
@@ -153,44 +153,71 @@ export function useRecorder(maxSeconds: number, onDone: (audio: Blob) => void) {
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mounted = useRef(false);
+  const opening = useRef(false);
   const drop = useRef(false);
+  const [requesting, setRequesting] = useState(false);
   const [recording, setRecording] = useState(false);
   const [denied, setDenied] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const clearTick = () => { if (tick.current) clearInterval(tick.current); tick.current = null; };
-  const halt = (dropping: boolean) => {
+
+  const clearTimers = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    if (tick.current !== null) clearInterval(tick.current);
+    timer.current = null;
+    tick.current = null;
+  }, []);
+  const halt = useCallback((dropping: boolean) => {
     drop.current = dropping;
-    if (timer.current) clearTimeout(timer.current);
-    clearTick();
+    clearTimers();
     if (recorder.current?.state === "recording") recorder.current.stop();
-  };
+  }, [clearTimers]);
   const stop = () => halt(false);
   const discard = () => halt(true);
+
   const start = async () => {
+    if (opening.current || recorder.current) return;
+    opening.current = true;
+    setRequesting(true);
+    setDenied(false);
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const release = () => stream?.getTracks().forEach((track) => track.stop());
+      if (!mounted.current) { release(); return; }
       const chunks: Blob[] = [];
       const next = new MediaRecorder(stream);
-      const began = Date.now();
       next.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       next.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        clearTick();
+        release();
+        clearTimers();
+        recorder.current = null;
+        if (!mounted.current) return;
         setRecording(false);
         setElapsedMs(0);
         if (!drop.current && chunks.length) onDone(new Blob(chunks, { type: next.mimeType || "audio/webm" }));
-        drop.current = false;
       };
-      recorder.current = next;
+      drop.current = false;
       next.start();
+      recorder.current = next;
+      const began = Date.now();
       setElapsedMs(0);
       setRecording(true);
       tick.current = setInterval(() => setElapsedMs(Date.now() - began), 250);
       timer.current = setTimeout(stop, maxSeconds * 1000);
-    } catch { setDenied(true); }
+    } catch {
+      stream?.getTracks().forEach((track) => track.stop());
+      if (mounted.current) setDenied(true);
+    } finally {
+      opening.current = false;
+      if (mounted.current) setRequesting(false);
+    }
   };
-  useEffect(() => () => stop(), []);
-  return { recording, denied, elapsedMs, start, stop, discard };
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; halt(true); };
+  }, [halt]);
+  return { requesting, recording, denied, elapsedMs, start, stop, discard };
 }
 
 export const fileName = (audio: Blob) => (audio.type.includes("mp4") ? "line.m4a" : audio.type.includes("ogg") ? "line.ogg" : "line.webm");

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+import { cn } from "@/lib/utils";
 import { useCorpusClip } from "@/hooks/useCorpusClip";
 import { fetchTrainings } from "@/services/api/trainings";
 import { fetchSessionReadout } from "@/services/api/sessionReadout";
@@ -8,7 +10,7 @@ import { fetchConfidenceQueueResult, fetchTrainingImportsPage } from "@/services
 import WalkPlayer from "../../walk/WalkPlayer";
 import CalibrationCorpusUpload from "./CalibrationCorpusUpload";
 import PickerCheck from "./PickerCheck";
-import MomentDesk from "./MomentDesk";
+import MomentDesk, { type DeskRoom } from "./MomentDesk";
 import { AiAudioScreen, RephraseScreen, SniperScreen } from "./ShapeFix";
 import { InterventionReview } from "./InterventionReview";
 import { Bubble, choiceBubble } from "./ui";
@@ -26,6 +28,13 @@ import { casePath, errorTools, looksLike, mistakeLine, mistakeProgress, pairsHin
 export type Clip = CaseLink & { label: string; words: string; src: string | null; start: number; duration: number; acted?: boolean };
 type ClipSet = { key: string; title: string; clips: Clip[] };
 type View = "panel" | "past" | "import" | "mistakes";
+type TrainingSection = "takes" | DeskRoom;
+const SECTIONS = [
+  { id: "takes", en: "App Takes", pl: "Nagrania" },
+  { id: "waiting", en: "Waiting room", pl: "Poczekalnia" },
+  { id: "library", en: "Library", pl: "Biblioteka" },
+] as const;
+const PANEL = "mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 pb-6 pt-2 sm:px-6";
 type SuggestionState = { status: "measuring" | "ready"; body: RecordingSuggestions | null };
 type LoadedSets = { id: string; sets: ClipSet[]; suggestions: Promise<RecordingSuggestions | null> | null };
 const MEASURING = "Measuring\u2026";
@@ -156,8 +165,9 @@ export function ClipCard({ clip, chosen, onPick, onWindow, hint }: {
 }
 
 export default function TrainingPanel() {
+  const locale = useUiLocale();
   const [source, setSource] = useState<PatternSource>("take");
-  const [acting, setActing] = useState(false);
+  const [section, setSection] = useState<TrainingSection>("takes");
   const [view, setView] = useState<View>("panel");
   const [reload, setReload] = useState(0);
   const [recs, setRecs] = useState<{ id: string; title: string }[] | null>(null);
@@ -306,16 +316,20 @@ export default function TrainingPanel() {
   }
   if (view === "mistakes") return <YourMistakes onBack={() => setView("panel")} />;
 
-  const switcher = <div className="flex gap-2">
-    <button type="button" aria-pressed={!acting && source === "take"} className={choiceBubble(!acting && source === "take")}
-      onClick={() => { setActing(false); setSource("take"); }}>App Takes</button>
-    <button type="button" data-train-act="" aria-pressed={acting} className={choiceBubble(acting)}
-      onClick={() => setActing(true)}>Waiting room</button>
-  </div>;
-  if (acting) {
-    return <section data-training-panel="" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-      {switcher}
-      <MomentDesk />
+  const navigation = <nav aria-label={locale === "pl" ? "Trening" : "Training"}
+    className="flex flex-wrap gap-x-4 border-b border-border sm:gap-x-6">
+    {SECTIONS.map(({ id, ...label }) => <button key={id} type="button"
+      data-train-act={id === "waiting" ? "" : undefined}
+      aria-pressed={section === id}
+      className={cn("min-h-11 border-b-2 px-0.5 text-left text-[14px] font-semibold sm:text-[15px]",
+        section === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+      onClick={() => { setSection(id); if (id === "takes") setSource("take"); }}>
+      {label[locale]}
+    </button>)}
+  </nav>;
+  if (section !== "takes") {
+    return <section data-training-panel="" className={PANEL}>
+      <MomentDesk room={section} navigation={navigation} />
     </section>;
   }
 
@@ -339,11 +353,11 @@ export default function TrainingPanel() {
     </>;
   }
 
-  return <section data-training-panel="" className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {switcher}
-      <span data-train-left="" className="text-[15px] text-muted-foreground">{`${left} left`}</span>
-    </div>
+  return <section data-training-panel="" className={PANEL}>
+    {navigation}
+    <p data-train-left="" className="m-0 self-end text-[13px] text-muted-foreground">
+      {locale === "pl" ? `Pozostało: ${left}` : `${left} left`}
+    </p>
     {questions()}
     <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
       <PickerCheck key={labels.length} />
