@@ -1035,7 +1035,8 @@ O5  AI Audio: the founder records the line the right way, hears it back
 in their own voice copy, and Keep saves the words they said (N706).
 O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
 name, Act it, its length, and whether the VV suite is off or active (N722).
-O7  The library lists accepted moments. An empty library says so (N722).
+O7  The library plays the exact accepted After, and the linked human correction
+has its own player. Measure appears only before VV is available (N723).
 O8  On a labelled clip, Generate the right way shows the new line and
 plays the audio; In their voice is a separate click, and Approve
 keeps it (N712, N713).
