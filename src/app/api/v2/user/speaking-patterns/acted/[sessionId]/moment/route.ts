@@ -9,10 +9,10 @@ const response = relayLenient();
 /** Measure, accept, remove, or build the after of one acted moment (N722). */
 export async function POST(
   request: NextRequest,
-  { params }: { params: { session: string } },
+  { params }: { params: { sessionId: string } },
 ) {
   const upstream = await callBackend(
-    `/v2/user/speaking-patterns/acted/${encodeURIComponent(params.session)}/moment`,
+    `/v2/user/speaking-patterns/acted/${encodeURIComponent(params.sessionId)}/moment`,
     {
       method: "POST",
       body: await request.text() || "{}",
