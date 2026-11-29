@@ -25,6 +25,7 @@ OUTCOME
       draft before the moment is saved. A check that cannot get through leaves "Writing out your words…" and
       says it could not finish. Try again asks after the same recording,
       and the words show without loading every acted recording (N719).
+      The new moment appears in its Waiting room filter, then shows its VV suite.
 PROVES   O1 -> "one question per screen"
          O2 -> "a tool saves the clip and its tool; None saves the three"
          O3 -> "past answers can be undone"
@@ -278,13 +279,18 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) } });
   vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:drop", revokeObjectURL: () => undefined }));
   const waits: Array<() => Promise<void>> = [];
+  const suiteChecks: Array<() => Promise<void>> = [];
   const realTimeout = global.setTimeout.bind(global);
   vi.spyOn(global, "setTimeout").mockImplementation(((fn: TimerHandler, ms?: number) => {
-    if (ms === 3000) { waits.push(fn as () => Promise<void>); return 0 as unknown as ReturnType<typeof setTimeout>; }
+    if (ms === 3000 || ms === 2000) {
+      (ms === 3000 ? waits : suiteChecks).push(fn as () => Promise<void>);
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }
     return realTimeout(fn as () => void, ms);
   }) as unknown as typeof setTimeout);
   let uploaded: FormData | undefined;
   let ready = false;
+  let measured = false;
   const asked: string[] = [];
   const base = vi.mocked(bffFetch).getMockImplementation()!;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
@@ -293,7 +299,8 @@ it("a dropped check can be tried again, and one recording is enough", async () =
       asked.push(url);
       if (!ready) return { kind: "response", ok: false, status: 502, headers: new Headers(), body: null };
       return { kind: "response", ok: true, status: 200, headers: new Headers(),
-        body: { session_id: "acted-1", status: "ready", pattern: "Rushing", role: "error", clips: [{ snippet_id: "a1", words: "We start in March." }] } };
+        body: { session_id: "acted-1", status: "ready", pattern: "Clear opening", kind: "praise", role: "error",
+          vv: measured, clips: [{ snippet_id: "a1", words: "We start in March." }] } };
     }
     if (url.includes("/training-imports/")) throw new Error("the whole library must not be polled");
     if (url.endsWith("/acted") && options?.method === "POST") {
@@ -302,9 +309,9 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     }
     if (url.endsWith("/acted")) {
       return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
-        recordings: ready ? [{ session_id: "acted-1", pattern: "Rushing", role: "error", kind: "error", status: "ready",
+        recordings: ready ? [{ session_id: "acted-1", pattern: "Clear opening", role: "error", kind: "error", status: "ready",
           accepted: false, vv: true, duration_ms: 18000, words: "We start in March.", clips: [] }] : [],
-        names: ["Rushing"],
+        names: ["Clear opening"],
       } };
     }
     return base(path, options);
@@ -312,16 +319,17 @@ it("a dropped check can be tried again, and one recording is enough", async () =
   try {
     await act(async () => root.render(<TrainingPanel />));
     await settle();
-    await press("Waiting room");
+    await press("Library");
     await press("Record a moment");
+    await press("Praise");
     expect(host.querySelector('[data-chat-mic]')).toBeNull();
-    await press("Continue");
+    await press("Next");
     const own = host.querySelector<HTMLInputElement>("input[aria-label='Name it yourself']")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Clear opening");
       own.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await press("Continue");
+    await press("Next");
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
       await pressRecorder("Start recording");
@@ -338,7 +346,8 @@ it("a dropped check can be tried again, and one recording is enough", async () =
       vi.useRealTimers();
     }
     await pressRecorder("Save recording");
-    expect(uploaded?.get("pattern")).toBe("Rushing");
+    expect(uploaded?.get("pattern")).toBe("Clear opening");
+    expect(uploaded?.get("kind")).toBe("praise");
     expect((uploaded?.get("audio_file") as File | undefined)?.size).toBe(1);
     for (let i = 0; i < 6 && waits.length; i += 1) {
       const next = waits.shift()!;
@@ -352,7 +361,14 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     await press("Try again");
     await settle();
     expect(host.textContent).not.toContain("Couldn’t finish writing out that recording.");
-    expect(host.textContent).toContain("Rushing");
+    expect(host.textContent).toContain("Clear opening");
+    expect(host.querySelector('[data-train-act]')?.getAttribute('aria-pressed')).toBe("true");
+    expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Praises")
+      ?.getAttribute("aria-pressed")).toBe("true");
+    expect(host.textContent).toContain("VV suite off");
+    measured = true;
+    await act(async () => { await suiteChecks.shift()?.(); });
+    expect(host.textContent).toContain("VV suite active");
   } finally {
     vi.unstubAllGlobals();
     vi.mocked(global.setTimeout).mockRestore();

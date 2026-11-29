@@ -17,6 +17,7 @@ import { patternInput, patternRequest, speakingPatternPath } from "./speakingPat
    same Praat-guided rewrite. Nothing here is a new pipeline. */
 
 export type DeskRoom = "waiting" | "library";
+type MomentKind = "error" | "praise";
 type Clip = { snippet_id: string; words: string; duration_ms: number; src: string | null; vv?: unknown };
 type Row = {
   session_id: string; pattern: string; role?: string; kind?: string; status: string;
@@ -38,7 +39,7 @@ const COPY = {
   praise: ["Praise", "Pochwała"],
   name: ["Name it yourself", "Nazwij to sam"],
   import: ["Import audio", "Wgraj nagranie"],
-  next: ["Continue", "Dalej"],
+  next: ["Next", "Dalej"],
   keep: ["Save recording", "Zapisz nagranie"],
   openingMic: ["Opening the microphone…", "Włączanie mikrofonu…"],
   started: ["Recording started", "Nagrywanie rozpoczęte"],
@@ -88,12 +89,30 @@ async function loadDesk(): Promise<Desk> {
   return patternRequest<Desk>(ACTED);
 }
 
-export default function MomentDesk({ room, navigation }: { room: DeskRoom; navigation: ReactNode }) {
+async function actedStatus(id: string): Promise<Row | null> {
+  const result = await bffFetch(`${ACTED}/${encodeURIComponent(id)}`, {
+    cache: "no-store", timeoutMs: 15_000,
+  }).catch(() => null);
+  if (!result || result.kind !== "response" || !result.ok) return null;
+  const row = result.body as Row | null;
+  return row?.session_id === id && Array.isArray(row.clips) &&
+    ["processing", "ready", "failed"].includes(row.status) ? row : null;
+}
+
+function keepLatest(desk: Desk | null, row: Row): Desk {
+  return { names: desk?.names ?? [], recordings: [row, ...(desk?.recordings ?? [])
+    .filter((item) => item.session_id !== row.session_id)] };
+}
+
+export default function MomentDesk({ room, navigation, onWaiting }: {
+  room: DeskRoom; navigation: ReactNode; onWaiting: () => void;
+}) {
   const locale = useUiLocale();
   const [desk, setDesk] = useState<Desk | null>(null);
-  const [kind, setKind] = useState<"error" | "praise">("error");
+  const [kind, setKind] = useState<MomentKind>("error");
   const [screen, setScreen] = useState<"list" | "record" | "moment">("list");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [following, setFollowing] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
   const refresh = () => void loadDesk().then(setDesk).catch(() => setNotice(say(locale, "failed")));
@@ -102,6 +121,33 @@ export default function MomentDesk({ room, navigation }: { room: DeskRoom; navig
     void loadDesk().then((got) => { if (live) setDesk(got); }).catch(() => { if (live) setNotice(say(locale, "failed")); });
     return () => { live = false; };
   }, [locale]);
+
+  // Words can be ready a little before the worker stores VV. Refresh only
+  // the new recording while the Waiting room is visible.
+  useEffect(() => {
+    if (!following) return;
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const check = async () => {
+      const row = await actedStatus(following);
+      if (!active) return;
+      if (row && row.status !== "processing") setDesk((current) => keepLatest(current, row));
+      if (row?.vv || row?.status === "failed" || ++attempts >= 10) setFollowing(null);
+      else timer = setTimeout(() => void check(), 2000);
+    };
+    timer = setTimeout(() => void check(), 2000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [following]);
+
+  function showSaved(selected: MomentKind, id: string, row?: Row) {
+    setKind(selected);
+    onWaiting();
+    setScreen("list");
+    if (row) setDesk((current) => keepLatest(current, row));
+    else refresh();
+    setFollowing(row?.vv ? null : id);
+  }
 
   const rows = (desk?.recordings ?? []).filter((row) => (row.role ?? "error") !== "correct" && (row.kind ?? "error") === kind);
   const waiting = rows.filter((row) => !row.accepted);
@@ -135,7 +181,7 @@ export default function MomentDesk({ room, navigation }: { room: DeskRoom; navig
       </p>)}
     </> : null}
     {screen === "record" ? <RecordMoment locale={locale} kind={kind} onBack={() => setScreen("list")}
-      onSaved={() => { setScreen("list"); refresh(); }} /> : null}
+      onSaved={showSaved} /> : null}
     {screen === "moment" && current ? <MomentPage locale={locale} row={current}
       afterRow={(desk?.recordings ?? []).find((item) => item.role === "correct" && item.pair_of === current.session_id) ?? null}
       onBack={() => { setScreen("list"); refresh(); }} onChange={refresh} /> : null}
@@ -147,6 +193,8 @@ function MomentRow({ locale, row, library, onOpen, onMeasured, onRemoved }: {
   locale: string; row: Row; library: boolean; onOpen: () => void; onMeasured: () => void; onRemoved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const ready = row.status === "ready";
+  const progress = ready ? (row.vv ? "on" : "off") : row.status === "failed" ? "failed" : "writing";
   const act = async (action: string) => {
     setBusy(true);
     try {
@@ -159,12 +207,12 @@ function MomentRow({ locale, row, library, onOpen, onMeasured, onRemoved }: {
     <div className="min-w-0 flex-1 basis-48">
       <p className="m-0 break-words font-semibold">{row.pattern || say(locale, "record")}</p>
       <p className="m-0 mt-1 text-[13px] leading-relaxed text-muted-foreground">
-        {`Act it · ${clock(row.duration_ms || 0)} · ${say(locale, "recorded")} · ${say(locale, row.vv ? "on" : "off")}${row.accepted ? ` · ${say(locale, "accepted")}` : ""}`}
+        {`Act it · ${clock(row.duration_ms || 0)} · ${say(locale, "recorded")} · ${say(locale, progress)}${row.accepted ? ` · ${say(locale, "accepted")}` : ""}`}
       </p>
     </div>
     <div className="flex flex-wrap items-center gap-1">
-      {!row.vv ? <button type="button" className={quietAction} disabled={busy} onClick={() => void act("measure")}>{say(locale, "measure")}</button> : null}
-      {row.vv ? <button type="button" className={quietAction} onClick={onOpen}>
+      {ready && !row.vv ? <button type="button" className={quietAction} disabled={busy} onClick={() => void act("measure")}>{say(locale, "measure")}</button> : null}
+      {ready && row.vv ? <button type="button" className={quietAction} onClick={onOpen}>
         {say(locale, "open")}<ChevronRight className="size-4" aria-hidden />
       </button> : null}
       {library ? <button type="button" className={quietAction} disabled={busy} onClick={() => void act("remove")}>{say(locale, "remove")}</button> : null}
@@ -173,7 +221,8 @@ function MomentRow({ locale, row, library, onOpen, onMeasured, onRemoved }: {
 }
 
 function RecordMoment({ locale, kind, onBack, onSaved }: {
-  locale: string; kind: "error" | "praise"; onBack: () => void; onSaved: () => void;
+  locale: string; kind: MomentKind; onBack: () => void;
+  onSaved: (kind: MomentKind, id: string, row?: Row) => void;
 }) {
   const [picked, setPicked] = useState<"error" | "praise">(kind);
   const [name, setName] = useState("");
@@ -182,7 +231,7 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
   const [notice, setNotice] = useState("");
   return <>
     {step !== "rec" ? <button type="button" className={`${quietAction} self-start`}
-      onClick={step === "name" ? () => setStep("ask") : onBack}>{say(locale, "back")}</button> : null}
+      onClick={step === "name" ? () => setStep("ask") : step === "wait" ? () => onSaved(picked, sent) : onBack}>{say(locale, "back")}</button> : null}
     {step === "ask" ? <>
       <h2 className="m-0 text-[20px] font-semibold">{say(locale, "which")}</h2>
       <div className="flex gap-2">
@@ -203,7 +252,8 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
     {step === "rec" ? <Capture locale={locale} name={name.trim()} kind={picked}
       onBack={() => setStep("name")} onSent={(id) => { setSent(id); setStep("wait"); }} /> : null}
     {step === "wait" ? <Wait sessionId={sent}
-      onFailed={() => { setNotice(say(locale, "failed")); setStep("rec"); }} onReady={onSaved} /> : null}
+      onFailed={() => { setNotice(say(locale, "failed")); setStep("rec"); }}
+      onReady={(row) => onSaved(picked, sent, row)} /> : null}
     {notice ? <Bubble role="alert">{notice}</Bubble> : null}
   </>;
 }
@@ -289,7 +339,7 @@ function Capture({ locale, name, kind, extra, onBack, onSent }: {
 
 /** This one recording. A check that cannot get through says so, and Try again asks again (N719). */
 function Wait({ sessionId, onReady, onFailed }: {
-  sessionId: string; onReady: () => void; onFailed: () => void;
+  sessionId: string; onReady: (row: Row) => void; onFailed: () => void;
 }) {
   const locale = useUiLocale();
   const ready = useRef(onReady);
@@ -306,12 +356,8 @@ function Wait({ sessionId, onReady, onFailed }: {
     const giveUp = () => { if (!stopped) setLine(say(locale, "stuck")); };
     const look = async () => {
       tries += 1;
-      const result = await bffFetch(`${ACTED}/${encodeURIComponent(sessionId)}`, {
-        cache: "no-store", timeoutMs: 15_000,
-      }).catch(() => null);
+      const status = await actedStatus(sessionId);
       if (stopped) return;
-      const status = result && result.kind === "response" && result.ok
-        ? result.body as { status?: string; clips?: unknown[] } : null;
       if (!status) {
         misses += 1;
         if (misses >= 4 || tries > 240) { giveUp(); return; }
@@ -321,7 +367,7 @@ function Wait({ sessionId, onReady, onFailed }: {
       misses = 0;
       const empty = status.status === "ready" && !status.clips?.length;
       if (status.status === "failed" || empty) { fail.current(); return; }
-      if (status.status === "ready") { ready.current(); return; }
+      if (status.status === "ready") { ready.current(status); return; }
       if (tries > 240) { giveUp(); return; }
       timer = setTimeout(() => void look(), 3000);
     };
