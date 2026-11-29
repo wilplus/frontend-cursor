@@ -329,7 +329,7 @@ export default function TrainingPanel() {
   </nav>;
   if (section !== "takes") {
     return <section data-training-panel="" className={PANEL}>
-      <MomentDesk room={section} navigation={navigation} />
+      <MomentDesk room={section} navigation={navigation} onWaiting={() => setSection("waiting")} />
     </section>;
   }
 
