@@ -17,7 +17,8 @@ OUTCOME
       in their own voice copy, and Keep saves the words they said (N706).
   O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
       name, Act it, its length, and whether the VV suite is off or active (N722).
-  O7  The library lists accepted moments. An empty library says so (N722).
+  O7  The library plays the exact accepted After, and the linked human correction
+      has its own player. Measure appears only before VV is available (N723).
   O8  On a labelled clip, Generate the right way shows the new line and
       plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
@@ -233,20 +234,27 @@ it("AI Audio is said the right way and heard back in your voice", async () => {
 
 it("the waiting room lists a moment and opens its before and after", async () => {
   const base = vi.mocked(bffFetch).getMockImplementation()!;
+  let measured = false;
+  let accepted = false;
+  const reviewed = { line: "We start.", audio: "QQ==", snippet_id: "c1", receipt: "heard" };
+  let saved: unknown;
   vi.mocked(bffFetch).mockImplementation(async (path, options) => {
     const url = String(path);
+    const response = (body: object) => ({ kind: "response" as const, ok: true, status: 200, headers: new Headers(), body });
     if (url.endsWith("/acted")) {
-      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+      return response({
         recordings: [{ session_id: "s1", pattern: "Rushing", role: "error", kind: "error", status: "ready",
-          snippet_id: "c1", accepted: false, vv: false, duration_ms: 11000, words: "We rush.", src: "https://a",
-          clips: [{ snippet_id: "c1", words: "We rush.", duration_ms: 11000, src: "https://a" }] }],
+          snippet_id: "c1", accepted, vv: measured, duration_ms: 11000, words: "We rush.", src: "https://a",
+          clips: [] }, ...(accepted ? [{ session_id: "s2", role: "correct", pair_of: "s1",
+          status: "ready", words: "We start in March.", src: "https://human" }] : [])],
         names: ["Rushing"],
-      } };
+      });
     }
     if (url.endsWith("/moment")) {
-      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
-        line: "We start.", audio: "QQ==", guided: "default", check: { moved: true },
-      } };
+      const request = options?.json as Record<string, unknown>;
+      if (request.action === "measure") measured = true;
+      if (request.action === "accept") { saved = request.preview; accepted = true; }
+      return response(accepted ? { ...reviewed, receipt: undefined, saved: true } : reviewed);
     }
     return base(path, options);
   });
@@ -260,9 +268,26 @@ it("the waiting room lists a moment and opens its before and after", async () =>
   expect(host.textContent).not.toContain("Corpus");
   expect(host.textContent).toContain("Rushing");
   expect(host.textContent).toContain("VV suite off");
-  await press("Measure");
   await press("Library");
   expect(host.textContent).toContain("The library is empty.");
+  await press("Waiting room");
+  await press("Measure");
+  await press("Open");
+  expect(host.textContent).not.toContain("Measure");
+  const player = host.querySelector("[data-right-audio]")!;
+  expect(player.getAttribute("src")).toBe("data:audio/wav;base64,QQ==");
+  expect([...host.querySelectorAll("button")].find((button) => button.textContent === "Accept")?.disabled).toBe(true);
+  await act(async () => { player.dispatchEvent(new Event("ended")); });
+  await press("Accept");
+  expect(saved).toEqual(reviewed);
+  expect(host.textContent).not.toContain("Rushing");
+  await press("Library");
+  expect(host.textContent).toContain("Accepted");
+  await press("Open");
+  expect(host.querySelector("[data-right-audio]")?.getAttribute("src")).toBe("data:audio/wav;base64,QQ==");
+  expect(host.textContent).toContain("Better take");
+  expect(host.textContent).toContain("We start in March.");
+  expect(host.querySelector('audio[src="https://human"]')).not.toBeNull();
 });
 
 it("a dropped check can be tried again, and one recording is enough", async () => {

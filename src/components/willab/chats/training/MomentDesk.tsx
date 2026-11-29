@@ -25,7 +25,10 @@ type Row = {
   duration_ms?: number; words?: string; src?: string | null; clips: Clip[];
 };
 type Desk = { recordings: Row[]; names: string[] };
-type After = { line?: string; audio?: string | null; reason?: string | null; guided?: string | null; check?: { moved?: boolean } };
+type After = {
+  line?: string; audio?: string | null; snippet_id?: string; receipt?: string; saved?: boolean;
+  guided?: string | null; check?: { moved?: boolean };
+};
 
 const ACTED = `${speakingPatternPath}/acted`;
 const MAX_SECONDS = 180;
@@ -54,6 +57,7 @@ const COPY = {
   after: ["After", "Po"],
   accept: ["Accept", "Przyjmij"],
   better: ["Record a better take", "Nagraj lepsze ujęcie"],
+  betterTake: ["Better take", "Lepsze ujęcie"],
   rewrite: ["Rewrite the text", "Przepisz tekst"],
   tell: ["Tell the voice how", "Powiedz głosowi jak"],
   playFirst: ["Play the after before you accept it.", "Odtwórz wersję „po”, zanim ją przyjmiesz."],
@@ -183,8 +187,10 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
     {screen === "record" ? <RecordMoment locale={locale} kind={kind} onBack={() => setScreen("list")}
       onSaved={showSaved} /> : null}
     {screen === "moment" && current ? <MomentPage locale={locale} row={current}
-      afterRow={(desk?.recordings ?? []).find((item) => item.role === "correct" && item.pair_of === current.session_id) ?? null}
-      onBack={() => { setScreen("list"); refresh(); }} onChange={refresh} /> : null}
+      afterRow={(desk?.recordings ?? []).find((item) =>
+        item.role === "correct" && item.pair_of === current.session_id && item.status === "ready" && item.src) ?? null}
+      onBack={() => { setScreen("list"); refresh(); }}
+      onBetter={(row) => setDesk((saved) => keepLatest(saved, row))} /> : null}
     {notice ? <Bubble role="alert">{notice}</Bubble> : null}
   </div>;
 }
@@ -382,8 +388,8 @@ function Wait({ sessionId, onReady, onFailed }: {
   return <Bubble role="status">{say(locale, "writing")}</Bubble>;
 }
 
-function MomentPage({ locale, row, afterRow, onBack, onChange }: {
-  locale: string; row: Row; afterRow: Row | null; onBack: () => void; onChange: () => void;
+function MomentPage({ locale, row, afterRow, onBack, onBetter }: {
+  locale: string; row: Row; afterRow: Row | null; onBack: () => void; onBetter: (row: Row) => void;
 }) {
   const [made, setMade] = useState<After | null>(null);
   const [played, setPlayed] = useState(false);
@@ -392,6 +398,7 @@ function MomentPage({ locale, row, afterRow, onBack, onChange }: {
   const [direction, setDirection] = useState("");
   const [notice, setNotice] = useState("");
   const [better, setBetter] = useState(false);
+  const [betterId, setBetterId] = useState<string | null>(null);
   const ask = async (extra: Record<string, unknown> = {}) => {
     setBusy(true); setNotice("");
     try {
@@ -399,22 +406,36 @@ function MomentPage({ locale, row, afterRow, onBack, onChange }: {
         action: "after", snippet_id: row.snippet_id, ...extra,
       });
       setMade(got); setPlayed(false);
-      setNotice(got.guided === "default" ? say(locale, "noPair") : got.check?.moved ? say(locale, "moved") : say(locale, "still"));
+      if (!got.saved && got.guided !== "direction") {
+        setNotice(got.guided === "default" ? say(locale, "noPair") : got.check?.moved ? say(locale, "moved") : say(locale, "still"));
+      }
     } catch (caught) {
       setNotice(caught instanceof Error && caught.message ? caught.message : say(locale, "still"));
     } finally { setBusy(false); }
   };
   // The first after is built once for this moment. ask is recreated each render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void ask(); }, [row.session_id]);
+  useEffect(() => { void ask({ use_saved: true }); }, [row.session_id]);
   const accept = async () => {
-    await patternRequest(`${ACTED}/${row.session_id}/moment`, "POST", { action: "accept", played: true });
-    onBack();
+    if (!played || !made?.receipt || busy) return;
+    const { snippet_id, line, audio, receipt } = made;
+    setBusy(true); setNotice("");
+    try {
+      await patternRequest(`${ACTED}/${row.session_id}/moment`, "POST", {
+        action: "accept", played: true, preview: { snippet_id, line, audio, receipt },
+      });
+      onBack();
+    } catch (caught) {
+      setNotice(caught instanceof Error && caught.message ? caught.message : say(locale, "failed"));
+      setBusy(false);
+    }
   };
-  const src = made?.audio ? `data:audio/wav;base64,${made.audio}` : afterRow?.src || null;
+  if (betterId) return <Wait sessionId={betterId}
+    onReady={(correction) => { onBetter(correction); setBetterId(null); }}
+    onFailed={() => { setBetterId(null); setNotice(say(locale, "failed")); }} />;
   if (better) return <Capture locale={locale} name={row.pattern} kind={row.kind === "praise" ? "praise" : "error"}
     extra={{ role: "correct", pair_of: row.session_id }} onBack={() => setBetter(false)}
-    onSent={() => { setBetter(false); onChange(); void ask(); }} />;
+    onSent={(id) => { setBetter(false); setBetterId(id); }} />;
   return <div data-moment-page="" className="flex flex-col gap-3">
     <button type="button" className="self-start text-[15px] underline" onClick={onBack}>{say(locale, "back")}</button>
     <h2 className="m-0 text-[20px] font-semibold">{say(locale, "before")}</h2>
@@ -422,20 +443,26 @@ function MomentPage({ locale, row, afterRow, onBack, onChange }: {
     {row.words ? <p className="m-0 text-[15px]">{row.words}</p> : null}
     <h2 className="m-0 text-[20px] font-semibold">{say(locale, "after")}</h2>
     {made?.line ? <p className="m-0 text-[15px]">{made.line}</p> : null}
-    {src ? <audio data-right-audio="" controls src={src} className="w-full" onEnded={() => setPlayed(true)} /> : null}
+    {made?.audio ? <audio data-right-audio="" controls src={`data:audio/wav;base64,${made.audio}`}
+      className="w-full" onEnded={() => setPlayed(true)} /> : null}
+    {afterRow?.src ? <>
+      <h2 className="m-0 text-[20px] font-semibold">{say(locale, "betterTake")}</h2>
+      {afterRow.words ? <p className="m-0 text-[15px]">{afterRow.words}</p> : null}
+      <audio controls src={afterRow.src} className="w-full" />
+    </> : null}
     {notice ? <Bubble role="status">{notice}</Bubble> : null}
-    {!played ? <p className="m-0 text-[14px] text-muted-foreground">{say(locale, "playFirst")}</p> : null}
-    <button type="button" className={`${choiceBubble(true)} self-start`} disabled={!played || busy} onClick={() => void accept()}>{say(locale, "accept")}</button>
+    {!played && made?.receipt ? <p className="m-0 text-[14px] text-muted-foreground">{say(locale, "playFirst")}</p> : null}
+    {made?.receipt ? <button type="button" className={`${choiceBubble(true)} self-start`} disabled={!played || busy}
+      onClick={() => void accept()}>{say(locale, "accept")}</button> : null}
     <button type="button" className={`${choiceBubble(false)} self-start`} disabled={busy}
       onClick={() => setBetter(true)}>{say(locale, "better")}</button>
     <input aria-label={say(locale, "rewrite")} placeholder={say(locale, "rewrite")} value={line} className={patternInput}
       onChange={(event) => setLine(event.target.value)} />
     <button type="button" className={`${choiceBubble(false)} self-start`} disabled={busy || !line.trim()}
       onClick={() => void ask({ line: line.trim() })}>{say(locale, "rewrite")}</button>
-    <input aria-label={say(locale, "tell")} placeholder={say(locale, "tell")} value={direction} className={patternInput}
+    <input aria-label={say(locale, "tell")} placeholder={say(locale, "tell")} maxLength={500} value={direction} className={patternInput}
       onChange={(event) => setDirection(event.target.value)} />
     <button type="button" className={`${choiceBubble(false)} self-start`} disabled={busy || !direction.trim()}
       onClick={() => void ask({ direction: direction.trim() })}>{say(locale, "tell")}</button>
-    <button type="button" className="self-start text-[15px] underline" onClick={onChange}>{say(locale, "measure")}</button>
   </div>;
 }
