@@ -21,8 +21,8 @@ OUTCOME
   O8  On a labelled clip, Generate the right way shows the new line and
       plays the audio; In their voice is a separate click, and Approve
       keeps it (N712, N713).
-  O11 The active recording bar counts elapsed time before the moment is saved.
-      A check that cannot get through leaves "Writing out your words…" and
+  O11 The shared chat mic shows recording start, elapsed time and a finished
+      draft before the moment is saved. A check that cannot get through leaves "Writing out your words…" and
       says it could not finish. Try again asks after the same recording,
       and the words show without loading every acted recording (N719).
 PROVES   O1 -> "one question per screen"
@@ -119,9 +119,9 @@ async function press(text: string, at = 0) {
   await act(async () => button.click());
   await settle();
 }
-async function stopBar() {
-  const button = host.querySelector<HTMLButtonElement>("[data-recording-bar] [data-chat-mic]");
-  if (!button) throw Error("No recording bar");
+async function pressRecorder(label: string) {
+  const button = host.querySelector<HTMLButtonElement>(`[data-moment-capture] button[aria-label="${label}"]`);
+  if (!button) throw Error("No recorder button " + label);
   await act(async () => button.click());
   await settle();
 }
@@ -266,6 +266,7 @@ it("the waiting room lists a moment and opens its before and after", async () =>
 
 it("a dropped check can be tried again, and one recording is enough", async () => {
   class FakeRecorder {
+    static isTypeSupported() { return true; }
     state = "inactive"; mimeType = "audio/webm";
     ondataavailable: ((e: { data: Blob }) => void) | null = null;
     onstop: (() => void) | null = null;
@@ -282,6 +283,7 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     if (ms === 3000) { waits.push(fn as () => Promise<void>); return 0 as unknown as ReturnType<typeof setTimeout>; }
     return realTimeout(fn as () => void, ms);
   }) as unknown as typeof setTimeout);
+  let uploaded: FormData | undefined;
   let ready = false;
   const asked: string[] = [];
   const base = vi.mocked(bffFetch).getMockImplementation()!;
@@ -295,6 +297,7 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     }
     if (url.includes("/training-imports/")) throw new Error("the whole library must not be polled");
     if (url.endsWith("/acted") && options?.method === "POST") {
+      uploaded = options.body as FormData;
       return { kind: "response", ok: true, status: 202, body: { session_id: "acted-1" }, headers: new Headers() };
     }
     if (url.endsWith("/acted")) {
@@ -311,25 +314,32 @@ it("a dropped check can be tried again, and one recording is enough", async () =
     await settle();
     await press("Waiting room");
     await press("Record a moment");
-    await press("Keep");
+    expect(host.querySelector('[data-chat-mic]')).toBeNull();
+    await press("Continue");
     const own = host.querySelector<HTMLInputElement>("input[aria-label='Name it yourself']")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(own, "Rushing");
       own.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await press("Keep");
+    await press("Continue");
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     try {
-      await press("Record");
-      const bar = host.querySelector("[data-recording-bar]");
+      await pressRecorder("Start recording");
+      const bar = host.querySelector("[data-chat-capture]");
+      expect(host.textContent).toContain("Recording started");
       expect(bar?.textContent).toContain("0:00");
       await act(async () => { vi.advanceTimersByTime(2250); });
       expect(bar?.textContent).toContain("0:02");
-      await stopBar();
+      await pressRecorder("Stop");
+      expect(host.textContent).toContain("Recording finished");
+      expect(host.querySelector('[data-moment-capture] audio')).not.toBeNull();
+      expect(uploaded).toBeUndefined();
     } finally {
       vi.useRealTimers();
     }
-    await press("Keep");
+    await pressRecorder("Save recording");
+    expect(uploaded?.get("pattern")).toBe("Rushing");
+    expect((uploaded?.get("audio_file") as File | undefined)?.size).toBe(1);
     for (let i = 0; i < 6 && waits.length; i += 1) {
       const next = waits.shift()!;
       await act(async () => { await next(); });
