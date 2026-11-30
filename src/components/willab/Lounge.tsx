@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
+import ClipReplyContext from "./chats/ClipReplyContext";
 import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./chats/ChatComposer";
 import { ChatArtifactScope } from "./chats/ChatArtifact";
 import { useComposerVoice } from "./chats/useComposerVoice";
@@ -568,7 +569,7 @@ function loungeComposerFiles(
 
 function LoungeComposer({
   place, openChat, draft, plan, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
-  citation, clearCitation, voice, memberComposer, warmup, warmupAction, warmupRemaining,
+  citation, clearCitation, voice, memberComposer, warmup, warmupAction, warmupRemaining, clipContext,
 }: {
   place: LoungePlace | null;
   openChat: string | null;
@@ -590,6 +591,7 @@ function LoungeComposer({
   warmup?: boolean;
   warmupAction?: () => void;
   warmupRemaining?: number;
+  clipContext?: React.ReactNode;
 }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const locale = useUiLocale();
@@ -621,7 +623,7 @@ function LoungeComposer({
     mic,
     ...composerVoiceSetup(remaining, capture),
     voiceDraft: voice?.voiceDraft,
-    above: <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} />,
+    above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : !warmup && clipContext,
   };
   return <ChatComposer {...composer} files={loungeComposerFiles(warmupAction, locale, files, composer.files)}
     transcribing={voice?.sending && !busy}
@@ -2280,7 +2282,7 @@ export default function Lounge({
       ...(reviewFocus ? { review_focus: reviewFocus } : {}),
       ...(citation ? { take_exchange: true } : {}),
     } : null;
-    const metadata = { ...hint, ...scope, ...(spoken ? {
+    const metadata = { ...hint, ...scope, ...(citation?.focus?.snippet_id ? { clip_reference_explicit: true } : {}), ...(spoken ? {
       will_voice: true, duration_ms: spoken.durationMs, ...(spoken.audio && spoken.receipt ? { voice_clip: true } : {}),
       ...(spoken.practiceReplyId ? { chat_practice_reply_id: spoken.practiceReplyId } : {}),
     } : {}) };
@@ -2688,6 +2690,7 @@ export default function Lounge({
           warmup={warmup}
           warmupAction={voiceSetup.openUpload}
           warmupRemaining={baselineStatus.remaining_s}
+          clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach} />}
           held={recordBarHeld(takeInFlight, thread, plan.recordWaits) || baselineStatus.recording_locked}
           busy={botThinking || !outbox.ready}
           citation={warmup ? null : citation} voice={voiceSetupMic(voiceSetup, Boolean(warmupQuestion), reviewVoice)} memberComposer={memberInput(member, memberState.reviewing, draft)}
