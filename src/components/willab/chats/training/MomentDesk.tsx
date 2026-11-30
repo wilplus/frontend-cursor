@@ -8,6 +8,7 @@ import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import ChatComposer from "../ChatComposer";
 import { useComposerVoice } from "../useComposerVoice";
 import { fileName } from "./ShapeFix";
+import { RealTakeList, RealTakeReview, type OpenRealTake } from "./RealTakeDesk";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath } from "./speakingPatterns";
 
@@ -118,6 +119,7 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
   const [openId, setOpenId] = useState<string | null>(null);
   const [following, setFollowing] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [real, setReal] = useState<OpenRealTake | null>(null);
 
   const refresh = () => void loadDesk().then(setDesk).catch(() => setNotice(say(locale, "failed")));
   useEffect(() => {
@@ -159,6 +161,8 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
   const shown = room === "waiting" ? waiting : library;
   const current = (desk?.recordings ?? []).find((row) => row.session_id === openId) ?? null;
 
+  if (real) return <RealTakeReview locale={locale} reference={real} onBack={() => setReal(null)} />;
+
   return <div data-moment-desk="" className="flex flex-col gap-4">
     {screen === "list" ? <>
       {navigation}
@@ -175,6 +179,7 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
           {say(locale, "record")}
         </button>
       </div>
+      <RealTakeList key={room} locale={locale} room={room} onOpen={setReal} />
       {!desk && !notice ? <p role="status" className="m-0 py-6 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
       {desk && (shown.length ? <div className="divide-y divide-border border-y border-border">
         {shown.map((row) => <MomentRow key={row.session_id} locale={locale} row={row} library={room === "library"}

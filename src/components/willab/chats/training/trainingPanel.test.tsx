@@ -445,3 +445,85 @@ it("generate the right way shows the line and plays it", async () => {
   expect(host.textContent).toContain("The API key is missing the permission speech_to_speech.");
   expect(host.querySelector("[data-their-voice]")).toBeNull();
 });
+
+it("reviews a narrowed real Take blind and reopens its exact approved version from the Library", async () => {
+  const take = { id: "real-take", take_index: 2, created_at: "2026-11-30T14:00:00Z" };
+  const path = "/api/v2/user/speaking-patterns/real-takes";
+  const detail = {
+    take, playback: { url: "https://example.test/take.wav", duration_ms: 5000 },
+    words: [
+      { text: "Our", start_ms: 600, end_ms: 900 },
+      { text: "decision", start_ms: 1000, end_ms: 1300 },
+      { text: "today.", start_ms: 1400, end_ms: 1800 },
+    ],
+    nominations: [{ id: "candidate", start_ms: 600, end_ms: 1800 }],
+    reviews: [] as object[],
+    better_takes: [],
+  };
+  vi.mocked(bffFetch).mockImplementation(async (input, request) => {
+    const url = String(input);
+    const method = request?.method ?? "GET";
+    const json = request?.json as Record<string, unknown> | undefined;
+    calls.push({ method, url, json });
+    let body: object = { recordings: [], names: [] };
+    if (url.startsWith(path + "?")) {
+      body = { items: [url.includes("room=library") ? { take, review_id: "r", words: "decision today." } : { take }], next_offset: null };
+    }
+    const observation = { kind: "error", description: "The last two words run together.", words: "decision today." };
+    if (url === path + "/real-take") {
+      if (method === "POST") {
+        detail.reviews = [{
+          id: "r", start_ms: 1000, end_ms: 1800, observation,
+          nomination: { relation: "narrowed", words: "Our decision today.", rewrite: "Original machine wording.",
+            suggestion: { pattern: "Rushed" } },
+          versions: json?.action === "approve" ? [
+            { version: 1, approved: { rewrite: "Let’s decide today.", delivery: "", appraisal: "" }, better_take_id: null },
+          ] : [],
+        }];
+        body = { review_id: "r", version: json?.action === "approve" ? 1 : 0 };
+      } else body = detail;
+    }
+    return { kind: "response", ok: true, status: 200, body, headers: new Headers() };
+  });
+  const clickTake = async () => {
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Real Takes"] button');
+    if (!button) throw Error("Real Take is missing");
+    await act(async () => button.click());
+    await settle();
+  };
+  const change = async (label: string, value: string) => {
+    const control = [...host.querySelectorAll("label")].find((item) => item.textContent?.startsWith(label))
+      ?.querySelector<HTMLSelectElement | HTMLTextAreaElement>("select,textarea");
+    if (!control) throw Error("Missing " + label);
+    const prototype = control instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLTextAreaElement.prototype;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(control, value);
+      control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+    });
+  };
+  await act(async () => root.render(<TrainingPanel />));
+  await settle();
+  await press("Waiting room");
+  await clickTake();
+  expect(host.textContent).not.toContain("Original machine wording.");
+  await change("Proposed fragments", "candidate");
+  await change("First word", "1");
+  await change("What did you hear?", "The last two words run together.");
+  await press("Save observation");
+  expect(calls.at(-2)?.json).toMatchObject({
+    action: "observe", nomination_id: "candidate", start_ms: 1000, end_ms: 1800,
+  });
+  expect(host.textContent).toContain("Original machine wording.");
+  expect(host.textContent).not.toContain("Use this wording");
+  await change("Wording", "Let’s decide today.");
+  await press("Accept in Library");
+  expect(host.textContent).toContain("Accepted in Library");
+  await act(async () => root.render(null));
+  await act(async () => root.render(<TrainingPanel />));
+  await settle();
+  await press("Library");
+  await clickTake();
+  expect(host.textContent).toContain("The last two words run together.");
+  expect(host.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Let’s decide today.");
+  expect(host.querySelector("audio")?.getAttribute("src")).toContain("/take.wav");
+});

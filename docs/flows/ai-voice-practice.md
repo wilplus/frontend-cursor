@@ -409,6 +409,7 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-11-30 · N729 · The founder can open eligible real Takes in the Waiting Room, narrow a nomination or select missed words on the original timeline, and save a blind observation before reading any original suggestion. The Library keeps approved versions for those exact bounds and links an eligible later Take when selected · BE (paired PR), FE (this PR)
 - 2026-11-29 · N723 · Training keeps exact accepted After playback and shows the human better take on the same Library moment. The detail view drops its duplicate Measure control · FE (this PR)
 - 2026-11-29 · N722 Waiting room · Saved moments return to their own filter and show the VV suite when it is ready. Setup uses Next / Dalej · FE (this PR)
 - 2026-11-29 · N722 Training capture · New moments and correction takes use the conversational chat mic. The setup advances with Continue, and capture shows the start, elapsed time and finished draft before Save recording · FE (this PR)
