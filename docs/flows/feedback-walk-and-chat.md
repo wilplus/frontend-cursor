@@ -197,27 +197,31 @@ for a local audio draft and `RecordingBar.tsx` for guided recording.
 See [recording screens](recording-screens.md), [people chats and widget](customer-requests.md)
 and [Chat Builder](../chat-builder/flow.md).
 
-#### First Speaking Coach warm-up (N724)
+#### First Speaking Coach voice setup (N725)
 
-A new speaker sees one coach question in the Speaking Coach thread, with
-the reason for comparing later Takes with their own voice and a quiet
-progress strip in that bubble. The speaker starts a reply with the small
-mic in the existing composer, then can preview, send or discard it.
-Typing is held while the warm-up waits for voice. Progress and the latest
-question resume from saved state after reload. A refusal or failed
-send leaves the previous saved step available for retry.
+After consent, “Let’s establish your voice baseline.” sits on the ordinary
+chat background with equally wide upload and spoken-question actions.
+A question uses the normal conversation bubble and typography. A delivery
+hint belongs in its own identical bubble underneath. The small composer
+mic records the answer, with the standard preview, discard, and send.
 
-The private baseline captures pitch and endings, loudness, voice quality,
-pace and pauses, and wording habits from the recording and its transcript.
-Only measured speech from successfully saved replies contributes, once per
-reply. When the collection reaches sixty seconds with at least three cues,
-the coach says the speaker can record and the first official Take unlocks.
-The progress strip describes collection. Cue values stay private.
-Speakers who already have an official Take go straight to the chat.
+The bottom bar counts down to five minutes of usable speech. During
+capture the clock previews elapsed time. Durable progress advances only
+after the measured recording is saved, once per source. Upload uses
+authorized audio and measures the voice against its own speech.
+Relative low and high energy use clean windows. The speaker's energy
+answer and felt experience are recorded separately in that order, tied to
+their exact sample. Predictions and cue values stay private.
+
+If setup is incomplete, offer “Answer a few more questions” and
+“Continue with what we have.” Continuing preserves the references
+already measured and permits the first Take with the stated limitation.
+There is no Skip at entry. Returning speakers who already have a Take
+go straight to chat. The first Take opens the recording flow in the
+workspace and collapses to its project conversation after Finish.
 
 Later energy and feeling examples (N720) and the invitation-only research
 pilot use their respective flows.
-
 
 ### A · After a Take
 
@@ -2055,32 +2059,13 @@ October (backend N111).
   2026-11-11): bubbles that do not fill the screen sit at the bottom, right
   above the bar, the newest lowest; the three dots of an answer coming are the
   lowest line, never at the top; a longer chat scrolls, opened at its newest.
-  Four rules, one component each (`WillQuestion.tsx`):
-  your answers sit on your side, on the right, right under the question;
-  one answer look, N371's orange pill with the likely answer filled,
-  whoever asks (`TapRow`, `AnswerPair`); saying no is a grey word, "Not
-  now", "Skip", "Cancel" and "Close" never get a pill (`TapRow` draws
-  those four as a word wherever they are offered); going somewhere is a
-  link on Will's side, a line of text with › and no card (`ChatLink`):
-  "What would help?"'s "Your presentations" and "Create new project",
-  "Replace PDF", "Open exercise", "Review coach feedback", "Open speaker",
-  a product's action and the coach's "See the feedback", with "Skip" a grey
-  word on the right. A card says what happened and its answers sit under
-  it on your side: under "I couldn't create your Ideal Text this time.",
-  "View this take's feedback" and "Try creating it again", filled. The
-  black-and-grey pairs in the chat are answers under their grey card: a new
-  project (Cancel, Continue), the slides (Cancel, Upload PDF), the WhatsApp
-  number (Not now, Save; then Not now, Continue). The consent ask, the
-  policy update and the one-project sheet keep their black-and-grey pair
-  (`SymmetricPair.tsx`). A yes-or-no ask has "Yes" last; the 1 to 10
-  scale's picked number is orange ([the plan's page](the-plan.md) B10).
-  Orange is what you say, grey is how you leave, black is the one thing to
-  do on a screen ("Record Take 2", "Accept and practise"). Stays: Will's
-  question chips, the walk and the lenses, the bar's one command and the
-  emoji bar. Was: Will's chat started at the top; offers' "Not now" an
-  outlined orange pill (N415) and the plan's a faded grey pill; grey cards
-  with ›, small outlined buttons and buttons inside Will's cards; black and
-  grey pills; the picked number black and "Yes" first.
+  Conversation actions (N725) use `chatActionClass` for one neutral outlined
+  button treatment. `TapRow`, `PickRow`, `AnswerPair`, `ChatLink`, direct
+  review actions and retries share it. Quick replies remain on the
+  speaker's side; coach actions remain with the message. Width, position,
+  icons and accessible pressed state identify the action. Composer
+  controls, playable media, and navigation keep their respective roles.
+
 - **J8** The rhythm of a run (founder 2026-11-04, N469, as on WhatsApp, on
   the page "Getting To Know You"
   <https://claude.ai/artifact/LD1cXKQA8t4T5B6H92FErs>, version 10), in
@@ -2643,6 +2628,7 @@ The design is the prototype; the newest wins where two disagree.
 
 - 2026-11-28 · N721 · Appraisal, after an intervention or practice, is supportive and asks less. Nerves are energy. The reply can add: breathe out once, then start a little slower. FE (this PR)
 - 2026-11-28 · N720 · In a later session, one light question when the message is not itself a question: the switched-on moment, then what felt good, then whether a moment felt uncomfortable. A slower, lower moment is kept as low energy. Nobody is asked to sound drained. FE (this PR)
+- 2026-11-30 · N725 · Voice setup choice and follow-ups in conversation, shared composer countdown, partial continuation, inline Take capture and one neutral outlined action style. Updates N724's setup presentation and N467's suggested-answer styling.
 - 2026-11-29 · N724 · Required voice warm-up and saved-speech progress in the Speaking Coach bubble. Contextual choices are in the thread and the shared composer is the only chat bottom bar. Supersedes the N718 warm-up placement and question controls.
 - 2026-11-28 · N716 · One feature at a time. A function that is not in the take flow is proposed for deletion and removed only after a yes. The list is the backend's deletion proposal. FE (this PR)
 - 2026-11-28 · N715 · A finished take opens as soon as the Ideal Text is ready. The chat then names the closest error and its right way, and the mic is ready to try it. The reply says whether the try moved closer or further. FE (this PR)

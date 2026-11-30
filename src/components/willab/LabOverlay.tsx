@@ -160,7 +160,16 @@ export interface LabSessionContext {
   contextDocument?: File;
 }
 
+function captureInPane(embedded: boolean, state: WillabState) {
+  return embedded && (state === "lab_recording" || state === "lab_processing");
+}
+
+function captureSlides(embedded: boolean, deckless: boolean, slides: PresentationSlide[]) {
+  return embedded && deckless ? [] : slides;
+}
+
 export default function LabOverlay({
+  embedRecording = false,
   state,
   sessionId,
   dispatch,
@@ -171,6 +180,7 @@ export default function LabOverlay({
   onProjectRecordingAccepted,
   onRecordingProgress,
 }: {
+  embedRecording?: boolean;
   state: WillabState;
   sessionId: string | null;
   /** What happened in the Lab; useWillabFlow's table decides the state. */
@@ -210,6 +220,18 @@ export default function LabOverlay({
   // which is what made the screen go stale / the slide Next feel unresponsive.
   // In the iPhone app with the switch on, the phone records (N655, N662).
   const mic = useTakeMic();
+  const [recordingArmed, setRecordingArmed] = useState(false);
+  const embedded = captureInPane(embedRecording, state);
+
+  function beginCapture() {
+    if (embedRecording) setRecordingArmed(true);
+    else void mic.start();
+  }
+
+  function startArmedCapture() {
+    setRecordingArmed(false);
+    void mic.start();
+  }
   const { getPausedMs } = mic;
   const { cancel: cancelMic } = mic;
   // From what this tab already knows, so "How do you feel?" draws on the
@@ -252,6 +274,7 @@ export default function LabOverlay({
       })),
     [recordingDeck],
   );
+  const visibleSlides = captureSlides(embedded, recordingDeck.isDefault, recordingSlides);
   const { append: appendToThread, reload: reloadThread } = useLoungeThreadCtx();
   const publishIdealTextUnconfirmed = async (target: {
     sessionId: string;
@@ -1319,7 +1342,7 @@ export default function LabOverlay({
     // be bounced into the waiting screen on the previous take's blob.
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /** Later takes skip the emotion check and reuse the project's stored setup.
@@ -1340,7 +1363,7 @@ export default function LabOverlay({
     startPendingRef.current = true;
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /** Throw away the take that is still going up, and land on the mic.
@@ -1428,7 +1451,7 @@ export default function LabOverlay({
     // Same stale-"stopped" hazard as onReRead — reset before entering.
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /* THE WAIT MOVES TO THE LOUNGE AND STAYS ON SCREEN (founder lock
@@ -1545,12 +1568,17 @@ export default function LabOverlay({
   };
   retryProcessingRef.current = () => void retryProcessing();
 
+  useEffect(() => {
+    if (embedded && state === "lab_processing" && handoffProjectTake.current?.(false)) onClose();
+  }, [embedded, state, blob, onClose]);
+
   const look = answerLook(answer, state, uploadError, context?.target_length_seconds);
   usePracticeChunkEnds(!answer, state, mic.state.status, elapsed, mic.stop, practiceResumeRef.current);
   return (
     // A soft 0.4 s fade into the white screens (Q-B14 A, D-RC-7): the class
     // is paint only; see labFade.tsx.
-    <div className={`${opensFaded ? `${LAB_FADE_IN_CLASS} ` : ""}fixed inset-0 z-30 flex flex-col bg-background${look.hidden}`}>
+    <div data-inline-take-recorder={embedded ? "" : undefined}
+      className={`${embedded ? "min-h-0 flex-1" : `${opensFaded ? LAB_FADE_IN_CLASS : ""} fixed inset-0 z-30`} flex flex-col bg-background${look.hidden}`}>
       {/* Unified X-only header, on every step. The manual "Same as last time"
           re-fill was removed (FE-2): continuing a project still prefills from
           the server, so the button only duplicated that with a worse guess.
@@ -1590,7 +1618,7 @@ export default function LabOverlay({
               to={look.to}
               takeNumber={arcTakeIndex}
               slide={currentSlide}
-              slideCount={recordingSlides.length}
+              slideCount={visibleSlides.length}
             />
             <OverlayCloseButton onClick={handleClose} />
           </div>
@@ -1612,7 +1640,7 @@ export default function LabOverlay({
             mic ready" before a later Take and the mic still opening on the
             recording screen are one wait: one element in one place, so the
             voice mark neither jumps nor restarts its breathing between them. */}
-        {showsMicWait(state, mic.state.status, rejectedMsg) ? (
+        {!recordingArmed && showsMicWait(state, mic.state.status, rejectedMsg) ? (
           <LoadingState
             placement="surface"
             label={recordingText("micReady", uiLocale)}
@@ -1719,7 +1747,7 @@ export default function LabOverlay({
                   // this entry and onReRecord did not.
                   cancelMic();
                   dispatch("take_started");
-                  void mic.start();
+                  beginCapture();
                 }}
               />
           </LabEntryGate>
@@ -1728,6 +1756,8 @@ export default function LabOverlay({
         {state === "lab_recording" && (
           <RecordingPhase
             micState={mic.state}
+            embedded={embedded}
+            onStart={recordingArmed ? startArmedCapture : undefined}
             micWaitShownByHost
             elapsed={elapsed}
             targetSec={look.target}
@@ -1757,7 +1787,7 @@ export default function LabOverlay({
               slideAdvancesRef.current = [{ index: first, tMs: 0 }];
               void mic.start();
             }}
-            slides={recordingSlides}
+            slides={visibleSlides}
             presentationRef={
               recordingDeck.isDefault
                 ? null
@@ -1828,12 +1858,14 @@ export default function LabOverlay({
  *  used to go unchecked. */
 export function RecordingPhase({
   micState,
+  embedded = false,
   micWaitShownByHost = false,
   elapsed,
   targetSec,
   rejectedMsg,
   uploadRetry,
   onStop,
+  onStart,
   onDiscard,
   onRecordAgain,
   slides,
@@ -1846,6 +1878,7 @@ export function RecordingPhase({
   practiceSelection = null,
 }: {
   micState: ReturnType<typeof useDualCaptureMic>["state"];
+  embedded?: boolean;
   /** The host draws "Getting your mic ready" itself, as one element across
    *  the whole later-Take wait (LabOverlay); the /dev mirror leaves it here. */
   micWaitShownByHost?: boolean;
@@ -1861,6 +1894,7 @@ export function RecordingPhase({
    *  instead of forcing a live re-record. null for live-recorded rejections. */
   uploadRetry: ((file: File) => boolean) | null;
   onStop: () => void;
+  onStart?: () => void;
   onDiscard?: () => void;
   onRecordAgain: () => void;
   slides: PresentationSlide[];
@@ -1885,7 +1919,7 @@ export function RecordingPhase({
   // mic.start()). Show a brief connecting state so it never reads "Recording"
   // before the mic is actually live. Every Take, Take 1 included, starts by
   // itself once the mic is open (N70: the learning screen is deleted).
-  if (micState.status === "idle") {
+  if (micState.status === "idle" && !onStart) {
     if (micWaitShownByHost) return null;
     return <LoadingState placement="surface" label={recordingText("micReady", uiLocale)} labelVisible />;
   }
@@ -1912,21 +1946,23 @@ export function RecordingPhase({
   const hasDeck = slides.length > 0;
   const stopLabel = recordingText("finishTake", uiLocale);
   const composer = (
-    <ChatComposer above={savedWording ? <SavedCoachWording wording={savedWording} /> : null} recording={{
+    <ChatComposer above={savedWording ? <SavedCoachWording wording={savedWording} /> : null}
+      mic={onStart ? { start: onStart, ready: true } : undefined} voiceRequired={Boolean(onStart)}
+      recording={onStart ? undefined : {
       elapsedMs: elapsed * 1000,
       targetSeconds: targetSec,
-      stop: currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
+      stop: embedded || currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
       attrs: { "data-finish-take": "" },
     }} />
   );
   if (!hasDeck) {
-    return <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end">{composer}</div>;
+    return <div className={`mx-auto flex w-full flex-1 flex-col justify-end ${embedded ? "max-w-2xl" : "max-w-md"}`}>{composer}</div>;
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
+    <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-xl"}`}>
       <RecordingRoadmap
         practiceSelection={practiceSelection}
         slides={slides}

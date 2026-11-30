@@ -66,6 +66,7 @@ export type ChatComposerProps = {
   voiceDraft?: ComposerVoiceDraft;
   files?: readonly ComposerFileAction[];
   above?: ReactNode;
+  idleCenter?: ReactNode;
   status?: ReactNode;
   className?: string;
   formAttrs?: Record<`data-${string}`, string>;
@@ -115,6 +116,7 @@ export default function ChatComposer({
   voiceDraft,
   files = NO_FILES,
   above,
+  idleCenter,
   status,
   className,
   formAttrs,
@@ -204,7 +206,7 @@ export default function ChatComposer({
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
-        <ComposerField inputRef={setField} hidden={inputHeld} disabled={!canType}
+        <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
           placeholder={composerPlaceholder(copy, voiceRequired, voiceDraft, placeholder)}
           maxLength={maxLength} newlines={newlines} send={send} />
@@ -258,7 +260,8 @@ function composerPlaceholder(copy: typeof COMPOSER_COPY.en, voiceRequired?: bool
   return placeholder ?? copy.message;
 }
 
-function ComposerField({ inputRef, value, onValue, label, placeholder, hidden, disabled, maxLength, newlines, send }: {
+function ComposerField({ center, inputRef, value, onValue, label, placeholder, hidden, disabled, maxLength, newlines, send }: {
+  center?: ReactNode;
   inputRef: Ref<HTMLTextAreaElement>;
   value: string;
   onValue: (draft: string) => void;
@@ -270,6 +273,7 @@ function ComposerField({ inputRef, value, onValue, label, placeholder, hidden, d
   newlines?: boolean;
   send: () => Promise<void>;
 }) {
+  if (center && !hidden) return center;
   return (
     <textarea ref={inputRef} data-chat-input="" rows={1} hidden={hidden} disabled={disabled}
       aria-label={label} placeholder={placeholder} maxLength={maxLength}

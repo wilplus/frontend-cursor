@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chats/chatAction";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { usePublishedCoach } from "@/lib/willab/chatBuilder/usePublishedCoach";
@@ -250,7 +251,6 @@ function relatedPractice(history: LoungeMessage[], snippet: string, practiceId?:
   });
 }
 
-const PRACTICE_ACTION = "min-h-11 w-fit rounded-lg border border-border px-3 text-sm font-medium hover:bg-accent disabled:opacity-50";
 const REPLY_COPY = {
   en: { moment: "Original moment", saved: "Saved wording",
     kept: "Kept your wording", failed: "Couldn’t save your choice. Try again." },
@@ -274,13 +274,13 @@ function MomentPractice({ preview, wording, onPractise, onDecision, busy, status
     {preview.instruction && !wording ? <ArtifactText text={preview.instruction} /> : null}
     <PracticeDemo key={preview.practiceId ?? preview.video ?? preview.title} preview={preview} />
     {replayOnly ? null : rewrite ? <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={busy} className={PRACTICE_ACTION} onClick={() => onDecision(rewrite, "accept")}>
+      <button type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "accept")}>
         {locale === "pl" ? "Użyj tej wersji" : "Use this wording"}
       </button>
-      <button type="button" disabled={busy} className={PRACTICE_ACTION} onClick={() => onDecision(rewrite, "keep")}>
+      <button type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "keep")}>
         {locale === "pl" ? "Zachowaj moje słowa" : "Keep my words"}
       </button>
-    </div> : <button type="button" disabled={busy} className={PRACTICE_ACTION} onClick={onPractise}>
+    </div> : <button type="button" disabled={busy} className={chatActionClass} onClick={onPractise}>
       {locale === "pl" ? "Przećwicz" : "Practise"}
     </button>}
     {status ? <p role="status" className="text-sm text-muted-foreground">{status}</p> : null}
@@ -302,7 +302,7 @@ function MomentExample({ reference, existing, item, loaded, hasPractice, canOffe
   if (reference.intervention) return loaded && !hasPractice
     ? <InterventionUnavailable tool={reference.intervention} /> : null;
   if (!loaded || !canOfferAudio || hasPractice) return null;
-  return <button type="button" className={PRACTICE_ACTION} onClick={() => setAudioRequested(true)}>
+  return <button type="button" className={chatActionClass} onClick={() => setAudioRequested(true)}>
     {locale === "pl" ? "Posłuchaj przykładu AI" : "Hear an AI example"}
   </button>;
 }

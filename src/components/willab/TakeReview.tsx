@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chats/chatAction";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { fetchArcFeedback, type FeedbackKeyMoment } from "@/services/api/arcFeedback";
 import { fetchIdealText, type DocumentSuggestion, type IdealTextResult } from "@/services/api/idealText";
@@ -46,8 +47,6 @@ export const REVIEW_STEPS = [
   { step: "ideal", label: "Ideal text" },
 ] as const;
 
-const BUTTON = "min-h-11 rounded-lg border border-border px-3 text-sm font-medium hover:bg-muted";
-const LINK = "min-h-11 text-sm text-muted-foreground hover:underline";
 
 type ReviewEvidence = {
   moment: FeedbackKeyMoment | null;
@@ -310,7 +309,7 @@ export function InlineTakeIdealText({ project, take, exitRef, onClose }: {
     return () => { active = false; };
   }, [project.arcId, take, request]);
   if (document === undefined) return <TypingDots label="Loading Ideal Text" />;
-  if (!document) return <button type="button" className={LINK}
+  if (!document) return <button type="button" className={chatActionClass}
     onClick={() => { setDocument(undefined); setRequest((n) => n + 1); }}>Reload Ideal Text</button>;
   return <TakeReviewDocument artifact={document} take={take} project={project} copy={copy}
     draft={draft?.ideal_sections} saveMessage={saveMessage} savingEdit={savingEdit} onPracticeEnded={onClose}
@@ -455,7 +454,7 @@ export default function TakeReview({
         <TypingDots label="Will is replying" />
       </div> : null}
       {idealOffer && target.live ? <div className={WILLAB_CONTENT_RAIL + " flex justify-end"}>
-        <button type="button" className={LINK} onClick={onClose}>Minimise</button>
+        <button type="button" className={chatActionClass} onClick={onClose}>Minimise</button>
       </div> : null}
     </div>;
   }
@@ -509,7 +508,7 @@ function ReviewPracticeOffer({ evidence, target, seenWalk, onTry }: {
     <ConversationBubble>
       <p className="font-medium">{evidence.activity}</p>
       {evidence.instruction ? <p>{evidence.instruction}</p> : null}
-      <button type="button" className={LINK} onClick={onTry}>{invited ? "Try it" : "Practise"}</button>
+      <button type="button" className={chatActionClass} onClick={onTry}>{invited ? "Try it" : "Practise"}</button>
     </ConversationBubble>
   </div>;
 }
@@ -526,7 +525,7 @@ function TakeReviewStatus({ project, take, replay, loading, failed, onRetry }: {
       {latest && coverage?.total ? <> You’ve practised {coverage.practised} of {coverage.total} {coverage.unit}.</> : null}
       {range ? <> · Slides {range.startSlide}–{range.endSlide}</> : null}
     </p> : null}
-    {failed ? <button type="button" className={BUTTON} onClick={onRetry}>Try again</button> :
+    {failed ? <button type="button" className={chatActionClass} onClick={onRetry}>Try again</button> :
       loading ? <TypingDots label="Loading feedback" /> : null}
   </>;
 }

@@ -43,7 +43,7 @@ import ChatWorkspace from "./chats/ChatWorkspace";
 import type { MemberChatContent } from "./chats/ChatThread";
 import type { ReviewExit, TakeReviewTarget } from "./TakeReview";
 import { takeInProject, type TakeInProject } from "@/lib/willab/takeInProject";
-import { endAnswer, startAnswer, type AnswerFor } from "@/lib/willab/chatAnswer";
+import { answering, endAnswer, startAnswer, type AnswerFor } from "@/lib/willab/chatAnswer";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { afterChatBoot } from "@/lib/chatBoot";
 import {
@@ -53,7 +53,7 @@ import {
   resumeSetupDraft,
 } from "@/lib/willab/setupDraft";
 import { startFirstTake, startRealTalk } from "@/lib/willab/firstTake";
-import ProjectChat from "./ProjectChat";
+import ProjectChat, { ProjectChatHeader } from "./ProjectChat";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
 import { PendingProjectChat, PendingProjectWait } from "./ProjectRecordingBubbles";
@@ -95,6 +95,20 @@ function holdActiveChatCapture(): boolean {
 /** A new opening on a Take mounts the project chat afresh on it. */
 function projectChatKey(arcId: string, review: { key: number } | null): string {
   return `${arcId}:${review?.key ?? 0}`;
+}
+
+function chatCapturePlacement({ state, open, enabled, coachHeading, speaking, project, covered }: {
+  state: WillabState; open: boolean; enabled: boolean; coachHeading: React.ReactNode;
+  speaking: boolean; project: TrainingArc | null; covered: boolean;
+}) {
+  const embedded = enabled && !answering() && Boolean(project || speaking);
+  const capture = open && embedded && (state === "lab_recording" || state === "lab_processing");
+  const takeover = open && !capture;
+  return {
+    embedded, takeover, suspended: takeover || state === "lab_project_pick",
+    heading: capture && project ? <ProjectChatHeader project={project} /> : coachHeading,
+    bodyClass: covered || capture ? "hidden" : "flex min-h-0 flex-1 flex-col",
+  };
 }
 
 export default function WillabSurface({
@@ -494,6 +508,7 @@ export default function WillabSurface({
         onOpenProject={openProject}
         onOpenTakeInProject={openTakeInProject}
         projectChatActive={projectTake.chatActive}
+        speakingCoach={chats.speakingActive}
         onProjectTakeReady={chats.speakingActive ? (arcId, sessionId, scoped) => {
           if (!scoped || pendingProjectHandoff.current === sessionId) openProject(arcId, sessionId);
         } : undefined}
@@ -527,11 +542,15 @@ export default function WillabSurface({
         onWaitHandedOverShown={() => setWaitHandedOver(null)}
       />
   );
+  const capture = chatCapturePlacement({
+    state: flow.state, open: flow.labOverlayOpen, enabled: chats.enabled,
+    coachHeading: chats.heading, speaking: chats.speakingActive, project: returnProject, covered: chats.loungeCovered,
+  });
   const conversation = (
     <LoungeThreadProvider signedIn={signedIn} room={chats.takeRoom}>
-      {chats.heading}
+      {capture.heading}
       {chats.pane}
-      <div className={chats.loungeCovered ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+      <div className={capture.bodyClass}>
         {chats.hosted ? chats.hosted(lounge) : lounge()}
       </div>
       {/* Context-aware setup — WHICH project, asked before the Lab opens.
@@ -663,6 +682,7 @@ export default function WillabSurface({
       ) : <PendingProjectChat take={projectTake.preview} onOpen={projectTake.openWait} />}
       {flow.labOverlayOpen && (
         <LabOverlay
+          embedRecording={capture.embedded}
           state={flow.state}
           sessionId={null}
           dispatch={flow.dispatch}
@@ -684,12 +704,12 @@ export default function WillabSurface({
       {projectTake.wait ? <PendingProjectWait key={`wait:${projectTake.wait.key}`} take={projectTake.wait}
         onClose={closeWait} /> : null}
       {/* The Lab's screens fade back out over the Lounge (Q-B14 A, D-RC-7). */}
-      <LabFadeOut open={flow.labOverlayOpen} />
+      <LabFadeOut open={capture.takeover} />
     </LoungeThreadProvider>
   );
   return authorizedShell(chats.enabled ? (
     <ChatWorkspace key={userId} sidebar={chats.sidebar} viewKey={chats.activeChat}
-      suspended={flow.labOverlayOpen || flow.state === "lab_project_pick"}>
+      suspended={capture.suspended}>
       {conversation}
     </ChatWorkspace>
   ) : conversation, true, chats.enabled);

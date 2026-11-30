@@ -18,6 +18,16 @@ backend repo unless they start with `src/`. Rewriting §1 in the present tense i
 
 The chat composer records answers in its own conversation. In a Take exchange, `record_again` supplies the **Record the next take** link. The link opens that project's recording flow. (Founder, 23 November 2026, N682.)
 
+
+**A Take in the conversation (N725).** For Speaking Coach and project
+recording, capture uses the chat pane beneath its existing header.
+The same composer starts the mic and finishes the Take. A deck has
+its slide and navigation above the composer. Finish hands the saved
+recording to processing and restores the conversation. Small-mic
+voice replies and fragment retries use their conversational path.
+The older standalone recorder rules below continue to describe
+standalone entries.
+
 `LOCKED 2026-10-07 · founder in chat: "Lock the recording screens" · decisions log N59`
 `RE-LOCKED 2026-10-12 · founder in chat: "that's what i want; please lock it" · decisions log N70`
 
