@@ -209,13 +209,17 @@ The bottom bar counts down to five minutes of usable speech. During
 capture the clock previews elapsed time. Durable progress advances only
 after the measured recording is saved, once per source. Upload uses
 authorized audio and measures the voice against its own speech.
-Relative low and high energy use clean windows. The speaker's energy
-answer and felt experience are recorded separately in that order, tied to
-their exact sample. Predictions and cue values stay private.
+Relative low and high energy use clean windows. After a measured mic
+answer, ask about felt energy first and how speaking felt second (N726).
+Each answer belongs to the exact saved sample. The recording's story does
+not generate a reply during this step. Predictions and cue values stay
+private.
 
-If setup is incomplete, offer “Answer a few more questions” and
-“Continue with what we have.” Continuing preserves the references
-already measured and permits the first Take with the stated limitation.
+If setup is incomplete after the answers, offer “Answer a few more
+questions” and “Continue with what we have.” The next baseline question
+appears only when the speaker chooses more questions. Continuing preserves
+the references already measured and permits the first Take with the stated
+limitation.
 There is no Skip at entry. Returning speakers who already have a Take
 go straight to chat. The first Take opens the recording flow in the
 workspace and collapses to its project conversation after Finish.

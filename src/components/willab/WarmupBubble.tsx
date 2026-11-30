@@ -140,10 +140,14 @@ export function warmupInChat(status: VvBaseline, place: LoungePlace | null,
   return status.recording_locked && !hosted && !own && !wordsAlways(place);
 }
 
+function isVoiceSetupReceipt(message: LoungeMessage) {
+  return message.role === "bot" && message.metadata?.vv_setup_receipt === true;
+}
+
 export function latestWarmupQuestion(active: boolean, messages: readonly LoungeMessage[]) {
   return active ? messages.findLast((message) =>
     message.role === "bot" && message.metadata?.chat_mode === "small_talk"
-    && message.metadata?.vv_warmup && message.body.trim()) : undefined;
+    && !isVoiceSetupReceipt(message) && message.metadata?.vv_warmup && message.body.trim()) : undefined;
 }
 
 export function legacyFirstTakeWelcome(message: LoungeMessage) {
@@ -215,7 +219,7 @@ export function VoiceSetupThread({ setup, hasQuestion, onStart }: { setup: Voice
   const { active, busy, copy, error, offer, onReport, openUpload, opening, question, ready, report, setQuestion } = setup;
   return <>
     {opening && !hasQuestion && !busy && openUpload ? <VoiceSetupOpening onUpload={openUpload} onQuestions={() => setQuestion("first")} /> : null}
-    {active && question ? <WarmupBubble hint question={question === "more" ? copy.followup : undefined} /> : null}
+    {active && question && !report ? <WarmupBubble hint question={question === "more" ? copy.followup : undefined} /> : null}
     {busy ? <ConversationBubble>{copy.checking}</ConversationBubble> : null}
     {error ? <ConversationBubble>{copy.failed}</ConversationBubble> : null}
     {report ? <VoiceSetupReport report={report} busy={busy} onReport={onReport} /> : null}
@@ -243,7 +247,7 @@ export function voiceSetupMic(setup: VoiceSetup, hasQuestion: boolean, voice: Re
 }
 
 export function showSetupRow(message: LoungeMessage, question: LoungeMessage | undefined, paired: boolean, draw: () => React.ReactNode) {
-  if (legacyFirstTakeWelcome(message) || paired) return null;
+  if (isVoiceSetupReceipt(message) || legacyFirstTakeWelcome(message) || paired) return null;
   if (message === question) return <WarmupBubble question={message.body} />;
   return draw();
 }
