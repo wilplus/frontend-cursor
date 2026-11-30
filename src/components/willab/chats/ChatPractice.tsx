@@ -47,7 +47,8 @@ export function useChatPractice(rows: readonly LoungeMessage[], scope?: Practice
   const reference = coachMomentFromMetadata(reply?.metadata?.coach_moment);
   const project = typeof scope === "object" ? scope.arcId : scope;
   const plan = reply && reference && (!project || project === reference.arc_id) ? chatPractice(reply) : null;
-  const replyId = plan ? reply?.client_id : undefined;
+  const appraisal = Boolean(reply?.metadata?.appraisal_audio) && (!reference || !project || project === reference.arc_id);
+  const replyId = plan || appraisal ? reply?.client_id : undefined;
   const sniperId = plan?.tool === "sniper" ? replyId : undefined;
   const [permittedSniper, setPermittedSniper] = useState<string>();
   const sniperReady = Boolean(sniperId && permittedSniper === sniperId);
@@ -94,7 +95,7 @@ export function useChatPractice(rows: readonly LoungeMessage[], scope?: Practice
   }
 
   return {
-    replyId, ready: plan?.tool === "right_way" || sniperReady || Boolean(replyId && plan?.tool === "ai_audio" && played.has(replyId)),
+    replyId, ready: appraisal || plan?.tool === "right_way" || sniperReady || Boolean(replyId && plan?.tool === "ai_audio" && played.has(replyId)),
     reference, listen, listening, activity, audioReady,
   };
 }

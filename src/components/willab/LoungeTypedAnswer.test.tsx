@@ -541,6 +541,21 @@ describe("typed answer in the main Will/Lounge chat", () => {
     expect(harness.query.mock.calls[0][0].history).toEqual([{ role: "assistant", content: "A deliberate pause helps." }]);
   });
 
+  it("keeps the appraisal example and its player in the same reply", async () => {
+    const reply = "82eb645b-ad8c-489d-a7af-b987ae206b67";
+    harness.rows.push({
+      ...QUESTION, client_id: reply,
+      body: "Try: The pilot helped us catch the problem early.",
+      metadata: { place: "speaking", appraisal_audio: { words: "The pilot helped us catch the problem early.", playable: true } },
+    });
+    await renderLounge(true, true);
+    const player = host.querySelector('button[aria-label="Play AI Audio"]')?.closest("[data-walk-player]");
+    const audio = player?.querySelector("audio");
+    expect(audio?.getAttribute("preload")).toBe("none");
+    expect(audio?.hasAttribute("src")).toBe(false);
+    expect(player?.parentElement?.textContent).toContain("The pilot helped us catch the problem early.");
+  });
+
   it("keeps old suggested words as text and puts the weekly note in Speaking Coach", async () => {
     const doc = "https://www.willpowerlab.com/chat?idealArc=00000000-0000-4000-8000-000000000001";
     harness.rows.push({

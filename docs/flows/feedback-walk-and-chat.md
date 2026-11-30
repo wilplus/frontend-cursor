@@ -145,6 +145,8 @@ The shared composer shows the active clip and its time range when
 available. AI Audio uses the exact supported Take fragment. A short mic
 recording keeps its own voice evidence and playback.
 
+- 2026-11-30 · N730 · An appraisal reply can play its short example inside the chat bubble. Play requests the example tied to that saved reply, and the shared mic records a retry for the same exercise. Its written line stays available while audio loads or if playback fails. The coach only reports delivery changes supported by the matched clips and asks the speaker how equipped they feel.
+
 #### The chat's one link (N691 item 3)
 
 `/chat?take=<Take>` opens the chat and, once the thread has painted, scrolls to the coach's bubble for that Take, or the newest one, which pulses once. No screen opens. The coach's WhatsApp message, the iPhone push and the coach-feedback email send only this. `session` is its old name. Links already sent keep working: the coach's old `lens` and `idealArc` links open the chat on the coach's bubble (their `take`, else the newest), and `lens`, `idealArc`, `arc`, `mode`, `feedback`, `insight` and `session` leave the address on arrival. Signed out, the link goes to log in and back to itself, once per tab. The dump screen opens first only on a plain open. `src/lib/willab/chatLink.ts`, `src/lib/willab/coachLink.ts`, `src/app/chat/`.
