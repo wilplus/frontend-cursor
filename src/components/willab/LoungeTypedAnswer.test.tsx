@@ -541,8 +541,9 @@ describe("typed answer in the main Will/Lounge chat", () => {
     expect(harness.query.mock.calls[0][0].history).toEqual([{ role: "assistant", content: "A deliberate pause helps." }]);
   });
 
-  it("keeps the appraisal example and its player in the same reply", async () => {
+  it("keeps the appraisal player and the next recorded retry tied to the same reply", async () => {
     const reply = "82eb645b-ad8c-489d-a7af-b987ae206b67";
+    const turn = "6f8111cc-d382-4a61-bf27-67ba06c5ce28";
     harness.rows.push({
       ...QUESTION, client_id: reply,
       body: "Try: The pilot helped us catch the problem early.",
@@ -554,6 +555,18 @@ describe("typed answer in the main Will/Lounge chat", () => {
     expect(audio?.getAttribute("preload")).toBe("none");
     expect(audio?.hasAttribute("src")).toBe(false);
     expect(player?.parentElement?.textContent).toContain("The pilot helped us catch the problem early.");
+    expect(host.querySelectorAll("[data-chat-mic][data-practice-ready]")).toHaveLength(1);
+
+    const retry = new Blob(["synthetic attempt"], { type: "audio/webm" });
+    harness.transcribe.mockResolvedValueOnce({ text: "The pilot caught the issue early.", durationMs: 3000, receipt: "appraisal-retry" });
+    harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "appraisal-hearing",
+      answer: "Do you feel more equipped to handle that moment now?" });
+    await act(async () => {
+      expect(await harness.voiceSend!(retry, 3000, turn, reply)).toBe(true);
+    });
+    expect(harness.transcribe.mock.lastCall?.[3]).toMatchObject({ turnId: turn, practiceReplyId: reply });
+    expect(harness.attach).toHaveBeenCalledWith(turn, retry, "appraisal-retry");
+    expect(harness.appended.find((row) => row.client_id === turn)?.metadata?.chat_practice_reply_id).toBe(reply);
   });
 
   it("keeps old suggested words as text and puts the weekly note in Speaking Coach", async () => {
