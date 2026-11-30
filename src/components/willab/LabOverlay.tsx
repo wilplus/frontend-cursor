@@ -164,6 +164,10 @@ function captureInPane(embedded: boolean, state: WillabState) {
   return embedded && (state === "lab_recording" || state === "lab_processing");
 }
 
+function captureSlides(embedded: boolean, deckless: boolean, slides: PresentationSlide[]) {
+  return embedded && deckless ? [] : slides;
+}
+
 export default function LabOverlay({
   embedRecording = false,
   state,
@@ -270,6 +274,7 @@ export default function LabOverlay({
       })),
     [recordingDeck],
   );
+  const visibleSlides = captureSlides(embedded, recordingDeck.isDefault, recordingSlides);
   const { append: appendToThread, reload: reloadThread } = useLoungeThreadCtx();
   const publishIdealTextUnconfirmed = async (target: {
     sessionId: string;
@@ -1613,7 +1618,7 @@ export default function LabOverlay({
               to={look.to}
               takeNumber={arcTakeIndex}
               slide={currentSlide}
-              slideCount={recordingSlides.length}
+              slideCount={visibleSlides.length}
             />
             <OverlayCloseButton onClick={handleClose} />
           </div>
@@ -1751,6 +1756,7 @@ export default function LabOverlay({
         {state === "lab_recording" && (
           <RecordingPhase
             micState={mic.state}
+            embedded={embedded}
             onStart={recordingArmed ? startArmedCapture : undefined}
             micWaitShownByHost
             elapsed={elapsed}
@@ -1781,7 +1787,7 @@ export default function LabOverlay({
               slideAdvancesRef.current = [{ index: first, tMs: 0 }];
               void mic.start();
             }}
-            slides={recordingSlides}
+            slides={visibleSlides}
             presentationRef={
               recordingDeck.isDefault
                 ? null
@@ -1852,6 +1858,7 @@ export default function LabOverlay({
  *  used to go unchecked. */
 export function RecordingPhase({
   micState,
+  embedded = false,
   micWaitShownByHost = false,
   elapsed,
   targetSec,
@@ -1871,6 +1878,7 @@ export function RecordingPhase({
   practiceSelection = null,
 }: {
   micState: ReturnType<typeof useDualCaptureMic>["state"];
+  embedded?: boolean;
   /** The host draws "Getting your mic ready" itself, as one element across
    *  the whole later-Take wait (LabOverlay); the /dev mirror leaves it here. */
   micWaitShownByHost?: boolean;
@@ -1943,18 +1951,18 @@ export function RecordingPhase({
       recording={onStart ? undefined : {
       elapsedMs: elapsed * 1000,
       targetSeconds: targetSec,
-      stop: currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
+      stop: embedded || currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
       attrs: { "data-finish-take": "" },
     }} />
   );
   if (!hasDeck) {
-    return <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end">{composer}</div>;
+    return <div className={`mx-auto flex w-full flex-1 flex-col justify-end ${embedded ? "max-w-2xl" : "max-w-md"}`}>{composer}</div>;
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
+    <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-xl"}`}>
       <RecordingRoadmap
         practiceSelection={practiceSelection}
         slides={slides}
