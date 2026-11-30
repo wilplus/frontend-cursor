@@ -194,7 +194,7 @@ export function useVoiceSetup({ signedIn, userId, sending, place, hosted, own, s
   }
 
   const report = active ? status.report : null;
-  const offer = active && !report && (status.can_continue || error) && question === null;
+  const offer = active && !report && status.can_continue && question === null;
   const ready = status.first_take && !status.recording_locked && !hosted && !ownChat && !wordsAlways(location);
   const opening = active && !report && !offer && !question;
   const openUpload = active ? () => input.current?.click() : undefined;
