@@ -9,7 +9,7 @@ import ChatComposer from "../../ChatComposer";
 import { ChatScroll } from "../../ChatWorkspace";
 import { ConversationBubble } from "../../TakeConversation";
 import { useComposerVoice } from "../../useComposerVoice";
-import { choiceBubble } from "../../training/ui";
+import { chatActionClass } from "../../chatAction";
 import { useBaselinePilot, type BaselineApi } from "./useBaselinePilot";
 
 const COPY = {
@@ -74,7 +74,7 @@ function StepChoices({ feeling, busy, copy, onReport }: {
     <ConversationBubble>{question}</ConversationBubble>
     <div role="group" aria-label={question} className="ml-auto flex max-w-[90%] flex-wrap justify-end gap-2">
       {options.map(({ label, value, attrs, report }) => <button key={value} type="button" {...attrs}
-        disabled={busy} onClick={() => void onReport(report)} className={choiceBubble(false)}>
+        disabled={busy} onClick={() => void onReport(report)} className={chatActionClass}>
         {label}
       </button>)}
     </div>
@@ -106,7 +106,7 @@ function BaselineNotice({ flow, voice, copy }: {
   const retry = voice.retry ?? (voice.error && voice.mic ? voice.mic.start : flow.retry);
   return <div role="alert" className="text-sm">
     <p>{voice.error || (flow.status ? copy.error : copy.loadError)}</p>
-    <button type="button" disabled={flow.busy} onClick={() => void retry()} className="min-h-11 underline">{copy.retry}</button>
+    <button type="button" disabled={flow.busy} onClick={() => void retry()} className={chatActionClass}>{copy.retry}</button>
   </div>;
 }
 
@@ -142,7 +142,7 @@ export default function BaselinePilot({ api = baselinePilot, preview = true }: {
             <p>{flow.disclosure.recording}</p><p>{flow.disclosure.purpose}</p><p>{flow.disclosure.use}</p>
           </ConversationBubble>
           <button type="button" onClick={() => void flow.begin()} disabled={flow.busy}
-            className="min-h-11 self-end rounded-full bg-foreground px-5 py-3 text-background disabled:opacity-50">
+            className={`${chatActionClass} self-end`}>
             {flow.busy ? copy.saving : copy.begin}
           </button>
         </> : null}

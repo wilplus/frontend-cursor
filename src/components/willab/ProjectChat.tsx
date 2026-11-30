@@ -962,7 +962,7 @@ export default function ProjectChat({
   function composerStatus() {
     const error = uploadError || voice.error;
     return error ? <p role="alert" className="px-2 pb-1 text-sm">
-      {error} {!uploadError && voice.retry ? <button type="button" onClick={() => void voice.retry?.()} className="underline">Try again</button> : null}
+      {error} {!uploadError && voice.retry ? <button type="button" onClick={() => void voice.retry?.()} className={chatActionClass}>Try again</button> : null}
     </p> : undefined;
   }
 
