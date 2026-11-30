@@ -51,7 +51,7 @@ import { useVoiceNote } from "./useVoiceNote";
 import RecordingBar from "./RecordingBar";
 import ChatComposer from "./chats/ChatComposer";
 import LoadingState from "./LoadingState";
-import ChatLens from "./chats/ChatLens";
+import ChatLens, { LensInput } from "./chats/ChatLens";
 import WalkMessage from "./walk/WalkMessage";
 import { WalkSpeakerBubble } from "./walk/WalkThread";
 import { WalkLink, WalkPill } from "./walk/WalkFooter";
@@ -118,18 +118,17 @@ export function script(ui: Ui) {
     ui.add("me", node);
     await wait(200);
   }
-  function ask<T>(render: (done: (value: T) => void) => ReactNode): Promise<T> {
+  function ask<T>(render: (done: (value: T) => void) => ReactNode, input = false): Promise<T> {
     if (!ui.alive()) return Promise.reject(new Closed());
-    return new Promise<T>((resolve) =>
-      ui.dock(
-        render((value) => {
-          ui.dock(null);
-          resolve(value);
-        }),
-      ),
-    );
+    return new Promise<T>((resolve) => {
+      const control = render((value) => {
+        ui.dock(null);
+        resolve(value);
+      });
+      ui.dock(input ? <LensInput>{control}</LensInput> : control);
+    });
   }
-  return { say, me, ask, fast: ui.fast };
+  return { say, me, ask, askWords: <T,>(render: (done: (value: T) => void) => ReactNode) => ask(render, true), fast: ui.fast };
 }
 
 export type Script = ReturnType<typeof script>;
@@ -207,8 +206,8 @@ export function WordsDock({ onAnswer }: { onAnswer: (text: string | null) => voi
           attrs: { "data-life-goals-recording": "" },
         } : undefined}
         status={sending ? <p role="status" className="px-3 py-1"><TypingGlyph /></p> : null}
+        above={note.phase !== "recording" && !sending ? <WalkLink action={{ label: COPY.skip, onClick: () => onAnswer(null) }} /> : null}
       />
-      {note.phase !== "recording" && !sending ? <WalkLink action={{ label: COPY.skip, onClick: () => onAnswer(null) }} /> : null}
     </DockColumn>
   );
 }
@@ -229,9 +228,9 @@ export function EditorDock({
   const [text, setText] = useState(value);
   return (
     <DockColumn>
-      <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} className={FIELD} />
-      <WalkPill action={{ label, onClick: () => onKeep(text.trim()), disabled: !text.trim() }} />
-      {onBack ? <WalkLink action={{ label: COPY.back, onClick: onBack }} /> : null}
+      <ChatComposer value={text} onValue={setText} newlines inputLabel={label} sendLabel={label}
+        onSend={(words) => onKeep(words.trim())}
+        above={onBack ? <WalkLink action={{ label: COPY.back, onClick: onBack }} /> : null} />
     </DockColumn>
   );
 }
@@ -336,7 +335,7 @@ async function tapAnswer(s: Script, options: readonly Tap[]): Promise<number> {
 }
 
 async function wordsAnswer(s: Script): Promise<string | null> {
-  const text = await s.ask<string | null>((done) => <WordsDock onAnswer={done} />);
+  const text = await s.askWords<string | null>((done) => <WordsDock onAnswer={done} />);
   await s.me(text ?? COPY.skip);
   return text;
 }
@@ -353,7 +352,7 @@ async function acceptOrEdit(s: Script, value: string): Promise<string> {
       await s.me(COPY.accept);
       return value;
     }
-    const edited = await s.ask<string | null>((done) => (
+    const edited = await s.askWords<string | null>((done) => (
       <EditorDock value={value} label={COPY.keepGoal} onKeep={done} onBack={() => done(null)} />
     ));
     if (edited) {
@@ -542,7 +541,7 @@ async function ambitious(sit: Sitting): Promise<void> {
   await s.say(COPY.ambitious);
   if ((await tapAnswer(s, [{ emoji: "🚀", label: COPY.yes }, { emoji: "⬆️", label: COPY.notYet }])) === 1) {
     await s.say(COPY.bigger);
-    const bigger = await s.ask<string>((done) => <EditorDock value={ladder.goal ?? ""} label={COPY.keepGoal} onKeep={done} />);
+    const bigger = await s.askWords<string>((done) => <EditorDock value={ladder.goal ?? ""} label={COPY.keepGoal} onKeep={done} />);
     await s.me(bigger);
     ladder.goal = bigger;
   }
@@ -724,7 +723,7 @@ async function changeOne(ctx: Ctx, goal: LifeGoal, step: ChangeableStep): Promis
     </span>,
     COPY.shouldSay,
   );
-  const text = await s.ask<string | null>((done) => (
+  const text = await s.askWords<string | null>((done) => (
     <EditorDock value={now} label={COPY.keepChange} onKeep={done} onBack={() => done(null)} />
   ));
   if (!text) {

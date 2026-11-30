@@ -87,7 +87,7 @@ async function acceptOrEdit(s: Script, text: string): Promise<string> {
       await s.me(LG.accept);
       return text;
     }
-    const edited = await s.ask<string | null>((done) => (
+    const edited = await s.askWords<string | null>((done) => (
       <EditorDock value={text} label={WHY_COPY.keepLine} onKeep={done} onBack={() => done(null)} />
     ));
     if (edited) {
@@ -102,7 +102,7 @@ async function sit(s: Script, reload: () => Promise<unknown>): Promise<void> {
   const answers: Partial<Record<WhyLine, string | null>> = {};
   for (const line of WHY_LINES) {
     await s.say(WHY_COPY.question[line]);
-    const said = await s.ask<string | null>((done) => <WordsDock onAnswer={done} />);
+    const said = await s.askWords<string | null>((done) => <WordsDock onAnswer={done} />);
     await s.me(said ?? LG.skip);
     answers[line] = said;
   }
@@ -133,7 +133,7 @@ async function changeLine(s: Script, state: YourWhyState, line: WhyLine, reload:
     </>,
     LG.shouldSay,
   );
-  const text = await s.ask<string | null>((done) => (
+  const text = await s.askWords<string | null>((done) => (
     <EditorDock value={now} label={LG.keepChange} onKeep={done} onBack={() => done(null)} />
   ));
   if (!text) return;

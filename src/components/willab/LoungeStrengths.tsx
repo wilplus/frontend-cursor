@@ -53,7 +53,7 @@ async function decide(s: Script, strength: Suggestion, reload: () => Promise<unk
     ));
     let text: string | undefined;
     if (choice === "edit") {
-      const edited = await s.ask<string | null>((done) => (
+      const edited = await s.askWords<string | null>((done) => (
         <EditorDock value={strength.title} label={STRENGTH_COPY.addStrength} onKeep={done} onBack={() => done(null)} />
       ));
       if (!edited) continue;

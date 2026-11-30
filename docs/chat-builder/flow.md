@@ -12,7 +12,7 @@ flowchart TD
   tiles -->|2 Settings| settings
 ```
 
-The screen has the app's one top bar and its back arrow. Setup and visitor tests use the [shared composer](../flows/feedback-walk-and-chat.md#shared-composer-n667). Setup fields can be typed. Visitor tests enable the files and mic actions the recipe accepts. Record, stop, and listen to a clip before sending, or discard it and try again.
+The screen has the app's one top bar and its back arrow. Setup and visitor tests use the [shared composer](../flows/feedback-walk-and-chat.md#shared-composer-n667). Setup fields can be typed, and quick replies appear with the setup messages in the chat thread (N724). Visitor tests enable the files and mic actions the recipe accepts. Record, stop, and listen to a clip before sending, or discard it and try again.
 
 **Start your own chat** sits at the bottom of the workspace sidebar (N671). It opens a centered confirmation dialog on a computer and a full-width bottom sheet with the Add someone handle on a phone (N668). The backdrop dims the whole viewport. Close, Escape, Back and tapping the backdrop return to the current chat. Confirming opens Chat Builder beside the sidebar and pins the chat by name. **Edit your chat** opens the builder again from the same place.
 
