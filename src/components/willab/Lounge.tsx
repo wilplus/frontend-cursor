@@ -160,7 +160,7 @@ import {
 } from "./LoungeStrengths";
 import { answerSundayNote, type SalesStep } from "@/services/api/voiceNotebook";
 import { postWillQuestion, transcribeChatAnswer, type SpokenChatAnswer } from "@/services/api/willQuestion";
-import WarmupBubble, { latestWarmupQuestion, useWarmupStatus, warmupInChat, WarmupOpening } from "./WarmupBubble";
+import { latestWarmupQuestion, showSetupRow, useVoiceSetup, VoiceSetupClock, VoiceSetupFile, voiceSetupMic, VoiceSetupThread, WARMUP_COPY } from "./WarmupBubble";
 import { keepChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
   CHAT_FAILURE_BODY,
@@ -550,9 +550,24 @@ function requiresLoungeVoice(warmup: boolean | undefined, citation: TakeCitation
   return warmup || (!citation?.focus && Boolean(hear || sending));
 }
 
+function composerVoiceSetup(remaining: number | undefined, capture: ChatComposerProps["recording"]) {
+  if (remaining === undefined) return { recording: capture };
+  return {
+    idleCenter: <VoiceSetupClock remaining={remaining} />,
+    recording: capture ? { ...capture, center: <VoiceSetupClock remaining={remaining} elapsedMs={capture.elapsedMs} /> } : undefined,
+  };
+}
+
+function loungeComposerFiles(
+  warmupAction: (() => void) | undefined, locale: "en" | "pl", files: readonly ComposerFileAction[],
+  previous?: readonly ComposerFileAction[],
+) {
+  return warmupAction ? [{ label: WARMUP_COPY[locale].upload, open: warmupAction }] : [...(previous ?? []), ...files];
+}
+
 function LoungeComposer({
   place, openChat, draft, plan, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
-  citation, clearCitation, voice, memberComposer, warmup,
+  citation, clearCitation, voice, memberComposer, warmup, warmupAction, warmupRemaining,
 }: {
   place: LoungePlace | null;
   openChat: string | null;
@@ -572,6 +587,8 @@ function LoungeComposer({
   voice?: ReturnType<typeof useComposerVoice>;
   memberComposer?: ChatComposerProps;
   warmup?: boolean;
+  warmupAction?: () => void;
+  warmupRemaining?: number;
 }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const locale = useUiLocale();
@@ -586,6 +603,8 @@ function LoungeComposer({
     attrs: { "data-voice-note-stop": "" },
   } : undefined;
   const mic = hear ? { label: PLAN_COPY.recordAnswer, start: hear.onTap, attrs: { "data-will-hear": "" } } : voice?.mic;
+  const capture = voice?.recording ?? guidedRecording ?? notebookRecording;
+  const remaining = warmup ? warmupRemaining : undefined;
   const files = composerFileActions({
     speaking: ordinarySpeaking, projectsVisible: ordinarySpeaking && !held && !hear && !guidedRecording,
     onProjects, onUpload, onSlides, onStartTake, onError: setUploadError,
@@ -599,11 +618,11 @@ function LoungeComposer({
     busy: busy || voice?.sending,
     voiceRequired: requiresLoungeVoice(warmup, citation, hear, speaking && keyLine.sending),
     mic,
-    recording: voice?.recording ?? guidedRecording ?? notebookRecording,
+    ...composerVoiceSetup(remaining, capture),
     voiceDraft: voice?.voiceDraft,
     above: <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} />,
   };
-  return <ChatComposer {...composer} files={[...(composer.files ?? []), ...files]}
+  return <ChatComposer {...composer} files={loungeComposerFiles(warmupAction, locale, files, composer.files)}
     transcribing={voice?.sending && !busy}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
@@ -685,6 +704,7 @@ export default function Lounge({
   onOpenProject,
   onOpenTakeInProject,
   projectChatActive = false,
+  speakingCoach = false,
   onProjectTakeReady,
   onStartPlanRecording,
   dispatch,
@@ -716,6 +736,7 @@ export default function Lounge({
    *  item 2): the Ideal Text has no screen of its own. */
   onOpenTakeInProject?: (arcId: string, pick: TakeInProject) => void;
   projectChatActive?: boolean;
+  speakingCoach?: boolean;
   onProjectTakeReady?: (arcId: string, sessionId: string, scoped: boolean) => void;
   /** The plan's "Start your first recording" (the-plan.md E5): the set-up
    *  with the topic filled in from the voice message, no feelings check; or,
@@ -773,8 +794,9 @@ export default function Lounge({
   useEffect(() => afterChatBoot(warmOverlays), []);
   const [thinkingHere, setBotThinking] = useState(false);
   const botThinking = outbox.busy(thinkingHere);
-  const baselineStatus = useWarmupStatus(thread.signedIn, userId, botThinking);
-  const warmup = warmupInChat(baselineStatus, place, openChat, ownChat);
+  const voiceSetup = useVoiceSetup({ signedIn: thread.signedIn, userId, sending: botThinking, place, hosted: openChat, own: ownChat, speakingCoach, reload });
+  const { status: baselineStatus, active: warmup } = voiceSetup;
+
   const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing);
   const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus, chatPractice.replyId, warmup]);
   const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
@@ -784,7 +806,7 @@ export default function Lounge({
   }
   const reviewVoice = useComposerVoice({
     enabled: thread.signedIn && memberState.useTakeComposer,
-    held: botThinking || !outbox.ready,
+    held: [botThinking, !outbox.ready, voiceSetup.busy].some(Boolean),
     maxSeconds: 120,
     ...voiceInput,
     label: warmupMicLabel(uiLocale),
@@ -800,7 +822,11 @@ export default function Lounge({
         ...(practiceReplyId ? { practiceReplyId } : {}),
       } : undefined);
       if (!spoken || currentCitation.current !== citation || currentComposerScope.current !== draftScope || !outbox.isCurrent()) return false;
-      if (warmup) return Boolean(spoken.receipt && turnId) && handleSend({ ...spoken, turnId, audio });
+      if (warmup) {
+        const sent = Boolean(spoken.receipt && turnId) && await handleSend({ ...spoken, turnId, audio });
+        if (sent) voiceSetup.setQuestion(null);
+        return sent;
+      }
       if (voiceInput.prepareOnStop) {
         if (!turnId) return false;
         const answer = { ...spoken, turnId, audio };
@@ -1948,6 +1974,7 @@ export default function Lounge({
   }
   const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
   const warmupQuestion = latestWarmupQuestion(warmup, shownMessages);
+  const startInConversation = onStartInProject ?? onStart;
   // The box only when Will asks for words (N483 item 2): "Something else",
   // his follow-up with no answers to tap, or "What was missing?".
   // Will's setup question that waits (backend N503): typed words answer it,
@@ -2547,14 +2574,11 @@ export default function Lounge({
             return <Fragment key={item.reactKey}>
               {member ? hostRows.before[i].map(member.row) : null}
               {line ? <DayLine text={line} /> : null}
-              {item.message === warmupQuestion
-                ? <WarmupBubble question={warmupQuestion.body} progress={baselineStatus.progress} />
-                : pairedCards.has(item.message.client_id) ? null : drawShown(item, i)}
+              {showSetupRow(item.message, warmupQuestion, pairedCards.has(item.message.client_id), () => drawShown(item, i))}
             </Fragment>;
           })} />
 
-        <WarmupOpening active={warmup} question={warmupQuestion} waiting={outbox.waitingForHistory}
-          progress={baselineStatus.progress} />
+        <VoiceSetupThread setup={voiceSetup} hasQuestion={Boolean(warmupQuestion)} onStart={startInConversation} />
 
         {/* The questions people asked, bundled, for the chat builder's ring
             (backend N584 item 2); nothing without it. */}
@@ -2657,17 +2681,21 @@ export default function Lounge({
       <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
       <div ref={setRecordingDock} className="peer empty:hidden" />
       <div className="peer-[:not(:empty)]:hidden">
+        <VoiceSetupFile setup={voiceSetup} />
         <LoungeComposer key={composerScope}
           place={place} openChat={openChat} draft={draft} plan={plan} keyLine={keyLine} notebook={notebook}
-          warmup={warmup} held={recordBarHeld(takeInFlight, thread, plan.recordWaits) || baselineStatus.recording_locked}
+          warmup={warmup}
+          warmupAction={voiceSetup.openUpload}
+          warmupRemaining={baselineStatus.remaining_s}
+          held={recordBarHeld(takeInFlight, thread, plan.recordWaits) || baselineStatus.recording_locked}
           busy={botThinking || !outbox.ready}
-          citation={warmup ? null : citation} voice={reviewVoice} memberComposer={memberInput(member, memberState.reviewing, draft)}
+          citation={warmup ? null : citation} voice={voiceSetupMic(voiceSetup, Boolean(warmupQuestion), reviewVoice)} memberComposer={memberInput(member, memberState.reviewing, draft)}
           clearCitation={() => setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null)}
           onSend={() => stagedVoice && draftText.trim()
             ? handleSend({ ...stagedVoice.answer, text: draftText.trim() })
             : handleSend()} onProjects={onStart}
           onStartTake={memberState.onStart}
-          onUpload={onStartInProject ?? onStart} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
+          onUpload={startInConversation} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
         />
       </div>
 

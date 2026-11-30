@@ -197,7 +197,7 @@ built and what is still to come.
    gives (N325 item 6, in the words of Privacy section 4e; was N249's),
    with Read more, which opens Privacy section 4e in a
    window, and under it, on the right of the thread, "Not now" (a grey
-   word) and "Yes, ask me" (filled orange) (N319 item 1, N467 item 4, B10;
+   action) and "Yes, ask me" (shared chat action style, N725) (N319 item 1, N467 item 4, B10;
    was in the footer, then a faded grey pill); nothing else is taken while Will waits. "Yes, ask me" goes on with the worry question and
    the ratings. "Not now" adds no line from Will: the worry question and the
    ratings are not asked or kept, the plan is built from what it has and
@@ -268,8 +268,8 @@ built and what is still to come.
    flow while the calls are on.
 1. After the ratings, before the plan card, Will asks "Every plan starts
    with a kickoff session with your coach. Would you like to book it now?"
-   Under it, tap answers on the right of the thread: "Skip" a grey word on
-   the left, "Book now" filled orange on the right (N319 item 1, N325 item
+   Under it, tap answers on the right of the thread: "Skip" on
+   the left and "Book now" on the right, using the shared chat action style (N725) (N319 item 1, N325 item
    2, N467 item 4; was in place of "Type here", then both orange, then
    "Skip" a faded grey pill). The calendar never opens
    by itself; "Book now" opens it, full screen over the chat. The kickoff
@@ -580,26 +580,11 @@ Waiting for the founder's OK:
   the plan is on, with no ring row needed (N457 item 3); a `first_take` row
   can still hold it back, and then B and E5 stand as written · building in
   slices:
-  - Built (backend #1665, FE this PR): a new speaker's plan begins with
-    Will's welcome in four bubbles (N492): "Hi {name}, and welcome. We'd
-    like to learn what you know and what you could teach others."; "Your
-    first Take is a short introduction: five questions, one slide each.
-    Answer out loud, as you'd explain it to a friend. At the end, you'll
-    get a few words on how you came across."; "Wozniak built the computer;
-    Jobs made the world want it. You're probably a Wozniak. We want you to
-    be heard the way Jobs was."; "Record somewhere quiet, where you'd
-    usually take a call and no one will interrupt you. Passing knowledge
-    from one mind to another is, after all, what civilization is made of."
-    (was N462: "Hi {name}!" and "Your first Take is about what you know.
-    Five questions, one slide each. Answer out loud, as you'd tell a
-    friend.") and no question in the chat; "Start your
-    first recording" opens the recording screens at once on the five
-    questions (no set-up, no feelings check, the strip counting up), each
-    with its small title; after that Take's walk Will reads it slide by
-    slide and writes the plan and its card, or asks "When is your
-    deadline?" when no day was said; the Ideal Text draws the questions as
-    its slides; "Record Take 2" from that Take's goodbye opens the real
-    talk's set-up with the plan's topic, after "How do you feel?".
+  - A new speaker opens [Voice setup](feedback-walk-and-chat.md#first-speaking-coach-voice-setup-n725)
+    in the coach conversation. The legacy scripted welcome is retired (N725).
+    The plan still supports its five-slide introduction for existing plans
+    using that track. The newly offered first Take uses the standard
+    recording entry and returns to its project.
   - Built (backend #1672): at the end of that Take's processing its five
     answers are kept, the voice message (slide 2) and the key line (slide
     4) each with its voice, cut from the recording the pipeline downloaded

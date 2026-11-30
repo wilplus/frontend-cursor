@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chats/chatAction";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
 import {
@@ -350,7 +351,7 @@ function ProjectReviewContext({ target, onClear }: {
   </div>;
 }
 
-function ProjectChatHeader({ project, onBack }: {
+export function ProjectChatHeader({ project, onBack }: {
   project: TrainingArc; onBack?: () => void;
 }) {
   return <TopBar circle={<LetterCircle id={project.arcId} name={project.topic} size={36} />}
@@ -428,7 +429,7 @@ function ProjectProcessingStatus({ active, failed, retrying, marker, onRetry }: 
       className="mr-auto flex max-w-[88%] flex-col gap-2 rounded-[16px] bg-destructive/10 px-3 py-2 text-[14px] leading-[1.45] text-destructive">
       <span>We couldn&apos;t finish preparing your feedback.</span>
       <button type="button" disabled={retrying} onClick={onRetry}
-        className="self-start underline underline-offset-2 disabled:opacity-60">
+        className={`self-start ${chatActionClass}`}>
         {retrying ? "Trying again…" : "Try processing again"}
       </button>
     </div>
@@ -802,7 +803,7 @@ export default function ProjectChat({
     if (!take) return null;
     const label = typeof coords.slide_index === "number" ? ` · Slide ${coords.slide_index + 1}` : "";
     const title = offeredStep?.label ?? "Take " + take.takeIndex + label + " · Back to review";
-    return <button type="button" className="block min-h-11 text-xs underline" onClick={() => openReview({
+    return <button type="button" className={chatActionClass} onClick={() => openReview({
       take, focus: coords as ReviewFocus, openedFromAt: message.client_created_at,
     })}>{title}</button>;
   }
