@@ -1,5 +1,7 @@
 "use client";
 
+import { chatActionClass } from "./chatAction";
+
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, AudioLines, CalendarDays, ChevronLeft, ChevronRight, FileText, LockKeyhole, Mail, MessagesSquare } from "lucide-react";
 import { dayKey, fmtDay, fmtTime, money } from "@/lib/booking/time";
@@ -11,8 +13,6 @@ import { useLoungeThreadMaybe } from "../LoungeThreadContext";
 
 export const COACH_REVIEW_CHANGED = "willab:coach-review-changed";
 
-const ACTION = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium leading-snug text-foreground hover:bg-muted disabled:opacity-50";
-const PRIMARY = "min-h-11 shrink-0 rounded-xl bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-40";
 const FIELD = "w-full rounded-xl border border-border bg-background px-3 py-2.5 text-base text-foreground";
 const SUBTLE = "text-[13px] text-muted-foreground";
 const DATES_PER_PAGE = 4;
@@ -27,11 +27,11 @@ export default function HumanCoachHandoff({ offer, insideProject }: { offer: Hum
 
   return <div className="mt-3 whitespace-normal">
     <div className="flex flex-wrap gap-2">
-      {offer.book && <button type="button" className={ACTION} onClick={() => setOpened("book")} disabled={booked !== null}>
-        <CalendarDays className="size-4 text-primary" aria-hidden />Book a call
+      {offer.book && <button type="button" className={chatActionClass} onClick={() => setOpened("book")} disabled={booked !== null}>
+        <CalendarDays className="size-4" aria-hidden />Book a call
       </button>}
-      {canSend && <button type="button" className={ACTION} onClick={() => setOpened("send")} disabled={sent}>
-        <Mail className="size-4 text-primary" aria-hidden />Send Take to Artur
+      {canSend && <button type="button" className={chatActionClass} onClick={() => setOpened("send")} disabled={sent}>
+        <Mail className="size-4" aria-hidden />Send Take to Artur
       </button>}
     </div>
     {booked && !thread ? <p className={"mt-2 " + SUBTLE} role="status">Call booked with Artur · {booked}</p> : null}
@@ -101,7 +101,7 @@ function useHandoffData<T>(load: () => Promise<T>) {
 
 function Loading({ error, retry }: { error: string; retry: () => void }) {
   return error ? <div role="alert" className="space-y-2">
-    <p>{error}</p><button type="button" className={ACTION} onClick={retry}>Try again</button>
+    <p>{error}</p><button type="button" className={chatActionClass} onClick={retry}>Try again</button>
   </div> : <p className={SUBTLE} role="status">Loading…</p>;
 }
 
@@ -174,21 +174,21 @@ function BookAvailable({ calendar, project, refresh, onBooked }: {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {days.slice(first, first + DATES_PER_PAGE).map((items, offset) => {
           const index = first + offset;
-          return <button type="button" className={ACTION + " aria-pressed:border-primary/40 aria-pressed:bg-primary/10"}
+          return <button type="button" className={chatActionClass}
             key={items[0]} aria-pressed={day === index} onClick={() => { setDay(index); setSlot(""); }}>
             {fmtDay(Date.parse(items[0]), tz)}
           </button>;
         })}
       </div>
       {days.length > DATES_PER_PAGE && <div className="mt-1 flex gap-1">
-        <button type="button" className={ACTION} aria-label="Earlier days" disabled={!page} onClick={() => choosePage(page - 1)}><ChevronLeft className="size-4" aria-hidden /></button>
-        <button type="button" className={ACTION} aria-label="Later days" disabled={first + DATES_PER_PAGE >= days.length} onClick={() => choosePage(page + 1)}><ChevronRight className="size-4" aria-hidden /></button>
+        <button type="button" className={chatActionClass} aria-label="Earlier days" disabled={!page} onClick={() => choosePage(page - 1)}><ChevronLeft className="size-4" aria-hidden /></button>
+        <button type="button" className={chatActionClass} aria-label="Later days" disabled={first + DATES_PER_PAGE >= days.length} onClick={() => choosePage(page + 1)}><ChevronRight className="size-4" aria-hidden /></button>
       </div>}
     </fieldset>
     <fieldset className="min-w-0" disabled={busy}>
       <legend className="mb-2 text-sm font-medium">Available times <span className={SUBTLE}>· {tz.replaceAll("_", " ")}</span></legend>
       <div className="grid grid-cols-3 gap-2">
-        {row.map((iso) => <button type="button" className={ACTION + " aria-pressed:border-primary/40 aria-pressed:bg-primary/10"}
+        {row.map((iso) => <button type="button" className={chatActionClass}
           key={iso} aria-pressed={iso === slot} onClick={() => setSlot(iso)}>{fmtTime(Date.parse(iso), tz, false)}</button>)}
       </div>
     </fieldset>
@@ -201,7 +201,7 @@ function BookAvailable({ calendar, project, refresh, onBooked }: {
     {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
       <p className={SUBTLE}>Your calendar invite will include a video link.</p>
-      <button type="submit" className={PRIMARY} disabled={!slot || busy}>{busy ? "Booking…" : "Book call"}</button>
+      <button type="submit" className={`${chatActionClass} shrink-0`} disabled={!slot || busy}>{busy ? "Booking…" : "Book call"}</button>
     </div>
   </form>;
 }
@@ -257,7 +257,7 @@ function ReviewForm({ review, project, take, onSent }: {
         <LockKeyhole className="mt-0.5 size-4 shrink-0" aria-hidden />
         Artur receives your note and a private link by email. For his review only.
       </p>
-      <button type="submit" className={PRIMARY} disabled={busy}>{busy ? "Sending…" : "Send Take"}</button>
+      <button type="submit" className={`${chatActionClass} shrink-0`} disabled={busy}>{busy ? "Sending…" : "Send Take"}</button>
     </div>
   </form>;
 }

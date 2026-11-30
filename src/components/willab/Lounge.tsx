@@ -34,6 +34,7 @@ import { chatArtifactContent } from "@/lib/willab/chatArtifact";
 import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loungeMessages";
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
 import { conversationBubbleClass } from "./chats/TakeConversation";
+import { chatActionClass } from "./chats/chatAction";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import type { MemberChatContent } from "./chats/ChatThread";
 import {
@@ -485,7 +486,7 @@ function LoungeComposerStatus({ uploadError, voice }: { uploadError: string | nu
   if (!uploadError && !voice?.error) return null;
   return <p role="alert" className="pb-1 text-sm text-destructive">
     {uploadError || voice?.error}
-    {!uploadError && voice?.retry ? <button type="button" onClick={() => void voice.retry?.()} className="ml-1 underline">Try again</button> : null}
+    {!uploadError && voice?.retry ? <button type="button" onClick={() => void voice.retry?.()} className={`${chatActionClass} ml-1`}>Try again</button> : null}
   </p>;
 }
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { chatActionClass } from "./chatAction";
+
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { CHUNK_SHEET_COPY } from "@/components/willab/idealEditCopy";
@@ -127,7 +130,7 @@ export const HIDE_WORDS = "Hide";
 /** A voice note's words, closed under its player (backend N331): "Read it"
  *  opens them inside the bubble, "Hide" closes them. Closed by default, for
  *  both people, so the voice is heard; shown only once there are words. */
-export function VoiceWords({ words, mine }: { words: string; mine: boolean }) {
+export function VoiceWords({ words }: { words: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -136,9 +139,7 @@ export function VoiceWords({ words, mine }: { words: string; mine: boolean }) {
         data-chat-read=""
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
-        className={`self-start py-1 text-[12.5px] font-semibold underline underline-offset-[3px] ${
-          mine ? "text-primary-foreground" : "text-foreground"
-        }`}
+        className={`${chatActionClass} self-start`}
       >
         {open ? HIDE_WORDS : READ_IT}
       </button>
@@ -205,7 +206,7 @@ function ChatVoice({ chatId, message, time }: { chatId: string; message: ChatMes
         {stamp}
       </span>
       {slides.length ? <SlideStrip starts={slides} at={at} mine={message.mine} /> : null}
-      {words ? <VoiceWords words={words} mine={message.mine} /> : null}
+      {words ? <VoiceWords words={words} /> : null}
     </>
   );
   if (message.mine) {
@@ -393,7 +394,7 @@ function ChatTakeBubble({
         {take ? (
           <span data-chat-take-open="" className="flex flex-col px-1 pt-1">
             <VoicePlayer src={take.audioUrl} tone="grey" durationMs={take.durationMs} />
-            {words ? <VoiceWords words={words} mine={false} /> : null}
+            {words ? <VoiceWords words={words} /> : null}
           </span>
         ) : null}
       </FileBubble>
@@ -571,7 +572,7 @@ function ReadyBySheet({ onDone, onClose }: { onDone: (day: string) => void; onCl
           type="button"
           disabled={!picked}
           onClick={() => picked && onDone(isoDay(picked))}
-          className="flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] font-medium text-background disabled:opacity-30"
+          className={cn(chatActionClass, "w-full")}
         >
           {DONE}
         </button>
@@ -861,7 +862,7 @@ function useSetupQuestion(
           type="button"
           data-chat-send-picked=""
           onClick={() => void answer(question.answers.filter((a) => picked.includes(a)))}
-          className="flex h-12 min-w-0 flex-1 items-center justify-center rounded-full bg-foreground text-[15px] font-medium text-background"
+          className={`${chatActionClass} min-w-0 flex-1`}
         >
           {SEND_PICKED}
         </button>

@@ -2061,10 +2061,11 @@ October (backend N111).
   lowest line, never at the top; a longer chat scrolls, opened at its newest.
   Conversation actions (N725) use `chatActionClass` for one neutral outlined
   button treatment. `TapRow`, `PickRow`, `AnswerPair`, `ChatLink`, direct
-  review actions and retries share it. Quick replies remain on the
-  speaker's side; coach actions remain with the message. Width, position,
-  icons and accessible pressed state identify the action. Composer
-  controls, playable media, and navigation keep their respective roles.
+  review actions, human-coach actions, voice retries, and pilot and widget
+  quick replies share it. Quick replies sit on the speaker's side. Coach
+  actions sit with the message. Width, position, icons and accessible
+  pressed state identify the action. Composer, media and navigation
+  controls use the shared primitives for their respective roles.
 
 - **J8** The rhythm of a run (founder 2026-11-04, N469, as on WhatsApp, on
   the page "Getting To Know You"
