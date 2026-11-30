@@ -134,7 +134,7 @@ async function askPrinciple(s: Script, note: SundayNote): Promise<Answer> {
       </DockColumn>
     ));
     if (choice !== "edit") return { value: choice };
-    const text = await s.ask<string | null>((done) => (
+    const text = await s.askWords<string | null>((done) => (
       <EditorDock value={note.new_principle ?? ""} label={COPY.addPrinciple} onKeep={done} onBack={() => done(null)} />
     ));
     if (text) return { value: { choice: "edit", text } };

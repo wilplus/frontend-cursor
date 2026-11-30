@@ -153,12 +153,15 @@ and spoken practice. Files stay on the left, the message field
 stays in the middle, and the microphone stays on the right. The up-arrow Send
 appears immediately before the mic when the current draft can be sent. The
 composer keeps touch-sized controls and accounts for the phone's safe area.
+Each conversation has one visible composer. Prompts, quick replies,
+progress, and project actions belong in the scrollable message thread
+(N724). A guided text or voice input uses the same composer slot.
 
 - In a conversation, type or start recording from the same row. Files opens
   the attachments or upload actions supported by the current chat on an opaque surface. A place
-  without a particular input keeps its slot disabled. Context chips, tap
-  answers, consent, ratings, slide navigation and progress stay outside the
-  message field.
+  without a particular input keeps its slot disabled. Chat context and tap
+  answers are shown where they apply in the thread. A recording screen
+  retains its slide navigation and consent flow.
 - In Speaking Coach and project chat the conversation mic records a reply.
   Stop prepares the answer for preview. Send transcribes it under the
   speaker's recording authorization and submits its words through the
@@ -177,7 +180,7 @@ composer keeps touch-sized controls and accounts for the phone's safe area.
   A refused send keeps that draft available for retry.
 - Guided answers, exercises and official Takes keep their existing completion
   paths. Stop sends a guided answer or submits the attempt for checking.
-  Discard uses that flow's existing exit or Skip. An official Take enables
+  Discard uses that flow's existing exit. An official Take enables
   Finish take in the mic slot on its last slide and keeps the discard
   confirmation and processing handoff.
 - In Speaking Coach the mic opens the first or next Take when a voice
@@ -193,6 +196,28 @@ The implementation lives in `ChatComposer.tsx`, with `useComposerVoice.tsx`
 for a local audio draft and `RecordingBar.tsx` for guided recording.
 See [recording screens](recording-screens.md), [people chats and widget](customer-requests.md)
 and [Chat Builder](../chat-builder/flow.md).
+
+#### First Speaking Coach warm-up (N724)
+
+A new speaker sees one coach question in the Speaking Coach thread, with
+the reason for comparing later Takes with their own voice and a quiet
+progress strip in that bubble. The speaker starts a reply with the small
+mic in the existing composer, then can preview, send or discard it.
+Typing is held while the warm-up waits for voice. Progress and the latest
+question resume from saved state after reload. A refusal or failed
+send leaves the previous saved step available for retry.
+
+The private baseline captures pitch and endings, loudness, voice quality,
+pace and pauses, and wording habits from the recording and its transcript.
+Only measured speech from successfully saved replies contributes, once per
+reply. When the collection reaches sixty seconds with at least three cues,
+the coach says the speaker can record and the first official Take unlocks.
+The progress strip describes collection. Cue values stay private.
+Speakers who already have an official Take go straight to the chat.
+
+Later energy and feeling examples (N720) and the invitation-only research
+pilot use their respective flows.
+
 
 ### A · After a Take
 
@@ -2618,7 +2643,7 @@ The design is the prototype; the newest wins where two disagree.
 
 - 2026-11-28 · N721 · Appraisal, after an intervention or practice, is supportive and asks less. Nerves are energy. The reply can add: breathe out once, then start a little slower. FE (this PR)
 - 2026-11-28 · N720 · In a later session, one light question when the message is not itself a question: the switched-on moment, then what felt good, then whether a moment felt uncomfortable. A slower, lower moment is kept as low energy. Nobody is asked to sound drained. FE (this PR)
-- 2026-11-28 · N718 · A new speaker's first screen is a short warm-up. The mic is on. One question at a time, and Skip. A bar fills as they speak. At about a minute the chat says they are ready, and official recording unlocks. The line while it is locked: "A short chat comes first, so later takes are compared with your own voice." Three modes, chosen in code: small talk until the baseline exists or until this session has a recording; appraisal after an intervention or practice; evaluative when they ask whether it is working or whether the listener would buy, which first asks who is listening and where. Someone who already has a take is not sent through the warm-up. FE (this PR)
+- 2026-11-29 · N724 · Required voice warm-up and saved-speech progress in the Speaking Coach bubble. Contextual choices are in the thread and the shared composer is the only chat bottom bar. Supersedes the N718 warm-up placement and question controls.
 - 2026-11-28 · N716 · One feature at a time. A function that is not in the take flow is proposed for deletion and removed only after a yes. The list is the backend's deletion proposal. FE (this PR)
 - 2026-11-28 · N715 · A finished take opens as soon as the Ideal Text is ready. The chat then names the closest error and its right way, and the mic is ready to try it. The reply says whether the try moved closer or further. FE (this PR)
 - 2026-11-28 · N714 · A presentation take no longer looks for memorable moments. The wait drops "Finding feedback moments". A try-it reply can add which suite the attempt sits with, in words. FE (this PR)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import WalkStage from "../walk/WalkStage";
 import { ConversationBubble } from "./TakeConversation";
@@ -14,8 +14,8 @@ import type { Item } from "../LoungeLifeGoals";
 /*  Strengths, life goals, "your why" and the Sunday note were each a script  */
 /*  in a screen of its own: Will says, the dock asks, the answer lands as the */
 /*  speaker's bubble. In the chat the same script runs in the thread: Will's  */
-/*  lines and the answers are bubbles at its end, and the dock takes the      */
-/*  composer's place until the script ends. The conversation stays in the     */
+/*  lines, answers and choices are bubbles at its end. An input step reuses  */
+/*  the composer slot. The conversation stays in the                          */
 /*  thread after it closes. Where there is no chat (the Life Panel's pages),  */
 /*  the lens keeps its own frame.                                             */
 /* -------------------------------------------------------------------------- */
@@ -24,6 +24,11 @@ import type { Item } from "../LoungeLifeGoals";
 export const CHAT_LENS_THREAD = "data-chat-lens-thread";
 /** The slot that takes the composer's place while a lens asks (Lounge.tsx). */
 export const CHAT_LENS_DOCK = "data-chat-lens-dock";
+
+/** Marks a script step that needs the shared composer rather than inline choices. */
+export function LensInput({ children }: { children: ReactNode }) {
+  return <>{children}</>;
+}
 
 type Targets = { thread: Element; dock: Element | null };
 
@@ -72,6 +77,7 @@ export default function ChatLens({
     );
   }
   if (!targets || (!open && !items.length)) return null;
+  const input = isValidElement(dock) && dock.type === LensInput;
   return (
     <>
       {createPortal(
@@ -86,18 +92,16 @@ export default function ChatLens({
               <TypingGlyph />
             </ConversationBubble>
           ) : null}
+          {open ? <ConversationBubble>
+            <div className="flex items-end gap-2">
+              {dock && !input ? <div className="min-w-0 flex-1">{dock}</div> : null}
+              <OverlayCloseButton onClick={onClose} className="walk-press-sm shrink-0" />
+            </div>
+          </ConversationBubble> : null}
         </section>,
         targets.thread,
       )}
-      {open && targets.dock
-        ? createPortal(
-            <div data-walk-dock className="flex items-end gap-2">
-              <div className="min-w-0 flex-1">{dock}</div>
-              <OverlayCloseButton onClick={onClose} className="walk-press-sm mb-2 shrink-0" />
-            </div>,
-            targets.dock,
-          )
-        : null}
+      {open && input && targets.dock ? createPortal(dock, targets.dock) : null}
     </>
   );
 }

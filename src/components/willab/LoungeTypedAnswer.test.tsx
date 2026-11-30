@@ -33,6 +33,7 @@ import type { LoungeMessage } from "@/services/api/loungeMessages";
 import type { Chat, ChatMessage } from "@/services/api/chats";
 import type { ProcessingTake } from "@/lib/willab/processingTake";
 import ChatWorkspace from "./chats/ChatWorkspace";
+import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
 
 const harness = vi.hoisted(() => ({
   rows: [] as LoungeMessage[],
@@ -46,6 +47,7 @@ const harness = vi.hoisted(() => ({
   documentSettled: null as ((take: ProcessingTake) => void) | null,
   transcribe: vi.fn(),
   attach: vi.fn(),
+  baseline: null as import("@/services/api/vvBaseline").VvBaseline | null,
   allowPractice: false,
   voiceSend: null as Parameters<typeof import("./chats/useComposerVoice").useComposerVoice>[0]["onSend"] | null,
   thread: null as ReturnType<typeof import("./useLoungeThread").useLoungeThread> | null,
@@ -180,6 +182,7 @@ beforeEach(() => {
   harness.voiceSend = null;
   harness.transcribe.mockReset();
   harness.attach.mockReset().mockResolvedValue(true);
+  harness.baseline = null;
   harness.query.mockReset();
   harness.willQuestion.mockReset().mockResolvedValue(true);
   localStorage.clear();
@@ -187,6 +190,9 @@ beforeEach(() => {
   setOpenPlace("speaking");
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.endsWith("/api/v2/user/vv-baseline") && harness.baseline) {
+      return Response.json(harness.baseline);
+    }
     if (url.includes("/api/v2/user/lounge/messages")) {
       if ((init?.method ?? "GET") === "POST") {
         const payload = JSON.parse(String(init?.body ?? "{}")) as { messages?: LoungeMessage[] };
@@ -219,13 +225,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderLounge(signedIn = true, projectConversations = false): Promise<HTMLTextAreaElement> {
+async function renderLounge(signedIn = true, projectConversations = false, locale: "pl" | "en" = "en"): Promise<HTMLTextAreaElement> {
   await act(async () => root.render(
-    <LoungeThreadProvider signedIn={signedIn}>
-      <ThreadProbe />
-      <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined}
-        onProjectTakeReady={projectConversations ? vi.fn() : undefined} />
-    </LoungeThreadProvider>,
+    <UiLocaleProvider initialLocale={locale}>
+      <LoungeThreadProvider signedIn={signedIn}>
+        <ThreadProbe />
+        <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined}
+          onProjectTakeReady={projectConversations ? vi.fn() : undefined} />
+      </LoungeThreadProvider>
+    </UiLocaleProvider>,
   ));
   return waitForComposer();
 }
@@ -236,6 +244,77 @@ function scrollMetrics(element: HTMLElement, height = 1_200): { setHeight: (next
   Object.defineProperty(element, "clientHeight", { configurable: true, get: () => 320 });
   return { setHeight: (next) => { scrollHeight = next; } };
 }
+
+describe("required Speaking Coach warm-up", () => {
+  const followUp = {
+    ...QUESTION, client_id: "warmup-follow-up", body: "Co wtedy powiedziałeś zespołowi?",
+    metadata: { place: "speaking", chat_mode: "small_talk", vv_warmup: { ready: false, progress: 0.5 } },
+  };
+
+  it("puts the opener and progress in the thread and leaves only the shared mic active", async () => {
+    harness.rows = [];
+    harness.baseline = { ready: false, progress: 0, recording_locked: true };
+    const field = await renderLounge();
+    await flush();
+    const bubble = host.querySelector("[data-thread] [data-warmup-bubble]");
+    expect(bubble?.textContent).toContain("What's been on your mind lately?");
+    expect(bubble?.querySelector("[role='progressbar']")?.getAttribute("aria-valuenow")).toBe("0");
+    expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
+    expect(host.querySelector("[data-chat-composer] [data-chat-mic]")?.hasAttribute("disabled")).toBe(false);
+    expect(field.disabled).toBe(true);
+    expect(host.querySelector("[data-warmup-bar]")).toBeNull();
+    expect(host.textContent).not.toMatch(/\bSkip\b|\bPomiń\b/);
+  });
+
+  it("resumes the saved question and progress, then restores typing on completion", async () => {
+    harness.rows = [followUp];
+    harness.baseline = { ready: false, progress: 0.5, recording_locked: true };
+    await renderLounge(true, false, "pl");
+    await flush();
+    expect(host.querySelector("[data-thread] [data-warmup-bubble]")?.textContent).toContain(followUp.body);
+    expect(host.querySelector("[role='progressbar']")?.getAttribute("aria-label")).toBe("Postęp rozgrzewki");
+    expect(host.querySelector("[role='progressbar']")?.getAttribute("aria-valuenow")).toBe("50");
+    expect(host.textContent).not.toContain("What's been on your mind lately?");
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    harness.baseline = { ready: true, progress: 1, recording_locked: false };
+    const field = await renderLounge();
+    await flush();
+    expect(host.querySelector("[data-warmup-bubble]")).toBeNull();
+    expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
+    expect(field.disabled).toBe(false);
+  });
+
+  it("keeps the same voice turn through a failed attachment and refreshes saved progress", async () => {
+    harness.rows = [followUp];
+    harness.baseline = { ready: false, progress: 0.5, recording_locked: true };
+    const audio = new Blob(["spoken warm-up"], { type: "audio/webm" });
+    harness.transcribe.mockResolvedValue({ text: "Opowiedziałem o pilotażu.", durationMs: 10_000, receipt: "signed-warmup" });
+    harness.attach.mockResolvedValueOnce(false).mockImplementationOnce(async () => {
+      harness.baseline = { ready: false, progress: 0.65, recording_locked: true };
+      return true;
+    });
+    harness.query.mockResolvedValue({
+      answer: "Jak zareagował zespół?", persisted: true, persisted_client_id: "warmup-response",
+      row_metadata: { chat_mode: "small_talk", vv_warmup: { ready: false, progress: 0.65 } },
+    });
+    await renderLounge();
+    await flush();
+    await act(async () => { await harness.voiceSend!(audio, 10_000, "warmup-voice"); });
+    expect(harness.query).not.toHaveBeenCalled();
+    expect(harness.transcribe.mock.calls[0]?.[3]).toMatchObject({ warmup: true, turnId: "warmup-voice" });
+    expect(host.querySelector("[role='progressbar']")?.getAttribute("aria-valuenow")).toBe("50");
+    const retry = host.querySelector<HTMLButtonElement>("[data-chat-turn-error] button");
+    expect(retry).not.toBeNull();
+    act(() => retry!.click());
+    await flush();
+    expect(harness.attach.mock.calls.map(([turn]) => turn)).toEqual(["warmup-voice", "warmup-voice"]);
+    expect(harness.query).toHaveBeenCalledOnce();
+    expect(harness.query.mock.calls[0]?.[0]).toMatchObject({ clientId: "warmup-voice", place: "speaking", voiceReceipt: "signed-warmup" });
+    expect(host.querySelector("[role='progressbar']")?.getAttribute("aria-valuenow")).toBe("65");
+  });
+});
 
 describe("typed answer in the main Will/Lounge chat", () => {
   it("opens the project picker from the \"+\" inside the chat workspace", async () => {

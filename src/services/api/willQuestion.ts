@@ -79,13 +79,14 @@ export async function attachChatVoice(turn: string, audio: Blob, receipt: string
 /** Hear this recording once. Carry its authorised evidence with the outbox turn. */
 export async function transcribeChatAnswer(
   audio: Blob, durationMs: number, take?: { arcId: string; takeId: string },
-  attempt?: { turnId?: string; projectId?: string; snippetId?: string; practiceReplyId?: string },
+  attempt?: { turnId?: string; projectId?: string; snippetId?: string; practiceReplyId?: string; warmup?: boolean },
 ): Promise<SpokenChatAnswer | null> {
   const form = new FormData();
   const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
   form.append("audio", audio, `follow-up.${ext}`);
   form.append("duration_ms", String(Math.round(durationMs)));
   if (attempt?.turnId) form.append("voice_turn_id", attempt.turnId);
+  if (attempt?.warmup) form.append("warmup", "1");
   if (attempt?.projectId) form.append("project_id", attempt.projectId);
   if (attempt?.snippetId) form.append("snippet_id", attempt.snippetId);
   if (attempt?.practiceReplyId) form.append("chat_practice_reply_id", attempt.practiceReplyId);
