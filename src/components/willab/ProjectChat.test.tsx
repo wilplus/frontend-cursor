@@ -932,6 +932,8 @@ describe("project conversation", () => {
       take_session_id: earlier.sessionId, snippet_id: "cars",
     }));
 
+    expect(host.querySelector("[data-clip-reply-context]")?.textContent).toContain("0:00–0:04");
+
     enterAnswer("Can we practise it?");
     submitAnswer();
     await flush();

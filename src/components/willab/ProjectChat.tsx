@@ -61,6 +61,7 @@ import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { isTakeExchangeMessage, offersIdealText, readyForReview, takeSessionOf, withProjectChatPlacement } from "@/lib/willab/takeExchange";
 import { useHumanCoachReviewRows } from "./chats/useHumanCoachReviewRows";
 import { readReviewRuns, type ReviewRuns } from "@/services/api/takeReview";
+import ClipReplyContext from "./chats/ClipReplyContext";
 import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
 import { stageLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
@@ -691,6 +692,7 @@ export default function ProjectChat({
         ...typedProjectTurnMetadata({ ...scope, role: "answer" }),
         ...placement,
         ...focusMetadata,
+        ...(askTarget?.focus.snippet_id ? { clip_reference_explicit: true } : {}),
         ...(spoken ? { will_voice: true, duration_ms: spoken.durationMs, ...(hasAudio ? { voice_clip: true } : {}) } : {}),
         ...(spoken?.practiceReplyId ? { chat_practice_reply_id: spoken.practiceReplyId } : {}),
       },
@@ -999,7 +1001,8 @@ export default function ProjectChat({
       <div className="peer-[:not(:empty)]:hidden">
       <ChatComposer key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
-        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={() => setAskTarget(null)} /> : undefined}
+        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={() => setAskTarget(null)} />
+          : <ClipReplyContext messages={messages} />}
         formAttrs={{ "data-project-question-composer": "" }} placeholder={activeQuestion ? TYPE_YOUR_ANSWER : "Message about this project"}
         inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
         onValue={changeDraft} onSend={sendDraft}

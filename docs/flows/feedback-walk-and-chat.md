@@ -133,6 +133,18 @@ The standalone Progress card is retired (N689). Open the Take's conversation for
 
 A coach reply that shows a moment of the speaker's Take records it as opened for the coach's queue, once, with what it showed beside it (an exercise, the coach's video). The speaker's own messages record nothing. This is the record the walk wrote; no answer of the speaker's travels with it (blind coach). `src/lib/willab/momentReached.ts`, from `chats/TakeConversationMessage.tsx`.
 
+#### Follow-ups to a displayed clip (N728)
+
+Speaking Coach and Project Chat resolve relative corrections and AI Audio
+requests against the latest coach clip in that conversation. The saved
+reply supplies the recording and fragment across reload. An explicit
+quote or a different named source switches the reference. If that clip
+is ambiguous or inaccessible, ask for the source before coaching.
+
+The shared composer shows the active clip and its time range when
+available. AI Audio uses the exact supported Take fragment. A short mic
+recording keeps its own voice evidence and playback.
+
 #### The chat's one link (N691 item 3)
 
 `/chat?take=<Take>` opens the chat and, once the thread has painted, scrolls to the coach's bubble for that Take, or the newest one, which pulses once. No screen opens. The coach's WhatsApp message, the iPhone push and the coach-feedback email send only this. `session` is its old name. Links already sent keep working: the coach's old `lens` and `idealArc` links open the chat on the coach's bubble (their `take`, else the newest), and `lens`, `idealArc`, `arc`, `mode`, `feedback`, `insight` and `session` leave the address on arrival. Signed out, the link goes to log in and back to itself, once per tab. The dump screen opens first only on a plain open. `src/lib/willab/chatLink.ts`, `src/lib/willab/coachLink.ts`, `src/app/chat/`.
