@@ -225,12 +225,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderLounge(signedIn = true, projectConversations = false, locale: "pl" | "en" = "en"): Promise<HTMLTextAreaElement> {
+async function renderLounge(signedIn = true, projectConversations = false, locale: "pl" | "en" = "en", speakingCoach = false): Promise<HTMLTextAreaElement> {
   await act(async () => root.render(
     <UiLocaleProvider initialLocale={locale}>
       <LoungeThreadProvider signedIn={signedIn}>
         <ThreadProbe />
-        <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined}
+        <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined} speakingCoach={speakingCoach}
           onProjectTakeReady={projectConversations ? vi.fn() : undefined} />
       </LoungeThreadProvider>
     </UiLocaleProvider>,
@@ -369,6 +369,30 @@ describe("required Speaking Coach warm-up", () => {
 });
 
 describe("typed answer in the main Will/Lounge chat", () => {
+  it("restores the coach's exact clip above the main chat composer from saved history", async () => {
+    const clip = { arc_id: "old-project", take_session_id: "old-take", snippet_id: "shown-clip", playback: true };
+    harness.rows = [{ ...QUESTION, client_id: "saved-coach-clip", body: "Listen to this passage.",
+      metadata: { place: "speaking", coach_moment: clip } }];
+    const existingFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/v2/user/lounge/moment/shown-clip?take_session_id=old-take")) {
+        return Response.json({ arc_id: "old-project", audio_url: "https://media.example/old.mp3", start_offset_ms: 18_000, duration_ms: 7_000 });
+      }
+      return existingFetch(input, init);
+    }));
+    const field = await renderLounge(true, false, "en", true);
+    await flush();
+    expect(host.querySelector("[data-clip-reply-context]")?.textContent).toBe("Replying to · 0:18–0:25");
+    harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "saved-example",
+      answer: "I’ll prepare an AI example for this passage.",
+      row_metadata: { coach_moment: { ...clip, practise: true, intervention: "ai_audio", playback: false } } });
+    enter(field, "Pokażesz mi AI audio tego?");
+    send(field);
+    await flush();
+    expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({ question: "Pokażesz mi AI audio tego?" }));
+    expect(host.querySelector("[data-clip-reply-context]")?.textContent).toBe("Replying to · 0:18–0:25");
+  });
+
   it("opens the project picker from the \"+\" inside the chat workspace", async () => {
     const onStart = vi.fn();
     await act(async () => root.render(
