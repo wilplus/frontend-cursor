@@ -118,6 +118,12 @@ function playerTime(remaining: number, disabled: boolean, errored: boolean,
   return clock(remaining);
 }
 
+function waveformColors(tone: "accent" | "ink" | "me") {
+  if (tone === "me") return ["bg-white", "bg-white/45"];
+  if (tone === "ink") return ["bg-foreground/90", "bg-foreground/20"];
+  return ["bg-primary", "bg-border"];
+}
+
 export default function SnippetWavePlayer({
   seed,
   src: rawSrc,
@@ -233,8 +239,7 @@ export default function SnippetWavePlayer({
   const Icon = playing ? Pause : Play;
   const compact = size === "compact";
   const me = tone === "me";
-  const [litClass, restClass] =
-    me ? ["bg-white", "bg-white/45"] : tone === "ink" ? ["bg-foreground/90", "bg-foreground/20"] : ["bg-primary", "bg-border"];
+  const [litClass, restClass] = waveformColors(tone);
 
   return (
     <div className="flex min-w-0 items-center gap-3">
