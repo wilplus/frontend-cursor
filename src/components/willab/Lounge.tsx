@@ -766,8 +766,8 @@ export default function Lounge({
   const openChat = member?.id ?? null;
   const showTakeArtifacts = Boolean(openChat) || place !== "speaking" || onProjectTakeReady === undefined;
   const viewScope = useContext(ChatArtifactScope);
-  const composerScope = JSON.stringify(["lounge", userId, place, openChat, viewScope]);
-  const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat]));
+  const composerScope = JSON.stringify(["lounge", userId, place, openChat, ownChat, viewScope]);
+  const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat, ownChat]));
   const { messages } = outbox;
   const savedWordings = useMemo(() => linkedSavedWordings(messages), [messages]);
   const { reload } = thread;

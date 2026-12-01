@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /*
-STORY    As a speaker, I want one speaking-coach home with all my active
+STORY    As a speaker, I want one chat list with all my active
          projects, so I can keep and practise projects concurrently.
-OUTCOME  The home paints Speaking coach and Start a new project immediately,
+OUTCOME  The home paints a chat and Start a new project immediately,
          then fills the stable project-index slot without blocking the shell.
          Polish app UI localises the fixed rows without translating project names.
 PROVES   Opening a project is a local navigation callback; it never archives
@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   archiveProject: vi.fn(),
   requestProjectDeletion: vi.fn(),
   renameProject: vi.fn(),
+  listOwnChats: vi.fn(),
+  archiveOwnChat: vi.fn(),
 }));
 const pdf = vi.hoisted(() => ({ page: vi.fn() }));
 vi.mock("@/services/api/trainings", () => ({ fetchTrainings: api.fetchTrainings }));
@@ -29,6 +31,12 @@ vi.mock("@/services/api/bootPrefetch", () => ({ takeTrainings: api.takeTrainings
 vi.mock("@/services/api/projectArchive", () => ({ archiveProject: api.archiveProject }));
 vi.mock("@/services/api/projectDeletion", () => ({ requestProjectDeletion: api.requestProjectDeletion }));
 vi.mock("@/services/api/projectRename", () => ({ renameProject: api.renameProject }));
+vi.mock("@/services/api/ownChats", () => ({
+  listOwnChats: api.listOwnChats,
+  archiveOwnChat: api.archiveOwnChat,
+  createOwnChat: vi.fn(),
+  renameOwnChat: vi.fn(),
+}));
 vi.mock("../pdfSlides", () => ({
   PdfPage: (props: { url: string; pageIndex: number }) => {
     pdf.page(props);
@@ -93,6 +101,8 @@ beforeEach(() => {
   api.archiveProject.mockReset();
   api.requestProjectDeletion.mockReset();
   api.renameProject.mockReset();
+  api.listOwnChats.mockReset().mockResolvedValue(null);
+  api.archiveOwnChat.mockReset();
   pdf.page.mockReset();
   intersectionCallback = null;
   observe.mockReset();
@@ -129,7 +139,26 @@ async function renderHome(projects: TrainingArc[]) {
   await flush();
 }
 
-describe("Speaking coach home", () => {
+describe("Personal chat list", () => {
+  it("archives and restores the former coach history through the ordinary chat menu", async () => {
+    const former = { id: "history", title: "Speaking coach", section: "speaking", arcId: null, archived: false };
+    const other = { id: "other", title: "Team update", section: null, arcId: null, archived: false };
+    api.listOwnChats.mockResolvedValue([former, other]);
+    api.archiveOwnChat.mockImplementation(async (_id: string, archived: boolean) => ({ ...former, archived }));
+    await renderHome([]);
+    expect(host.textContent).not.toContain("Speaking coach");
+    const row = () => host.querySelector('[data-chat-row="history"]');
+    expect(row()).not.toBeNull();
+    act(() => button("More options for New chat")?.click());
+    await act(async () => button("Archive")?.click());
+    expect(api.archiveOwnChat).toHaveBeenLastCalledWith("history", true);
+    expect(row()).toBeNull();
+    expect(host.querySelector('[data-chat-row="other"]')).not.toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-row="archived:history"]')?.click());
+    expect(api.archiveOwnChat).toHaveBeenLastCalledWith("history", false);
+    expect(row()).not.toBeNull();
+  });
+
   it("opens a finished recording from the sidebar before its project is listed", async () => {
     api.fetchTrainings.mockResolvedValue([]);
     const onOpenPendingProject = vi.fn();
@@ -167,14 +196,14 @@ describe("Speaking coach home", () => {
       onStartNewProject: vi.fn(),
     })));
     expect(host.querySelector("[data-product-home-loading]")).toBeNull();
-    expect(host.textContent).toContain("Speaking coach");
+    expect(host.textContent).toContain("New chat");
     expect(host.querySelector("[data-product-projects-loading]")).not.toBeNull();
     expect(host.querySelector("[data-start-new-project]")).not.toBeNull();
     expect(host.textContent).not.toContain("Board pitch");
 
     await act(async () => resolve([arc("a", "Board pitch"), arc("b", "Team update"), arc("old", "Old", true)]));
     await flush();
-    expect(host.textContent).toContain("Speaking coach");
+    expect(host.textContent).toContain("New chat");
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
     expect(host.textContent).not.toContain("Old");
@@ -200,7 +229,7 @@ describe("Speaking coach home", () => {
 
     const projectButton = host.querySelector('[data-chat-row="a"]');
     expect(projectButton?.closest("[data-product-projects]")).not.toBeNull();
-    expect(button("More options for Speaking coach")).toBeUndefined();
+    expect(button("More options for New chat")).toBeUndefined();
     expect(button("More options for Board pitch")).toBeDefined();
     expect(button("More options for Board pitch")?.parentElement?.parentElement?.classList.contains("isolate"))
       .toBe(false);
@@ -444,7 +473,7 @@ describe("Speaking coach home", () => {
     })));
     await flush();
 
-    expect(host.textContent).toContain("Trener wystąpień");
+    expect(host.textContent).toContain("Nowy czat");
     expect(host.textContent).toContain("Rozpocznij nowy projekt");
     expect(host.textContent).toContain("English board pitch");
     expect(host.textContent).not.toContain("Start a new project");
@@ -470,7 +499,7 @@ describe("Speaking coach home", () => {
     expect(host.querySelector('[aria-label="Use Polish"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Szukamy Twoich projektów…");
     await flush();
-    expect(host.textContent).toContain("Trener wystąpień");
+    expect(host.textContent).toContain("Nowy czat");
     expect(host.textContent).toContain("English board pitch");
   });
 
@@ -491,12 +520,12 @@ describe("Speaking coach home", () => {
     ));
     await flush();
     const mountedHome = host.querySelector("[data-product-home]");
-    expect(host.textContent).toContain("Speaking coach");
+    expect(host.textContent).toContain("New chat");
 
     act(() => (host.querySelector('[aria-label="Use Polish"]') as HTMLButtonElement).click());
 
     expect(host.querySelector("[data-product-home]")).toBe(mountedHome);
-    expect(host.textContent).toContain("Trener wystąpień");
+    expect(host.textContent).toContain("Nowy czat");
     expect(host.textContent).toContain("Rozpocznij nowy projekt");
     expect(host.textContent).toContain("English board pitch");
     expect(localStorage.getItem(UI_LOCALE_STORAGE_KEY)).toBe("pl");

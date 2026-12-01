@@ -717,7 +717,7 @@ heard?"", no ""Teach Will"", no rating; the asking chat goes and my list
 is read again (App Model MATCH-04; N518 item 1). The rating inside
 the answer waits for its prototype (N518 item 9) and is not built.","O1 -> ""Read it opens the Take's words under its player, one paragraph per slide""
 O2 -> ""no card follows Sent: the answer goes and nothing asks about it""","O2: founder, 5 November 2026, N518 item 1 (""No, never ask"") and item 9. O1: founder, the App Model of 9 November 2026, MATCH-13 (its Then: ""the Take's words open under its player, one paragraph per slide""); a voice's words are closed behind ""Read it"" (backend N331)."
-src/components/willab/chats/ProductHome.test.tsx,Story,"As a speaker, I want one speaking-coach home with all my active projects, so I can keep and practise projects concurrently.","The home paints Speaking coach and Start a new project immediately,
+src/components/willab/chats/ProductHome.test.tsx,Story,"As a speaker, I want one chat list with all my active projects, so I can keep and practise projects concurrently.","The home paints a chat and Start a new project immediately,
 then fills the stable project-index slot without blocking the shell.
 Polish app UI localises the fixed rows without translating project names.","Opening a project is a local navigation callback; it never archives
 another project; the locale test keeps user-authored names byte-for-byte.",
@@ -851,7 +851,7 @@ close, the conversation stays and the taps go.
 O2  Where there is no chat (the Life Panel's pages), the lens draws
 its own frame.","O1 -> ""runs in the chat and stays after it closes""
 O2 -> ""keeps its own frame where there is no chat""",
-src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,The project disclosure keeps the active chat and the public Builder is gone.,
+src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,Personal chats and project chats open from the same navigation.,
 src/components/willab/chats/coachbuild/coachBuild.test.tsx,Story,"As the founder, I want to build the speaking coach from today's coach, one question at a time, and a paste must not run.","O1  The builder opens on the parts, and a signed line stays locked.
 O2  A paste that calls eval is kept as not live.","O1 -> starts from today's coach and keeps a locked line
 O2 -> keeps a paste that calls eval as not live","The Chat Builder has to edit the coach in words, and a paste must not become running code (phase 1 of the Chat Builder)."
@@ -985,8 +985,7 @@ O2 -> ""can start a fresh project after deleting Speaking Coach""
 O3 -> ""Share copies the public link""
 O4 -> ""the icon defaults to the initial and the badge is forty percent""
 O5 -> ""a specialist reply keeps its artifact through a legacy save and reload""",
-src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one sidebar, with projects under Speaking Coach (backend N731).","O1  The disclosure under the speaking chat reveals project rows, and
-ordinary chats remain at the top level.
+src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one sidebar, without a dedicated coach entry (backend N732).","O1  Personal conversations have one flat list.
 O2  Opening a plain chat opens the coach's pane on that chat; opening a
 project's chat opens its project.
 O3  ""New chat"" makes a chat and opens it.
@@ -994,7 +993,7 @@ O4  In an open chat, the thread shows that chat's messages, and a message
 typed there names it.
 O5  A tap on the open chat's name (its header) renames it in its row.
 O6  Archive hides the project or coach from the active list and restore
-brings the same row back.","O1, O2 -> ""nests project chats and opens each chat as what it is""
+brings the same row back.","O1, O2 -> ""opens an ordinary conversation and a project from the same list""
 O3 -> ""makes a new chat and opens it""
 O4 -> ""an open chat shows its own messages and names what is typed in it""
 O5 -> ""a tap on the open chat's name renames it""
