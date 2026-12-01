@@ -67,7 +67,7 @@ afterEach(() => {
 
 const draw = async (props: Partial<Parameters<typeof ProductHome>[0]> = {}) => {
   await act(async () => {
-    root.render(<ProductHome onOpenSpeaking={vi.fn()} onOpenProject={vi.fn()} onStartNewProject={vi.fn()} {...props} />);
+    root.render(<ProductHome onOpenSpeaking={vi.fn()} onOpenProject={vi.fn()} {...props} />);
   });
 };
 const row = (name: string) => [...host.querySelectorAll<HTMLElement>("[data-own-chats] button")]
@@ -99,7 +99,7 @@ it("makes a new chat and opens it", async () => {
 });
 
 it("removes the archived project chat immediately, even while its chat identity is still returned", async () => {
-  api.archiveChat.mockResolvedValue({ ...chats[1], archived: true });
+  api.archive.mockResolvedValue(true);
   const onRemoveProject = vi.fn();
   await draw({ onRemoveProject });
   expect(row("Pitch")).toBeTruthy();
@@ -108,8 +108,8 @@ it("removes the archived project chat immediately, even while its chat identity 
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')]
     .find((button) => button.textContent?.trim() === "Archive")!.click());
 
-  expect(api.archiveChat).toHaveBeenCalledWith("c-pitch", true);
-  expect(api.archive).not.toHaveBeenCalled();
+  expect(api.archive).toHaveBeenCalledWith("arc-1");
+  expect(api.archiveChat).not.toHaveBeenCalled();
   expect(onRemoveProject).toHaveBeenCalledWith("arc-1");
   expect(row("Pitch")).toBeUndefined();
   expect(row("Ideas")).toBeTruthy();
@@ -133,7 +133,7 @@ it("keeps an archived coach out of the active list and shows it again after rest
   await draw({ structure: { layout: { coach: "archived", builder: "active" }, change } });
   expect(row("Speaking coach")).toBeUndefined();
   expect(row("Pitch")).toBeTruthy();
-  expect(host.querySelector('[data-home-row="archived-speaking"]')).not.toBeNull();
+  expect(host.querySelector('[data-home-row="archived-speaking"]')).toBeNull();
   await draw({ structure: { layout: { coach: "active", builder: "active" }, change } });
   expect(host.querySelector('[data-chat-row="c-coach"]')?.textContent).toContain("New chat");
 });

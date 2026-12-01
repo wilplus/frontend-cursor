@@ -1,21 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import { Archive, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Archive, Pencil, Plus } from "lucide-react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
 import type { TrainingArc } from "@/services/api/trainings";
 import { archiveProject } from "@/services/api/projectArchive";
-import { requestProjectDeletion } from "@/services/api/projectDeletion";
 import { renameProject } from "@/services/api/projectRename";
-import { PROJECT_DELETION_COPY } from "@/lib/willab/projectDeletionCopy";
+import { PROJECT_ARCHIVE_COPY } from "@/lib/willab/projectArchiveCopy";
 import { takeTrainings } from "@/services/api/bootPrefetch";
 import { VoiceMark } from "../LoadingState";
 import { PdfPage } from "../pdfSlides";
 import { LetterCircle, WillMark } from "./ChatList";
 import { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import ProjectRowMenu, { type RowMenuAction } from "../ProjectRowMenu";
-import { clearTalkDraft } from "@/lib/willab/chatBuilder/talkDraft";
 import type { ChangeStructure, ChatStructure } from "@/services/api/chatStructure";
 import type { Chat } from "@/services/api/chats";
 import { subscribeToProjectTrainings } from "@/lib/willab/projectTrainings";
@@ -42,7 +41,6 @@ export default function ProductHome({
   onOpenPerson,
   onOpenProject,
   onRemoveProject,
-  onStartNewProject,
   onOpenOwnSection,
   knownProjects,
   onProjects,
@@ -57,7 +55,6 @@ export default function ProductHome({
   onOpenPerson?: (chat: Chat) => void;
   onOpenProject: (project: TrainingArc) => void;
   onRemoveProject?: (arcId: string) => void;
-  onStartNewProject: () => void;
   onOpenOwnSection?: (name: string) => void;
   /** A page that already has the project list. Absent: read it. */
   knownProjects?: TrainingArc[];
@@ -72,6 +69,8 @@ export default function ProductHome({
   const { layout = null, change = unavailableChange } = structure ?? {};
   const [attempt, setAttempt] = useState(0);
   const [rename, setRename] = useState<RenameState | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createFailed, setCreateFailed] = useState(false);
   // The speaker's own chats, one kind of chat (backend N700); null until read,
   // or unreadable: then the list is drawn as before.
   const [ownChats, setOwnChats] = useState<OwnChat[] | null>(null);
@@ -117,26 +116,22 @@ export default function ProductHome({
   const title = layout?.published_chat?.name;
   const showOwn = title && layout?.builder === "active";
   const visibleOwnChats = ownChats?.filter((chat) => isActiveOwnChat(chat, projects, layout));
-  const archivedOwnChats = ownChats?.filter((chat) => chat.archived) ?? [];
   const pendingRows = unmatchedPendingProjects(pendingProjects, projects, ownChats);
   const pending = pendingRows.map((take) => (
     <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
       circle={<LetterCircle id={take.key} name={take.topic} size={24} />}
       active={activeChat === `pending:${take.key}`} onOpen={() => onOpenPendingProject?.(take)} />
   ));
-  const startProject = async () => {
-    if (layout?.coach === "deleted") {
-      if (!await change({ action: "restore", section: "coach" })) return;
-      setAttempt((n) => n + 1);
-    }
-    onStartNewProject();
+  const newChat = async () => {
+    setCreating(true);
+    setCreateFailed(false);
+    const made = await createOwnChat(uiText(locale, "newChat")).catch(() => null);
+    setCreating(false);
+    if (!made) { setCreateFailed(true); return; }
+    setOwnChats((list) => [made, ...(list ?? [])]);
+    setOpenOwnChat(made.id);
+    onOpenSpeaking();
   };
-  const newProject = (
-    <button type="button" data-start-new-project onClick={() => void startProject()}
-      className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
-      <Plus size={16} aria-hidden />{uiText(locale, "startNewProject")}
-    </button>
-  );
 
   return (
     <div data-product-home data-chat-sidebar-content className="flex min-h-0 flex-1 flex-col">
@@ -207,18 +202,27 @@ export default function ProductHome({
             )}
           </div>
           </> : null}
-          {layout?.coach !== "archived" ? newProject : null}
-          {onOpenPerson ? people.map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
+          <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating}
+            className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
+            <Plus size={16} aria-hidden />{uiText(locale, "newChat")}
+          </button>
+          {createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null}
+          {onOpenPerson ? people.filter((chat) => !isRetiredWarmupChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
             circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
-          <ArchivedChats layout={layout} title={title} legacyTitle={uiText(locale, "newChat")} change={change} />
-          <ArchivedOwnChats chats={archivedOwnChats} locale={locale} setChats={setOwnChats} />
       </nav>
+      <Link href="/account/data-consent#projects" className="mx-2 mb-2 flex min-h-10 items-center rounded-lg px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
+        {locale === "pl" ? "Twoje projekty" : PROJECT_ARCHIVE_COPY.listTitle}
+      </Link>
     </div>
   );
 }
 
 const unavailableChange = async () => false;
+
+function isRetiredWarmupChat(chat: Chat): boolean {
+  return /^(?:warm[\s\u2010-\u2015-]*up|rozgrzewka)$/i.test(chat.title.trim());
+}
 
 function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout: ChatStructure | null): boolean {
   if (chat.archived) return false;
@@ -310,12 +314,6 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     setChats((list) => list?.map((c) => (c.id === chat.id ? renamed : c)) ?? list);
     setEditing(null);
   };
-  const newChat = async () => {
-    const made = await createOwnChat(uiText(locale, "newChat"));
-    if (!made) return;
-    setChats((list) => [made, ...(list ?? [])]);
-    openChat(made);
-  };
   const renderChat = (chat: OwnChat) => {
       const project = projectOf(chat);
       const title = ownChatTitle_(chat, locale);
@@ -329,12 +327,12 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
         onRun: async () => { setEditing({ id: chat.id, value: title, status: "editing" }); return true; },
       };
       const archive: RowMenuAction = {
-        label: uiText(locale, "projectArchive"), icon: Archive, failedLabel: uiText(locale, "projectArchiveFailed"),
+        label: uiText(locale, "projectArchive"), icon: Archive, destructive: true, failedLabel: uiText(locale, "projectArchiveFailed"),
         onRun: async () => {
+          if (project) return archiveProjectRow(project, setProjects, onRemoveProject);
           const archived = await archiveOwnChat(chat.id, true).catch(() => null);
           if (!archived?.archived) return false;
           setChats((list) => list?.map((row) => row.id === chat.id ? archived : row) ?? list);
-          if (open === chat.id && project) onRemoveProject?.(project.arcId);
           return true;
         },
       };
@@ -347,16 +345,10 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
         disabled={Boolean(project?.deletion)}
         actions={project?.deletion ? null : <ProjectRowMenu label={title}
           menuAriaLabel={uiTextWith(locale, "projectMoreOptions", { name: title })}
-          actions={project ? [rename, archive, ...projectActions(project, locale, setProjects, () => undefined, onRemoveProject).slice(2)] : [rename, archive]} />}
+          actions={[rename, archive]} />}
         onOpen={() => openChat(chat)} />;
   };
-  return <div data-own-chats>
-    {chats.map(renderChat)}
-    <button type="button" data-new-chat onClick={() => void newChat()}
-      className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
-      <Plus size={16} aria-hidden />{uiText(locale, "newChat")}
-    </button>
-  </div>;
+  return <div data-own-chats>{chats.map(renderChat)}</div>;
 }
 
 /** Renaming one own chat in place: the field, Cancel and the save. */
@@ -368,6 +360,19 @@ function OwnChatEditRow({ id, title, locale, value, status, onChange, onCancel, 
     onChange={onChange} onCancel={onCancel} onSave={onSave} />;
 }
 
+async function archiveProjectRow(
+  project: TrainingArc,
+  setProjects: Dispatch<SetStateAction<TrainingArc[]>>,
+  onRemove?: (arcId: string) => void,
+): Promise<boolean> {
+  const ok = await archiveProject(project.arcId).catch(() => false);
+  if (ok) {
+    setProjects((list) => list.filter((item) => item.arcId !== project.arcId));
+    onRemove?.(project.arcId);
+  }
+  return ok;
+}
+
 function projectActions(
   project: TrainingArc,
   locale: UiLocale,
@@ -376,63 +381,10 @@ function projectActions(
   onRemove?: (arcId: string) => void,
 ): RowMenuAction[] {
   return [
-    {
-      label: uiText(locale, "projectEdit"),
-      icon: Pencil,
-      failedLabel: uiText(locale, "projectEditFailed"),
-      onRun: async () => {
-        onEdit();
-        return true;
-      },
-    },
-    {
-      label: uiText(locale, "projectArchive"),
-      icon: Archive,
+    { label: uiText(locale, "projectEdit"), icon: Pencil, onRun: async () => { onEdit(); return true; } },
+    { label: uiText(locale, "projectArchive"), icon: Archive, destructive: true,
       failedLabel: uiText(locale, "projectArchiveFailed"),
-      onRun: async () => {
-        const ok = await archiveProject(project.arcId);
-        if (ok) {
-          setProjects((list) => list.filter((item) => item.arcId !== project.arcId));
-          onRemove?.(project.arcId);
-        }
-        return ok;
-      },
-    },
-    {
-      label: uiText(locale, "delete"),
-      icon: Trash2,
-      destructive: true,
-      failedLabel: uiText(locale, "deleteFailed"),
-      dismissConfirmationOnFailure: true,
-      confirm: {
-        title: PROJECT_DELETION_COPY.title(project.topic),
-        body: PROJECT_DELETION_COPY.body,
-        confirmLabel: PROJECT_DELETION_COPY.confirm,
-        cancelLabel: uiText(locale, "cancel"),
-        failedLabel: uiText(locale, "deleteFailed"),
-      },
-      onRun: async () => {
-        const result = await requestProjectDeletion(project.arcId);
-        if (result.ok) {
-          setProjects((list) =>
-            list.map((item) =>
-              item.arcId === project.arcId
-                ? {
-                    ...item,
-                    deletion: result.deletion ?? {
-                      state: "pending",
-                      dueAt: null,
-                      cancellable: true,
-                    },
-                  }
-                : item,
-            ),
-          );
-          onRemove?.(project.arcId);
-        }
-        return result.ok;
-      },
-    },
+      onRun: () => archiveProjectRow(project, setProjects, onRemove) },
   ];
 }
 
@@ -505,57 +457,12 @@ function ProjectCircle({ project }: { project: Pick<TrainingArc, "arcId" | "cove
   );
 }
 
-function ArchivedChats({ layout, title, legacyTitle, change }: {
-  layout: ChatStructure | null; title?: string; legacyTitle: string; change: (action: ChangeStructure) => Promise<boolean>;
-}) {
-  if (!layout) return null;
-  const publishedArchived = Boolean(title) && layout.builder === "archived";
-  if (layout.coach !== "archived" && !publishedArchived) return null;
-  const restore = (section: "coach" | "builder") => void change({ action: "restore", section });
-  return <details className="py-2 text-sm">
-    <summary className="min-h-10 cursor-pointer">Archived chats</summary>
-    {layout.coach === "archived" ? <HomeRow id="archived-speaking" title={legacyTitle}
-      circle={<WillMark size={24} />} onOpen={() => restore("coach")} subtitle="Restore" /> : null}
-    {publishedArchived && title ? <HomeRow id="archived-own" title={title}
-      circle={<OwnAvatar id="own-chat" name={title} size={24} />} onOpen={() => restore("builder")} subtitle="Restore" /> : null}
-  </details>;
-}
-
-function ArchivedOwnChats({ chats, locale, setChats }: {
-  chats: OwnChat[]; locale: UiLocale; setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
-}) {
-  const [failed, setFailed] = useState(false);
-  if (chats.length === 0) return null;
-  const restore = async (id: string) => {
-    const restored = await archiveOwnChat(id, false).catch(() => null);
-    setFailed(!restored || Boolean(restored.archived));
-    if (restored && !restored.archived) setChats((list) => list?.map((row) => row.id === id ? restored : row) ?? list);
-  };
-  return <details className="py-2 text-sm">
-    <summary className="min-h-10 cursor-pointer">{locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}</summary>
-    {failed ? <p role="alert">{locale === "pl" ? "Nie udało się przywrócić czatu." : "Couldn't restore the chat."}</p> : null}
-    {chats.map((chat) => {
-      const title = ownChatTitle_(chat, locale);
-      return <HomeRow key={chat.id} id={`archived:${chat.id}`} title={title}
-        circle={<LetterCircle id={chat.id} name={title} size={24} />}
-        onOpen={() => void restore(chat.id)} subtitle={locale === "pl" ? "Przywróć" : "Restore"} />;
-    })}
-  </details>;
-}
-
 function PublishedChatRow({ title, change, activeChat, onOpenSection }: {
   title: string; change: (action: ChangeStructure) => Promise<boolean>;
   activeChat?: string; onOpenSection?: (name: string) => void;
 }) {
   const actions: RowMenuAction[] = [
-    { label: "Archive", icon: Archive, onRun: () => change({ action: "archive", section: "builder" }) },
-    { label: "Delete", icon: Trash2, destructive: true,
-      confirm: { title: `Delete ${title}?`, body: "This deletes the conversation and everything saved in it.", confirmLabel: "Delete" },
-      onRun: async () => {
-        const deleted = await change({ action: "delete", section: "builder" });
-        if (deleted) clearTalkDraft();
-        return deleted;
-      } },
+    { label: "Archive", icon: Archive, destructive: true, onRun: () => change({ action: "archive", section: "builder" }) },
   ];
   return <HomeRow id="own-chat" title={title} circle={<OwnAvatar id="own-chat" name={title} size={24} />}
     onOpen={() => onOpenSection?.(title)} active={activeChat === "built:main"}

@@ -36,7 +36,6 @@ type Options = {
   navigate?: (action: () => void) => void;
   onLeaveProject?: () => void;
   onOpenProject?: (project: TrainingArc) => void;
-  onStartNewProject?: () => void;
   onRemoveProject?: (arcId: string) => void;
 };
 
@@ -120,13 +119,6 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       options?.onOpenProject?.(arc);
     });
   }
-  function startProject() {
-    navigate(() => {
-      options?.onLeaveProject?.();
-      setDestination({ kind: "coach" });
-      options?.onStartNewProject?.();
-    });
-  }
   const openedPerson = (chat: Chat) => open({ kind: "person", chat });
   const activeChat = pendingKey ? `pending:${pendingKey}` : project ? `project:${project.arcId}` : chatKey(destination);
   const heading = coachHeading ?
@@ -165,7 +157,6 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       onOpenSpeaking={openCoach}
       onOpenProject={openProject}
       onRemoveProject={options?.onRemoveProject}
-      onStartNewProject={startProject}
       onOpenOwnSection={(name) => { setOpenOwnChat(null); open({ kind: "built", name }); }}
     /> : null,
     pane: enabled && !project && !pendingKey && !hosted ? <ConversationPane

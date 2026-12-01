@@ -51,6 +51,7 @@ import {
   beginSetupDraftWithTopic,
   clearActiveSetupDraft,
   resumeSetupDraft,
+  type DraftPresentation,
 } from "@/lib/willab/setupDraft";
 import { startFirstTake, startRealTalk } from "@/lib/willab/firstTake";
 import ProjectChat, { ProjectChatHeader } from "./ProjectChat";
@@ -334,9 +335,9 @@ export default function WillabSurface({
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = () => {
+  const startNewProject = (deck?: DraftPresentation) => {
     clearExploreArc(userId);
-    beginSetupDraft(userId);
+    beginSetupDraftWithTopic(userId, null, deck);
     flow.startNewTopicSetup();
   };
   const chats = useChatsDoor(recordAnswer, {
@@ -351,7 +352,6 @@ export default function WillabSurface({
     navigate,
     onLeaveProject: leaveProject,
     onOpenProject: openProjectChat,
-    onStartNewProject: startNewProject,
     onRemoveProject: (arcId) => { if (pickedProject?.arcId === arcId) leaveProject(); },
   });
   const listedProject = chats.projects.find((arc) => arc.arcId === pickedProject?.arcId);

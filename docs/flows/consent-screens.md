@@ -45,6 +45,10 @@ CLAUDE.md points here.
    switch is off: Skip is not remembered and it asks again before the next
    Take; Yes turns it on and it is never asked again.
 
+### Your projects
+
+N735 puts archive restoration and project deletion requests here. Open **Your projects** from the chat sidebar or from Settings. The list includes archived conversations and projects. An owned project uses the existing signed confirmation, seven-day cancellation window and deletion process.
+
 ### How it scrolls (the reason for the lock)
 
 - Every step scrolls from its true top to its last button on any phone. A

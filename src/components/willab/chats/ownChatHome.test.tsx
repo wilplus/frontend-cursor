@@ -132,7 +132,6 @@ describe("Start your own chat", () => {
       knownProjects: [project],
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
       onOpenOwnSection: open,
       structure: { layout: { coach: "active", builder: "active", published_chat: {
         name: "Ask Artur", line: "", hello: "Hello", spec: "", questions: [], taps: [], send: [], who: "assistant",
@@ -143,24 +142,7 @@ describe("Start your own chat", () => {
     expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
     await click("[data-chat-row='own-chat']");
     expect(open).toHaveBeenCalledWith("Ask Artur");
-    expect(host.querySelector("[data-start-new-project]")).not.toBeNull();
-  });
-
-  it("can start a fresh project after deleting Speaking Coach", async () => {
-    const change = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    const start = vi.fn();
-    act(() => root.render(createElement(ProductHome, {
-      knownProjects: [],
-      onOpenSpeaking: vi.fn(),
-      onOpenProject: vi.fn(),
-      onStartNewProject: start,
-      structure: { layout: { coach: "deleted", builder: "active" }, change },
-    })));
-    await click("[data-start-new-project]");
-    expect(start).not.toHaveBeenCalled();
-    await click("[data-start-new-project]");
-    expect(change).toHaveBeenLastCalledWith({ action: "restore", section: "coach" });
-    expect(start).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
   });
 
   it("Share copies the public link", async () => {
