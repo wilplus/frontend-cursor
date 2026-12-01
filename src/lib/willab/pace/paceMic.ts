@@ -21,6 +21,7 @@ export type PaceMic = {
 export async function startPaceMic(
   onRead: (read: InstantRead) => void,
   cfg: InstantConfig = INSTANT_CONFIG,
+  onPitch?: (hz: number | null) => void,
 ): Promise<PaceMic | null> {
   let stream: MediaStream;
   try {
@@ -32,7 +33,7 @@ export async function startPaceMic(
   }
   const release = () => stream.getTracks().forEach((track) => track.stop());
   try {
-    const listener = await watchPaceStream(stream, onRead, cfg);
+    const listener = await watchPaceStream(stream, onRead, cfg, onPitch);
     return { ...listener, stop: () => { listener.stop(); release(); } };
   } catch {
     release();
@@ -43,6 +44,7 @@ export async function startPaceMic(
 /** Listen to the shared chat recorder's stream. Its owner stops the tracks. */
 export async function watchPaceStream(
   stream: MediaStream, onRead: (read: InstantRead) => void, cfg: InstantConfig = INSTANT_CONFIG,
+  onPitch?: (hz: number | null) => void,
 ): Promise<PaceMic> {
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audio = new AudioCtx();
@@ -90,7 +92,7 @@ export async function watchPaceStream(
     pitchAnalyser.getFloatTimeDomainData(pitchBuf);
     const startAt = pitchBuf.length - pitchWin.length * step;
     for (let i = 0; i < pitchWin.length; i++) pitchWin[i] = pitchBuf[startAt + i * step];
-    voiceLike = periodicity(pitchWin, pitchRate);
+    voiceLike = periodicity(pitchWin, pitchRate, onPitch);
     // One RMS per 10 ms slice of the newest samples, oldest first.
     for (let f = frames - 1; f >= 0; f--) {
       const end = buffer.length - f * frameSamples;

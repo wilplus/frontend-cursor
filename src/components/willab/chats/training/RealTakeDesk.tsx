@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
+import InterventionExercise, { audioKey, type Example, type Exercise, type Intervention } from "./InterventionExercise";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath, type PatternKind } from "./speakingPatterns";
 
@@ -42,6 +43,11 @@ const COPY = {
   accept: ["Accept in Library", "Przyjmij do biblioteki"],
   saved: ["Accepted in Library", "Przyjęte do biblioteki"],
   version: ["Version", "Wersja"],
+  reason: ["Review note", "Notatka trenera"],
+  reject: ["Reject proposal", "Odrzuć propozycję"],
+  rejected: ["Rejected", "Odrzucone"],
+  history: ["Review history", "Historia ocen"],
+  originalExercise: ["Proposed exercise", "Zaproponowane ćwiczenie"],
 } as const;
 
 type Locale = string;
@@ -57,7 +63,8 @@ type Review = Window & {
   observation: { description: string; kind: PatternKind; words: string };
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
-  versions: { version: number; approved: Coaching; better_take_id: string | null }[];
+  proposal?: Coaching & { exercise: Exercise; version: string };
+  versions: { version: number; approved: Coaching & { intervention?: Intervention }; better_take_id: string | null }[];
   better_take?: Playback | null;
 };
 type Detail = {
@@ -155,24 +162,26 @@ export function RealTakeReview({ locale, reference, onBack }: {
     } finally { setBusy(false); }
   }
   const review = detail?.reviews.find((r) => r.id === open);
+  const [previewing, setPreviewing] = useState(false);
   const refreshAudio = () => {
     void load().then(setDetail).catch(() => { setDetail(null); setError(true); });
   };
   return <div className="flex flex-col gap-3">
-    <button type="button" className={action()} disabled={busy} onClick={onBack}>{say(locale, "back")}</button>
+    <button type="button" className={action()} disabled={busy || previewing} onClick={onBack}>{say(locale, "back")}</button>
     {!detail && !error ? <p role="status">{say(locale, "loading")}</p> : null}
     {detail ? <>
       <h2 className="m-0 text-lg font-semibold">{caption(locale, detail.take)}</h2>
       {detail.reviews.length ? <label className="flex flex-col gap-1">
         {say(locale, "previous")}
-        <select className={patternInput} value={open} disabled={busy} onChange={(e) => setOpen(e.target.value)}>
+        <select className={patternInput} value={open} disabled={busy || previewing} onChange={(e) => setOpen(e.target.value)}>
           <option value="">{say(locale, "select")}</option>
           {detail.reviews.map((r) => <option key={r.id} value={r.id}>{r.observation.words}</option>)}
         </select>
       </label> : null}
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
+        path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
-        onSave={save} onAudioError={refreshAudio} />
+        previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
         : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
@@ -268,47 +277,130 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
   </form>;
 }
 
-function ApprovedReview({ locale, review, playback, later, busy, onSave, onAudioError }: {
-  locale: Locale; review: Review; playback: Playback; later: Take[]; busy: boolean;
+function OriginalProposal({ locale, review, disabled, applyWording }: {
+  locale: Locale; review: Review; disabled: boolean; applyWording: (rewrite: string) => void;
+}) {
+  const nomination = review.nomination;
+  if (!nomination && !review.proposal) return null;
+  return <details>
+      <summary className="cursor-pointer text-sm">{say(locale, "proposal")}</summary>
+      <div className="mt-2 flex flex-col gap-2">
+        {nomination ? <Bubble>{[nomination.words, nomination.suggestion.pattern, nomination.rewrite].filter(Boolean).join("\n")}</Bubble> : null}
+        {review.proposal ? <dl className="m-0 space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
+          {coachingFields.filter((field) => review.proposal?.[field]).map((field) => <div key={field}>
+            <dt className="font-medium">{say(locale, field)}</dt><dd className="m-0">{review.proposal?.[field]}</dd>
+          </div>)}
+          <div><dt className="font-medium">{say(locale, "originalExercise")}</dt>
+            <dd className="m-0">{[review.proposal.exercise.line, review.proposal.exercise.instruction, review.proposal.exercise.goal]
+              .filter(Boolean).join(" ")}</dd></div>
+        </dl> : null}
+        {nomination?.rewrite && nomination.relation === "exact" ? <button type="button" className={action()} disabled={disabled}
+          onClick={() => applyWording(nomination.rewrite ?? "")}>{say(locale, "use")}</button> : null}
+      </div>
+    </details>;
+}
+
+function ReviewHistory({ locale, versions }: { locale: Locale; versions: Review["versions"] }) {
+  if (versions.length <= 1) return null;
+  return <details>
+      <summary className="cursor-pointer text-sm">{say(locale, "history")}</summary>
+      <ol className="mt-2 space-y-2 pl-6 text-sm">
+        {versions.map(({ version, approved }) => <li key={version}>
+          <div>{say(locale, "version")} {version} · {say(locale, approved.intervention?.decision === "reject" ? "rejected" : "saved")}</div>
+          <div>{[approved.rewrite, approved.delivery, approved.appraisal, approved.intervention?.exercise.line, approved.intervention?.exercise.instruction,
+            approved.intervention?.exercise.goal, approved.intervention?.reason].filter(Boolean).join(" · ")}</div>
+        </li>)}
+      </ol>
+    </details>;
+}
+
+function isChanged(after: Coaching, current: { exercise?: Exercise; reason: string; betterId: string; example: Example | null },
+  latest: Review["versions"][number] | undefined) {
+  const previous = latest?.approved.intervention;
+  return !latest || Boolean(current.example) || current.betterId !== (latest.better_take_id ?? "")
+    || coachingFields.some((key) => after[key].trim() !== latest.approved[key])
+    || (current.exercise && JSON.stringify(current.exercise) !== JSON.stringify(previous?.exercise))
+    || current.reason.trim() !== (previous?.reason ?? "");
+}
+
+function hasCoaching(review: Review, after: Coaching, exercise?: Exercise) {
+  return review.observation.kind !== "error" || Boolean(exercise && exercise.tool !== "none")
+    || Object.values(after).some((value) => value.trim());
+}
+
+function isValidExercise(exercise?: Exercise) {
+  return !exercise || exercise.tool === "none"
+    || Boolean(exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim());
+}
+
+function ApprovedReview({ locale, path, words, review, playback, later, busy, previewing, onBusy, onSave, onAudioError }: {
+  locale: Locale; path: string; words: Word[]; review: Review; playback: Playback; later: Take[]; busy: boolean;
+  previewing: boolean; onBusy: (busy: boolean) => void;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 }) {
   const latest = review.versions.at(-1);
-  const [after, setAfter] = useState<Coaching>(latest?.approved ?? { rewrite: "", delivery: "", appraisal: "" });
+  const previous = latest?.approved.intervention;
+  const [after, setAfter] = useState<Coaching>(() => {
+    const source = latest?.approved ?? review.proposal;
+    return { rewrite: source?.rewrite ?? "", delivery: source?.delivery ?? "", appraisal: source?.appraisal ?? "" };
+  });
+  const [exercise, setExercise] = useState(previous?.exercise ?? review.proposal?.exercise);
+  const [example, setExample] = useState<Example | null>(null);
+  const [reason, setReason] = useState(previous?.reason ?? "");
   const [betterId, setBetterId] = useState(latest?.better_take_id ?? "");
-  const nomination = review.nomination;
-  const hasGuidance = review.observation.kind !== "error" || Object.values(after).some((value) => value.trim());
-  const changed = !latest || betterId !== (latest.better_take_id ?? "")
-    || coachingFields.some((key) => after[key].trim() !== latest.approved[key]);
+  const disabled = busy || previewing;
+  const valid = isValidExercise(exercise);
+  const changed = isChanged(after, { exercise, reason, betterId, example }, latest);
+  const canApprove = !disabled && valid
+    && hasCoaching(review, after, exercise) && (changed || previous?.decision === "reject");
+  const canReject = !disabled && valid && Boolean(reason.trim()) && (changed || previous?.decision !== "reject");
+  const existingVersion = previous?.has_example && exercise && audioKey(previous.exercise) === audioKey(exercise)
+    ? latest?.version : undefined;
+  function submit(decision: Intervention["decision"]) {
+    void onSave({ action: "approve", review_id: review.id, version: (latest?.version ?? 0) + 1,
+      ...after, better_take_id: decision === "approve" ? betterId || null : null,
+      ...(exercise ? { intervention: { exercise, decision, reason, ...(decision === "approve" && example ? { example } : {}) } } : {}) });
+  }
   return <form className="flex flex-col gap-3" onSubmit={(event) => {
     event.preventDefault();
-    void onSave({ action: "approve", review_id: review.id, version: (latest?.version ?? 0) + 1,
-      ...after, better_take_id: betterId || null });
+    if (canApprove) submit("approve");
   }}>
     <h3 className="m-0 font-semibold">{say(locale, "before")}</h3>
     <SelectedClip playback={playback} window={review} onError={onAudioError} label={say(locale, "clip")} />
     <p className="m-0 break-words">{review.observation.words}</p>
     <Bubble>{say(locale, "observation")} · {say(locale, review.observation.kind)}{"\n"}{review.observation.description}</Bubble>
-    {nomination ? <details>
-      <summary className="cursor-pointer text-sm">{say(locale, "proposal")}</summary>
-      <Bubble>{[nomination.words, nomination.suggestion.pattern, nomination.rewrite].filter(Boolean).join("\n")}</Bubble>
-      {nomination.rewrite && nomination.relation === "exact" ? <button type="button" className={action()} disabled={busy}
-        onClick={() => setAfter({ ...after, rewrite: nomination.rewrite ?? "" })}>{say(locale, "use")}</button> : null}
-    </details> : null}
+    <OriginalProposal locale={locale} review={review} disabled={disabled}
+      applyWording={(rewrite) => setAfter({ ...after, rewrite })} />
     <h3 className="m-0 font-semibold">{say(locale, "after")}</h3>
     {coachingFields.map((key) => <label key={key} className="flex flex-col gap-1">
       {say(locale, key)}
-      <textarea className={patternInput} value={after[key]} maxLength={2000} disabled={busy}
+      <textarea className={patternInput} value={after[key]} maxLength={2000} disabled={disabled}
         onChange={(e) => setAfter({ ...after, [key]: e.target.value })} />
     </label>)}
+    {exercise ? <>
+      <InterventionExercise locale={locale} path={path} reviewId={review.id} words={words.map((word) => word.text)}
+        exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion}
+        onBusy={onBusy} disabled={busy} />
+      <label className="flex flex-col gap-1">{say(locale, "reason")}
+        <textarea className={patternInput} value={reason} maxLength={1200} disabled={disabled}
+          onChange={(event) => setReason(event.target.value)} />
+      </label>
+    </> : null}
     {later.length ? <label className="flex flex-col gap-1">{say(locale, "better")}
-      <select className={patternInput} disabled={busy} value={betterId} onChange={(e) => setBetterId(e.target.value)}>
+      <select className={patternInput} disabled={disabled} value={betterId} onChange={(e) => setBetterId(e.target.value)}>
         <option value="">{say(locale, "choose")}</option>
         {later.map((take) => <option key={take.id} value={take.id}>{caption(locale, take)}</option>)}
       </select>
     </label> : null}
     {review.better_take && betterId === latest?.better_take_id ? <MediaPlayer src={review.better_take.url}
       label={say(locale, "better")} compact onError={onAudioError} /> : null}
-    {latest ? <p role="status" className="m-0 text-sm">{say(locale, "saved")} · {say(locale, "version")} {latest.version}</p> : null}
-    <button className={action(true)} disabled={busy || !hasGuidance || !changed} type="submit">{say(locale, "accept")}</button>
+    {latest ? <p role="status" className="m-0 text-sm">{say(locale, previous?.decision === "reject" ? "rejected" : "saved")} · {say(locale, "version")} {latest.version}</p> : null}
+    <ReviewHistory locale={locale} versions={review.versions} />
+    <div className="flex flex-wrap gap-2">
+      <button className={action(true)} disabled={!canApprove}
+        type="submit">{say(locale, "accept")}</button>
+      {exercise ? <button className={action()} disabled={!canReject}
+        type="button" onClick={() => submit("reject")}>{say(locale, "reject")}</button> : null}
+    </div>
   </form>;
 }

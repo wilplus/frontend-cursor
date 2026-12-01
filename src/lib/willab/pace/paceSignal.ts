@@ -470,12 +470,13 @@ export const INSTANT_CONFIG: InstantConfig = {
  *  autocorrelation over the lags of a speaking voice's pitch (80-400 Hz).
  *  Voiced speech repeats itself and scores high (0.7 and up); a breath,
  *  hiss, a click or a rustle is random and scores low (under 0.4). */
-export function periodicity(x: Float32Array, sampleRate: number): number {
+export function periodicity(x: Float32Array, sampleRate: number, onPitch?: (hz: number | null) => void): number {
   const minLag = Math.floor(sampleRate / 400);
   const maxLag = Math.ceil(sampleRate / 80);
   const n = x.length - maxLag;
-  if (n <= minLag) return 0;
+  if (n <= minLag) { onPitch?.(null); return 0; }
   let best = 0;
+  const matches = onPitch ? new Float32Array(maxLag + 1) : null;
   for (let lag = minLag; lag <= maxLag; lag++) {
     let xy = 0;
     let xx = 0;
@@ -489,6 +490,14 @@ export function periodicity(x: Float32Array, sampleRate: number): number {
     }
     const r = xx > 0 && yy > 0 ? xy / Math.sqrt(xx * yy) : 0;
     if (r > best) best = r;
+    if (matches) matches[lag] = r;
+  }
+  if (matches && onPitch) {
+    // Select the earliest strong local peak. The strongest can be a
+    // multiple of the fundamental and would drop the display an octave.
+    const lag = matches.findIndex((r, i) => i >= minLag && i <= maxLag
+      && r >= Math.max(0.7, best * 0.92) && r >= (matches[i - 1] ?? 0) && r >= (matches[i + 1] ?? 0));
+    onPitch(lag > 0 ? sampleRate / lag : null);
   }
   return best;
 }

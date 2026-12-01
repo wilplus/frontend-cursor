@@ -460,6 +460,11 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     reviews: [] as object[],
     better_takes: [],
   };
+  const proposal = { version: "exact-take-intervention-1", rewrite: "", delivery: "",
+    appraisal: "You already have the words for this part.",
+    exercise: { tool: "rehearse", direction: "say_it", line: "decision today.", instruction: "Say the line.",
+      goal: "The listener can follow the decision.", pause_after: null } };
+  const media = { audio: "UklGRg==", content_type: "audio/wav", receipt: "exact-next-review" };
   vi.mocked(bffFetch).mockImplementation(async (input, request) => {
     const url = String(input);
     const method = request?.method ?? "GET";
@@ -471,13 +476,16 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     }
     const observation = { kind: "error", description: "The last two words run together.", words: "decision today." };
     if (url === path + "/real-take") {
-      if (method === "POST") {
+      if (json?.action === "preview_example" || json?.action === "read_example") body = media;
+      else if (method === "POST") {
         detail.reviews = [{
           id: "r", start_ms: 1000, end_ms: 1800, observation,
           nomination: { relation: "narrowed", words: "Our decision today.", rewrite: "Original machine wording.",
             suggestion: { pattern: "Rushed" } },
+          proposal,
           versions: json?.action === "approve" ? [
-            { version: 1, approved: { rewrite: "Let’s decide today.", delivery: "", appraisal: "" }, better_take_id: null },
+            { version: 1, approved: { rewrite: "Let’s decide today.", delivery: "", appraisal: proposal.appraisal,
+              intervention: { ...(json.intervention as object), has_example: true } }, better_take_id: null },
           ] : [],
         }];
         body = { review_id: "r", version: json?.action === "approve" ? 1 : 0 };
@@ -515,8 +523,20 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   });
   expect(host.textContent).toContain("Original machine wording.");
   expect(host.textContent).not.toContain("Use this wording");
+  expect(host.querySelector<HTMLTextAreaElement>('[maxlength="1200"]')?.value).toBe("decision today.");
   await change("Wording", "Let’s decide today.");
+  await change("Exercise", "pause");
+  expect(host.querySelector('[aria-label="Speech and pauses"]')).toBeTruthy();
+  await press("Generate audio preview");
+  expect(calls.at(-1)?.json).toMatchObject({
+    action: "preview_example", review_id: "r", exercise: { tool: "pause", pause_after: 1, line: "decision today." },
+  });
+  const expectedAudio = "data:audio/wav;base64," + media.audio;
+  expect(host.querySelector('audio[aria-label="Feedforward example"]')?.getAttribute("src")).toBe(expectedAudio);
   await press("Accept in Library");
+  expect(calls.at(-2)?.json).toMatchObject({
+    action: "approve", review_id: "r", version: 1, intervention: { decision: "approve", example: media },
+  });
   expect(host.textContent).toContain("Accepted in Library");
   await act(async () => root.render(null));
   await act(async () => root.render(<TrainingPanel />));
@@ -526,4 +546,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   expect(host.textContent).toContain("The last two words run together.");
   expect(host.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Let’s decide today.");
   expect(host.querySelector("audio")?.getAttribute("src")).toContain("/take.wav");
+  await press("Load saved example");
+  expect(calls.at(-1)?.json).toMatchObject({ action: "read_example", review_id: "r", version: 1 });
+  expect(host.querySelector('audio[aria-label="Feedforward example"]')?.getAttribute("src")).toBe(expectedAudio);
 });

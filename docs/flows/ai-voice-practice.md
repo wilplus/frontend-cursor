@@ -342,6 +342,8 @@ level still picks its problem (G7).
 
 - **N731 (2026-12-01)** · The founder workbench opens from **AI** at the developer site's `/admin/ai`. Waiting Room and Library use the same authorized recordings, blind observations and approved reviews. App Takes is available under Experiments. Evals separates the reports on served Picker decisions from comparisons of completed, versioned runs with matching case sets. Comparison files are read locally by the browser.
 
+- **N736 (2026-12-01)** · In **Waiting Room → Real Takes**, save an independent observation on the selected words. The review then opens the Picker’s proposal with coaching text, the practice line, the retry instruction and one exercise. Edit any of those fields, switch the axis, preview it with the local microphone, or choose no exercise. Supported changes to an exact clip can play in a generated preview. For changed wording, the coach can record the example. **Accept in Library** saves the exact accepted version and its audio when available. **Reject proposal** saves the reason in the review history. The original proposal stays visible in the review. Speaker outcomes remain a separate source of evidence.
+
 The founder's **My Chat → AI** is the Training panel (N704): no chat, no Experiments, one question per screen, for the two things the app learns.
 
 1. **Which one needs feedback?** Up to three clips of one recording play, A, B and C. Tap **This one** on the clip that most needs feedback, or **None needs it**. This trains the moment picker.
