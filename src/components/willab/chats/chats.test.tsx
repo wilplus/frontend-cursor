@@ -3,7 +3,7 @@
 STORY    As a speaker, I want Speaking Coach and my chats in one sidebar that
          is available throughout the chat workspace.
 OUTCOME  Selecting a chat or project swaps the main pane and keeps the sidebar.
-PROVES   The project index is shared and Builder setup is at the bottom.
+PROVES   The project disclosure keeps the active chat and the public Builder is gone.
 */
 import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -31,7 +31,6 @@ vi.mock("./useChats", () => ({
 }));
 vi.mock("@/services/api/trainings", () => ({ fetchTrainings: state.fetchTrainings }));
 vi.mock("@/components/dashboard/DashboardHeader", () => ({ DashboardAccountMenu: () => null }));
-vi.mock("./WillBuild", () => ({ default: () => createElement("div", { "data-builder-pane": "" }) }));
 vi.mock("../useBackDismiss", () => ({ useBackStop: vi.fn(), useBackDismiss: vi.fn() }));
 
 import ChatWorkspace from "./ChatWorkspace";
@@ -139,21 +138,18 @@ describe("the chat workspace", () => {
     expect(startNew).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps only Builder setup at the bottom of the shared sidebar", async () => {
-    act(() => root.render(createElement(Surface, {
-      onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
-    })));
+  it("reveals projects with the arrow while leaving the active chat open", async () => {
+    const onOpenProject = vi.fn();
+    act(() => root.render(createElement(Surface, { onOpenProject, onStartNewProject: vi.fn() })));
     await flush();
-    const setup = host.querySelector("[data-chat-sidebar-setup]")!;
-    expect(setup.previousElementSibling?.hasAttribute("data-chat-list")).toBe(true);
-    expect(Array.from(setup.querySelectorAll("[data-chat-row]"), (row) => row.getAttribute("data-chat-row")))
-      .toEqual(["start-own-chat"]);
-    await click(row("b"));
-    await click(row("start-own-chat"));
-    await click(document.querySelector<HTMLButtonElement>("[data-own-chat-yes]")!);
-    expect(host.querySelector("[data-chat-main] [data-builder-pane]")).not.toBeNull();
-    expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
+    const toggle = host.querySelector<HTMLButtonElement>("button[aria-label='Show projects']")!;
+    const nested = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(nested.hidden).toBe(true);
+    await click(toggle);
+    expect(nested.hidden).toBe(false);
+    expect(onOpenProject).not.toHaveBeenCalled();
+    expect(host.querySelector("[data-chat-main] [data-coach-pane]")).not.toBeNull();
+    expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
   });
 
   it("closes the mobile sidebar on selection and reopens it from the workspace icon", async () => {

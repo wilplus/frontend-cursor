@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -116,6 +116,7 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
   const [desk, setDesk] = useState<Desk | null>(null);
   const [kind, setKind] = useState<MomentKind>("error");
   const [screen, setScreen] = useState<"list" | "record" | "moment">("list");
+  const [captureFromFile, setCaptureFromFile] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [following, setFollowing] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -160,6 +161,11 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
   const library = rows.filter((row) => row.accepted);
   const shown = room === "waiting" ? waiting : library;
   const current = (desk?.recordings ?? []).find((row) => row.session_id === openId) ?? null;
+  const startCapture = (fromFile: boolean) => {
+    setCaptureFromFile(fromFile);
+    setNotice("");
+    setScreen("record");
+  };
 
   if (real) return <RealTakeReview locale={locale} reference={real} onBack={() => setReal(null)} />;
 
@@ -173,11 +179,16 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
               ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
             onClick={() => setKind(option)}>{say(locale, option === "error" ? "errors" : "praises")}</button>)}
         </div>
-        <button type="button" data-record-moment="" className={primaryAction}
-          onClick={() => { setNotice(""); setScreen("record"); }}>
-          <Plus className="size-4 shrink-0" aria-hidden />
-          {say(locale, "record")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-record-moment="" className={primaryAction} onClick={() => startCapture(false)}>
+            <Plus className="size-4 shrink-0" aria-hidden />
+            {say(locale, "record")}
+          </button>
+          <button type="button" className={quietAction} onClick={() => startCapture(true)}>
+            <Upload className="size-4 shrink-0" aria-hidden />
+            {say(locale, "import")}
+          </button>
+        </div>
       </div>
       <RealTakeList key={room} locale={locale} room={room} onOpen={setReal} />
       {!desk && !notice ? <p role="status" className="m-0 py-6 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
@@ -189,7 +200,7 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
         {say(locale, room === "waiting" ? "empty" : "emptyLib")}
       </p>)}
     </> : null}
-    {screen === "record" ? <RecordMoment locale={locale} kind={kind} onBack={() => setScreen("list")}
+    {screen === "record" ? <RecordMoment locale={locale} kind={kind} fromFile={captureFromFile} onBack={() => setScreen("list")}
       onSaved={showSaved} /> : null}
     {screen === "moment" && current ? <MomentPage locale={locale} row={current}
       afterRow={(desk?.recordings ?? []).find((item) =>
@@ -231,8 +242,9 @@ function MomentRow({ locale, row, library, onOpen, onMeasured, onRemoved }: {
   </div>;
 }
 
-function RecordMoment({ locale, kind, onBack, onSaved }: {
+function RecordMoment({ locale, kind, fromFile, onBack, onSaved }: {
   locale: string; kind: MomentKind; onBack: () => void;
+  fromFile: boolean;
   onSaved: (kind: MomentKind, id: string, row?: Row) => void;
 }) {
   const [picked, setPicked] = useState<"error" | "praise">(kind);
@@ -260,7 +272,7 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
       <button type="button" className={`${primaryAction} self-start`} disabled={!name.trim()}
         onClick={() => setStep("rec")}>{say(locale, "next")}</button>
     </> : null}
-    {step === "rec" ? <Capture locale={locale} name={name.trim()} kind={picked}
+    {step === "rec" ? <Capture locale={locale} name={name.trim()} kind={picked} fromFile={fromFile}
       onBack={() => setStep("name")} onSent={(id) => { setSent(id); setStep("wait"); }} /> : null}
     {step === "wait" ? <Wait sessionId={sent}
       onFailed={() => { setNotice(say(locale, "failed")); setStep("rec"); }}
@@ -269,8 +281,8 @@ function RecordMoment({ locale, kind, onBack, onSaved }: {
   </>;
 }
 
-function Capture({ locale, name, kind, extra, onBack, onSent }: {
-  locale: string; name: string; kind: "error" | "praise"; extra?: Record<string, string>;
+function Capture({ locale, name, kind, fromFile = false, extra, onBack, onSent }: {
+  locale: string; name: string; kind: "error" | "praise"; fromFile?: boolean; extra?: Record<string, string>;
   onBack: () => void; onSent: (id: string) => void;
 }) {
   const [imported, setImported] = useState<{ audio: File; src: string } | null>(null);
@@ -327,11 +339,11 @@ function Capture({ locale, name, kind, extra, onBack, onSent }: {
     {!recording ? <button type="button" className={`${quietAction} self-start`}
       disabled={sending} onClick={onBack}>{say(locale, "back")}</button> : null}
     <div>
-      <h2 className="m-0 text-xl font-semibold tracking-tight">{say(locale, "record")}</h2>
+      <h2 className="m-0 text-xl font-semibold tracking-tight">{say(locale, fromFile ? "import" : "record")}</h2>
       <p className="m-0 mt-1 break-words text-sm text-muted-foreground">{name}</p>
     </div>
     <div className="sticky bottom-0 z-10 min-w-0 bg-background py-2">
-      <ChatComposer voiceRequired mic={voice.mic} recording={recording} voiceDraft={draft} busy={sending}
+      <ChatComposer voiceRequired mic={fromFile ? undefined : voice.mic} recording={recording} voiceDraft={draft} busy={sending}
         sendLabel={say(locale, "keep")} formAttrs={{ "data-training-recorder": "" }}
         files={recording ? undefined : [{ label: say(locale, "import"), open: () => file.current?.click() }]}
         above={<p role="status" className="m-0 px-1 pb-1 text-sm text-muted-foreground">{status}</p>}

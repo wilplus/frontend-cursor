@@ -3,28 +3,26 @@
 STORY    As a host, I want to start my own chat from the list, pick its
          icon, and copy its link, so people I share it with can use it.
 OUTCOME
-  O1  Start your own chat sits in the setup section below the chats.
-      Close leaves the list as it was.
-  O2  Yes opens Build, pins the chat at the top under its name, and
-      turns the setup action into Edit your chat.
+  O1  Published chats open directly.
+  O2  A speaker can start a new project after deleting Speaking Coach.
   O3  The share control copies /c/<id>, or the host's join path when
       one already exists, and says Link copied.
   O4  The circle starts as the initial, can be an emoji, and wears the
       three-dots badge at about 40% of the avatar.
   O5  A new specialist chat can reopen its saved structured reply in place.
-PROVES   O1 -> "the starter row sits in sidebar setup, and Close changes nothing"
-         O2 -> "Yes pins the chat and gives it a direct setup shortcut"
+PROVES   O1 -> "opens a published chat directly without Builder setup"
+         O2 -> "can start a fresh project after deleting Speaking Coach"
          O3 -> "Share copies the public link"
          O4 -> "the icon defaults to the initial and the badge is forty percent"
          O5 -> "a specialist reply keeps its artifact through a legacy save and reload"
 */
-import { act, createElement, useState } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrainingArc } from "@/services/api/trainings";
 import { bffFetch } from "@/lib/api/bffFetch";
 import type { BuiltChatTurn } from "@/services/api/chatStructure";
-import { OWN_CHAT_KEY, publicChatHref, readOwnChat, rememberOwnName, startOwnChat } from "@/lib/willab/chatBuilder/ownChat";
+import { OWN_CHAT_KEY, publicChatHref, readOwnChat, startOwnChat } from "@/lib/willab/chatBuilder/ownChat";
 import { speakingCoachSeed } from "@/lib/willab/chatBuilder/seed";
 import { clearTalkDraft, markTalkReady, saveTalkDraft } from "@/lib/willab/chatBuilder/talkDraft";
 import { clearTileSteps } from "@/lib/willab/chatBuilder/tileSteps";
@@ -37,6 +35,7 @@ vi.mock("../useUserProfile", () => ({ useUserProfile: () => ({ profile: { first_
 import ProductHome from "./ProductHome";
 import WillBuild from "./WillBuild";
 import VisitorTry from "./hostsetup/VisitorTry";
+import ChatIconPicker, { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import { forgetSetup } from "./hostsetup/hostSetupDoor";
 import { forgetHostWork } from "./hostsetup/hostWork";
 
@@ -68,20 +67,6 @@ const click = async (selector: string) => {
   await act(async () => (document.querySelector(selector) as HTMLElement).click());
   await flush();
 };
-
-function Door() {
-  const [open, setOpen] = useState(false);
-  return createElement("div", null,
-    createElement(ProductHome, {
-      knownProjects: [project],
-      onOpenSpeaking: () => undefined,
-      onOpenProject: () => undefined,
-      onStartNewProject: () => undefined,
-      onOpenOwnChat: () => setOpen(true),
-    }),
-    open ? createElement(WillBuild, { onBack: () => setOpen(false) }) : null,
-  );
-}
 
 describe("Start your own chat", () => {
   it("a specialist reply keeps its artifact through a legacy save and reload", async () => {
@@ -140,32 +125,25 @@ describe("Start your own chat", () => {
     }
   });
 
-  it("the starter row sits in sidebar setup, and Close changes nothing", async () => {
+  it("opens a published chat directly without Builder setup", async () => {
     const open = vi.fn();
+    startOwnChat();
     act(() => root.render(createElement(ProductHome, {
       knownProjects: [project],
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
       onStartNewProject: vi.fn(),
-      onOpenOwnChat: open,
+      onOpenOwnSection: open,
+      structure: { layout: { coach: "active", builder: "active", published_chat: {
+        name: "Ask Artur", line: "", hello: "Hello", spec: "", questions: [], taps: [], send: [], who: "assistant",
+      } }, change: vi.fn() },
     })));
     await flush();
-    expect(ids()).toEqual(["speaking-coach", "bro", "start-own-chat"]);
-    const row = host.querySelector("[data-home-row='start-own-chat']")!;
-    expect(row.closest("[data-chat-sidebar-setup]")).not.toBeNull();
-    expect(host.querySelector("[data-product-projects] [data-start-new-project]")).not.toBeNull();
-    const starter = row.querySelector("button")!;
-    starter.focus();
-    await click("[data-home-row='start-own-chat'] button");
-    const prompt = document.querySelector('[data-own-chat-sheet] [role="dialog"]')!;
-    expect(prompt.textContent).toContain("Make your own chat. You choose what it does. People you share it with can use it.");
-    expect(document.activeElement).toBe(prompt.querySelector("[data-own-chat-close]"));
-    await click("[data-own-chat-close]");
-    expect(document.querySelector("[data-own-chat-sheet]")).toBeNull();
-    expect(document.activeElement).toBe(starter);
-    expect(readOwnChat().started).toBe(false);
-    expect(ids()).toEqual(["speaking-coach", "bro", "start-own-chat"]);
-    expect(open).not.toHaveBeenCalled();
+    expect(ids()).toEqual(["own-chat", "speaking-coach", "bro"]);
+    expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
+    await click("[data-chat-row='own-chat']");
+    expect(open).toHaveBeenCalledWith("Ask Artur");
+    expect(host.querySelector("[data-start-new-project]")).not.toBeNull();
   });
 
   it("can start a fresh project after deleting Speaking Coach", async () => {
@@ -185,29 +163,6 @@ describe("Start your own chat", () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
-  it("Yes pins the chat and gives it a direct setup shortcut", async () => {
-    act(() => root.render(createElement(Door)));
-    await flush();
-    await click("[data-home-row='start-own-chat'] button");
-    await click("[data-own-chat-yes]");
-    expect(host.querySelector("[data-build-bar]")).not.toBeNull();
-    expect(host.querySelector("[data-will-badge]")).not.toBeNull();
-    expect(host.querySelector("[data-build-tile='build']")?.textContent).toContain("Build");
-    expect(host.querySelector("[data-tile-highlight]")).toBe(host.querySelector("[data-build-tile='build']"));
-    expect(host.querySelector("[data-tile-tick]")).toBeNull();
-    await click("[data-chat-header] button[aria-label='Back']");
-    expect(host.querySelector("[data-build-bar]")).toBeNull();
-    expect(ids()[0]).toBe("own-chat");
-    expect(host.querySelector("[data-home-row='own-chat']")?.textContent).toContain("Your chat");
-    expect(host.querySelector("[data-home-row='start-own-chat']")?.textContent).toContain("Edit your chat");
-    await click("[data-home-row='start-own-chat'] button");
-    expect(host.querySelector("[data-build-bar]")).not.toBeNull();
-    expect(document.querySelector("[data-own-chat-sheet]")).toBeNull();
-    rememberOwnName("Ask Artur");
-    await flush();
-    expect(host.querySelector("[data-home-row='own-chat']")?.textContent).toContain("Ask Artur");
-  });
-
   it("Share copies the public link", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -225,23 +180,20 @@ describe("Start your own chat", () => {
   });
 
   it("the icon defaults to the initial and the badge is forty percent", async () => {
-    act(() => root.render(createElement(Door)));
+    act(() => root.render(<>
+      <OwnAvatar id="own-chat" name="Ask Artur" size={24} />
+      <ChatIconPicker name="Ask Artur" />
+    </>));
     await flush();
-    await click("[data-home-row='start-own-chat'] button");
-    await click("[data-own-chat-yes]");
-    const badge = host.querySelector<HTMLElement>("[data-build-bar] [data-will-badge]")!;
-    expect(badge.style.width).toBe(`${Math.round(36 * 0.4)}px`);
-    const listed = host.querySelector<HTMLElement>("[data-home-row='own-chat'] [data-will-badge]")!;
+    const listed = host.querySelector<HTMLElement>("[data-will-badge]")!;
     expect(listed.style.width).toBe(`${Math.round(24 * 0.4)}px`);
     expect(host.querySelector("[data-chat-letter]")).not.toBeNull();
-    await click("[data-icon-open]");
     expect(host.textContent).toContain("Pick a picture");
     const emoji = [...host.querySelectorAll("button")].find((button) => button.textContent === "🎤");
     await act(async () => emoji?.click());
     await flush();
     expect(readOwnChat().face).toEqual({ kind: "emoji", emoji: "🎤" });
     expect(host.querySelector("[data-chat-face='emoji']")?.textContent).toBe("🎤");
-    console.log("OWN CHAT 4/4 = 100%");
   });
 
   it("Your chat lists each answer, opens your own code, and tries the chat as a visitor", async () => {

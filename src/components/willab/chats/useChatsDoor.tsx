@@ -15,7 +15,6 @@ import LoadingState from "../LoadingState";
 import ProjectRowMenu from "../ProjectRowMenu";
 import { useBackStop } from "../useBackDismiss";
 import ProductHome from "./ProductHome";
-import WillBuild from "./WillBuild";
 import BuiltChatSection from "./BuiltChatSection";
 import { setOpenChat, setOpenOwnChat, setOpenPlace } from "./loungePlace";
 import { TopBar } from "./TopBar";
@@ -31,7 +30,6 @@ const InquiryThread = dynamic(() => import("./InquiryThread"), { ssr: false, loa
 
 type Destination =
   | { kind: "coach" }
-  | { kind: "builder" }
   | { kind: "built"; name: string }
   | { kind: "person"; chat: Chat };
 
@@ -81,12 +79,6 @@ function conversationStatus(destination: Destination, project: TrainingArc | nul
   };
 }
 
-function availableDestination(destination: Destination, layout: NonNullable<ReturnType<typeof useChatStructure>["layout"]>) {
-  if (destination.kind === "builder") return layout.builder === "active";
-  if (destination.kind !== "built") return true;
-  return layout.builder === "active";
-}
-
 export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, options?: Options): ChatsDoor {
   const decided = useChatsDecided();
   const enabled = decided === true;
@@ -110,7 +102,9 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
   useBackStop(enabled);
 
   useEffect(() => {
-    if (layout && !availableDestination(destination, layout)) setDestination({ kind: "coach" });
+    if (layout && destination.kind === "built" && (layout.builder !== "active" || !layout.published_chat)) {
+      setDestination({ kind: "coach" });
+    }
   }, [destination, layout]);
 
   const navigate = options?.navigate ?? ((action: () => void) => action());
@@ -177,13 +171,11 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       onOpenProject={openProject}
       onRemoveProject={options?.onRemoveProject}
       onStartNewProject={startProject}
-      onOpenOwnChat={() => { setOpenOwnChat(null); open({ kind: "builder" }); }}
       onOpenOwnSection={(name) => { setOpenOwnChat(null); open({ kind: "built", name }); }}
     /> : null,
     pane: enabled && !project && !pendingKey && !hosted ? <ConversationPane
       destination={destination}
       layout={layout}
-      change={change}
       onBack={openCoach}
       onOpenPerson={openPersonById}
       onPersonGone={() => { reloadPeople(); openCoach(); }}
@@ -192,22 +184,14 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
   };
 }
 
-function ConversationPane({ destination, layout, change, onBack, onOpenPerson, onPersonGone, onRecordAnswer }: {
+function ConversationPane({ destination, layout, onBack, onOpenPerson, onPersonGone, onRecordAnswer }: {
   destination: Destination;
   layout: ReturnType<typeof useChatStructure>["layout"];
-  change: ReturnType<typeof useChatStructure>["change"];
   onBack: () => void;
   onOpenPerson: (id: string) => void;
   onPersonGone: () => void;
   onRecordAnswer?: (answer: AnswerFor) => void;
 }) {
-  if (destination.kind === "builder") return (
-    <WillBuild onBack={onBack} onSaveChat={(doc) => {
-      const { spec, line, hello, questions, taps, send, who } = doc.chat;
-      return change({ action: "publish", chat: { name: doc.chat.name || doc.name,
-        spec, line, hello, questions: questions.map(({ q }) => q), taps, send, who } });
-    }} />
-  );
   if (destination.kind === "built") return (
     <BuiltChatSection key={chatKey(destination)} {...destination} mainId={layout?.main_chat_id}
       published={layout?.published_chat} onBack={onBack} />

@@ -164,7 +164,7 @@ export function ClipCard({ clip, chosen, onPick, onWindow, hint }: {
   </div>;
 }
 
-export default function TrainingPanel() {
+export default function TrainingPanel({ navigation: workbenchNavigation }: { navigation?: React.ReactNode } = {}) {
   const locale = useUiLocale();
   const [source, setSource] = useState<PatternSource>("take");
   const [section, setSection] = useState<TrainingSection>("takes");
@@ -316,7 +316,7 @@ export default function TrainingPanel() {
   }
   if (view === "mistakes") return <YourMistakes onBack={() => setView("panel")} />;
 
-  const navigation = <nav aria-label={locale === "pl" ? "Trening" : "Training"}
+  const navigation = workbenchNavigation ?? <nav aria-label={locale === "pl" ? "Trening" : "Training"}
     className="flex flex-wrap gap-x-4 border-b border-border sm:gap-x-6">
     {SECTIONS.map(({ id, ...label }) => <button key={id} type="button"
       data-train-act={id === "waiting" ? "" : undefined}

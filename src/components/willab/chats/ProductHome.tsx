@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import { createPortal } from "react-dom";
-import { Archive, ChevronDown, Pencil, Plus, SquarePen, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Archive, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
 import type { TrainingArc } from "@/services/api/trainings";
@@ -14,13 +12,10 @@ import { PROJECT_DELETION_COPY } from "@/lib/willab/projectDeletionCopy";
 import { takeTrainings } from "@/services/api/bootPrefetch";
 import { VoiceMark } from "../LoadingState";
 import { PdfPage } from "../pdfSlides";
-import { useBackDismiss } from "../useBackDismiss";
 import { LetterCircle, WillMark } from "./ChatList";
 import { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import ProjectRowMenu, { type RowMenuAction } from "../ProjectRowMenu";
-import { OWN_CHAT_EVENT, ownChatTitle, readOwnChat, rememberOwnName, startOwnChat } from "@/lib/willab/chatBuilder/ownChat";
-import { W } from "./hostsetup/hostSetupCopy";
-import { clearTalkDraft, readTalkDraft, TALK_DRAFT_EVENT } from "@/lib/willab/chatBuilder/talkDraft";
+import { clearTalkDraft } from "@/lib/willab/chatBuilder/talkDraft";
 import type { ChangeStructure, ChatStructure } from "@/services/api/chatStructure";
 import type { Chat } from "@/services/api/chats";
 import { subscribeToProjectTrainings } from "@/lib/willab/projectTrainings";
@@ -39,8 +34,6 @@ type RenameState = {
   status: RenameStatus;
 };
 
-const OWN_INTRO = W.ownChatSheet;
-
 export default function ProductHome({
   onOpenSpeaking,
   coachActions,
@@ -51,7 +44,6 @@ export default function ProductHome({
   onOpenProject,
   onRemoveProject,
   onStartNewProject,
-  onOpenOwnChat,
   onOpenOwnSection,
   knownProjects,
   onProjects,
@@ -67,8 +59,6 @@ export default function ProductHome({
   onOpenProject: (project: TrainingArc) => void;
   onRemoveProject?: (arcId: string) => void;
   onStartNewProject: () => void;
-  /** Yes on the info sheet opens Build. */
-  onOpenOwnChat?: () => void;
   onOpenOwnSection?: (name: string) => void;
   /** A page that already has the project list. Absent: read it. */
   knownProjects?: TrainingArc[];
@@ -81,8 +71,9 @@ export default function ProductHome({
   const [status, setStatus] = useState<Status>(knownProjects ? "ready" : "loading");
   const { layout = null, change = unavailableChange } = structure ?? {};
   const [attempt, setAttempt] = useState(0);
-  const [sheet, setSheet] = useState(false);
-  const [own, setOwn] = useState(readOwnChat());
+  const projectListId = useId();
+  const viewingProject = activeChat?.startsWith("project:") || activeChat?.startsWith("pending:");
+  const [projectsExpanded, setProjectsExpanded] = useState(Boolean(viewingProject));
   const [rename, setRename] = useState<RenameState | null>(null);
   // The speaker's own chats, one kind of chat (backend N700); null until read,
   // or unreadable: then the list is drawn as before.
@@ -94,20 +85,8 @@ export default function ProductHome({
   }, [projects.length]);
 
   useEffect(() => {
-    const sync = () => {
-      const draft = readTalkDraft();
-      const named = draft?.definition.chat?.name || draft?.definition.name || "";
-      if (named) rememberOwnName(named);
-      setOwn(readOwnChat());
-    };
-    sync();
-    window.addEventListener(OWN_CHAT_EVENT, sync);
-    window.addEventListener(TALK_DRAFT_EVENT, sync);
-    return () => {
-      window.removeEventListener(OWN_CHAT_EVENT, sync);
-      window.removeEventListener(TALK_DRAFT_EVENT, sync);
-    };
-  }, []);
+    if (viewingProject) setProjectsExpanded(true);
+  }, [activeChat, viewingProject]);
 
   useEffect(() => {
     if (knownProjects) return;
@@ -140,16 +119,21 @@ export default function ProductHome({
     return () => window.clearTimeout(timer);
   }, [rename?.status]);
 
-  const title = layout?.published_chat?.name || ownChatTitle();
-  const showOwn = (own.started || layout?.published_chat) && (!layout || layout.builder === "active");
+  const title = layout?.published_chat?.name;
+  const showOwn = title && layout?.builder === "active";
   const visibleOwnChats = ownChats?.filter((chat) => isActiveOwnChat(chat, projects, layout));
   const pendingRows = unmatchedPendingProjects(pendingProjects, projects, ownChats);
-  const confirm = async () => {
-    if (layout && layout.builder !== "active" && !await change({ action: "restore", section: "builder" })) return;
-    startOwnChat();
-    setSheet(false);
-    onOpenOwnChat?.();
-  };
+  const pending = pendingRows.map((take) => (
+    <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
+      circle={<LetterCircle id={take.key} name={take.topic} size={24} />}
+      active={activeChat === `pending:${take.key}`} onOpen={() => onOpenPendingProject?.(take)} />
+  ));
+  const disclosure = <button type="button" aria-expanded={projectsExpanded} aria-controls={projectListId}
+    aria-label={uiText(locale, projectsExpanded ? "hideProjects" : "showProjects")}
+    onClick={() => setProjectsExpanded((open) => !open)}
+    className="grid min-h-10 min-w-9 shrink-0 place-items-center rounded-lg hover:bg-accent">
+    <ChevronDown size={16} aria-hidden className={projectsExpanded ? "rotate-180" : undefined} />
+  </button>;
   const startProject = async () => {
     if (layout?.coach === "deleted") {
       if (!await change({ action: "restore", section: "coach" })) return;
@@ -167,33 +151,25 @@ export default function ProductHome({
   return (
     <div data-product-home data-chat-sidebar-content className="flex min-h-0 flex-1 flex-col">
       <nav data-chat-list aria-label={uiText(locale, "chatsNavigation")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
-          {showOwn ? <BuilderChatGroup title={title} layout={layout} change={change} activeChat={activeChat}
-            onEdit={onOpenOwnChat} onOpenSection={onOpenOwnSection} /> : null}
-          {ownChats ? pendingRows.map((take) => (
-            <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
-              circle={<LetterCircle id={take.key} name={take.topic} size={24} />}
-              active={activeChat === `pending:${take.key}`} onOpen={() => onOpenPendingProject?.(take)} />
-          )) : null}
+          {showOwn ? <PublishedChatRow title={title} change={change} activeChat={activeChat}
+            onOpenSection={onOpenOwnSection} /> : null}
           {visibleOwnChats ? <>
             <ProjectListStatus status={status} locale={locale} onRetry={() => setAttempt((value) => value + 1)} />
             <OwnChatList chats={visibleOwnChats} setChats={setOwnChats} projects={projects} setProjects={setProjects}
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
-              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
+              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject}
+              nestedProjects={{ id: projectListId, expanded: projectsExpanded, disclosure, pending }} />
           </> : !layout || layout.coach === "active" ? <>
           <HomeRow
             id="speaking-coach"
             title={uiText(locale, "speakingCoach")}
             circle={<WillMark size={24} />}
             active={activeChat === "coach"}
-            actions={coachActions}
+            actions={<>{disclosure}{coachActions}</>}
             onOpen={onOpenSpeaking}
           />
-          <div data-product-projects className="ml-5 border-l border-border pl-2">
-            {pendingRows.map((take) => (
-              <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
-                circle={<LetterCircle id={take.key} name={take.topic} size={24} />}
-                active={activeChat === `pending:${take.key}`} onOpen={() => onOpenPendingProject?.(take)} />
-            ))}
+          <div id={projectListId} data-product-projects hidden={!projectsExpanded} className="ml-5 border-l border-border pl-2">
+            {pending}
             {status === "loading" ? (
               <ProjectsLoading locale={locale} />
             ) : status === "error" ? (
@@ -240,20 +216,14 @@ export default function ProductHome({
                 />
               ))
             )}
-            {newProject}
           </div>
           </> : null}
-          {!ownChats && layout?.coach === "deleted" ? newProject : null}
+          {layout?.coach !== "archived" ? newProject : null}
           {onOpenPerson ? people.map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
             circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           <ArchivedChats layout={layout} title={title} coachTitle={uiText(locale, "speakingCoach")} change={change} />
       </nav>
-      <div data-chat-sidebar-setup className="shrink-0 space-y-0.5 border-t border-border px-2 py-1.5">
-        <HomeRow id="start-own-chat" title={uiText(locale, showOwn ? "editOwnChat" : "startOwnChat")}
-          circle={<SquarePen size={17} aria-hidden />} onOpen={() => showOwn ? onOpenOwnChat?.() : setSheet(true)} />
-      </div>
-      {sheet ? <OwnChatSheet title={uiText(locale, "startOwnChat")} onYes={confirm} onClose={() => setSheet(false)} /> : null}
     </div>
   );
 }
@@ -291,7 +261,7 @@ function ownChatTitle_(chat: OwnChat, locale: UiLocale): string {
 
 /** The speaker's own chats, one flat list (backend N700): every chat the
  *  same kind, a project chat among them; "New chat" at the end. */
-export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject }: {
+export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject, nestedProjects }: {
   chats: OwnChat[];
   setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
   projects: TrainingArc[];
@@ -301,6 +271,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
   onRemoveProject?: (arcId: string) => void;
   onOpenSpeaking: () => void;
   onOpenProject: (project: TrainingArc) => void;
+  nestedProjects?: { id: string; expanded: boolean; disclosure: ReactNode; pending: ReactNode };
 }) {
   const open = useOpenOwnChat();
   const [editing, setEditing] = useState<{ id: string; value: string; status: RenameStatus } | null>(null);
@@ -355,8 +326,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     setChats((list) => [made, ...(list ?? [])]);
     openChat(made);
   };
-  return <div data-own-chats>
-    {chats.map((chat) => {
+  const renderChat = (chat: OwnChat, extra?: ReactNode) => {
       const project = projectOf(chat);
       const title = ownChatTitle_(chat, locale);
       if (editing?.id === chat.id) {
@@ -378,10 +348,20 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
         active={active}
         subtitle={project?.deletion ? uiText(locale, "projectDeletionPending") : null}
         disabled={Boolean(project?.deletion)}
-        actions={project?.deletion ? null : <ProjectRowMenu label={title}
-          menuAriaLabel={uiTextWith(locale, "projectMoreOptions", { name: title })} actions={actions} />}
+        actions={project?.deletion ? null : <>{extra}<ProjectRowMenu label={title}
+          menuAriaLabel={uiTextWith(locale, "projectMoreOptions", { name: title })} actions={actions} /></>}
         onOpen={() => openChat(chat)} />;
-    })}
+  };
+  const coach = nestedProjects ? chats.find((chat) => chat.section === "speaking") : null;
+  return <div data-own-chats>
+    {coach && nestedProjects ? <>
+      {renderChat(coach, nestedProjects.disclosure)}
+      <div id={nestedProjects.id} data-product-projects hidden={!nestedProjects.expanded} className="ml-5 border-l border-border pl-2">
+        {nestedProjects.pending}
+        {chats.filter((chat) => chat.arcId).map((chat) => renderChat(chat))}
+      </div>
+      {chats.filter((chat) => chat !== coach && !chat.arcId).map((chat) => renderChat(chat))}
+    </> : <>{nestedProjects?.pending}{chats.map((chat) => renderChat(chat))}</>}
     <button type="button" data-new-chat onClick={() => void newChat()}
       className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
       <Plus size={16} aria-hidden />{uiText(locale, "newChat")}
@@ -396,78 +376,6 @@ function OwnChatEditRow({ id, title, locale, value, status, onChange, onCancel, 
 }) {
   return <ProjectEditRow project={{ arcId: id, topic: title } as TrainingArc} locale={locale} value={value} status={status}
     onChange={onChange} onCancel={onCancel} onSave={onSave} />;
-}
-
-function OwnChatSheet({ title, onYes, onClose }: { title: string; onYes: () => Promise<void>; onClose: () => void }) {
-  const titleId = useId();
-  const descriptionId = useId();
-  const panel = useRef<HTMLElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
-  const yesButton = useRef<HTMLButtonElement>(null);
-  const [opening, setOpening] = useState(false);
-  useBackDismiss(onClose, () => opening);
-
-  useEffect(() => {
-    const opener = document.activeElement;
-    closeButton.current?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, []);
-
-  const confirm = async () => {
-    if (opening) return;
-    panel.current?.focus();
-    setOpening(true);
-    try {
-      await onYes();
-    } finally {
-      setOpening(false);
-    }
-  };
-
-  return createPortal(
-    <div
-      data-own-chat-sheet=""
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/30 sm:items-center sm:bg-foreground/35 sm:p-4"
-      onClick={(event) => {
-        if (!opening && event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={panel}
-        role="dialog"
-        tabIndex={-1}
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        aria-busy={opening}
-        className="flex max-h-full w-full flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-3xl bg-background px-[18px] pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-2.5 focus:outline-none sm:max-w-sm sm:rounded-3xl sm:p-5 sm:shadow-xl"
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && !opening) {
-            event.stopPropagation();
-            onClose();
-          }
-          if (event.key === "Tab") {
-            event.preventDefault();
-            const next = document.activeElement === closeButton.current ? yesButton : closeButton;
-            next.current?.focus();
-          }
-        }}
-      >
-        <span aria-hidden className="h-[5px] w-10 shrink-0 self-center rounded-full bg-[#E0E0E0] dark:bg-white/15 sm:hidden" />
-        <h2 id={titleId} className="text-[21px] font-bold leading-tight text-foreground sm:text-[18px] sm:font-semibold">{title}</h2>
-        <p id={descriptionId} className="text-[15px] leading-snug text-muted-foreground sm:text-sm">{OWN_INTRO}</p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <Button ref={closeButton} type="button" variant="outline" data-own-chat-close="" onClick={onClose}
-            disabled={opening} className="h-11 rounded-full text-[15px]">Close</Button>
-          <Button ref={yesButton} type="button" data-own-chat-yes="" onClick={() => void confirm()}
-            disabled={opening} className="h-11 rounded-full bg-foreground text-[15px] text-background hover:bg-foreground/90">Yes</Button>
-        </div>
-      </section>
-    </div>,
-    document.body,
-  );
 }
 
 function projectActions(
@@ -608,32 +516,26 @@ function ProjectCircle({ project }: { project: Pick<TrainingArc, "arcId" | "cove
 }
 
 function ArchivedChats({ layout, title, coachTitle, change }: {
-  layout: ChatStructure | null; title: string; coachTitle: string; change: (action: ChangeStructure) => Promise<boolean>;
+  layout: ChatStructure | null; title?: string; coachTitle: string; change: (action: ChangeStructure) => Promise<boolean>;
 }) {
   if (!layout) return null;
-  if (layout.coach !== "archived" && layout.builder !== "archived") return null;
+  const publishedArchived = Boolean(title) && layout.builder === "archived";
+  if (layout.coach !== "archived" && !publishedArchived) return null;
   const restore = (section: "coach" | "builder") => void change({ action: "restore", section });
   return <details className="py-2 text-sm">
     <summary className="min-h-10 cursor-pointer">Archived chats</summary>
     {layout.coach === "archived" ? <HomeRow id="archived-speaking" title={coachTitle}
       circle={<WillMark size={24} />} onOpen={() => restore("coach")} subtitle="Restore" /> : null}
-    {layout.builder === "archived" ? <HomeRow id="archived-own" title={title}
+    {publishedArchived && title ? <HomeRow id="archived-own" title={title}
       circle={<OwnAvatar id="own-chat" name={title} size={24} />} onOpen={() => restore("builder")} subtitle="Restore" /> : null}
   </details>;
 }
 
-function BuilderChatGroup({ title, layout, change, activeChat, onEdit, onOpenSection }: {
-  title: string; layout: ChatStructure | null; change: (action: ChangeStructure) => Promise<boolean>;
-  activeChat?: string;
-  onEdit?: () => void; onOpenSection?: (name: string) => void;
+function PublishedChatRow({ title, change, activeChat, onOpenSection }: {
+  title: string; change: (action: ChangeStructure) => Promise<boolean>;
+  activeChat?: string; onOpenSection?: (name: string) => void;
 }) {
-  const openMain = () => {
-    if (layout && (layout.published_chat || readTalkDraft()?.ready) && onOpenSection) {
-      onOpenSection(title);
-    } else onEdit?.();
-  };
   const actions: RowMenuAction[] = [
-    { label: "Edit", icon: Pencil, onRun: async () => { onEdit?.(); return true; } },
     { label: "Archive", icon: Archive, onRun: () => change({ action: "archive", section: "builder" }) },
     { label: "Delete", icon: Trash2, destructive: true,
       confirm: { title: `Delete ${title}?`, body: "This deletes the conversation and everything saved in it.", confirmLabel: "Delete" },
@@ -643,11 +545,9 @@ function BuilderChatGroup({ title, layout, change, activeChat, onEdit, onOpenSec
         return deleted;
       } },
   ];
-  return <>
-    <HomeRow id="own-chat" title={title} circle={<OwnAvatar id="own-chat" name={title} size={24} />} onOpen={openMain}
-      active={activeChat === "builder" || activeChat === "built:main"}
-      actions={layout ? <ProjectRowMenu label={title} actions={actions} /> : null} />
-  </>;
+  return <HomeRow id="own-chat" title={title} circle={<OwnAvatar id="own-chat" name={title} size={24} />}
+    onOpen={() => onOpenSection?.(title)} active={activeChat === "built:main"}
+    actions={<ProjectRowMenu label={title} actions={actions} />} />;
 }
 
 function HomeRow({
