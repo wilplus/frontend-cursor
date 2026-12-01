@@ -213,35 +213,14 @@ for a local audio draft and `RecordingBar.tsx` for guided recording.
 See [recording screens](recording-screens.md), [people chats and widget](customer-requests.md)
 and [Chat Builder](../chat-builder/flow.md).
 
-#### First Speaking Coach voice setup (N725)
+#### Private voice reference (N734)
 
-After consent, “Let’s establish your voice baseline.” sits on the ordinary
-chat background with equally wide upload and spoken-question actions.
-A question uses the normal conversation bubble and typography. A delivery
-hint belongs in its own identical bubble underneath. The small composer
-mic records the answer, with the standard preview, discard, and send.
-
-The bottom bar counts down to five minutes of usable speech. During
-capture the clock previews elapsed time. Durable progress advances only
-after the measured recording is saved, once per source. Upload uses
-authorized audio and measures the voice against its own speech.
-Relative low and high energy use clean windows. After a measured mic
-answer, ask about felt energy first and how speaking felt second (N726).
-Each answer belongs to the exact saved sample. The recording's story does
-not generate a reply during this step. Predictions and cue values stay
-private.
-
-If setup is incomplete after the answers, offer “Answer a few more
-questions” and “Continue with what we have.” The next baseline question
-appears only when the speaker chooses more questions. Continuing preserves
-the references already measured and permits the first Take with the stated
-limitation.
-There is no Skip at entry. Returning speakers who already have a Take
-go straight to chat. The first Take opens the recording flow in the
-workspace and collapses to its project conversation after Finish.
-
-Later energy and feeling examples (N720) and the invitation-only research
-pilot use their respective flows.
+The normal composer and first Take are available immediately. Eligible private
+voice notes and ordinary Takes supply measured speech for the voice reference.
+The earlier warm-up, progress gate, energy and pleasant/unpleasant questions,
+and later baseline follow-ups are retired. Saved speaker messages remain in
+their chat. The coach can ask one focused question when the speaker’s obstacle
+is unclear and offer an action suited to that moment.
 
 ### A · After a Take
 
@@ -2646,6 +2625,8 @@ The design is the prototype; the newest wins where two disagree.
   <https://claude.ai/artifact/AeRVS91VUAiJLCePB82s3d>.
 
 ## 6. Changes
+
+- 2026-12-01 · N734 · Record immediately. Build the private voice reference from ordinary recordings and remove baseline prompts and generic appraisal tips.
 
 - 2026-11-28 · N721 · Appraisal, after an intervention or practice, is supportive and asks less. Nerves are energy. The reply can add: breathe out once, then start a little slower. FE (this PR)
 - 2026-11-28 · N720 · In a later session, one light question when the message is not itself a question: the switched-on moment, then what felt good, then whether a moment felt uncomfortable. A slower, lower moment is kept as low energy. Nobody is asked to sound drained. FE (this PR)

@@ -1,8 +1,3 @@
-export const FELT_ENERGY = ["low", "low_to_medium", "medium", "medium_to_high", "high", "unsure"] as const;
-export const FELT_VALENCE = ["pleasant", "unpleasant", "neutral", "mixed", "unsure"] as const;
-export type FeltEnergy = typeof FELT_ENERGY[number];
-export type FeltValence = typeof FELT_VALENCE[number];
-export type BaselineReport = { felt_energy: FeltEnergy } | { felt_valence: FeltValence };
 export type BaselineDisclosure = { version: string; recording: string; purpose: string; use: string };
 export type BaselineStep = { id: string; prompt: string; state: "record" | "energy" | "valence" | "report" };
 const MODES = ["initial", "on_demand", "refresh"] as const;
@@ -15,7 +10,6 @@ export type BaselineStatus = {
   entry_allowed: boolean; disclosure: BaselineDisclosure | null;
   runs: Record<BaselineMode, BaselineRun | null>;
 };
-export type BaselineWrite = { entry_allowed: boolean; run: BaselineRun };
 
 function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -64,11 +58,4 @@ export function readBaselineStatus(value: unknown, legacy = false): BaselineStat
   return { entry_allowed: checkedEntry(entry_allowed, initial), disclosure: disclosureOf(disclosure), runs: {
     initial, on_demand: runOf(stored.on_demand, "on_demand", legacy), refresh: runOf(stored.refresh, "refresh", legacy),
   } };
-}
-
-export function readBaselineWrite(value: unknown, legacy = false): BaselineWrite {
-  const { entry_allowed, run } = record(value);
-  const checked = runOf(run, "initial", legacy);
-  if (!checked) throw Error("Missing baseline run");
-  return { entry_allowed: checkedEntry(entry_allowed, checked), run: checked };
 }

@@ -1,7 +1,7 @@
 /*
 STORY    Only an invited speaker can read pilot data through the signed-in app.
 OUTCOME
-  O1  Collection keeps the signed-in identity and removes private evaluation data from responses.
+  O1  Archive reads keep the signed-in identity and suppress private evaluation data.
   O2  A saved recording is replayed through the exact authorized source, including byte ranges.
 PROVES   O1,O2 -> "the signed-in baseline transport"
 */
@@ -14,7 +14,7 @@ vi.mock("@/app/api/_lib/backend", async () => {
   const { relayAudio } = await import("@/app/api/_lib/envelopes");
   return { callBackend: backend.call, relayAudio };
 });
-import { GET, PUT } from "./route";
+import { DELETE, GET } from "./route";
 
 const root = "https://example.test/api/v2/experiments/baseline-pilot";
 const audioPath = ["runs", "11111111-1111-4111-8111-111111111111", "steps", "quiet", "audio"];
@@ -48,10 +48,22 @@ describe("the signed-in baseline transport", () => {
 
   it("rejects unrelated API paths and cross-origin writes", async () => {
     expect((await GET(new NextRequest(root + "/predictions"), { params: { path: ["predictions"] } })).status).toBe(404);
-    const path = [...audioPath.slice(0, -1), "report"];
-    const request = new NextRequest(root + "/" + path.join("/"), { method: "PUT", headers: { "Sec-Fetch-Site": "same-site" } });
-    expect((await PUT(request, { params: { path } })).status).toBe(404);
+    const request = new NextRequest(root, {
+      method: "DELETE", headers: { "Sec-Fetch-Site": "same-site" },
+    });
+    expect((await DELETE(request, { params: {} })).status).toBe(404);
     expect(backend.call).not.toHaveBeenCalled();
+  });
+
+  it("lets a signed-in owner erase their saved pilot data", async () => {
+    backend.upstream = Response.json({ deleted: true });
+    const result = await DELETE(new NextRequest(root, { method: "DELETE" }), { params: {} });
+    expect(backend.call).toHaveBeenCalledWith("/v2/experiments/baseline-pilot",
+      expect.objectContaining({ method: "DELETE" }));
+    expect(await result.json()).toEqual({ deleted: true });
+    backend.upstream = Response.json({});
+    const unconfirmed = await DELETE(new NextRequest(root, { method: "DELETE" }), { params: {} });
+    expect(unconfirmed.status).toBe(502);
   });
 
   it("relays a private audio range and redacts an upstream denial", async () => {
