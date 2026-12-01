@@ -11,5 +11,4 @@ function relay(req: NextRequest, { params }: PilotRouteContext) {
 }
 
 export const GET = relay;
-export const POST = relay;
-export const PUT = relay;
+export const DELETE = relay;

@@ -40,7 +40,9 @@ export function isRetiredLoungeMessage(
         message.metadata?.note === "feedback_digest") ||
       // Best Presentation is retired (L1; second plan, 2026-10-05): the
       // server no longer posts its card, and the ones already written hide.
-      message.kind === "best_presentation_ready")
+      message.kind === "best_presentation_ready" ||
+      Boolean(message.metadata?.vv_setup_receipt || message.metadata?.vv_warmup ||
+        message.metadata?.baseline_clip))
   );
 }
 
