@@ -47,7 +47,7 @@ CLAUDE.md points here.
 
 ### Your projects
 
-N735 puts archive restoration and project deletion requests here. Open **Your projects** from the chat sidebar or from Settings. The list includes archived conversations and projects. An owned project uses the existing signed confirmation, seven-day cancellation window and deletion process.
+Open **Your projects** from Settings (N735, N737). The list includes archived personal chats and projects. An archived chat without a project offers **Request deletion**. Confirming sends a request for scoped review. The row stays archived and shows **Deletion requested** after the request is saved. **Cancel deletion** withdraws the pending request. A linked project uses the existing signed confirmation, seven-day cancellation window and deletion process.
 
 ### How it scrolls (the reason for the lock)
 

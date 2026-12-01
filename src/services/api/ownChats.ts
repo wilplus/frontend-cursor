@@ -18,6 +18,7 @@ export type OwnChat = {
   section: OwnChatSection | null;
   lastUsedAt: string | null;
   archived?: boolean;
+  deletionRequested?: boolean;
 };
 
 const SECTIONS: readonly OwnChatSection[] = ["speaking", "principles", "will"];
@@ -34,6 +35,7 @@ function ownChatOf(raw: unknown): OwnChat | null {
     section,
     lastUsedAt: typeof row.last_used_at === "string" ? row.last_used_at : null,
     archived: row.archived === true,
+    deletionRequested: typeof row.deletion_requested === "boolean" ? row.deletion_requested : undefined,
   };
 }
 
@@ -61,6 +63,14 @@ export async function renameOwnChat(chatId: string, title: string): Promise<OwnC
 
 export async function archiveOwnChat(chatId: string, archived: boolean): Promise<OwnChat | null> {
   const result = await bffFetch(`${ENDPOINT}/${encodeURIComponent(chatId)}`, { method: "PATCH", json: { archived } });
+  if (result.kind !== "response" || !result.ok) return null;
+  return ownChatOf((result.body as { chat?: unknown } | null)?.chat);
+}
+
+export async function setOwnChatDeletionRequested(chatId: string, requested: boolean): Promise<OwnChat | null> {
+  const result = await bffFetch(`${ENDPOINT}/${encodeURIComponent(chatId)}`, {
+    method: "PATCH", json: { deletion_requested: requested },
+  });
   if (result.kind !== "response" || !result.ok) return null;
   return ownChatOf((result.body as { chat?: unknown } | null)?.chat);
 }

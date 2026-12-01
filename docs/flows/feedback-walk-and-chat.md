@@ -1,5 +1,6 @@
 # The Feedback walk and the chat
 
+- 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
 - 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.
 
 - 2026-12-01 · N732 · Personal conversations share one sidebar, composer, rename, archive and restore controls. The former Speaking Coach history remains with its original chat. Each conversation keeps coaching and recording in its own scope. The AI workbench remains on the developer site. Founder-Approved: General Design chat, 2026-12-01.
@@ -85,13 +86,13 @@ personality or challenge/threat state from voice alone (N663).
 
 ### Chat workspace and Take review (N666, N670, N671)
 
-One sidebar sits beside the active chat (N732, N735). Personal and project chats share the list and the single **New chat** action. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
+One sidebar sits beside the active chat (N732, N735, N737). Personal and project chats use the same list from initial load. **New chat** appears beneath the rows. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
 
 Each chat uses the same scrollable message stream, bubble style and composer (N692). In a hosted chat that accepts Takes, the host's messages and the Take feedback share one timeline. Reply to the host in place. Open a Take recap to ask about that Take in the same composer. The label above the composer shows which Take the question refers to. A draft stays with its intended host or Take. Each chat keeps its own history and available send actions. A new Take started from that chat belongs to it. (Founder, Take design Codex chat, 24 November 2026.)
 
 Long message lists retain their natural height inside the shared scrolling pane, so the first message and the latest reply remain reachable while the header and composer stay in place. This also applies to expanded Take exchanges and long documents. (Founder, report of unreachable project chat history, 25 November 2026; restores N692.)
 
-The plan opens from its existing prompts in the conversation. **Your projects** below the sidebar list opens the archive and deletion requests in Settings (N735).
+The plan opens from its existing prompts in the conversation. In Settings, **Your projects** opens the archive and deletion requests (N737).
 
 A project describes progress as the number of distinct slides or sections covered in completed spoken Takes. Repeating a slide adds a Take while leaving coverage at the same number. The live review opens in the active project as soon as its Take is ready. Leaving folds the exchange into a single preview below its recording. Opening the preview restores the conversation, including saved messages and practices across storage pages.
 
@@ -313,7 +314,7 @@ is unclear and offer an action suited to that moment.
   sidebar is drawn as before. `chats/ProductHome.tsx` (`OwnChatList`),
   `chats/loungePlace.tsx`, `chats/TopBar.tsx`, `ProjectChat.tsx`,
   `services/api/ownChats.ts`.
-- **B0 archive** (backend N14 and N735). Archive removes the row from the sidebar after success. **Your projects** lists the archived conversation and restores it with its history. Linked projects may use the existing cancellable deletion request there.
+- **B0 archive** (backend N14 and N735). Archive removes the row from the sidebar after success. **Your projects** lists the archived conversation and restores it with its history. Archived chats with or without linked projects can request deletion there (N737).
 - **B1** One thread, stored once: the Lounge thread (`lounge_messages`,
   kind `walk_step`). Every step is a message with one author: the speaker,
   the app (line bank), the coach, the rewrite (LLM) or the summary (GPT-4o).

@@ -24,8 +24,15 @@ export interface ProjectDeletionRow {
   acquisition_principal_id: string;
 }
 
+interface ArchivedChatDeletionRow {
+  id: string;
+  user_id: string;
+  deletion_requested_at: string;
+}
+
 interface QueueResponse {
   requests?: ProjectDeletionRow[];
+  archived_chat_requests?: ArchivedChatDeletionRow[];
   error?: string;
 }
 
@@ -54,6 +61,7 @@ async function readJson<T>(response: Response): Promise<T> {
 
 export function ProjectDeletionQueue() {
   const [rows, setRows] = useState<ProjectDeletionRow[]>([]);
+  const [chatRows, setChatRows] = useState<ArchivedChatDeletionRow[]>([]);
   const [purgeIds, setPurgeIds] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>("load");
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +79,7 @@ export function ProjectDeletionQueue() {
         return;
       }
       setRows(Array.isArray(body.requests) ? body.requests : []);
+      setChatRows(Array.isArray(body.archived_chat_requests) ? body.archived_chat_requests : []);
     } catch {
       setError("Could not reach the server.");
     } finally {
@@ -196,6 +205,19 @@ export function ProjectDeletionQueue() {
           </p>
         )}
       </section>
+      {chatRows.length ? (
+        <section className="mt-6" aria-label="Archived chat deletion requests">
+          <h2 className="text-base font-semibold">Archived chat deletion requests</h2>
+          <ul className="mt-2 divide-y divide-border rounded-2xl border border-border">
+            {chatRows.map((row) => (
+              <li key={row.id} className="space-y-1 break-all p-4 text-sm">
+                <p>Chat {row.id}</p>
+                <p className="text-muted-foreground">Owner {row.user_id} · {formatDate(row.deletion_requested_at)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

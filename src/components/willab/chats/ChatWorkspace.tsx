@@ -73,12 +73,12 @@ export default function ChatWorkspace({ sidebar, viewKey, suspended = false, chi
       </button> : null}
       {drawer ? <div aria-hidden onClick={closeDrawer}
         className="absolute inset-0 z-[45] bg-black/30 md:hidden" /> : null}
-      <aside id={id} aria-label={uiText(locale, "chatsNavigation")} aria-hidden={!open || suspended || undefined}
+      <aside id={id} aria-label={uiText(locale, "chatsNavigation")} aria-hidden={suspended || undefined}
         ref={(element) => { element?.toggleAttribute("inert", suspended); }}
         onClick={(event) => {
           if (drawer && event.target instanceof Element && event.target.closest('button[aria-current="page"]')) closeDrawer();
         }}
-        className={`${open ? "flex" : "hidden"} absolute inset-y-0 left-0 z-[46] min-h-0 w-[min(17rem,calc(100%_-_2.75rem))] shrink-0 flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] md:relative md:z-auto md:w-[252px] md:bg-muted/35`}>
+        className={`${mobileOpen && !suspended ? "flex" : "hidden"} ${desktopOpen ? "md:flex" : "md:hidden"} absolute inset-y-0 left-0 z-[46] min-h-0 w-[min(17rem,calc(100%_-_2.75rem))] shrink-0 flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] md:relative md:z-auto md:w-[252px] md:bg-muted/35`}>
         <DumpPullBar>
           <div className="flex h-[60px] shrink-0 items-center pl-[57px] pr-3"><Logo /></div>
         </DumpPullBar>
