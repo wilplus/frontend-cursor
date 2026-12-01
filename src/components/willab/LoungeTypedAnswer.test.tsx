@@ -47,6 +47,7 @@ const harness = vi.hoisted(() => ({
   documentSettled: null as ((take: ProcessingTake) => void) | null,
   transcribe: vi.fn(),
   attach: vi.fn(),
+  extractDeck: vi.fn(),
   allowPractice: false,
   voiceSend: null as Parameters<typeof import("./chats/useComposerVoice").useComposerVoice>[0]["onSend"] | null,
   thread: null as ReturnType<typeof import("./useLoungeThread").useLoungeThread> | null,
@@ -58,6 +59,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: vi.fn(async () => "token") }));
+vi.mock("@/services/api/presentationExtract", () => ({ extractPresentation: harness.extractDeck }));
 vi.mock("./useUserId", () => ({ useUserId: () => harness.owner }));
 vi.mock("./useSignedIn", () => ({ useSignedIn: () => true }));
 vi.mock("@/services/api/chatQuery", async (importOriginal) => ({
@@ -98,7 +100,7 @@ vi.mock("@/components/life/LifeChatLayer", () => ({ LifeChatCard: () => null }))
 import Lounge from "./Lounge";
 import ChatThread from "./chats/ChatThread";
 import { LoungeThreadProvider, useLoungeThreadCtx } from "./LoungeThreadContext";
-import { setOpenPlace } from "./chats/loungePlace";
+import { setOpenOwnChat, setOpenPlace } from "./chats/loungePlace";
 import { writeExploreArc } from "@/lib/willab/exploreArc";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -182,6 +184,7 @@ beforeEach(() => {
   harness.transcribe.mockReset();
   harness.attach.mockReset().mockResolvedValue(true);
   harness.query.mockReset();
+  harness.extractDeck.mockReset();
   harness.willQuestion.mockReset().mockResolvedValue(true);
   localStorage.clear();
   sessionStorage.clear();
@@ -217,6 +220,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   setOpenPlace(null);
+  setOpenOwnChat(null);
   vi.unstubAllGlobals();
 });
 
@@ -239,6 +243,34 @@ function scrollMetrics(element: HTMLElement, height = 1_200): { setHeight: (next
   Object.defineProperty(element, "clientHeight", { configurable: true, get: () => 320 });
   return { setHeight: (next) => { scrollHeight = next; } };
 }
+
+it("keeps the composer available in a new chat and passes a picked PDF into its first Take setup", async () => {
+  harness.rows = [];
+  setOpenOwnChat("new-personal-chat");
+  const startSetup = vi.fn();
+  const slides = [{ title: "Pilot", body: "Approve the pilot" }];
+  const presentationRef = "/files/presentation.pdf";
+  harness.extractDeck.mockResolvedValue({ status: "ok", deck: { slides, presentationRef, warnings: [] } });
+  await act(async () => root.render(
+    <UiLocaleProvider initialLocale="en">
+      <LoungeThreadProvider signedIn>
+        <Lounge state={"lounge_idle" as never} onStart={vi.fn()} dispatch={vi.fn()} speakingCoach onStartNewProject={startSetup} />
+      </LoungeThreadProvider>
+    </UiLocaleProvider>,
+  ));
+  const composer = await waitForComposer();
+  expect(composer.disabled).toBe(false);
+  const empty = host.querySelector("[data-empty-personal-chat]");
+  const upload = empty?.querySelector("button");
+  expect(upload?.textContent).toBe("Upload presentation");
+  expect(startSetup).not.toHaveBeenCalled();
+  const input = empty?.querySelector<HTMLInputElement>('input[type="file"]');
+  const pdf = new File(["PDF"], "pilot.pdf", { type: "application/pdf" });
+  Object.defineProperty(input, "files", { value: [pdf] });
+  await act(async () => input!.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(harness.extractDeck).toHaveBeenCalledWith(pdf, "en");
+  expect(startSetup).toHaveBeenCalledWith({ slides, presentationRef });
+});
 
 describe("passive voice baseline", () => {
   it("opens the normal text and mic composer without reviving setup questions", async () => {

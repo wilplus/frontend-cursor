@@ -37,6 +37,7 @@ export interface SetupDraft {
 }
 
 export type SetupDraftFields = Omit<SetupDraft, "id" | "updatedAt">;
+export type DraftPresentation = Pick<SetupDraftFields, "slides" | "presentationRef">;
 
 interface Store {
   active: string | null;
@@ -157,10 +158,14 @@ export function beginSetupDraft(ownerId: string | null): void {
 /** A fresh draft for the plan's first recording (docs/flows/the-plan.md
  *  B7): the set-up's topic arrives filled in from what the speaker said in
  *  the voice message, and they can change it. */
-export function beginSetupDraftWithTopic(ownerId: string | null, topic: string | null): void {
+export function beginSetupDraftWithTopic(
+  ownerId: string | null,
+  topic: string | null,
+  deck?: DraftPresentation,
+): void {
   beginSetupDraft(ownerId);
   const words = (topic ?? "").trim();
-  if (!words) return;
+  if (!words && !deck) return;
   const id = read(ownerId).active;
   if (!id) return;
   saveSetupDraft(ownerId, id, {
@@ -169,8 +174,8 @@ export function beginSetupDraftWithTopic(ownerId: string | null, topic: string |
     audience: "",
     desiredCallToAction: "",
     lengthSec: null,
-    slides: [],
-    presentationRef: null,
+    slides: deck?.slides ?? [],
+    presentationRef: deck?.presentationRef ?? null,
     strategicContext: "",
   });
 }

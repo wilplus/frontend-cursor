@@ -108,6 +108,8 @@ import {
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import { offersUpdateSlides, SlidesAskSlot, useSlidesAsk } from "./UpdateSlides";
+import PresentationInput from "./PresentationInput";
+import type { DraftPresentation } from "@/lib/willab/setupDraft";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
 import NoticeBar from "./NoticeBar";
 import {
@@ -654,20 +656,22 @@ function MemberConversationFrame({ member, children }: { member?: MemberChatCont
 }
 
 function LoungeMessageRows({
-  member, waiting, place, empty, hidesEmpty, rows, hostRowsAfter,
+  member, waiting, place, empty, hidesEmpty, emptyActions, rows, hostRowsAfter,
 }: {
   member?: MemberChatContent;
   waiting: boolean;
   place: LoungePlace | null;
   empty: boolean;
   hidesEmpty: boolean;
+  emptyActions?: ReactNode;
   rows: () => ReactNode;
   hostRowsAfter: () => ReactNode;
 }) {
   return <>
     <PlaceOpening place={place} />
     {waiting || member?.messages === null ? <LoadingState placement="surface" /> :
-      !member && emptyHelloIn(place, empty) ? <LoungeEmptyState hidden={hidesEmpty} /> : rows()}
+      !member && empty && emptyActions ? emptyActions :
+        !member && emptyHelloIn(place, empty) ? <LoungeEmptyState hidden={hidesEmpty} /> : rows()}
     {hostRowsAfter()}
     {member && !member.blocked ? member.followUps : null}
   </>;
@@ -702,7 +706,7 @@ export default function Lounge({
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: () => void;
+  onStartNewProject?: (deck?: DraftPresentation) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
@@ -2510,6 +2514,12 @@ export default function Lounge({
 
         <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
           empty={threadItems.length === 0} hidesEmpty={plan.holdsEmpty} hostRowsAfter={hostRowsAfter}
+          emptyActions={ownChat && !projectChatActive && onStartNewProject ? (
+            <div key={ownChat} className="mx-auto flex flex-1 items-center justify-center py-4 text-center" data-empty-personal-chat>
+              <PresentationInput compact locale={uiLocale} slides={[]} presentationRef={null}
+                onChange={(slides, presentationRef) => onStartNewProject({ slides, presentationRef })} />
+            </div>
+          ) : null}
           rows={() => shownItems.map((item, i) => {
             const line = dayLines.get(i);
             // Keep the Take's component mounted when a day label or a host

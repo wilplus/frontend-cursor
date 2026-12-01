@@ -53,13 +53,12 @@ const arc = (arcId: string, topic: string, archived = false): TrainingArc => ({
 let root: Root;
 let host: HTMLDivElement;
 
-function Surface({ onOpenProject, onStartNewProject }: { onOpenProject: (project: TrainingArc) => void; onStartNewProject: () => void }) {
+function Surface({ onOpenProject }: { onOpenProject: (project: TrainingArc) => void }) {
   const [project, setProject] = useState<TrainingArc | null>(null);
   const door = useChatsDoor(undefined, {
     activeProject: project,
     onOpenProject: (arc) => { setProject(arc); onOpenProject(arc); },
     onLeaveProject: () => setProject(null),
-    onStartNewProject,
   });
   if (door.waiting) return createElement("div", { "data-chats-waiting": "" });
   return (
@@ -97,22 +96,21 @@ const click = (button: HTMLButtonElement) => act(async () => button.click());
 describe("the chat workspace", () => {
   it("waits for auth without painting a stale destination", () => {
     session.signedIn = null;
-    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     expect(host.querySelector("[data-chats-waiting]")).not.toBeNull();
     expect(host.textContent).not.toContain("Will");
   });
 
   it("opens any project directly from the chat list", async () => {
     const openProject = vi.fn();
-    const startNew = vi.fn();
-    act(() => root.render(createElement(Surface, { onOpenProject: openProject, onStartNewProject: startNew })));
+    act(() => root.render(createElement(Surface, { onOpenProject: openProject })));
     await flush();
     expect(state.legacyRead).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain("New chat");
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
     expect(host.textContent).not.toContain("Old");
-    expect(host.textContent).toContain("Start a new project");
+    expect(host.textContent).not.toContain("Start a new project");
     const workspace = host.querySelector("[data-chat-workspace]")!;
     const sidebar = workspace.querySelector(":scope > aside");
     const main = workspace.querySelector(":scope > [data-chat-main]");
@@ -134,12 +132,11 @@ describe("the chat workspace", () => {
     expect(workspace.querySelector(":scope > aside")).toBe(sidebar);
     expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
 
-    await click(host.querySelector<HTMLButtonElement>("[data-start-new-project]")!);
-    expect(startNew).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
   });
 
   it("has no dedicated coach or Builder entry", async () => {
-    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     await flush();
     expect(host.querySelector('[data-chat-row="speaking-coach"]')).toBeNull();
     expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
@@ -148,7 +145,7 @@ describe("the chat workspace", () => {
 
   it("closes the mobile sidebar on selection and reopens it from the workspace icon", async () => {
     vi.mocked(window.matchMedia).mockReturnValue({ ...window.matchMedia(""), matches: false });
-    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     await flush();
     const toggle = host.querySelector<HTMLButtonElement>("[data-chat-workspace] > button[aria-controls]")!;
     const sidebar = document.getElementById(toggle.getAttribute("aria-controls")!);

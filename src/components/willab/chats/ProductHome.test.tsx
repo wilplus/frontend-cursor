@@ -2,7 +2,7 @@
 /*
 STORY    As a speaker, I want one chat list with all my active
          projects, so I can keep and practise projects concurrently.
-OUTCOME  The home paints a chat and Start a new project immediately,
+OUTCOME  The home paints one New chat action immediately,
          then fills the stable project-index slot without blocking the shell.
          Polish app UI localises the fixed rows without translating project names.
 PROVES   Opening a project is a local navigation callback; it never archives
@@ -134,13 +134,27 @@ async function renderHome(projects: TrainingArc[]) {
   act(() => root.render(createElement(ProductHome, {
     onOpenSpeaking: vi.fn(),
     onOpenProject: vi.fn(),
-    onStartNewProject: vi.fn(),
   })));
   await flush();
 }
 
 describe("Personal chat list", () => {
-  it("archives and restores the former coach history through the ordinary chat menu", async () => {
+  it("keeps one new-chat action and hides retired Warm-up conversations", async () => {
+    api.fetchTrainings.mockResolvedValue([]);
+    await act(async () => root.render(createElement(ProductHome, {
+      people: ["Warm-up", "Warm‑up", "Rozgrzewka", "Tset"].map((title, index) => ({
+        id: `person-${index}`, kind: "team" as const, title, subtitle: "", last: null,
+      })),
+      onOpenPerson: vi.fn(), onOpenProject: vi.fn(), onOpenSpeaking: vi.fn(),
+    })));
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
+    expect(host.textContent).not.toContain("Warm-up");
+    expect(host.textContent).not.toContain("Warm‑up");
+    expect(host.textContent).not.toContain("Rozgrzewka");
+    expect(host.textContent).toContain("Tset");
+  });
+
+  it("archives the former coach history and keeps the archive out of the sidebar", async () => {
     const former = { id: "history", title: "Speaking coach", section: "speaking", arcId: null, archived: false };
     const other = { id: "other", title: "Team update", section: null, arcId: null, archived: false };
     api.listOwnChats.mockResolvedValue([former, other]);
@@ -154,9 +168,8 @@ describe("Personal chat list", () => {
     expect(api.archiveOwnChat).toHaveBeenLastCalledWith("history", true);
     expect(row()).toBeNull();
     expect(host.querySelector('[data-chat-row="other"]')).not.toBeNull();
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-chat-row="archived:history"]')?.click());
-    expect(api.archiveOwnChat).toHaveBeenLastCalledWith("history", false);
-    expect(row()).not.toBeNull();
+    expect(host.querySelector('[data-chat-row="archived:history"]')).toBeNull();
+    expect(host.querySelector('a[href="/account/data-consent#projects"]')).not.toBeNull();
   });
 
   it("opens a finished recording from the sidebar before its project is listed", async () => {
@@ -170,7 +183,6 @@ describe("Personal chat list", () => {
       onOpenPendingProject,
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     })));
     const row = host.querySelector<HTMLButtonElement>('[data-chat-row="pending:upload-a"]');
     expect(row?.getAttribute("aria-current")).toBe("page");
@@ -193,12 +205,11 @@ describe("Personal chat list", () => {
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     })));
     expect(host.querySelector("[data-product-home-loading]")).toBeNull();
     expect(host.textContent).toContain("New chat");
     expect(host.querySelector("[data-product-projects-loading]")).not.toBeNull();
-    expect(host.querySelector("[data-start-new-project]")).not.toBeNull();
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
     expect(host.textContent).not.toContain("Board pitch");
 
     await act(async () => resolve([arc("a", "Board pitch"), arc("b", "Team update"), arc("old", "Old", true)]));
@@ -207,7 +218,7 @@ describe("Personal chat list", () => {
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
     expect(host.textContent).not.toContain("Old");
-    expect(host.textContent).toContain("Start a new project");
+    expect(host.textContent).not.toContain("Start a new project");
     expect(host.querySelector("[data-add-someone]")).toBeNull();
   });
 
@@ -217,7 +228,6 @@ describe("Personal chat list", () => {
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
       onOpenProject: open,
-      onStartNewProject: vi.fn(),
     })));
     await flush();
     await act(async () => (host.querySelector('[data-home-row="b"] button') as HTMLButtonElement).click());
@@ -321,55 +331,13 @@ describe("Personal chat list", () => {
     expect(document.body.textContent).toContain("Couldn't archive. Try again.");
   });
 
-  it("requires confirmation and locks a project after a successful delete request", async () => {
-    api.requestProjectDeletion.mockResolvedValue({
-      ok: true,
-      deletion: { state: "pending", dueAt: null, cancellable: true },
-    });
+  it("limits the project menu to edit and red archive", async () => {
     await renderHome([arc("a", "Board pitch")]);
-
     await act(async () => button("More options for Board pitch")?.click());
-    await act(async () => button("Delete")?.click());
+    const menu = document.querySelector<HTMLElement>('[role="menu"]');
+    expect([...menu!.querySelectorAll("button")].map((item) => item.textContent?.trim())).toEqual(["Edit", "Archive"]);
+    expect(button("Archive")?.classList.contains("text-record")).toBe(true);
     expect(api.requestProjectDeletion).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Delete "Board pitch"?');
-
-    await act(async () => button("Request deletion")?.click());
-    await flush();
-
-    expect(api.requestProjectDeletion).toHaveBeenCalledWith("a");
-    expect(host.textContent).toContain("Deletion pending");
-    expect(button("More options for Board pitch")).toBeUndefined();
-    expect((host.querySelector('[data-chat-row="a"]') as HTMLButtonElement | null)?.disabled).toBe(true);
-  });
-
-  it("keeps a failed deletion visible and usable after showing the error", async () => {
-    let finishRequest: (result: { ok: false; deletion: null }) => void = () => undefined;
-    api.requestProjectDeletion.mockReturnValue(new Promise((resolve) => {
-      finishRequest = resolve;
-    }));
-    const open = vi.fn();
-    api.fetchTrainings.mockResolvedValue([arc("a", "Board pitch")]);
-    act(() => root.render(createElement(ProductHome, {
-      onOpenSpeaking: vi.fn(),
-      onOpenProject: open,
-      onStartNewProject: vi.fn(),
-    })));
-    await flush();
-
-    await act(async () => button("More options for Board pitch")?.click());
-    await act(async () => button("Delete")?.click());
-    await act(async () => button("Request deletion")?.click());
-
-    expect(host.querySelector('[data-chat-row="a"]')).not.toBeNull();
-    await act(async () => finishRequest({ ok: false, deletion: null }));
-
-    expect(host.querySelector('[data-chat-row="a"]')).not.toBeNull();
-    expect(document.body.textContent).toContain("Couldn't delete. Try again.");
-    expect(button("Request deletion")).toBeUndefined();
-    const projectRow = host.querySelector<HTMLButtonElement>('[data-chat-row="a"]');
-    expect(projectRow?.disabled).toBe(false);
-    await act(async () => projectRow?.click());
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ arcId: "a" }));
   });
 
   it("does not expose management actions for a project already pending deletion", async () => {
@@ -389,7 +357,6 @@ describe("Personal chat list", () => {
     const props = {
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     };
     act(() => root.render(createElement(ProductHome, props)));
     await flush();
@@ -418,7 +385,6 @@ describe("Personal chat list", () => {
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     })));
     await flush();
     const icon = host.querySelector<HTMLElement>('[data-project-icon="deck-project"]');
@@ -453,7 +419,6 @@ describe("Personal chat list", () => {
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     })));
     await flush();
 
@@ -469,12 +434,11 @@ describe("Personal chat list", () => {
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
       onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
     })));
     await flush();
 
     expect(host.textContent).toContain("Nowy czat");
-    expect(host.textContent).toContain("Rozpocznij nowy projekt");
+    expect(host.textContent).not.toContain("Rozpocznij nowy projekt");
     expect(host.textContent).toContain("English board pitch");
     expect(host.textContent).not.toContain("Start a new project");
   });
@@ -491,7 +455,6 @@ describe("Personal chat list", () => {
         createElement(ProductHome, {
           onOpenSpeaking: vi.fn(),
           onOpenProject: vi.fn(),
-          onStartNewProject: vi.fn(),
         }),
       ),
     ));
@@ -514,7 +477,6 @@ describe("Personal chat list", () => {
         createElement(ProductHome, {
           onOpenSpeaking: vi.fn(),
           onOpenProject: vi.fn(),
-          onStartNewProject: vi.fn(),
         }),
       ),
     ));
@@ -526,7 +488,7 @@ describe("Personal chat list", () => {
 
     expect(host.querySelector("[data-product-home]")).toBe(mountedHome);
     expect(host.textContent).toContain("Nowy czat");
-    expect(host.textContent).toContain("Rozpocznij nowy projekt");
+    expect(host.textContent).not.toContain("Rozpocznij nowy projekt");
     expect(host.textContent).toContain("English board pitch");
     expect(localStorage.getItem(UI_LOCALE_STORAGE_KEY)).toBe("pl");
     expect(document.documentElement.lang).toBe("pl");
