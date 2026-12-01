@@ -21,6 +21,18 @@ function decide(host: string, pathname: string, forwardedHost: string | null = n
 }
 
 describe("CEO hostname routing", () => {
+  it("serves the AI workbench and its founder data only on the developer host", () => {
+    const production = "www.willpowerlab.com";
+    expect(decide(production, "/admin/ai").action).toBe("redirect-to-ceo-host");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/ai").action).toBe("allow");
+    for (const path of ["/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach"]) {
+      expect(decide(CEO_CANONICAL_HOST, path).action).toBe("allow");
+      expect(decide(production, path).action).toBe("not-found");
+    }
+    expect(decide(CEO_CANONICAL_HOST, "/api/v2/user/sessions/take/readout").action).toBe("allow");
+    expect(decide(CEO_CANONICAL_HOST, "/api/v2/user/sessions/take").action).toBe("not-found");
+    expect(decide(production, "/c/published").action).toBe("allow");
+  });
 
   it("allows only the CEO tools and the authentication paths they need", () => {
     expect(decide(CEO_CANONICAL_HOST, "/login").action).toBe("allow");

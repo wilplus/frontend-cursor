@@ -24,6 +24,7 @@ type Item = [href: string, label: string, Icon: typeof Home];
 const GROUPS: [string, Item[]][] = [
   ["Overview", [
     ["/admin/ceo", "CEO", Home],
+    ["/admin/ai", "AI", AudioLines],
   ]],
   ["People", [
     ["/admin/users", "Users", Users],

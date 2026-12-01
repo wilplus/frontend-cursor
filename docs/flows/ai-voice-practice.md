@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **N731 (2026-12-01)** · The founder workbench opens from **AI** at the developer site's `/admin/ai`. Waiting Room and Library use the same authorized recordings, blind observations and approved reviews. App Takes is available under Experiments. Evals separates the reports on served Picker decisions from comparisons of completed, versioned runs with matching case sets. Comparison files are read locally by the browser.
+
 The founder's **My Chat → AI** is the Training panel (N704): no chat, no Experiments, one question per screen, for the two things the app learns.
 
 1. **Which one needs feedback?** Up to three clips of one recording play, A, B and C. Tap **This one** on the clip that most needs feedback, or **None needs it**. This trains the moment picker.

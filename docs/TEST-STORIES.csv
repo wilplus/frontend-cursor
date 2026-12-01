@@ -320,6 +320,7 @@ O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the tr
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
+src/components/admin/ai/evalReports.test.ts,Story,"As a reviewer, I want to compare model versions on the same cases and language so missing evidence does not look like a model win.",The report pairs matching cases and refuses incomplete comparisons.,Only the requested language is shown and unscored stays unscored.,
 src/components/auth/LoginForm.test.tsx,Story,"As a person signing in from a link, I want to land on a page of our own site and never on another website, so that a crafted link cannot take me somewhere else right after I type my password.","O1  A redirectTo that leaves the site (another website, ""//"", one hidden
 behind an extra encoding or a backslash) is ignored: I land on /chat.
 O2  A redirectTo on our own site is still honoured, query and all.","O1 -> ""an off-site redirectTo (%s) lands on /chat""
@@ -850,7 +851,7 @@ close, the conversation stays and the taps go.
 O2  Where there is no chat (the Life Panel's pages), the lens draws
 its own frame.","O1 -> ""runs in the chat and stays after it closes""
 O2 -> ""keeps its own frame where there is no chat""",
-src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,The project index is shared and Builder setup is at the bottom.,
+src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,The project disclosure keeps the active chat and the public Builder is gone.,
 src/components/willab/chats/coachbuild/coachBuild.test.tsx,Story,"As the founder, I want to build the speaking coach from today's coach, one question at a time, and a paste must not run.","O1  The builder opens on the parts, and a signed line stays locked.
 O2  A paste that calls eval is kept as not live.","O1 -> starts from today's coach and keeps a locked line
 O2 -> keeps a paste that calls eval as not live","The Chat Builder has to edit the coach in words, and a paste must not become running code (phase 1 of the Chat Builder)."
@@ -973,21 +974,19 @@ without the ring, it only opens the sheet. (The door's side, that it
 opens the chat asked for: chats.test.tsx ""N636-1"".)
 O6  A row of a host's chat that takes Takes (place ""chat"", N648 item 8)
 shows only in that chat, never in Will, Speaking coach or Principles.","O1, O2 -> ""N636-2""; O3 -> ""N636-3""; O4 -> ""N636-4""; O5 -> ""N636-5""; O6 -> ""N648-8""",
-src/components/willab/chats/ownChatHome.test.tsx,Story,"As a host, I want to start my own chat from the list, pick its icon, and copy its link, so people I share it with can use it.","O1  Start your own chat sits in the setup section below the chats.
-Close leaves the list as it was.
-O2  Yes opens Build, pins the chat at the top under its name, and
-turns the setup action into Edit your chat.
+src/components/willab/chats/ownChatHome.test.tsx,Story,"As a host, I want to start my own chat from the list, pick its icon, and copy its link, so people I share it with can use it.","O1  Published chats open directly.
+O2  A speaker can start a new project after deleting Speaking Coach.
 O3  The share control copies /c/<id>, or the host's join path when
 one already exists, and says Link copied.
 O4  The circle starts as the initial, can be an emoji, and wears the
 three-dots badge at about 40% of the avatar.
-O5  A new specialist chat can reopen its saved structured reply in place.","O1 -> ""the starter row sits in sidebar setup, and Close changes nothing""
-O2 -> ""Yes pins the chat and gives it a direct setup shortcut""
+O5  A new specialist chat can reopen its saved structured reply in place.","O1 -> ""opens a published chat directly without Builder setup""
+O2 -> ""can start a fresh project after deleting Speaking Coach""
 O3 -> ""Share copies the public link""
 O4 -> ""the icon defaults to the initial and the badge is forty percent""
 O5 -> ""a specialist reply keeps its artifact through a legacy save and reload""",
-src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one flat list, each the same kind of chat, so that I decide what a chat is by how I use it (backend N700).","O1  The list is flat: the speaking chat, a project's chat and a plain chat
-are rows side by side, with no project list nested under the coach.
+src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one sidebar, with projects under Speaking Coach (backend N731).","O1  The disclosure under the speaking chat reveals project rows, and
+ordinary chats remain at the top level.
 O2  Opening a plain chat opens the coach's pane on that chat; opening a
 project's chat opens its project.
 O3  ""New chat"" makes a chat and opens it.
@@ -995,7 +994,7 @@ O4  In an open chat, the thread shows that chat's messages, and a message
 typed there names it.
 O5  A tap on the open chat's name (its header) renames it in its row.
 O6  Archive hides the project or coach from the active list and restore
-brings the same row back.","O1, O2 -> ""draws one flat list and opens each chat as what it is""
+brings the same row back.","O1, O2 -> ""nests project chats and opens each chat as what it is""
 O3 -> ""makes a new chat and opens it""
 O4 -> ""an open chat shows its own messages and names what is typed in it""
 O5 -> ""a tap on the open chat's name renames it""

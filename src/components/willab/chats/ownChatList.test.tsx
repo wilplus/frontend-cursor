@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 /*
-STORY    As a speaker, I want my own chats in one flat list, each the same
-         kind of chat, so that I decide what a chat is by how I use it
-         (backend N700).
+STORY    As a speaker, I want my own chats in one sidebar, with projects
+         under Speaking Coach (backend N731).
 OUTCOME
-  O1  The list is flat: the speaking chat, a project's chat and a plain chat
-      are rows side by side, with no project list nested under the coach.
+  O1  The disclosure under the speaking chat reveals project rows, and
+      ordinary chats remain at the top level.
   O2  Opening a plain chat opens the coach's pane on that chat; opening a
       project's chat opens its project.
   O3  "New chat" makes a chat and opens it.
@@ -14,7 +13,7 @@ OUTCOME
   O5  A tap on the open chat's name (its header) renames it in its row.
   O6  Archive hides the project or coach from the active list and restore
       brings the same row back.
-PROVES   O1, O2 -> "draws one flat list and opens each chat as what it is"
+PROVES   O1, O2 -> "nests project chats and opens each chat as what it is"
          O3 -> "makes a new chat and opens it"
          O4 -> "an open chat shows its own messages and names what is typed in it"
          O5 -> "a tap on the open chat's name renames it"
@@ -75,15 +74,20 @@ const draw = async (props: Partial<Parameters<typeof ProductHome>[0]> = {}) => {
 const row = (name: string) => [...host.querySelectorAll<HTMLElement>("[data-own-chats] button")]
   .find((button) => button.textContent?.trim().endsWith(name))!;
 
-it("draws one flat list and opens each chat as what it is", async () => {
+it("nests project chats and opens each chat as what it is", async () => {
   const onOpenSpeaking = vi.fn();
   const onOpenProject = vi.fn();
   await draw({ onOpenSpeaking, onOpenProject });
-  expect(host.querySelector("[data-product-projects]")).toBeNull();
+  const projectList = host.querySelector<HTMLElement>("[data-product-projects]")!;
+  expect(projectList.hidden).toBe(true);
   for (const name of ["Speaking coach", "Pitch", "Ideas"]) expect(row(name), name).toBeTruthy();
   await act(async () => row("Ideas").click());
   expect(openOwnChatNow()).toBe("c-ideas");
   expect(onOpenSpeaking).toHaveBeenCalled();
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show projects"]')!.click());
+  expect(projectList.hidden).toBe(false);
+  expect(projectList.contains(row("Pitch"))).toBe(true);
+  expect(projectList.contains(row("Ideas"))).toBe(false);
   await act(async () => row("Pitch").click());
   expect(openOwnChatNow()).toBe("c-pitch");
   expect(onOpenProject).toHaveBeenCalledWith(pitch);

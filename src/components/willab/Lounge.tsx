@@ -189,13 +189,10 @@ import WillQuestionBubble, {
   type WillQuestionTarget,
 } from "./WillQuestion";
 import { isWillVoice, useKeyLineHear, WillVoiceBubble, type KeyLineHear } from "./WillVoiceAnswer";
-import { JoinSetupBubble, joinSetupOf, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
+import { JoinSetupBubble, joinSetupOf, joinSetupWaiting, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
 import BundleQueue from "./chats/BundleQueue";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
-import { ChatSetupBubble, chatSetupCanBegin, chatSetupOf, useAssistantInWill, useChatSetup, willSetupWaiting, type ChatSetup } from "./chats/ChatSetup";
-import { sayToWill } from "./chats/hostsetup/hostSetupDoor";
-import OwnChatLinks from "./chats/OwnChatLinks";
-import { PlaceOnly, PlaceOpening, emptyHelloIn, ownChatLinksIn, placeholderIn, rememberPlace, setOpenPlace, shownIn, speakingFirst, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
+import { PlaceOnly, PlaceOpening, emptyHelloIn, placeholderIn, rememberPlace, shownIn, speakingFirst, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
 import { requestOpenSpeaker } from "@/lib/willab/openSpeaker";
 import type { RecordingProgress } from "@/services/api/recordingProgress";
 import {
@@ -229,7 +226,6 @@ import {
 // Opened on a tap, never on first paint: loaded then, off the boot bundle.
 const CoachWalkEntry = dynamic(() => import("./coachwalk/CoachWalkEntry"), { ssr: false });
 // What needs you, for the chat builder's ring (backend N629): off the boot bundle.
-const WillBuild = dynamic(() => import("./chats/WillBuild"), { ssr: false, loading: () => null });
 const ConfidencePracticeOverlay = dynamic(() => import("./ConfidencePracticeOverlay"), { ssr: false });
 // Off the boot bundle, warmed after the thread paints (founder 2026-10-16):
 // the Life panel's chat card. `warmOverlays` below fetches its chunk once the
@@ -1624,7 +1620,6 @@ export default function Lounge({
 
   // One's own chat (backend N582, the chat builder's ring): Will's offer,
   // the builder's way in, and whether "Set up my chat ›" can begin it.
-  const assistant = useAssistantInWill(thread.signedIn, reload);
   // The plan in the Lounge (docs/flows/the-plan.md): its rows, its answers
   // in the thread with the Lounge's bar under them (N319 item 1), its sheets.
   // Off unless the ring row reaches.
@@ -1637,8 +1632,7 @@ export default function Lounge({
     onOpenFeedback: () => openFirstTakeFeedback(),
     onJoinQuestions: () => void joinSetup.again().then(followAnswer),
     // In the ring's speaking chat these two go to Will's chat (N636 item 3).
-    ownChatLinks: ownChatLinksIn(place),
-    onSetUpChat: assistant.builder ? () => void chatSetup.begin().then(followAnswer) : undefined,
+    ownChatLinks: false,
     onWords: focusComposer,
   });
   wayInTakeRef.current = plan.firstTakeWayIn;
@@ -1982,13 +1976,8 @@ export default function Lounge({
   // his follow-up with no answers to tap, or "What was missing?".
   // Will's setup question that waits (backend N503): typed words answer it,
   // and "What should change?" keeps the box open.
-  // Will's other setup, one's own chat (backend N582, the chat builder's
-  // ring): the same box, the same taps.
   const joinSetup = useJoinSetup(reload, setBotThinking, thread.own);
-  const chatSetup = useChatSetup(reload, setBotThinking, thread.own);
-  // For whoever has the new setup, Will's chat asks none of the earlier
-  // builder's questions (backend N632 item 1).
-  const setupWaits = willSetupWaiting(shownMessages, joinSetup, chatSetup, assistant.retired);
+  const setupWaits = joinSetupWaiting(shownMessages);
   // Will's key line asks to be said (backend N544): "Record your answer" in
   // the mic captures it in the shared composer.
   const keyLine = useKeyLineHear({
@@ -2103,14 +2092,10 @@ export default function Lounge({
       return true;
     }
     if (!typedQuestion && setupWaits) {
-      // Refused or not sent: the words go back into the box, never lost.
-      if ((await setupWaits.say(q)) === false) setDraftText(q);
+      await joinSetup.say(setupWaits.to, q);
       followAnswer();
       return true;
     }
-    // A host who set up their chat asks to change it: its parts open again
-    // (backend N618 item 8). No call for anyone without a set-up chat.
-    if (!typedQuestion && await sayToWill(q)) return true;
     if (sendingRef.current) {
       if (!spoken) setDraftText(submittedDraft);
       return false;
@@ -2363,17 +2348,6 @@ export default function Lounge({
       onWords={focusComposer}
     />
   );
-  const drawChatSetup = (item: ThreadItem, i: number, setup: ChatSetup) => (
-    <ChatSetupBubble
-      key={item.reactKey}
-      message={item.message}
-      setup={setup}
-      open={i === shownItems.length - 1}
-      onTap={(picked) => chatSetup.tap(item.message.client_id, picked).then(followAnswer)}
-      builder={assistant.builder}
-      onBegin={chatSetupCanBegin(shownMessages) ? () => void chatSetup.begin().then(followAnswer) : undefined}
-    />
-  );
   const drawItem = (item: ThreadItem, i: number) => {
     const failed = outbox.turns.find((turn) => turn.user.client_id === item.message.client_id && !outbox.isSending(turn));
     if (failed) return (
@@ -2384,10 +2358,7 @@ export default function Lounge({
     );
     const setup = joinSetupOf(item.message);
     if (setup) return drawSetup(item, i, setup);
-    // The earlier builder's rows, once the new setup took over, are Will's
-    // plain lines: no taps, no way in (N632 item 1).
-    const own = chatSetupOf(item.message, assistant.retired);
-    return own ? drawChatSetup(item, i, own) : drawThreadItem(item, i);
+    return drawThreadItem(item, i);
   };
 
   // One shown row: a Take's Feedback walk with its card as one pair (N202),
@@ -2534,7 +2505,6 @@ export default function Lounge({
       {/* Notifications: one at a time, in a bar at the top, never in the
           buttons under the chat (founder 2026-11-03, backend N391). */}
       <NoticeBar signedIn={thread.signedIn} whatsapp={whatsapp} />
-      {assistant.sheet}
       {/* The speaking way in's Take 1 (backend N453 items 1 and 7, N592): a
           thin row on top of the chat while it is processed, in place of the
           full wait; orange once its walk is ready. */}
@@ -2589,8 +2559,6 @@ export default function Lounge({
 
         {/* What needs you, for the chat builder's ring (backend N629 item 1);
             nothing without it, where the setup's read is 404. */}
-        <PlaceOnly place={place} in={["will"]}>{thread.signedIn ? <WillBuild onBack={() => setOpenPlace("speaking")} /> : null}</PlaceOnly>
-        <OwnChatLinks place={place} messages={messages} onJoinQuestions={() => void joinSetup.again().then(followAnswer)} />
 
         {/* The plan's answers under Will's question, the after-walk way
             (N319 item 1): tap answers on the right, or the 1 to 10 scale. */}
