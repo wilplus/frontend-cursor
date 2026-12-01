@@ -2628,6 +2628,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-01 · N736 · The developer workbench can opt into a local pitch estimate from the shared pace listener when the coach previews a pitch exercise. See [AI voice in practice](ai-voice-practice.md).
 - 2026-12-01 · N734 · Record immediately. Build the private voice reference from ordinary recordings and remove baseline prompts and generic appraisal tips.
 
 - 2026-11-28 · N721 · Appraisal, after an intervention or practice, is supportive and asks less. Nerves are energy. The reply can add: breathe out once, then start a little slower. FE (this PR)
