@@ -1,5 +1,6 @@
 # The Feedback walk and the chat
 
+- 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
 - 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
 - 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.
 
@@ -87,6 +88,8 @@ personality or challenge/threat state from voice alone (N663).
 ### Chat workspace and Take review (N666, N670, N671)
 
 One sidebar sits beside the active chat (N732, N735, N737). Personal and project chats use the same list from initial load. **New chat** appears beneath the rows. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
+
+For an empty personal chat, the selected chat’s visible history determines whether to show the two centred start actions. **Upload presentation** opens the existing PDF intake. **Tell me briefly** starts the shared composer’s mic to describe the next speaking challenge. A voice reply follows the composer’s usual review and send flow. When a speaker asks how they sound and there is no usable recording for the request, the coach explains what it needs and offers **Record a short clip** and **General advice** together. The former uses the shared mic, and the latter gives a general speaking exercise.
 
 Each chat uses the same scrollable message stream, bubble style and composer (N692). In a hosted chat that accepts Takes, the host's messages and the Take feedback share one timeline. Reply to the host in place. Open a Take recap to ask about that Take in the same composer. The label above the composer shows which Take the question refers to. A draft stays with its intended host or Take. Each chat keeps its own history and available send actions. A new Take started from that chat belongs to it. (Founder, Take design Codex chat, 24 November 2026.)
 

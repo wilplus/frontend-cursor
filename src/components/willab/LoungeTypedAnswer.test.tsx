@@ -41,6 +41,7 @@ const harness = vi.hoisted(() => ({
   visible: [] as LoungeMessage[],
   reloadGate: null as Promise<void> | null,
   reads: 0,
+  hasMore: false,
   owner: "user-a",
   query: vi.fn(),
   willQuestion: vi.fn(),
@@ -176,6 +177,7 @@ beforeEach(() => {
   harness.visible = [];
   harness.reloadGate = null;
   harness.reads = 0;
+  harness.hasMore = false;
   harness.owner = "user-a";
   harness.thread = null;
   harness.documentSettled = null;
@@ -205,7 +207,7 @@ beforeEach(() => {
       if (harness.reloadGate) await harness.reloadGate;
       return new Response(JSON.stringify({
         messages: harness.rows,
-        has_more: false,
+        has_more: harness.hasMore,
         oldest_cursor: null,
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
@@ -244,8 +246,9 @@ function scrollMetrics(element: HTMLElement, height = 1_200): { setHeight: (next
   return { setHeight: (next) => { scrollHeight = next; } };
 }
 
-it("keeps the composer available in a new chat and passes a picked PDF into its first Take setup", async () => {
-  harness.rows = [];
+it("offers a deck upload and the shared mic when only other chats have messages", async () => {
+  harness.rows = [{ ...QUESTION, metadata: { chat_id: "different-personal-chat" } }];
+  harness.hasMore = true;
   setOpenOwnChat("new-personal-chat");
   const startSetup = vi.fn();
   const slides = [{ title: "Pilot", body: "Approve the pilot" }];
@@ -263,6 +266,20 @@ it("keeps the composer available in a new chat and passes a picked PDF into its 
   const empty = host.querySelector("[data-empty-personal-chat]");
   const upload = empty?.querySelector("button");
   expect(upload?.textContent).toBe("Upload presentation");
+  expect(host.textContent).not.toContain(QUESTION.body);
+  expect(host.querySelector("[data-load-older]")).not.toBeNull();
+  expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
+  const speak = [...empty!.querySelectorAll("button")].find((item) => item.textContent === "Tell me briefly");
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    await act(async () => speak?.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
   expect(startSetup).not.toHaveBeenCalled();
   const input = empty?.querySelector<HTMLInputElement>('input[type="file"]');
   const pdf = new File(["PDF"], "pilot.pdf", { type: "application/pdf" });
@@ -270,6 +287,37 @@ it("keeps the composer available in a new chat and passes a picked PDF into its 
   await act(async () => input!.dispatchEvent(new Event("change", { bubbles: true })));
   expect(harness.extractDeck).toHaveBeenCalledWith(pdf, "en");
   expect(startSetup).toHaveBeenCalledWith({ slides, presentationRef });
+});
+
+it("shows both no-recording choices and opens the mic or sends the requested advice", async () => {
+  harness.rows = [];
+  harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "missing-recording",
+    answer: "I don’t have a recording I can use to assess how you sound. Would you like to record a short clip or get general advice?",
+    suggested_actions: ["record_short_clip", "general_speaking_advice"] });
+  harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "general-advice",
+    answer: "Try saying your main point in one short sentence." });
+  const field = await renderLounge(true, false, "en", true);
+  enter(field, "How do I sound to you?");
+  send(field);
+  await flush();
+  const record = [...host.querySelectorAll("button")].find((item) => item.textContent?.startsWith("Record a short clip"));
+  const advice = [...host.querySelectorAll("button")].find((item) => item.textContent?.startsWith("General advice"));
+  expect(record).toBeDefined();
+  expect(advice).toBeDefined();
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    await act(async () => record!.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+  expect(harness.query).toHaveBeenCalledTimes(1);
+  await act(async () => advice!.click());
+  expect(harness.query).toHaveBeenLastCalledWith(expect.objectContaining({ question: "General advice" }));
+  expect(host.textContent).toContain("Try saying your main point in one short sentence.");
 });
 
 describe("passive voice baseline", () => {

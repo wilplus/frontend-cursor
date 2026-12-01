@@ -19,7 +19,9 @@ export type ChipAction =
   | "replace_pdf"
   | "edit_current_slide"
   | "feedback_skip"
-  | "start_first_recording";
+  | "start_first_recording"
+  | "record_short_clip"
+  | "general_speaking_advice";
 
 export const CHIP_LABEL: Record<ChipAction, string> = {
   trainings: "Your projects",
@@ -32,12 +34,16 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
   // Under Will's hello to a signed-out visitor before their first Take
   // (founder 2026-10-29); the empty Lounge's own button, same words.
   start_first_recording: "Start your first recording",
+  record_short_clip: "Record a short clip",
+  general_speaking_advice: "General advice",
 };
 
 /** Fixed quick-action copy. Conversation text remains exactly as received. */
 export function chipLabel(action: ChipAction, locale: UiLocale): string {
   if (action === "create_new_project") return uiText(locale, "createNewProject");
   if (action === "start_first_recording") return uiText(locale, "startFirstRecording");
+  if (locale === "pl" && action === "record_short_clip") return "Nagraj krótką próbkę";
+  if (locale === "pl" && action === "general_speaking_advice") return "Ogólna wskazówka";
   return CHIP_LABEL[action];
 }
 
@@ -52,7 +58,8 @@ export function chipLabel(action: ChipAction, locale: UiLocale): string {
 // with N257 (founder 2026-10-29): a new deck stays in the same project, and
 // Will's `update_slides` is never a chip; the upload card takes the message
 // box's place (UpdateSlides.tsx). An old row that still carries them shows
-// no button.
+// no button. A no-recording reply may offer the conversational mic and
+// general advice.
 const VALID_ACTIONS: readonly ChipAction[] = [
   "trainings",
   "audit",
@@ -61,6 +68,8 @@ const VALID_ACTIONS: readonly ChipAction[] = [
   "edit_current_slide",
   "feedback_skip",
   "start_first_recording",
+  "record_short_clip",
+  "general_speaking_advice",
 ];
 
 /**

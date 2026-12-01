@@ -18,6 +18,7 @@ import { PLAN_COPY } from "@/lib/willab/planCopy";
 import { Button } from "@/components/ui/button";
 import Linkified from "./Linkified";
 import dynamic from "next/dynamic";
+import { Mic } from "lucide-react";
 import SnippetWavePlayer from "./SnippetWavePlayer";
 import LoungeAiVoiceBubble, { aiVoiceOfMeta } from "./LoungeAiVoiceBubble";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
@@ -548,6 +549,39 @@ function legacyFirstTakeWelcome(message: LoungeMessage) {
   );
 }
 
+function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject, shown,
+  locale, voice, plan, keyLine, notebook }: {
+  ownChat: string | null;
+  member?: MemberChatContent;
+  projectChatActive: boolean;
+  onStartNewProject?: (deck?: DraftPresentation) => void;
+  shown: readonly ThreadItem[];
+  locale: "en" | "pl";
+  voice: ReturnType<typeof useComposerVoice>;
+  plan: PlanLounge;
+  keyLine: KeyLineHear;
+  notebook: VoiceNotebook;
+}) {
+  if (!ownChat || member || projectChatActive || !onStartNewProject
+      || shown.some(({ message }) => !legacyFirstTakeWelcome(message))) return null;
+  const mic = voice.mic;
+  const held = Boolean(plan.hear || keyLine.hear || plan.recording || keyLine.recording
+    || notebook.recording || notebook.fixing || voice.sending);
+  return (
+    <div key={ownChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
+      <p>{locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?" : "What’s your next speaking challenge?"}</p>
+      <div className="flex flex-wrap items-start justify-center gap-2">
+        <PresentationInput compact locale={locale} slides={[]} presentationRef={null}
+          onChange={(slides, presentationRef) => onStartNewProject({ slides, presentationRef })} />
+        {mic ? <button type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={mic.start}>
+          <Mic className="size-5 text-muted-foreground" aria-hidden />
+          {locale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
+        </button> : null}
+      </div>
+    </div>
+  );
+}
+
 function LoungeComposer({
   place, openChat, draft, plan, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
   citation, clearCitation, voice, memberComposer, clipContext,
@@ -989,6 +1023,17 @@ export default function Lounge({
   // the bot points at the permanent record button in words. (arc_checkout, the
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
   function onChip(action: ChipAction): void {
+    if (action === "record_short_clip") {
+      const mic = reviewVoice.mic;
+      if (mic && !mic.disabled) mic.start();
+      return;
+    }
+    if (action === "general_speaking_advice") {
+      if (botThinking || sendingRef.current || !outbox.ready) return;
+      const ask = chipLabel(action, uiLocale);
+      void sendTypedTurn(beginTypedTurn(ask, null, ask));
+      return;
+    }
     const project = readExploreArc(userId);
     if (action === "create_new_project") {
       postAnswerBubble(chipLabel(action, uiLocale));
@@ -2450,6 +2495,9 @@ export default function Lounge({
       />
     );
 
+  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject,
+    shown: shownItems, locale: uiLocale, voice: reviewVoice, plan, keyLine, notebook });
+
   return (
     <MemberConversationFrame member={member}>
     {/* Like WhatsApp (founder 2026-10-30): the thread runs down to the
@@ -2498,7 +2546,7 @@ export default function Lounge({
           thing about the same document and opens it. Two banners for one
           document, one of them outside the conversation the product is. */}
       <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
-        className={thread.loading ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
+        className={thread.loading || personalStart ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
         {member?.introduction}
         {thread.hasMore && (
           <button
@@ -2513,13 +2561,8 @@ export default function Lounge({
         )}
 
         <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
-          empty={threadItems.length === 0} hidesEmpty={plan.holdsEmpty} hostRowsAfter={hostRowsAfter}
-          emptyActions={ownChat && !projectChatActive && onStartNewProject ? (
-            <div key={ownChat} className="mx-auto flex flex-1 items-center justify-center py-4 text-center" data-empty-personal-chat>
-              <PresentationInput compact locale={uiLocale} slides={[]} presentationRef={null}
-                onChange={(slides, presentationRef) => onStartNewProject({ slides, presentationRef })} />
-            </div>
-          ) : null}
+          empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={plan.holdsEmpty} hostRowsAfter={hostRowsAfter}
+          emptyActions={personalStart}
           rows={() => shownItems.map((item, i) => {
             const line = dayLines.get(i);
             // Keep the Take's component mounted when a day label or a host
