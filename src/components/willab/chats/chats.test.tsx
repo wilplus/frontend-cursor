@@ -17,6 +17,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../useSignedIn", () => ({ useSignedIn: () => session.signedIn }));
 vi.mock("../useUserId", () => ({ useUserId: () => session.signedIn ? "signed-in-owner" : null }));
+vi.mock("@/services/api/ownChats", () => ({
+  listOwnChats: async () => [{ id: "chat-1", title: "New chat", arcId: null, section: null, lastUsedAt: null }],
+  createOwnChat: vi.fn(), renameOwnChat: vi.fn(), archiveOwnChat: vi.fn(),
+}));
 vi.mock("@/services/api/chatStructure", () => ({
   fetchChatStructure: async () => ({ coach: "active", builder: "active" }),
   changeChatStructure: vi.fn(),
@@ -114,8 +118,7 @@ describe("the chat workspace", () => {
     const workspace = host.querySelector("[data-chat-workspace]")!;
     const sidebar = workspace.querySelector(":scope > aside");
     const main = workspace.querySelector(":scope > [data-chat-main]");
-    const projects = row("legacy-personal-chat").parentElement?.nextElementSibling;
-    expect(projects?.hasAttribute("data-product-projects")).toBe(true);
+    const projects = row("chat-1").closest("[data-own-chats]");
     expect(projects?.contains(row("b"))).toBe(true);
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
 
@@ -127,7 +130,7 @@ describe("the chat workspace", () => {
 
     await click(row("a"));
     expect(main?.querySelector("[data-project-pane]")?.textContent).toBe("Board pitch");
-    await click(row("legacy-personal-chat"));
+    await click(row("chat-1"));
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
     expect(workspace.querySelector(":scope > aside")).toBe(sidebar);
     expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
@@ -140,7 +143,7 @@ describe("the chat workspace", () => {
     await flush();
     expect(host.querySelector('[data-chat-row="speaking-coach"]')).toBeNull();
     expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
-    expect(row("legacy-personal-chat").textContent).toContain("New chat");
+    expect(row("chat-1").textContent).toContain("New chat");
   });
 
   it("closes the mobile sidebar on selection and reopens it from the workspace icon", async () => {

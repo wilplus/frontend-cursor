@@ -32,10 +32,13 @@ const api = vi.hoisted(() => ({
   fetchTrainingConsent: vi.fn(),
   listOwnChats: vi.fn(),
   archiveOwnChat: vi.fn(),
+  fetchChatStructure: vi.fn(),
+  setOwnChatDeletionRequested: vi.fn(),
 }));
 
-vi.mock("@/services/api/ownChats", () => ({ listOwnChats: api.listOwnChats, archiveOwnChat: api.archiveOwnChat }));
-vi.mock("@/services/api/chatStructure", () => ({ fetchChatStructure: async () => null, changeChatStructure: vi.fn() }));
+vi.mock("@/services/api/ownChats", () => ({ listOwnChats: api.listOwnChats, archiveOwnChat: api.archiveOwnChat,
+  setOwnChatDeletionRequested: api.setOwnChatDeletionRequested }));
+vi.mock("@/services/api/chatStructure", () => ({ fetchChatStructure: api.fetchChatStructure, changeChatStructure: vi.fn() }));
 
 vi.mock("@/lib/willab/projectDeletionCopy", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/willab/projectDeletionCopy")>();
@@ -95,6 +98,7 @@ beforeEach(() => {
   for (const fn of Object.values(api)) fn.mockReset();
   api.fetchTrainingConsent.mockResolvedValue(null);
   api.listOwnChats.mockResolvedValue([]);
+  api.fetchChatStructure.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -136,6 +140,50 @@ it("keeps a text-only archive here and restores a project archived with the old 
   expect(api.archiveOwnChat.mock.calls).toEqual([[linked.id, false], [plain.id, false]]);
   expect(api.unarchiveProject).not.toHaveBeenCalled();
   expect(container.textContent).not.toContain("Speech notes");
+});
+
+it("requests deletion for a text-only archive and can cancel the saved request after reload", async () => {
+  const chat = { id: "chat-only", title: "Speech notes", arcId: null, archived: true, deletionRequested: false };
+  api.listOwnChats.mockResolvedValue([chat]);
+  api.setOwnChatDeletionRequested.mockImplementation(async (_id: string, requested: boolean) => ({
+    ...chat, deletionRequested: requested,
+  }));
+  await openWith([]);
+  await act(async () => button(COPY.confirm)?.click());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain('Delete "Speech notes"?');
+  expect(api.setOwnChatDeletionRequested).not.toHaveBeenCalled();
+  await act(async () => button(COPY.confirm, dialog)?.click());
+  expect(api.setOwnChatDeletionRequested).toHaveBeenLastCalledWith(chat.id, true);
+  expect(api.requestProjectDeletion).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("Deletion requested");
+  expect(button(ARCHIVE.unarchive)).toBeUndefined();
+
+  await act(async () => root.render(createElement(ProjectsCard, { key: "reload" })));
+  api.listOwnChats.mockResolvedValue([{ ...chat, deletionRequested: true }]);
+  await act(async () => button("Your projects")?.click());
+  expect(container.textContent).toContain("Deletion requested");
+  await act(async () => button(COPY.cancel)?.click());
+  expect(api.setOwnChatDeletionRequested).toHaveBeenLastCalledWith(chat.id, false);
+  expect(button(ARCHIVE.unarchive)).toBeDefined();
+});
+
+it("accepts a request for a carried-over coach chat archived before the unified list", async () => {
+  const chat = { id: "old-coach", title: "New chat", arcId: null, archived: false,
+    section: "speaking", deletionRequested: false };
+  api.listOwnChats.mockResolvedValue([chat]);
+  api.fetchChatStructure.mockResolvedValue({ coach: "archived", builder: "active" });
+  api.archiveOwnChat.mockResolvedValue({ ...chat, archived: true });
+  api.setOwnChatDeletionRequested.mockResolvedValue({ ...chat, archived: true, deletionRequested: true });
+  await openWith([]);
+  expect(container.querySelectorAll("li")).toHaveLength(1);
+  await act(async () => button(COPY.confirm)?.click());
+  expect(api.archiveOwnChat).not.toHaveBeenCalled();
+  const dialog = document.querySelector('[role="dialog"]')!;
+  await act(async () => button(COPY.confirm, dialog)?.click());
+  expect(api.archiveOwnChat).toHaveBeenCalledWith(chat.id, true);
+  expect(api.setOwnChatDeletionRequested).toHaveBeenCalledWith(chat.id, true);
+  expect(container.textContent).toContain("Deletion requested");
 });
 
 describe("deletion disabled", () => {

@@ -101,7 +101,7 @@ beforeEach(() => {
   api.archiveProject.mockReset();
   api.requestProjectDeletion.mockReset();
   api.renameProject.mockReset();
-  api.listOwnChats.mockReset().mockResolvedValue(null);
+  api.listOwnChats.mockReset().mockResolvedValue([]);
   api.archiveOwnChat.mockReset();
   pdf.page.mockReset();
   intersectionCallback = null;
@@ -139,10 +139,10 @@ async function renderHome(projects: TrainingArc[]) {
 }
 
 describe("Personal chat list", () => {
-  it("keeps one new-chat action and hides retired Warm-up conversations", async () => {
+  it("keeps one new-chat action and hides retired Warm-up and Tset conversations", async () => {
     api.fetchTrainings.mockResolvedValue([]);
     await act(async () => root.render(createElement(ProductHome, {
-      people: ["Warm-up", "Warm‑up", "Rozgrzewka", "Tset"].map((title, index) => ({
+      people: ["Warm-up", "Warm‑up", "Rozgrzewka", "Tset", "Ask Artur"].map((title, index) => ({
         id: `person-${index}`, kind: "team" as const, title, subtitle: "", last: null,
       })),
       onOpenPerson: vi.fn(), onOpenProject: vi.fn(), onOpenSpeaking: vi.fn(),
@@ -151,7 +151,9 @@ describe("Personal chat list", () => {
     expect(host.textContent).not.toContain("Warm-up");
     expect(host.textContent).not.toContain("Warm‑up");
     expect(host.textContent).not.toContain("Rozgrzewka");
-    expect(host.textContent).toContain("Tset");
+    expect(host.textContent).not.toContain("Tset");
+    const hosted = host.querySelector('[data-home-row="person-4"]');
+    expect(hosted?.nextElementSibling).toBe(host.querySelector("[data-new-chat]"));
   });
 
   it("archives the former coach history and keeps the archive out of the sidebar", async () => {
@@ -169,7 +171,7 @@ describe("Personal chat list", () => {
     expect(row()).toBeNull();
     expect(host.querySelector('[data-chat-row="other"]')).not.toBeNull();
     expect(host.querySelector('[data-chat-row="archived:history"]')).toBeNull();
-    expect(host.querySelector('a[href="/account/data-consent#projects"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/account/data-consent#projects"]')).toBeNull();
   });
 
   it("opens a finished recording from the sidebar before its project is listed", async () => {
@@ -198,9 +200,11 @@ describe("Personal chat list", () => {
     expect(host.querySelector('[data-chat-row="actual-project"]')).not.toBeNull();
   });
 
-  it("keeps the shell and primary action usable while projects load", async () => {
+  it("keeps the same shell while projects load", async () => {
     let resolve: (value: TrainingArc[]) => void = () => undefined;
     const projects = new Promise<TrainingArc[]>((done) => { resolve = done; });
+    let loadChats: (chats: []) => void = () => undefined;
+    api.listOwnChats.mockReturnValue(new Promise<[]>((done) => { loadChats = done; }));
     api.fetchTrainings.mockReturnValue(projects);
     act(() => root.render(createElement(ProductHome, {
       onOpenSpeaking: vi.fn(),
@@ -208,12 +212,22 @@ describe("Personal chat list", () => {
     })));
     expect(host.querySelector("[data-product-home-loading]")).toBeNull();
     expect(host.textContent).toContain("New chat");
-    expect(host.querySelector("[data-product-projects-loading]")).not.toBeNull();
+    expect(host.querySelector("[data-chat-list-loading]")).not.toBeNull();
+    const action = host.querySelector<HTMLButtonElement>("[data-new-chat]");
+    const nav = action?.closest("nav");
     expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
+    expect(action?.disabled).toBe(true);
+    expect(host.querySelector('[data-chat-row="legacy-personal-chat"]')).toBeNull();
     expect(host.textContent).not.toContain("Board pitch");
 
     await act(async () => resolve([arc("a", "Board pitch"), arc("b", "Team update"), arc("old", "Old", true)]));
+    expect(host.querySelector('[data-chat-row="a"]')).toBeNull();
+    await act(async () => loadChats([]));
     await flush();
+    expect(host.querySelector("[data-new-chat]")).toBe(action);
+    expect(action?.disabled).toBe(false);
+    expect(action?.closest("nav")).toBe(nav);
+    expect(nav?.lastElementChild).toBe(action);
     expect(host.textContent).toContain("New chat");
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
@@ -238,7 +252,7 @@ describe("Personal chat list", () => {
     await renderHome([arc("a", "Board pitch")]);
 
     const projectButton = host.querySelector('[data-chat-row="a"]');
-    expect(projectButton?.closest("[data-product-projects]")).not.toBeNull();
+    expect(projectButton?.closest("[data-own-chats]")).not.toBeNull();
     expect(button("More options for New chat")).toBeUndefined();
     expect(button("More options for Board pitch")).toBeDefined();
     expect(button("More options for Board pitch")?.parentElement?.parentElement?.classList.contains("isolate"))
@@ -460,7 +474,7 @@ describe("Personal chat list", () => {
     ));
 
     expect(host.querySelector('[aria-label="Use Polish"]')?.getAttribute("aria-pressed")).toBe("true");
-    expect(host.querySelector('[role="status"]')?.textContent).toBe("Szukamy Twoich projektów…");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("Wczytywanie");
     await flush();
     expect(host.textContent).toContain("Nowy czat");
     expect(host.textContent).toContain("English board pitch");

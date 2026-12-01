@@ -1,18 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import Link from "next/link";
 import { Archive, Pencil, Plus } from "lucide-react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
 import type { TrainingArc } from "@/services/api/trainings";
 import { archiveProject } from "@/services/api/projectArchive";
 import { renameProject } from "@/services/api/projectRename";
-import { PROJECT_ARCHIVE_COPY } from "@/lib/willab/projectArchiveCopy";
 import { takeTrainings } from "@/services/api/bootPrefetch";
 import { VoiceMark } from "../LoadingState";
 import { PdfPage } from "../pdfSlides";
-import { LetterCircle, WillMark } from "./ChatList";
+import { LetterCircle } from "./ChatList";
 import { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import ProjectRowMenu, { type RowMenuAction } from "../ProjectRowMenu";
 import type { ChangeStructure, ChatStructure } from "@/services/api/chatStructure";
@@ -25,13 +23,9 @@ import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useR
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 
 type Status = "loading" | "ready" | "error";
+type SidebarChat = OwnChat & { unlinked?: true };
 type RenameStatus = "editing" | "saving" | "saved" | "error";
 
-type RenameState = {
-  projectId: string;
-  value: string;
-  status: RenameStatus;
-};
 
 export default function ProductHome({
   onOpenSpeaking,
@@ -68,17 +62,26 @@ export default function ProductHome({
   const [status, setStatus] = useState<Status>(knownProjects ? "ready" : "loading");
   const { layout = null, change = unavailableChange } = structure ?? {};
   const [attempt, setAttempt] = useState(0);
-  const [rename, setRename] = useState<RenameState | null>(null);
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
-  // The speaker's own chats, one kind of chat (backend N700); null until read,
-  // or unreadable: then the list is drawn as before.
   const [ownChats, setOwnChats] = useState<OwnChat[] | null>(null);
+  const edits = useRef(0);
+  const [chatsFailed, setChatsFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    void listOwnChats().then((list) => { if (live && list) setOwnChats(list); });
+    const version = edits.current;
+    setChatsFailed(false);
+    void listOwnChats().catch(() => null).then((list) => {
+      if (!live || edits.current !== version) return;
+      if (list) setOwnChats(list);
+      else setChatsFailed(true);
+    });
     return () => { live = false; };
-  }, [projects.length]);
+  }, [attempt, projects.length]);
+  const editChats: typeof setOwnChats = (next) => {
+    edits.current += 1;
+    setOwnChats(next);
+  };
   const ownChatsLoaded = ownChats !== null;
   useEffect(() => { onOwnChatsLoaded?.(ownChatsLoaded); }, [onOwnChatsLoaded, ownChatsLoaded]);
 
@@ -107,15 +110,17 @@ export default function ProductHome({
   }, [attempt, knownProjects]);
   useEffect(() => { onProjects?.(projects); }, [onProjects, projects]);
 
-  useEffect(() => {
-    if (rename?.status !== "saved") return;
-    const timer = window.setTimeout(() => setRename(null), 900);
-    return () => window.clearTimeout(timer);
-  }, [rename?.status]);
-
   const title = layout?.published_chat?.name;
   const showOwn = title && layout?.builder === "active";
-  const visibleOwnChats = ownChats?.filter((chat) => isActiveOwnChat(chat, projects, layout));
+  const visibleOwnChats: SidebarChat[] = ownChats?.filter((chat) => isActiveOwnChat(chat, projects, layout)) ?? [];
+  if (ownChats) {
+    const linked = new Set(ownChats.map((chat) => chat.arcId));
+    for (const project of projects) {
+      if (!linked.has(project.arcId)) visibleOwnChats.push({
+        id: project.arcId, title: project.topic, arcId: project.arcId, section: null, lastUsedAt: null, unlinked: true,
+      });
+    }
+  }
   const pendingRows = unmatchedPendingProjects(pendingProjects, projects, ownChats);
   const pending = pendingRows.map((take) => (
     <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
@@ -128,7 +133,7 @@ export default function ProductHome({
     const made = await createOwnChat(uiText(locale, "newChat")).catch(() => null);
     setCreating(false);
     if (!made) { setCreateFailed(true); return; }
-    setOwnChats((list) => [made, ...(list ?? [])]);
+    editChats((list) => [made, ...(list ?? []).filter((item) => item.id !== made.id)]);
     setOpenOwnChat(made.id);
     onOpenSpeaking();
   };
@@ -138,90 +143,31 @@ export default function ProductHome({
       <nav data-chat-list aria-label={uiText(locale, "chatsNavigation")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
           {showOwn ? <PublishedChatRow title={title} change={change} activeChat={activeChat}
             onOpenSection={onOpenOwnSection} /> : null}
-          {visibleOwnChats ? <>
-            {pending}
-            <ProjectListStatus status={status} locale={locale} onRetry={() => setAttempt((value) => value + 1)} />
-            <OwnChatList chats={visibleOwnChats} setChats={setOwnChats} projects={projects} setProjects={setProjects}
+          <ChatListStatus status={chatsFailed ? "error" : !ownChatsLoaded ? "loading" : status}
+            locale={locale} onRetry={() => setAttempt((value) => value + 1)} />
+          {pending}
+          {ownChatsLoaded ? (
+            <OwnChatList chats={visibleOwnChats} setChats={editChats} projects={projects} setProjects={setProjects}
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
               onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
-          </> : !layout || layout.coach === "active" ? <>
-          <HomeRow
-            id="legacy-personal-chat"
-            title={uiText(locale, "newChat")}
-            circle={<WillMark size={24} />}
-            active={activeChat === "coach"}
-            onOpen={onOpenSpeaking}
-          />
-          <div data-product-projects>
-            {pending}
-            {status === "loading" ? (
-              <ProjectsLoading locale={locale} />
-            ) : status === "error" ? (
-              <HomeError locale={locale} onRetry={() => setAttempt((value) => value + 1)} />
-            ) : (
-              projects.map((project) => rename?.projectId === project.arcId ? (
-                <ProjectEditRow
-                  key={project.arcId}
-                  project={project}
-                  locale={locale}
-                  value={rename.value}
-                  status={rename.status}
-                  onChange={(value) => setRename((current) => current ? { ...current, value, status: "editing" } : current)}
-                  onCancel={() => setRename(null)}
-                  onSave={() => void saveProjectName(project, rename.value, setProjects, setRename)}
-                />
-              ) : (
-                <HomeRow
-                  key={project.arcId}
-                  id={project.arcId}
-                  title={project.topic}
-                  circle={<ProjectCircle project={project} />}
-                  active={activeChat === `project:${project.arcId}`}
-                  subtitle={project.deletion ? uiText(locale, "projectDeletionPending") : null}
-                  disabled={Boolean(project.deletion)}
-                  actions={
-                    project.deletion
-                      ? null
-                      : (
-                        <ProjectRowMenu
-                          label={project.topic}
-                          menuAriaLabel={uiTextWith(locale, "projectMoreOptions", { name: project.topic })}
-                          actions={projectActions(
-                            project,
-                            locale,
-                            setProjects,
-                            () => setRename({ projectId: project.arcId, value: project.topic, status: "editing" }),
-                            onRemoveProject,
-                          )}
-                        />
-                      )
-                  }
-                  onOpen={() => onOpenProject(project)}
-                />
-              ))
-            )}
-          </div>
-          </> : null}
-          <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating}
+          ) : null}
+          {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
+            circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
+            active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
+          <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded}
             className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
             <Plus size={16} aria-hidden />{uiText(locale, "newChat")}
           </button>
           {createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null}
-          {onOpenPerson ? people.filter((chat) => !isRetiredWarmupChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
-            circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
-            active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
       </nav>
-      <Link href="/account/data-consent#projects" className="mx-2 mb-2 flex min-h-10 items-center rounded-lg px-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">
-        {locale === "pl" ? "Twoje projekty" : PROJECT_ARCHIVE_COPY.listTitle}
-      </Link>
     </div>
   );
 }
 
 const unavailableChange = async () => false;
 
-function isRetiredWarmupChat(chat: Chat): boolean {
-  return /^(?:warm[\s\u2010-\u2015-]*up|rozgrzewka)$/i.test(chat.title.trim());
+function isRetiredSidebarChat(chat: Chat): boolean {
+  return /^(?:warm[\s\u2010-\u2015-]*up|rozgrzewka|tset)$/i.test(chat.title.trim());
 }
 
 function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout: ChatStructure | null): boolean {
@@ -234,15 +180,15 @@ function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout
 
 function unmatchedPendingProjects(pending: readonly PendingProjectTake[], projects: readonly TrainingArc[], chats: OwnChat[] | null) {
   return pending.filter((take) => {
-    if (take.projectId && chats?.some((chat) => chat.arcId === take.projectId)) return false;
+    if (take.projectId && (!chats || chats.some((chat) => chat.arcId === take.projectId))) return false;
     return !projects.some((project) => project.arcId === take.projectId || project.takes.some(
       (item) => item.uploadKey === take.key || item.sessionId === take.sessionId,
     ));
   });
 }
 
-function ProjectListStatus({ status, locale, onRetry }: { status: Status; locale: UiLocale; onRetry: () => void }) {
-  if (status === "loading") return <ProjectsLoading locale={locale} />;
+function ChatListStatus({ status, locale, onRetry }: { status: Status; locale: UiLocale; onRetry: () => void }) {
+  if (status === "loading") return <ChatsLoading locale={locale} />;
   if (status === "error") return <HomeError locale={locale} onRetry={onRetry} />;
   return null;
 }
@@ -257,7 +203,7 @@ function ownChatTitle_(chat: OwnChat, locale: UiLocale): string {
 /** The speaker's own chats, one flat list (backend N700): every chat the
  *  same kind, a project chat among them; "New chat" at the end. */
 export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject }: {
-  chats: OwnChat[];
+  chats: SidebarChat[];
   setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
   projects: TrainingArc[];
   setProjects: Dispatch<SetStateAction<TrainingArc[]>>;
@@ -277,7 +223,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     const current = chats.find((chat) => chat.id === open);
     if (arc) {
       const mine = chats.find((chat) => chat.arcId === arc);
-      if (mine && mine.id !== open) setOpenOwnChat(mine.id);
+      if (mine && !mine.unlinked && mine.id !== open) setOpenOwnChat(mine.id);
     } else if (activeChat === "coach" && (!current || current.arcId)) setOpenOwnChat(plain?.id ?? null);
   }, [activeChat, open, plain, chats]);
   const projectOf = (chat: OwnChat) => (chat.arcId ? projects.find((p) => p.arcId === chat.arcId) ?? null : null);
@@ -294,19 +240,26 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     sidebar?.show();
     setEditing({ id: open, value: openTitle, status: "editing" });
   }, [renameAsk, open, openTitle, sidebar]);
-  const openChat = (chat: OwnChat) => {
-    setOpenOwnChat(chat.id);
+  const openChat = (chat: SidebarChat) => {
+    setOpenOwnChat(chat.unlinked ? null : chat.id);
     const project = projectOf(chat);
     if (project) onOpenProject(project);
     else onOpenSpeaking();
   };
-  const save = async (chat: OwnChat, value: string) => {
+  const save = async (chat: SidebarChat, value: string) => {
     const title = value.trim();
     if (!title) return;
     setEditing({ id: chat.id, value: title, status: "saving" });
+    const project = projectOf(chat);
+    if (chat.unlinked && project) {
+      const named = await renameProject(project.arcId, title).catch(() => null);
+      if (named) setProjects((list) => list.map((p) => p.arcId === project.arcId ? { ...p, topic: named } : p));
+      setEditing({ id: chat.id, value: named ?? title, status: named ? "saved" : "error" });
+      if (named) window.setTimeout(() => setEditing((row) => row?.id === chat.id && row.status === "saved" ? null : row), 900);
+      return;
+    }
     const renamed = await renameOwnChat(chat.id, title).catch(() => null);
     if (!renamed) { setEditing({ id: chat.id, value: title, status: "error" }); return; }
-    const project = projectOf(chat);
     if (project) {
       const named = await renameProject(project.arcId, title).catch(() => null);
       if (named) setProjects((list) => list.map((p) => (p.arcId === project.arcId ? { ...p, topic: named } : p)));
@@ -314,7 +267,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     setChats((list) => list?.map((c) => (c.id === chat.id ? renamed : c)) ?? list);
     setEditing(null);
   };
-  const renderChat = (chat: OwnChat) => {
+  const renderChat = (chat: SidebarChat) => {
       const project = projectOf(chat);
       const title = ownChatTitle_(chat, locale);
       if (editing?.id === chat.id) {
@@ -371,21 +324,6 @@ async function archiveProjectRow(
     onRemove?.(project.arcId);
   }
   return ok;
-}
-
-function projectActions(
-  project: TrainingArc,
-  locale: UiLocale,
-  setProjects: Dispatch<SetStateAction<TrainingArc[]>>,
-  onEdit: () => void,
-  onRemove?: (arcId: string) => void,
-): RowMenuAction[] {
-  return [
-    { label: uiText(locale, "projectEdit"), icon: Pencil, onRun: async () => { onEdit(); return true; } },
-    { label: uiText(locale, "projectArchive"), icon: Archive, destructive: true,
-      failedLabel: uiText(locale, "projectArchiveFailed"),
-      onRun: () => archiveProjectRow(project, setProjects, onRemove) },
-  ];
 }
 
 const PROJECT_ICON_TONES = ["#244FC5", "#FF6A14", "#E8A317"] as const;
@@ -509,7 +447,7 @@ function HomeError({ locale, onRetry }: { locale: UiLocale; onRetry: () => void 
     <div className="flex flex-col items-start gap-2 px-3 py-4">
       <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <VoiceMark size={20} />
-        <span>{uiText(locale, "projectLoadFailed")}</span>
+        <span>{locale === "pl" ? "Nie udało się załadować czatów." : "Couldn’t load your chats."}</span>
       </div>
       <button type="button" onClick={onRetry} className="text-[13px] text-foreground underline underline-offset-2">
         {uiText(locale, "tryAgain")}
@@ -518,11 +456,11 @@ function HomeError({ locale, onRetry }: { locale: UiLocale; onRetry: () => void 
   );
 }
 
-function ProjectsLoading({ locale }: { locale: UiLocale }) {
+function ChatsLoading({ locale }: { locale: UiLocale }) {
   return (
-    <div data-product-projects-loading role="status" className="flex min-h-[56px] items-center gap-2 px-3 text-[13px] text-muted-foreground">
+    <div data-chat-list-loading role="status" className="flex min-h-[56px] items-center gap-2 px-3 text-[13px] text-muted-foreground">
       <VoiceMark size={20} />
-      <span>{uiText(locale, "projectLoading")}</span>
+      <span>{uiText(locale, "loading")}</span>
     </div>
   );
 }
@@ -592,25 +530,4 @@ function ProjectEditRow({
       ) : null}
     </div>
   );
-}
-
-async function saveProjectName(
-  project: TrainingArc,
-  value: string,
-  setProjects: Dispatch<SetStateAction<TrainingArc[]>>,
-  setRename: Dispatch<SetStateAction<RenameState | null>>,
-) {
-  const nextName = value.trim();
-  if (!nextName) {
-    setRename({ projectId: project.arcId, value, status: "error" });
-    return;
-  }
-  setRename({ projectId: project.arcId, value: nextName, status: "saving" });
-  const displayName = await renameProject(project.arcId, nextName).catch(() => null);
-  if (!displayName) {
-    setRename({ projectId: project.arcId, value: nextName, status: "error" });
-    return;
-  }
-  setProjects((list) => list.map((item) => item.arcId === project.arcId ? { ...item, topic: displayName } : item));
-  setRename({ projectId: project.arcId, value: displayName, status: "saved" });
 }
