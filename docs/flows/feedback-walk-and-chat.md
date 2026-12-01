@@ -1,5 +1,7 @@
 # The Feedback walk and the chat
 
+- 2026-12-01 · N732 · Personal conversations share one sidebar, composer, rename, archive and restore controls. The former Speaking Coach history remains with its original chat. Each conversation keeps coaching and recording in its own scope. The AI workbench remains on the developer site. Founder-Approved: General Design chat, 2026-12-01.
+
 - 2026-12-01 · N731 · The public chat retires Builder creation, editing and preview. Published chats still open with their saved conversation history. The Speaking Coach row opens coaching directly, while its adjacent disclosure expands projects. The workbench is available in the developer site's AI tab. Founder-Approved: Speaking Coach chat, 2026-12-01.
 
 - 2026-11-18 · N663, N665, N660 · Speaking Coach uses the authorized longitudinal answer path and retains unfinished turns for same-ID retry. Project Chat retains its audience and goal context for follow-up messages. Every turn retains its project identity through submission, storage, reload and retry; project dialogue never becomes Speaking Coach conversation. Feedback, Ideal Text, transcription and recording navigation remain present. Founder-Approved: contact-point chat, integration and production release request, 2026-11-18.

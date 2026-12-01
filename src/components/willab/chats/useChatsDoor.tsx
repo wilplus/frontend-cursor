@@ -1,22 +1,17 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { Archive, Trash2 } from "lucide-react";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
 import type { Chat } from "@/services/api/chats";
 import type { TrainingArc } from "@/services/api/trainings";
-import { fetchCoachDeletionProjects, type CoachProject } from "@/services/api/chatStructure";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
-import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
 import LoadingState from "../LoadingState";
-import ProjectRowMenu from "../ProjectRowMenu";
 import { useBackStop } from "../useBackDismiss";
 import ProductHome from "./ProductHome";
 import BuiltChatSection from "./BuiltChatSection";
-import { setOpenChat, setOpenOwnChat, setOpenPlace } from "./loungePlace";
+import { setOpenChat, setOpenOwnChat, setOpenPlace, useOpenOwnChat } from "./loungePlace";
 import { TopBar } from "./TopBar";
 import type { MemberChatContent } from "./ChatThread";
 import { WillMark } from "./ChatList";
@@ -75,7 +70,7 @@ function conversationStatus(destination: Destination, project: TrainingArc | nul
     takesChat, takesChatId, speakingActive,
     place: speakingActive || projectOpen || takesChatId ? "speaking" as const : null,
     loungeCovered: projectOpen || (enabled && !speakingActive && !takesChat),
-    coachHeading: enabled && !projectOpen && destination.kind === "coach",
+    coachHeading: speakingActive && !projectOpen,
   };
 }
 
@@ -88,12 +83,15 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
 
   const [destination, setDestination] = useState<Destination>({ kind: "coach" });
   const [projects, setProjects] = useState<TrainingArc[]>([]);
+  const [ownChatsLoaded, setOwnChatsLoaded] = useState(false);
+  const ownChat = useOpenOwnChat();
   const structure = useChatStructure();
   const { layout, change } = structure;
   const project = options?.activeProject;
   const pendingKey = options?.pendingProjectKey;
+  const hasPersonalChat = ownChatsLoaded ? Boolean(ownChat) : layout?.coach !== "archived" && layout?.coach !== "deleted";
   const { takesChat, takesChatId, speakingActive, place, loungeCovered, coachHeading } =
-    conversationStatus(destination, project, enabled, layout?.coach !== "archived" && layout?.coach !== "deleted", pendingKey);
+    conversationStatus(destination, project, enabled, hasPersonalChat, pendingKey);
   useEffect(() => {
     setOpenChat(takesChatId);
     setOpenPlace(place);
@@ -132,7 +130,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
   const openedPerson = (chat: Chat) => open({ kind: "person", chat });
   const activeChat = pendingKey ? `pending:${pendingKey}` : project ? `project:${project.arcId}` : chatKey(destination);
   const heading = coachHeading ?
-    <TopBar title={uiText(locale, "speakingCoach")} circle={<WillMark size={32} />} /> : null;
+    <TopBar ownChat title={uiText(locale, "newChat")} circle={<WillMark size={32} />} /> : null;
 
   const openPersonById = (id: string) => {
     const next = people?.find((chat) => chat.id === id);
@@ -157,6 +155,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       structure={structure}
       people={people ?? []}
       onProjects={setProjects}
+      onOwnChatsLoaded={setOwnChatsLoaded}
       pendingProjects={options?.pendingProjects}
       onOpenPendingProject={(take) => navigate(() => {
         setDestination({ kind: "coach" });
@@ -164,10 +163,6 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       })}
       onOpenPerson={(chat) => { setOpenOwnChat(null); openedPerson(chat); }}
       onOpenSpeaking={openCoach}
-      coachActions={layout?.coach === "active" ? <CoachMenu change={change} onDelete={() => {
-        options?.onLeaveProject?.();
-        setProjects([]);
-      }} onArchive={() => { options?.onLeaveProject?.(); }} /> : null}
       onOpenProject={openProject}
       onRemoveProject={options?.onRemoveProject}
       onStartNewProject={startProject}
@@ -202,63 +197,4 @@ function ConversationPane({ destination, layout, onBack, onOpenPerson, onPersonG
     onBack={onBack} onGone={onPersonGone} onRecordAnswer={onRecordAnswer} />;
   return <ChatThread key={chat.id} chat={chat} onBack={onBack}
     onOpenChat={onOpenPerson} onRecordAnswer={onRecordAnswer} />;
-}
-
-function CoachMenu({ change, onArchive, onDelete }: {
-  change: ReturnType<typeof useChatStructure>["change"];
-  onArchive: () => void;
-  onDelete: () => void;
-}) {
-  const locale = useUiLocale();
-  const [projects, setProjects] = useState<CoachProject[] | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [failed, setFailed] = useState(false);
-  async function confirm() {
-    if (!projects || deleting) return;
-    setDeleting(true);
-    const ok = await change({ action: "delete", section: "coach", projects: projects.map((project) => project.id) });
-    if (ok) {
-      setProjects(null);
-      onDelete();
-      void refreshProjectTrainings();
-      window.dispatchEvent(new Event("willab:speaking-chat-deleted"));
-    } else {
-      const affected = await fetchCoachDeletionProjects().catch(() => null);
-      if (affected) setProjects(affected);
-      setFailed(true);
-    }
-    setDeleting(false);
-  }
-  return <>
-    <ProjectRowMenu label={uiText(locale, "speakingCoach")} actions={[
-      { label: "Archive", icon: Archive, onRun: async () => {
-        const ok = await change({ action: "archive", section: "coach" });
-        if (ok) onArchive();
-        return ok;
-      } },
-      { label: "Delete", icon: Trash2, destructive: true, onRun: async () => {
-        const affected = await fetchCoachDeletionProjects().catch(() => null);
-        if (!affected) return false;
-        setProjects(affected);
-        setFailed(false);
-        return true;
-      } },
-    ]} />
-    {projects ? createPortal(<div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4">
-      <section role="alertdialog" aria-label="Delete Speaking coach?" aria-modal="true"
-        className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl border border-border bg-background p-4">
-        <h3 className="font-semibold">Delete Speaking coach?</h3>
-        <p className="text-sm">This deletes the Speaking coach conversation and requests deletion of these projects, including their chats and Takes.</p>
-        {projects.length ? <ul className="list-disc pl-5 text-sm">
-          {projects.map((project) => <li key={project.id}>{project.display_name}</li>)}
-        </ul> : null}
-        {failed ? <p role="alert" className="text-sm">The chat or project list changed. Review the list and try again.</p> : null}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="min-h-11 px-3" disabled={deleting} onClick={() => setProjects(null)}>Cancel</button>
-          <button type="button" className="min-h-11 rounded-lg border border-border px-3 text-destructive"
-            disabled={deleting} onClick={() => void confirm()}>Delete</button>
-        </div>
-      </section>
-    </div>, document.body) : null}
-  </>;
 }

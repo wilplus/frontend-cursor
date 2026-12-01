@@ -139,7 +139,7 @@ describe("Start your own chat", () => {
       } }, change: vi.fn() },
     })));
     await flush();
-    expect(ids()).toEqual(["own-chat", "speaking-coach", "bro"]);
+    expect(ids()).toEqual(["own-chat", "legacy-personal-chat", "bro"]);
     expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
     await click("[data-chat-row='own-chat']");
     expect(open).toHaveBeenCalledWith("Ask Artur");

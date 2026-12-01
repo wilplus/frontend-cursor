@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 /*
-STORY    As a speaker, I want my own chats in one sidebar, with projects
-         under Speaking Coach (backend N731).
+STORY    As a speaker, I want my own chats in one sidebar, without a dedicated coach entry (backend N732).
 OUTCOME
-  O1  The disclosure under the speaking chat reveals project rows, and
-      ordinary chats remain at the top level.
+  O1  Personal conversations have one flat list.
   O2  Opening a plain chat opens the coach's pane on that chat; opening a
       project's chat opens its project.
   O3  "New chat" makes a chat and opens it.
@@ -13,7 +11,7 @@ OUTCOME
   O5  A tap on the open chat's name (its header) renames it in its row.
   O6  Archive hides the project or coach from the active list and restore
       brings the same row back.
-PROVES   O1, O2 -> "nests project chats and opens each chat as what it is"
+PROVES   O1, O2 -> "opens an ordinary conversation and a project from the same list"
          O3 -> "makes a new chat and opens it"
          O4 -> "an open chat shows its own messages and names what is typed in it"
          O5 -> "a tap on the open chat's name renames it"
@@ -27,9 +25,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { publishProjectTrainings, removeProjectTraining } from "@/lib/willab/projectTrainings";
 import type { TrainingArc } from "@/services/api/trainings";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), rename: vi.fn(), trainings: vi.fn(), archive: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), rename: vi.fn(), trainings: vi.fn(), archive: vi.fn(), archiveChat: vi.fn() }));
 vi.mock("@/services/api/ownChats", () => ({
-  listOwnChats: api.list, createOwnChat: api.create, renameOwnChat: api.rename, giveOwnChatProject: vi.fn(),
+  listOwnChats: api.list, createOwnChat: api.create, renameOwnChat: api.rename, giveOwnChatProject: vi.fn(), archiveOwnChat: api.archiveChat,
 }));
 vi.mock("@/services/api/bootPrefetch", () => ({ takeTrainings: api.trainings }));
 vi.mock("@/services/api/projectArchive", () => ({ archiveProject: api.archive }));
@@ -55,6 +53,7 @@ beforeEach(() => {
   api.trainings.mockReset().mockResolvedValue([pitch]);
   api.create.mockReset();
   api.archive.mockReset();
+  api.archiveChat.mockReset();
   setOpenOwnChat(null);
   host = document.createElement("div");
   document.body.append(host);
@@ -74,20 +73,16 @@ const draw = async (props: Partial<Parameters<typeof ProductHome>[0]> = {}) => {
 const row = (name: string) => [...host.querySelectorAll<HTMLElement>("[data-own-chats] button")]
   .find((button) => button.textContent?.trim().endsWith(name))!;
 
-it("nests project chats and opens each chat as what it is", async () => {
+it("opens an ordinary conversation and a project from the same list", async () => {
   const onOpenSpeaking = vi.fn();
   const onOpenProject = vi.fn();
   await draw({ onOpenSpeaking, onOpenProject });
-  const projectList = host.querySelector<HTMLElement>("[data-product-projects]")!;
-  expect(projectList.hidden).toBe(true);
-  for (const name of ["Speaking coach", "Pitch", "Ideas"]) expect(row(name), name).toBeTruthy();
+  expect(host.querySelector("[data-product-projects]")).toBeNull();
+  expect(host.querySelector('[data-chat-row="c-coach"]')?.textContent).toContain("New chat");
+  for (const name of ["Pitch", "Ideas"]) expect(row(name), name).toBeTruthy();
   await act(async () => row("Ideas").click());
   expect(openOwnChatNow()).toBe("c-ideas");
   expect(onOpenSpeaking).toHaveBeenCalled();
-  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show projects"]')!.click());
-  expect(projectList.hidden).toBe(false);
-  expect(projectList.contains(row("Pitch"))).toBe(true);
-  expect(projectList.contains(row("Ideas"))).toBe(false);
   await act(async () => row("Pitch").click());
   expect(openOwnChatNow()).toBe("c-pitch");
   expect(onOpenProject).toHaveBeenCalledWith(pitch);
@@ -104,15 +99,17 @@ it("makes a new chat and opens it", async () => {
 });
 
 it("removes the archived project chat immediately, even while its chat identity is still returned", async () => {
-  api.archive.mockResolvedValue(true);
+  api.archiveChat.mockResolvedValue({ ...chats[1], archived: true });
   const onRemoveProject = vi.fn();
   await draw({ onRemoveProject });
   expect(row("Pitch")).toBeTruthy();
+  await act(async () => row("Pitch").click());
   await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="More options for Pitch"]')!.click());
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')]
     .find((button) => button.textContent?.trim() === "Archive")!.click());
 
-  expect(api.archive).toHaveBeenCalledWith("arc-1");
+  expect(api.archiveChat).toHaveBeenCalledWith("c-pitch", true);
+  expect(api.archive).not.toHaveBeenCalled();
   expect(onRemoveProject).toHaveBeenCalledWith("arc-1");
   expect(row("Pitch")).toBeUndefined();
   expect(row("Ideas")).toBeTruthy();
@@ -138,7 +135,7 @@ it("keeps an archived coach out of the active list and shows it again after rest
   expect(row("Pitch")).toBeTruthy();
   expect(host.querySelector('[data-home-row="archived-speaking"]')).not.toBeNull();
   await draw({ structure: { layout: { coach: "active", builder: "active" }, change } });
-  expect(row("Speaking coach")).toBeTruthy();
+  expect(host.querySelector('[data-chat-row="c-coach"]')?.textContent).toContain("New chat");
 });
 
 it("an open chat shows its own messages and names what is typed in it", () => {

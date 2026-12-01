@@ -3,7 +3,7 @@
 STORY    As a speaker, I want Speaking Coach and my chats in one sidebar that
          is available throughout the chat workspace.
 OUTCOME  Selecting a chat or project swaps the main pane and keeps the sidebar.
-PROVES   The project disclosure keeps the active chat and the public Builder is gone.
+PROVES   Personal chats and project chats open from the same navigation.
 */
 import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -102,13 +102,13 @@ describe("the chat workspace", () => {
     expect(host.textContent).not.toContain("Will");
   });
 
-  it("lists projects under Speaking Coach and opens each directly in the main pane", async () => {
+  it("opens any project directly from the chat list", async () => {
     const openProject = vi.fn();
     const startNew = vi.fn();
     act(() => root.render(createElement(Surface, { onOpenProject: openProject, onStartNewProject: startNew })));
     await flush();
     expect(state.legacyRead).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain("Speaking coach");
+    expect(host.textContent).toContain("New chat");
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
     expect(host.textContent).not.toContain("Old");
@@ -116,7 +116,7 @@ describe("the chat workspace", () => {
     const workspace = host.querySelector("[data-chat-workspace]")!;
     const sidebar = workspace.querySelector(":scope > aside");
     const main = workspace.querySelector(":scope > [data-chat-main]");
-    const projects = row("speaking-coach").parentElement?.nextElementSibling;
+    const projects = row("legacy-personal-chat").parentElement?.nextElementSibling;
     expect(projects?.hasAttribute("data-product-projects")).toBe(true);
     expect(projects?.contains(row("b"))).toBe(true);
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
@@ -129,7 +129,7 @@ describe("the chat workspace", () => {
 
     await click(row("a"));
     expect(main?.querySelector("[data-project-pane]")?.textContent).toBe("Board pitch");
-    await click(row("speaking-coach"));
+    await click(row("legacy-personal-chat"));
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
     expect(workspace.querySelector(":scope > aside")).toBe(sidebar);
     expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
@@ -138,18 +138,12 @@ describe("the chat workspace", () => {
     expect(startNew).toHaveBeenCalledTimes(1);
   });
 
-  it("reveals projects with the arrow while leaving the active chat open", async () => {
-    const onOpenProject = vi.fn();
-    act(() => root.render(createElement(Surface, { onOpenProject, onStartNewProject: vi.fn() })));
+  it("has no dedicated coach or Builder entry", async () => {
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
     await flush();
-    const toggle = host.querySelector<HTMLButtonElement>("button[aria-label='Show projects']")!;
-    const nested = document.getElementById(toggle.getAttribute("aria-controls")!)!;
-    expect(nested.hidden).toBe(true);
-    await click(toggle);
-    expect(nested.hidden).toBe(false);
-    expect(onOpenProject).not.toHaveBeenCalled();
-    expect(host.querySelector("[data-chat-main] [data-coach-pane]")).not.toBeNull();
+    expect(host.querySelector('[data-chat-row="speaking-coach"]')).toBeNull();
     expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
+    expect(row("legacy-personal-chat").textContent).toContain("New chat");
   });
 
   it("closes the mobile sidebar on selection and reopens it from the workspace icon", async () => {
