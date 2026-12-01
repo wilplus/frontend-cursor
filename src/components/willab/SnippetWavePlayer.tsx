@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { claimPlayback, releasePlayback } from "@/lib/media/exclusivePlayback";
@@ -62,6 +62,68 @@ function clock(seconds: number): string {
   return `${mins}:${String(whole % 60).padStart(2, "0")}`;
 }
 
+function useDownloadedAudio(src: string | null, audioRef: RefObject<HTMLAudioElement | null>) {
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "retry">("idle");
+  const request = useRef<AbortController | null>(null);
+  const blobUrl = useRef<string | null>(null);
+  useEffect(() => {
+    const el = audioRef.current;
+    setStatus("idle");
+    return () => {
+      request.current?.abort();
+      request.current = null;
+      if (blobUrl.current) {
+        URL.revokeObjectURL(blobUrl.current);
+        blobUrl.current = null;
+        el?.removeAttribute("src");
+      }
+    };
+  }, [src, audioRef]);
+
+  const load = useCallback(async (el: HTMLAudioElement) => {
+    if (!src || blobUrl.current) return true;
+    if (request.current) return false;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("loading");
+    try {
+      const response = await fetch(src, { signal: controller.signal, cache: "no-store" });
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/mpeg")) {
+        throw new Error("Audio unavailable");
+      }
+      const audio = await response.blob();
+      if (controller.signal.aborted) return false;
+      if (!audio.size) throw new Error("Empty audio");
+      blobUrl.current = URL.createObjectURL(audio);
+      el.src = blobUrl.current;
+      setStatus("ready");
+      return true;
+    } catch {
+      if (!controller.signal.aborted) setStatus("retry");
+      return false;
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
+  }, [src]);
+  return { status, load };
+}
+
+type DownloadCopy = { loading: string; retry: string };
+
+function playerTime(remaining: number, disabled: boolean, errored: boolean,
+  status: ReturnType<typeof useDownloadedAudio>["status"], copy?: DownloadCopy) {
+  if (copy && (status === "loading" || status === "retry")) return <span role="status">{copy[status]}</span>;
+  if (errored) return "unavailable";
+  if (disabled || (copy && status === "idle")) return "—";
+  return clock(remaining);
+}
+
+function waveformColors(tone: "accent" | "ink" | "me") {
+  if (tone === "me") return ["bg-white", "bg-white/45"];
+  if (tone === "ink") return ["bg-foreground/90", "bg-foreground/20"];
+  return ["bg-primary", "bg-border"];
+}
+
 export default function SnippetWavePlayer({
   seed,
   src: rawSrc,
@@ -73,6 +135,7 @@ export default function SnippetWavePlayer({
   onError,
   onPlayError,
   barCount,
+  downloadOnPlay,
 }: {
   /** Stable identity for the waveform — the moment key, or an attempt id. */
   seed: string;
@@ -100,6 +163,9 @@ export default function SnippetWavePlayer({
    *  same silhouette, its 44 bars sampled evenly, and the row clipped to
    *  its own width so a bar never runs under the time. */
   barCount?: number;
+  /** Fetch a generated sample once and replay it from memory. Native media
+   *  range probes can otherwise request a fresh generation in WebKit. */
+  downloadOnPlay?: DownloadCopy;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -107,13 +173,14 @@ export default function SnippetWavePlayer({
   const [mediaDuration, setMediaDuration] = useState(0);
   const { src, errored, recovering, handleError, handleLoaded } =
     useRecoverableSrc(rawSrc, onError);
+  const { status, load } = useDownloadedAudio(downloadOnPlay ? src : null, audioRef);
 
   const bars = useMemo(() => sampled(barsFor(seed), barCount), [seed, barCount]);
   const seekSec = (startOffsetMs ?? 0) / 1000;
   const clipDuration =
     typeof durationMs === "number" && durationMs > 0 ? durationMs / 1000 : mediaDuration;
   const clipEndSec = seekSec + clipDuration;
-  const disabled = !src || errored || recovering;
+  const disabled = !src || errored || recovering || status === "loading";
 
   // A new src is a new clip: not playing, back at its start.
   useEffect(() => {
@@ -150,13 +217,14 @@ export default function SnippetWavePlayer({
     setElapsed(Math.max(0, el.currentTime - seekSec));
   }, [clipDuration, clipEndSec, seekSec]);
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback(async () => {
     const el = audioRef.current;
     if (!el || disabled) return;
     if (playing) {
       el.pause();
       return;
     }
+    if (downloadOnPlay && !await load(el)) return;
     if (el.currentTime < seekSec || (clipDuration > 0 && el.currentTime >= clipEndSec)) {
       el.currentTime = seekSec;
     }
@@ -164,15 +232,14 @@ export default function SnippetWavePlayer({
       setPlaying(false);
       if (onPlayError) handleError();
     });
-  }, [clipDuration, clipEndSec, disabled, handleError, onPlayError, playing, seekSec]);
+  }, [clipDuration, clipEndSec, disabled, downloadOnPlay, handleError, load, onPlayError, playing, seekSec]);
 
   const fraction = clipDuration > 0 ? Math.min(1, elapsed / clipDuration) : 0;
   const litBars = Math.round(fraction * bars.length);
   const Icon = playing ? Pause : Play;
   const compact = size === "compact";
   const me = tone === "me";
-  const [litClass, restClass] =
-    me ? ["bg-white", "bg-white/45"] : tone === "ink" ? ["bg-foreground/90", "bg-foreground/20"] : ["bg-primary", "bg-border"];
+  const [litClass, restClass] = waveformColors(tone);
 
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -219,14 +286,14 @@ export default function SnippetWavePlayer({
           !me && (compact ? "text-[10.5px]" : "text-[11px]")
         )}
       >
-        {errored ? "unavailable" : disabled ? "—" : clock(clipDuration - elapsed)}
+        {playerTime(clipDuration - elapsed, disabled, errored, status, downloadOnPlay)}
       </span>
 
       {src ? (
         <audio
           ref={audioRef}
-          src={src}
-          preload="metadata"
+          src={downloadOnPlay ? undefined : src}
+          preload={downloadOnPlay ? "none" : "metadata"}
           className="hidden"
           onLoadedMetadata={handleLoadedMetadata}
           onPlay={(event) => {

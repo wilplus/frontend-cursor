@@ -39,6 +39,7 @@ export default function WalkPlayer({
   look = "box",
   onError,
   onPlayError,
+  downloadOnPlay,
 }: {
   seed: string;
   src: string | null;
@@ -53,6 +54,7 @@ export default function WalkPlayer({
   onError?: () => void;
   /** Used by AI voice players when play() rejects before media emits error. */
   onPlayError?: () => void;
+  downloadOnPlay?: { loading: string; retry: string };
 }) {
   const inline = useInlineWalkHost() !== null;
   const speaker = inline ? PROJECT_SPEAKER_BUBBLE : "bg-primary text-primary-foreground";
@@ -67,6 +69,7 @@ export default function WalkPlayer({
       label={label}
       onError={onError}
       onPlayError={onPlayError}
+      downloadOnPlay={downloadOnPlay}
       barCount={look === "chip" ? CHIP_BARS : undefined}
     />
   );

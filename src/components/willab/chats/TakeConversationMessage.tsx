@@ -21,6 +21,7 @@ import { RichText } from "../RichText";
 import { isSavedPracticeAttempt, PastAttempt } from "../TakeReviewPracticeHistory";
 import WalkPlayer from "../walk/WalkPlayer";
 import { useUserId } from "../useUserId";
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { noteMomentReached, shownInChat } from "@/lib/willab/momentReached";
 import { ArtifactText, artifactDocument } from "./ReplyArtifact";
 import { ConversationBubble, ConversationDocument } from "./TakeConversation";
@@ -42,7 +43,7 @@ export default function TakeConversationMessage({
   onWordingSaved?: () => void;
   children?: ReactNode;
 }) {
-  const { own, clip, audio, video, ai, text, artifact, document, reference, snippet, handoff, wording, focusedAudio, canRefer } = useMemo(() => takeMessageParts(message), [message]);
+  const { own, clip, audio, video, ai, text, artifact, document, reference, snippet, handoff, wording, focusedAudio, canRefer, appraisalAudio } = useMemo(() => takeMessageParts(message), [message]);
   useMomentReached({ own, reference, clip, video });
   const marker = { "data-project-message": project ? message.client_id : undefined };
   if (isSavedPracticeAttempt(message)) return <div {...marker} className={WILLAB_CONTENT_RAIL}><PastAttempt row={message} /></div>;
@@ -52,7 +53,7 @@ export default function TakeConversationMessage({
   </div>;
   const voice = own && message.metadata?.will_voice === true;
   const showBubble = [text.trim(), audio, voice, focusedAudio, video, ai, reference, artifact?.moment,
-    artifact?.intervention, artifact?.output, handoff, wording, children].some(Boolean);
+    artifact?.intervention, artifact?.output, handoff, wording, appraisalAudio, children].some(Boolean);
   if (!showBubble && !document && !footer) return null;
   const example = takeMessageExample(message.client_id, video, ai);
   const refer = canRefer ? onRefer : undefined;
@@ -66,6 +67,7 @@ export default function TakeConversationMessage({
           durationMs={typeof clip?.duration_ms === "number" ? clip.duration_ms : null} /> : null}
         {focusedAudio ? <WalkPlayer look="bare" seed={focusedAudio.turn}
           src={focusedAudio.src} label="Recording" /> : null}
+        {appraisalAudio ? <AppraisalPlayer replyId={message.client_id} /> : null}
         <ReplyPractice message={message} replayOnly={replayOnly} reference={reference} example={example} artifact={artifact}
           project={project} recordingDock={recordingDock} includeHistory={standalone} />
         {wording ? <CoachWordingCard message={message} project={project} recordingDock={recordingDock}
@@ -77,6 +79,14 @@ export default function TakeConversationMessage({
     </div>
     {footer ? <div data-take-message-actions={message.client_id} className={WILLAB_CONTENT_RAIL}>{footer}</div> : null}
   </>;
+}
+
+function AppraisalPlayer({ replyId }: { replyId: string }) {
+  const locale = useUiLocale();
+  return <WalkPlayer look="bare" seed={replyId} label="AI Audio"
+    downloadOnPlay={locale === "pl" ? { loading: "Przygotowuję przykład…", retry: "Spróbuj ponownie" }
+      : { loading: "Preparing the example…", retry: "Try again" }}
+    src={`/api/v2/chat/appraisal/${encodeURIComponent(replyId)}/audio`} />;
 }
 
 function ReplyPractice({ message, ...moment }: { message: LoungeMessage } & Parameters<typeof CoachMoment>[0]) {
@@ -142,14 +152,17 @@ function takeMessageParts(message: LoungeMessage) {
   const snippet = [meta.snippet_id, source.clip?.snippet_id, source.reference?.snippet_id]
     .find((id): id is string => typeof id === "string");
   const handoff = message.role === "bot" ? humanCoachOffer(meta.human_coach_handoff) : null;
-  return { own, video, ai, text, artifact, document, snippet, handoff, wording, canRefer, ...source };
+  const appraisal = meta.appraisal_audio;
+  const appraisalAudio = message.role === "bot" && appraisal && typeof appraisal === "object"
+    && (appraisal as Record<string, unknown>).playable === true;
+  return { own, video, ai, text, artifact, document, snippet, handoff, wording, canRefer, appraisalAudio, ...source };
 }
 
 export function hasTakeReplyContent(message: LoungeMessage, allowUnscopedWording = true): boolean {
   if (message.role === "user") return message.metadata?.will_voice === true;
   if (message.role !== "bot") return false;
-  const { artifact, reference, audio, video, ai, handoff, wording, focusedAudio } = takeMessageParts(message);
-  return Boolean(artifact || reference || audio || focusedAudio || video || ai || handoff ||
+  const { artifact, reference, audio, video, ai, handoff, wording, focusedAudio, appraisalAudio } = takeMessageParts(message);
+  return Boolean(artifact || reference || audio || focusedAudio || video || ai || handoff || appraisalAudio ||
     (wording && (allowUnscopedWording || wording.take_session_id)));
 }
 
