@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRecorder } from "./ShapeFix";
-import VoiceFeedbackPreview, { type VoiceTool } from "./VoiceFeedbackPreview";
+import VoiceFeedbackPreview, { type FeedbackTargets, type VoiceTool } from "./VoiceFeedbackPreview";
 import { patternInput, patternRequest } from "./speakingPatterns";
 import { choiceBubble } from "./ui";
 
@@ -43,10 +43,10 @@ async function encodeRecording(blob: Blob): Promise<Example> {
 }
 
 export default function InterventionExercise({ locale, path, reviewId, words, exercise, onChange,
-  onPreview, existingVersion, disabled, onBusy }: {
+  onPreview, existingVersion, targets, disabled, onBusy }: {
   locale: string; path: string; reviewId: string; words: string[]; exercise: Exercise;
   onChange: (exercise: Exercise) => void; onPreview: (example: Example | null) => void;
-  existingVersion?: number; disabled: boolean; onBusy: (busy: boolean) => void;
+  existingVersion?: number; targets?: FeedbackTargets; disabled: boolean; onBusy: (busy: boolean) => void;
 }) {
   const [example, setExample] = useState<{ key: string; media: Example }>();
   const [loading, setLoading] = useState(false);
@@ -140,8 +140,8 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
         {say("The example couldn’t be prepared. Try again or record a coach example.", "Nie udało się przygotować przykładu. Spróbuj ponownie lub nagraj własny.")}
       </p> : null}
       {example?.key === key ? <ExamplePlayer example={example.media} title={title} /> : null}
-      {voiceTool(exercise.tool) ? <VoiceFeedbackPreview key={key} polish={language === 1}
-        tool={exercise.tool} disabled={locked} /> : null}
+      {voiceTool(exercise.tool) ? <VoiceFeedbackPreview key={JSON.stringify([key, targets])}
+        polish={language === 1} tool={exercise.tool} direction={exercise.direction} targets={targets} disabled={locked} /> : null}
     </> : null}
   </section>;
 }
