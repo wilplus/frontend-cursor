@@ -11,7 +11,37 @@ function clock(ms: number, end = false) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export default function ClipReplyContext({ messages, enabled = true }: { messages: readonly LoungeMessage[]; enabled?: boolean }) {
+export function useClipReplyContext(messages: readonly LoungeMessage[], scope: string) {
+  const key = "willab:clip-reply-dismissed:" + scope;
+  const [dismissed, setDismissed] = useState<{ key: string; reply: string } | null>(null);
+  const reply = messages.findLast(({ role, kind, metadata }) => role === "bot" && kind === "text" &&
+    (coachMomentFromMetadata(metadata?.coach_moment) || chatVoiceFocus(metadata?.chat_voice_focus)?.source === "clip"));
+  const cleared = dismissed?.key === key && (!reply || dismissed.reply === reply.client_id);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(key);
+      setDismissed(saved === null ? null : { key, reply: saved });
+    } catch { /* The in-memory selection still works when storage is blocked. */ }
+  }, [key]);
+
+  return {
+    cleared,
+    dismiss: () => {
+      const replyId = reply?.client_id ?? "";
+      setDismissed({ key, reply: replyId });
+      try { sessionStorage.setItem(key, replyId); } catch { /* Private window. */ }
+    },
+    select: () => {
+      setDismissed(null);
+      try { sessionStorage.removeItem(key); } catch { /* Private window. */ }
+    },
+  };
+}
+
+export default function ClipReplyContext({ messages, enabled = true, onClear }: {
+  messages: readonly LoungeMessage[]; enabled?: boolean; onClear: () => void;
+}) {
   const locale = useUiLocale();
   const row = enabled ? messages.findLast(({ role, kind }) => role === "bot" && kind === "text") : undefined;
   const moment = useMemo(() => coachMomentFromMetadata(row?.metadata?.coach_moment), [row]);
@@ -33,7 +63,10 @@ export default function ClipReplyContext({ messages, enabled = true }: { message
   if ((!moment && !chatClip) || (chatClip && moment?.playback === true)) return null;
   const label = range?.key === selected?.snippet_id && range ? range.label
     : locale === "pl" ? "fragment nagrania" : "recording clip";
-  return <p data-clip-reply-context="" className="min-w-0 truncate border-l-2 border-border px-3 py-1 text-xs text-muted-foreground">
-    {locale === "pl" ? "Odpowiedź do" : "Replying to"} · {label}
-  </p>;
+  return <div className="flex items-center border-l-2 border-border pl-3 text-xs text-muted-foreground">
+    <p data-clip-reply-context="" className="min-w-0 flex-1 truncate">
+      {locale === "pl" ? "Odpowiedź do" : "Replying to"} · {label}
+    </p>
+    <button type="button" aria-label="Clear review context" className="size-11 shrink-0" onClick={onClear}>×</button>
+  </div>;
 }

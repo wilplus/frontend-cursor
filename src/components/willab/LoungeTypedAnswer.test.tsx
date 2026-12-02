@@ -456,6 +456,17 @@ describe("typed answer in the main Will/Lounge chat", () => {
     await flush();
     expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({ question: "Pokażesz mi AI audio tego?" }));
     expect(host.querySelector("[data-clip-reply-context]")?.textContent).toBe("Replying to · 0:18–0:25");
+
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Clear review context"]')!.click());
+    expect(host.querySelector("[data-clip-reply-context]")).toBeNull();
+    harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "clarify-clip",
+      answer: "Which fragment do you mean?" });
+    enter(field, "How can I improve it?");
+    send(field);
+    await flush();
+    expect(harness.query).toHaveBeenLastCalledWith(expect.objectContaining({
+      presentationContext: expect.objectContaining({ clip_reference: "cleared" }),
+    }));
   });
 
   it("opens the project picker from the \"+\" inside the chat workspace", async () => {
