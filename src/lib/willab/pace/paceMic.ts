@@ -22,6 +22,7 @@ export async function startPaceMic(
   onRead: (read: InstantRead) => void,
   cfg: InstantConfig = INSTANT_CONFIG,
   onPitch?: (hz: number | null) => void,
+  onSamples?: (samples: Float32Array, sampleRate: number) => void,
 ): Promise<PaceMic | null> {
   let stream: MediaStream;
   try {
@@ -33,7 +34,7 @@ export async function startPaceMic(
   }
   const release = () => stream.getTracks().forEach((track) => track.stop());
   try {
-    const listener = await watchPaceStream(stream, onRead, cfg, onPitch);
+    const listener = await watchPaceStream(stream, onRead, cfg, onPitch, onSamples);
     return { ...listener, stop: () => { listener.stop(); release(); } };
   } catch {
     release();
@@ -45,6 +46,7 @@ export async function startPaceMic(
 export async function watchPaceStream(
   stream: MediaStream, onRead: (read: InstantRead) => void, cfg: InstantConfig = INSTANT_CONFIG,
   onPitch?: (hz: number | null) => void,
+  onSamples?: (samples: Float32Array, sampleRate: number) => void,
 ): Promise<PaceMic> {
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audio = new AudioCtx();
@@ -79,11 +81,31 @@ export async function watchPaceStream(
 
   const meter = new InstantMeter(cfg);
   const buffer = new Float32Array(analyser.fftSize);
+  const raw = onSamples ? audio.createAnalyser() : null;
+  const rawBuffer = new Float32Array(raw ? analyser.fftSize : 0);
+  if (raw) {
+    raw.fftSize = analyser.fftSize;
+    source.connect(raw);
+  }
   const frameSamples = Math.max(1, Math.round((audio.sampleRate * FRAME_MS) / 1000));
   let lastTick = performance.now();
+  let lastSample = Math.round(audio.currentTime * audio.sampleRate);
   let voiceLike = 0;
 
   const id = window.setInterval(() => {
+    if (raw && onSamples) {
+      // The audio clock advances in samples. Polling the same render block
+      // twice must not duplicate it, and gaps must not enter one window.
+      const sample = Math.round(audio.currentTime * audio.sampleRate);
+      const count = sample - lastSample;
+      lastSample = sample;
+      if (count > rawBuffer.length) onSamples(rawBuffer.subarray(0, 0), audio.sampleRate);
+      else if (count > 0) {
+        raw.getFloatTimeDomainData(rawBuffer);
+        onSamples(rawBuffer.subarray(rawBuffer.length - count), audio.sampleRate);
+      }
+      return;
+    }
     const now = performance.now();
     const frames = Math.min(20, Math.floor((now - lastTick) / FRAME_MS));
     if (frames <= 0) return;

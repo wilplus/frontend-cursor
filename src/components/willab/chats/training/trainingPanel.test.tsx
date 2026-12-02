@@ -497,7 +497,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     nominations: [{ id: "candidate", start_ms: 600, end_ms: 1800 }],
     reviews: [] as object[],
     better_takes: [],
-    feedback_targets: {},
+    matched_feedback: { version: "mic-1", targets: {} },
   };
   const proposal = { version: "exact-take-intervention-1", rewrite: "", delivery: "",
     appraisal: "You already have the words for this part.",
@@ -517,7 +517,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     if (url === path + "/real-take") {
       if (json?.action === "preview_example" || json?.action === "read_example") body = media;
       else if (method === "POST") {
-        detail.feedback_targets = { pause: { reference: 0.25, tolerance: 0.1 } };
+        detail.matched_feedback.targets = { pause: { reference: 11 / 150, tolerance: 0.1 } };
         detail.reviews = [{
           id: "r", start_ms: 1000, end_ms: 1800, observation,
           nomination: { relation: "narrowed", words: "Our decision today.", rewrite: "Original machine wording.",
@@ -567,11 +567,12 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   await change("Wording", "Let’s decide today.");
   await change("Exercise", "pause");
   expect(host.querySelector('[aria-label="Speech and pauses"]')).toBeTruthy();
-  vi.mocked(startPaceMic).mockImplementation(async (onRead) => {
-    for (let frame = 0; frame < 200; frame++) {
-      const gap = frame >= 100 && frame < 150;
-      const gapMs = gap ? (frame - 99) * 10 : 0;
-      onRead({ activity: 0.5, voiced: !gap, runMs: 0, pauseMs: gapMs >= 250 ? gapMs : 0, floorDb: -60, db: -25 });
+  vi.mocked(startPaceMic).mockImplementation(async (_onRead, _config, _onPitch, onSamples) => {
+    const rate = 12000;
+    const window = Float32Array.from({ length: 3 * rate }, (_, i) =>
+      i >= rate && i < rate * 1.22 ? 0 : 0.2 * Math.sin(2 * Math.PI * 200 * i / rate));
+    for (let start = 0; start < window.length; start += 120) {
+      onSamples?.(window.subarray(start, start + 120), rate);
     }
     return { meter: new InstantMeter(), voiceLike: () => 1, stop: vi.fn() };
   });
@@ -595,7 +596,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     action: "approve", review_id: "r", version: 1, intervention: { decision: "approve", example: media },
   });
   expect(host.textContent).toContain("Accepted in Library");
-  detail.feedback_targets = { pause: { reference: 0.50, tolerance: 0.20 } };
+  detail.matched_feedback.targets = { pause: { reference: 11 / 150 + 0.25, tolerance: 0.20 } };
   await act(async () => root.render(null));
   await act(async () => root.render(<TrainingPanel />));
   await settle();

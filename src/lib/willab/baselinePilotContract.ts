@@ -24,20 +24,20 @@ function disclosureOf(value: unknown): BaselineDisclosure | null {
   return { version, recording, purpose, use };
 }
 
-function stepOf(value: unknown, legacy: boolean): BaselineStep | null {
+function stepOf(value: unknown): BaselineStep | null {
   if (value === null) return null;
   const { id, prompt, state } = record(value);
   if (typeof id !== "string" || typeof prompt !== "string" ||
-      !(state === "record" || state === "energy" || state === "valence" || (legacy && state === "report"))) {
+      !(state === "record" || state === "energy" || state === "valence")) {
     throw Error("Invalid baseline step");
   }
   return { id, prompt, state };
 }
 
-function runOf(value: unknown, expected: BaselineMode, legacy: boolean): BaselineRun | null {
+function runOf(value: unknown, expected: BaselineMode): BaselineRun | null {
   if (value === null) return null;
   const { id, mode, protocol_version, created_at, completed_at, next_step } = record(value);
-  const step = stepOf(next_step, legacy);
+  const step = stepOf(next_step);
   if (typeof id !== "string" || mode !== expected || typeof protocol_version !== "string" ||
       typeof created_at !== "string" || (step ? completed_at !== null : typeof completed_at !== "string" || !completed_at)) {
     throw Error("Invalid baseline run");
@@ -51,11 +51,11 @@ function checkedEntry(value: unknown, run: BaselineRun | null): boolean {
 }
 
 /** Project the participant-facing fields explicitly on both sides of the BFF. */
-export function readBaselineStatus(value: unknown, legacy = false): BaselineStatus {
+export function readBaselineStatus(value: unknown): BaselineStatus {
   const { entry_allowed, disclosure, runs } = record(value);
   const stored = record(runs);
-  const initial = runOf(stored.initial, "initial", legacy);
+  const initial = runOf(stored.initial, "initial");
   return { entry_allowed: checkedEntry(entry_allowed, initial), disclosure: disclosureOf(disclosure), runs: {
-    initial, on_demand: runOf(stored.on_demand, "on_demand", legacy), refresh: runOf(stored.refresh, "refresh", legacy),
+    initial, on_demand: runOf(stored.on_demand, "on_demand"), refresh: runOf(stored.refresh, "refresh"),
   } };
 }

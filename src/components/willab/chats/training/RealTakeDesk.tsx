@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import MediaPlayer from "@/components/results/MediaPlayer";
 import InterventionExercise, { audioKey, type Example, type Exercise, type Intervention } from "./InterventionExercise";
 import type { FeedbackTargets } from "./VoiceFeedbackPreview";
+import { MIC_FEEDBACK_VERSION } from "./voiceFeedbackFeatures";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath, type PatternKind } from "./speakingPatterns";
 
@@ -83,7 +84,7 @@ type Review = Window & {
 type Detail = {
   take: Take; words: Word[]; playback: Playback; nominations: Nomination[];
   reviews: Review[]; better_takes: Take[];
-  feedback_targets?: FeedbackTargets;
+  matched_feedback?: { version: string; targets: FeedbackTargets };
 };
 type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
 type Page = { items: Item[]; next_offset: number | null };
@@ -238,6 +239,7 @@ export function RealTakeReview({ locale, reference, onBack }: {
     } finally { setBusy(false); }
   }
   const review = detail?.reviews.find((r) => r.id === open);
+  const targets = detail?.matched_feedback?.version === MIC_FEEDBACK_VERSION ? detail.matched_feedback.targets : undefined;
   const [previewing, setPreviewing] = useState(false);
   const refreshAudio = () => {
     void load().then(setDetail).catch(() => { setDetail(null); setError(true); });
@@ -257,7 +259,7 @@ export function RealTakeReview({ locale, reference, onBack }: {
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
-        targets={detail.feedback_targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
+        targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
         : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
