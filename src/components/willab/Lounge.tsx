@@ -620,7 +620,7 @@ function LoungeComposer({
   if (notebook.fixing && !openChat) return <VoiceNoteFixBar notebook={notebook} />;
   const composer: ChatComposerProps = memberComposer ?? {
     inputLabel: "Message Will",
-    placeholder: placeholderIn(place),
+    placeholder: placeholderIn(place, locale),
     onSend,
     busy: busy || voice?.sending,
     voiceRequired: !citation?.focus && Boolean(hear || (speaking && keyLine.sending)),

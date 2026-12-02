@@ -43,7 +43,7 @@ import TypingDots, { ChatRecordingStatus } from "./TypingDots";
 import { PendingRecordingBubbles, RecordingProcessingBubble } from "./ProjectRecordingBubbles";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import type { PendingProjectTake } from "./usePendingProjectTakes";
-import WillQuestionBubble, { SOMETHING_ELSE, TYPE_YOUR_ANSWER } from "./WillQuestion";
+import WillQuestionBubble, { SOMETHING_ELSE } from "./WillQuestion";
 import { LetterCircle } from "./chats/ChatList";
 import { TopBar } from "./chats/TopBar";
 import { useBackDismiss } from "./useBackDismiss";
@@ -60,6 +60,7 @@ import { ChatPracticeContext, useChatPractice } from "./chats/ChatPractice";
 import type { CoachMomentReference } from "@/services/api/coachMoment";
 import RecordNextTakeLink, { recordNextTakeLabel } from "./chats/RecordNextTakeLink";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+import { uiText } from "@/lib/uiLocale";
 import { isTakeExchangeMessage, offersIdealText, readyForReview, takeSessionOf, withProjectChatPlacement } from "@/lib/willab/takeExchange";
 import { useHumanCoachReviewRows } from "./chats/useHumanCoachReviewRows";
 import { readReviewRuns, type ReviewRuns } from "@/services/api/takeReview";
@@ -1020,7 +1021,7 @@ export default function ProjectChat({
         inputRef={composerRef}
         above={askTarget ? <ProjectReviewContext target={askTarget} onClear={() => setAskTarget(null)} />
           : <ClipReplyContext messages={messages} />}
-        formAttrs={{ "data-project-question-composer": "" }} placeholder={activeQuestion ? TYPE_YOUR_ANSWER : "Message about this project"}
+        formAttrs={{ "data-project-question-composer": "" }} placeholder={uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
         inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
         onValue={changeDraft} onSend={sendDraft}
         autoFocus={Boolean(stagedVoice) || typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed"} busy={sending || voice.sending}

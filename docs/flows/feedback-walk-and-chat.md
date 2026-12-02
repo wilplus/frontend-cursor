@@ -2610,6 +2610,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-02 · founder screenshot, 2 December 2026 ("fix the mixed language too") · The composer's placeholder follows the app's language, as the line above it does: "Wpisz odpowiedź", "Napisz do Willa", "Napisz tutaj", "Napisz o tym projekcie" in Polish. `chats/loungePlace.tsx`, `ProjectChat.tsx`, `lib/uiLocale.ts`.
 - 2026-12-02 · N741 · Keep recording access within the chosen scope, carry accepted practice through the shared mic, and close supported improvements without another correction.
 
 - 2026-12-02 · N739 · Retired the speaker Plan, its chat link and sheet, and human-coach scheduling. Prior confirmations and written feedback remain available.
