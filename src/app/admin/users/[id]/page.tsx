@@ -12,7 +12,7 @@ import { planLabel } from "@/components/tokens/copy";
 /* -------------------------------------------------------------------------- */
 /*  /admin/users/<id> — one person's profile (founder 2026-10-13, step 1).     */
 /*  Who they are, where they are from, what they agreed to and how many times  */
-/*  they said no, their tokens and their lesson price. Asking for missing      */
+/*  they said no, their tokens. Asking for missing      */
 /*  answers in the app comes in step 2.                                        */
 /* -------------------------------------------------------------------------- */
 
@@ -48,8 +48,6 @@ interface Person {
   home_screen_at: string | null;
   consents: Consent[];
   tokens: { balance: number; monthly: number; bonus: number; tier: string | null } | null;
-  lesson_price_cents: number | null;
-  list_price_cents: number | null;
   asks: Ask[];
   promotion: { plan: string; price_cents: number; list_cents: number; ends_at: string } | null;
   deletion: { request_id: string; state: string; completes_after: string | null; cancellable: boolean } | null;
@@ -91,9 +89,7 @@ function PersonProfile({ id }: { id: string }) {
   const [p, setP] = useState<Person | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tokens, setTokens] = useState("100000");
-  const [price, setPrice] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const [tellLesson, setTellLesson] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +97,6 @@ function PersonProfile({ id }: { id: string }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return setError(body.error || `Could not load this person (${res.status}).`);
       setP(body as Person);
-      setPrice(typeof body.lesson_price_cents === "number" ? String(body.lesson_price_cents / 100) : "");
     } catch {
       setError("Could not reach the server.");
     }
@@ -139,20 +134,6 @@ function PersonProfile({ id }: { id: string }) {
     if (res?.ok) void load();
   };
 
-  const savePrice = async () => {
-    const res = await fetch("/api/v2/admin/booking/user-price", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: id, price_cents: price.trim() === "" ? null : Math.round(Number(price) * 100) }),
-    }).catch(() => null);
-    setNote(res?.ok ? "Lesson price saved." : "Could not save the lesson price. Try again.");
-    const cents = Math.round(Number(price) * 100);
-    const normal = p?.list_price_cents ?? null;
-    if (res?.ok && tellLesson && price.trim() !== "" && normal !== null && cents < normal) void sendAsk("lesson");
-  };
-
-
-
   const askLabel = (a: Ask) =>
     a.kind === "whatsapp" ? "Phone number" : a.kind === "home_screen" ? "Add to home screen"
       : a.kind === "promo" ? "Price on the pricing screen" : a.kind === "lesson" ? "Lesson price"
@@ -161,7 +142,6 @@ function PersonProfile({ id }: { id: string }) {
   if (error) return <main className="mx-auto max-w-3xl px-5 py-10 text-sm text-destructive">{error}</main>;
   if (!p) return <main className="mx-auto max-w-3xl px-5 py-10 text-sm text-muted-foreground">Loading…</main>;
 
-  const list = p.list_price_cents;
   const row = "grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-3 border-b border-border py-2.5 text-sm last:border-b-0";
   const box = "rounded-2xl border border-border px-4";
   const h2 = "mb-2 text-xs font-semibold uppercase tracking-[0.07em] text-muted-foreground";
@@ -204,24 +184,9 @@ function PersonProfile({ id }: { id: string }) {
               Add tokens
               <input id="pp-tokens" type="number" className={field} value={tokens} onChange={(e) => setTokens(e.target.value)} />
             </label>
-            <label className="grid gap-1.5 text-[13px] font-medium" htmlFor="pp-price">
-              Lesson price{list !== null ? ` (normal ${list / 100})` : ""}
-              <input id="pp-price" type="number" min="0" className={field} value={price} placeholder={list !== null ? String(list / 100) : ""}
-                onChange={(e) => setPrice(e.target.value)} />
-            </label>
-            <label className="grid gap-1.5 text-[13px] font-medium sm:col-span-2" htmlFor="pp-tell">
-              Tell them about the lesson price
-              <select id="pp-tell" className={field} value={tellLesson ? "yes" : "no"} onChange={(e) => setTellLesson(e.target.value === "yes")}>
-                <option value="no">No, they see it on the pricing screen and booking page</option>
-                <option value="yes">Yes, also in the chat</option>
-              </select>
-            </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void grant()} className="rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background">Add tokens</button>
-            <button type="button" onClick={() => void savePrice()} className="rounded-lg border border-border px-4 py-2 text-sm font-medium">Save lesson price</button>
-            <a className="text-xs text-muted-foreground underline" target="_blank" rel="noreferrer"
-              href={`https://www.willpowerlab.com/book/artur?as=${encodeURIComponent(p.user_id)}`}>See their booking page</a>
           </div>
           {note && <p className="text-sm">{note}</p>}
         </div>

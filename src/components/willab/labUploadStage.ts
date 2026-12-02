@@ -9,16 +9,19 @@
 /*  by the next pick or ignored — nothing leaks across sessions.                */
 /* -------------------------------------------------------------------------- */
 
-let staged: File | null = null;
+import type { TalkDraftDetails } from "@/lib/willab/setupDraft";
 
-/** Stash the picked file, then open the Lab (onStart). */
-export function stageLabUpload(file: File): void {
-  staged = file;
+type LabUpload = { file: File; chatId?: string; setup?: TalkDraftDetails };
+let staged: LabUpload | null = null;
+
+/** Stash the file and its chat before opening the Lab. */
+export function stageLabUpload(file: File, origin?: Omit<LabUpload, "file">): void {
+  staged = { file, ...origin };
 }
 
-/** Consume the staged file (clears it). Returns null when nothing is staged. */
-export function takeLabUpload(): File | null {
-  const f = staged;
+/** Consume this browser tab's current upload. */
+export function takeLabUpload(): LabUpload | null {
+  const upload = staged;
   staged = null;
-  return f;
+  return upload;
 }

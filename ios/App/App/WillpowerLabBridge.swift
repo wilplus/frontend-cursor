@@ -11,6 +11,7 @@ class WillpowerLabViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppearancePlugin())
         bridge?.registerPluginInstance(NavigationPlugin())
         bridge?.registerPluginInstance(TakeRecorderPlugin())
+        bridge?.registerPluginInstance(ChatSurfacePlugin())
     }
 }
 

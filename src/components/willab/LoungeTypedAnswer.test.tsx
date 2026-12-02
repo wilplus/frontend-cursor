@@ -11,11 +11,18 @@ OUTCOME  O1  The open project question keeps its composer, uses contextual
              rejected as a new answer.
          O4  The general coach keeps old advice as text and shows the weekly
              note while project artifacts stay inside the project.
+         O5  A hosted chat shows the host's messages and Take feedback in
+             one timeline, routes each reply, and opens a new Take in place.
+             Its consented practice uses that Take and the server's cited fragment.
+         O6  "Your projects" in the "+" opens the project picker, where a
+             Take starts, even with the sidebar already open.
 PROVES   O1 -> "uses backend-owned persistence, keeps authoritative metadata locally, and reconciles once"
          O2 -> "keeps a refused quick choice once with an explicit recoverable error"
          O3 -> "keeps a structured contextual turn ordered through refresh and scrolls both sides into view"
          O3 -> "does not replay an old terminal walk line as the answer to a new message"
          O4 -> "keeps old suggested words as text and puts the weekly note in Speaking Coach"
+         O5 -> "answers a selected Take and the waiting host from the same composer"
+         O6 -> "opens the project picker from the "+" inside the chat workspace"
 WHY      Founder lock N655, 2026-11-16; release-blocking chat audit,
          2026-11-17.
 */
@@ -23,6 +30,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
+import type { Chat, ChatMessage } from "@/services/api/chats";
+import type { ProcessingTake } from "@/lib/willab/processingTake";
+import ChatWorkspace from "./chats/ChatWorkspace";
+import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
 
 const harness = vi.hoisted(() => ({
   rows: [] as LoungeMessage[],
@@ -30,9 +41,16 @@ const harness = vi.hoisted(() => ({
   visible: [] as LoungeMessage[],
   reloadGate: null as Promise<void> | null,
   reads: 0,
+  hasMore: false,
   owner: "user-a",
   query: vi.fn(),
   willQuestion: vi.fn(),
+  documentSettled: null as ((take: ProcessingTake) => void) | null,
+  transcribe: vi.fn(),
+  attach: vi.fn(),
+  extractDeck: vi.fn(),
+  allowPractice: false,
+  voiceSend: null as Parameters<typeof import("./chats/useComposerVoice").useComposerVoice>[0]["onSend"] | null,
   thread: null as ReturnType<typeof import("./useLoungeThread").useLoungeThread> | null,
 }));
 
@@ -42,6 +60,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: vi.fn(async () => "token") }));
+vi.mock("@/services/api/presentationExtract", () => ({ extractPresentation: harness.extractDeck }));
 vi.mock("./useUserId", () => ({ useUserId: () => harness.owner }));
 vi.mock("./useSignedIn", () => ({ useSignedIn: () => true }));
 vi.mock("@/services/api/chatQuery", async (importOriginal) => ({
@@ -51,7 +70,27 @@ vi.mock("@/services/api/chatQuery", async (importOriginal) => ({
 vi.mock("@/services/api/willQuestion", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   postWillQuestion: (...args: unknown[]) => harness.willQuestion(...args),
+  transcribeChatAnswer: (...args: unknown[]) => harness.transcribe(...args),
+  attachChatVoice: (...args: unknown[]) => harness.attach(...args),
 }));
+vi.mock("@/services/api/consentChoices", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readPractiseOffered: async () => harness.allowPractice,
+}));
+vi.mock("./chats/useComposerVoice", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./chats/useComposerVoice")>();
+  return { ...actual, useComposerVoice(options: Parameters<typeof actual.useComposerVoice>[0]) {
+    harness.voiceSend = options.onSend;
+    return actual.useComposerVoice(options);
+  } };
+});
+vi.mock("./useDocumentSettle", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./useDocumentSettle")>();
+  return { ...actual, useDocumentSettle(options: Parameters<typeof actual.useDocumentSettle>[0]) {
+    harness.documentSettled = options.onSettled ?? null;
+    return actual.useDocumentSettle(options);
+  } };
+});
 // The lounge warms these after boot. Left real, the Ideal Text walk is still
 // loading when this file's environment is torn down, and Vitest fails the run
 // even though every test passed.
@@ -60,8 +99,9 @@ vi.mock("./walk/WalkOverlay", () => ({ default: () => null }));
 vi.mock("@/components/life/LifeChatLayer", () => ({ LifeChatCard: () => null }));
 
 import Lounge from "./Lounge";
+import ChatThread from "./chats/ChatThread";
 import { LoungeThreadProvider, useLoungeThreadCtx } from "./LoungeThreadContext";
-import { setOpenPlace } from "./chats/loungePlace";
+import { setOpenOwnChat, setOpenPlace } from "./chats/loungePlace";
 import { writeExploreArc } from "@/lib/willab/exploreArc";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -137,9 +177,16 @@ beforeEach(() => {
   harness.visible = [];
   harness.reloadGate = null;
   harness.reads = 0;
+  harness.hasMore = false;
   harness.owner = "user-a";
   harness.thread = null;
+  harness.documentSettled = null;
+  harness.allowPractice = false;
+  harness.voiceSend = null;
+  harness.transcribe.mockReset();
+  harness.attach.mockReset().mockResolvedValue(true);
   harness.query.mockReset();
+  harness.extractDeck.mockReset();
   harness.willQuestion.mockReset().mockResolvedValue(true);
   localStorage.clear();
   sessionStorage.clear();
@@ -160,7 +207,7 @@ beforeEach(() => {
       if (harness.reloadGate) await harness.reloadGate;
       return new Response(JSON.stringify({
         messages: harness.rows,
-        has_more: false,
+        has_more: harness.hasMore,
         oldest_cursor: null,
       }), { status: 200, headers: { "content-type": "application/json" } });
     }
@@ -175,16 +222,19 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   setOpenPlace(null);
+  setOpenOwnChat(null);
   vi.unstubAllGlobals();
 });
 
-async function renderLounge(signedIn = true, projectConversations = false): Promise<HTMLTextAreaElement> {
+async function renderLounge(signedIn = true, projectConversations = false, locale: "pl" | "en" = "en", speakingCoach = false): Promise<HTMLTextAreaElement> {
   await act(async () => root.render(
-    <LoungeThreadProvider signedIn={signedIn}>
-      <ThreadProbe />
-      <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined}
-        onProjectTakeReady={projectConversations ? vi.fn() : undefined} />
-    </LoungeThreadProvider>,
+    <UiLocaleProvider initialLocale={locale}>
+      <LoungeThreadProvider signedIn={signedIn}>
+        <ThreadProbe />
+        <Lounge state={"lounge_idle" as never} onStart={() => undefined} dispatch={() => undefined} speakingCoach={speakingCoach}
+          onProjectTakeReady={projectConversations ? vi.fn() : undefined} />
+      </LoungeThreadProvider>
+    </UiLocaleProvider>,
   ));
   return waitForComposer();
 }
@@ -196,7 +246,338 @@ function scrollMetrics(element: HTMLElement, height = 1_200): { setHeight: (next
   return { setHeight: (next) => { scrollHeight = next; } };
 }
 
+it("offers a deck upload and the shared mic when only other chats have messages", async () => {
+  harness.rows = [{ ...QUESTION, metadata: { chat_id: "different-personal-chat" } }];
+  harness.hasMore = true;
+  setOpenOwnChat("new-personal-chat");
+  const startSetup = vi.fn();
+  const slides = [{ title: "Pilot", body: "Approve the pilot" }];
+  const presentationRef = "/files/presentation.pdf";
+  harness.extractDeck.mockResolvedValue({ status: "ok", deck: { slides, presentationRef, warnings: [] } });
+  harness.query
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "setup-question",
+      answer: "When will you speak?", suggested_actions: ["pick_talk_deadline", "continue_to_practice"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat", speaking_setup: { step: "deadline" } } })
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-ready",
+      answer: "I saved your speaking date.", suggested_actions: ["start_first_recording", "edit_talk_setup"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat",
+        speaking_setup: { step: "practice", topic: "Pilot", audience: "Board", goal: "Approve the pilot" } } });
+  await act(async () => root.render(
+    <UiLocaleProvider initialLocale="en">
+      <LoungeThreadProvider signedIn>
+        <Lounge state={"lounge_idle" as never} onStart={vi.fn()} dispatch={vi.fn()} speakingCoach onStartNewProject={startSetup} />
+      </LoungeThreadProvider>
+    </UiLocaleProvider>,
+  ));
+  const composer = await waitForComposer();
+  expect(composer.disabled).toBe(false);
+  const empty = host.querySelector("[data-empty-personal-chat]");
+  const upload = empty?.querySelector("button");
+  expect(upload?.textContent).toBe("Upload presentation");
+  expect(host.textContent).not.toContain(QUESTION.body);
+  expect(host.querySelector("[data-load-older]")).not.toBeNull();
+  expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
+  const speak = [...empty!.querySelectorAll("button")].find((item) => item.textContent === "Tell me briefly");
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    await act(async () => speak?.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+  expect(startSetup).not.toHaveBeenCalled();
+  const input = empty?.querySelector<HTMLInputElement>('input[type="file"]');
+  const pdf = new File(["PDF"], "pilot.pdf", { type: "application/pdf" });
+  Object.defineProperty(input, "files", { value: [pdf] });
+  await act(async () => input!.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(harness.extractDeck).toHaveBeenCalledWith(pdf, "en");
+  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
+    question: "Set up my talk",
+    presentationContext: expect.objectContaining({ speaking_setup_slides: ["Pilot Approve the pilot"] }),
+  }));
+  expect(startSetup).not.toHaveBeenCalled();
+  const action = (label: string) => [...host.querySelectorAll("button")]
+    .find((button) => button.textContent?.trim().startsWith(label));
+  expect(action("Continue to Practice")).toBeDefined();
+  await act(async () => action("Choose date")?.click());
+  const calendar = host.querySelector("form:has(input[type=time])");
+  const today = new Date();
+  const day = [...(calendar?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]") ?? [])]
+    .find((button) => button.textContent === String(today.getDate()));
+  expect(day).toBeDefined();
+  await act(async () => day?.click());
+  await act(async () => action("Save speaking date")?.click());
+  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
+    question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  }));
+  expect(action("Continue to Practice")).toBeUndefined();
+  await act(async () => action("Start your first recording")?.click());
+  expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
+    topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",
+  });
+});
+
+it("shows both no-recording choices and opens the mic or sends the requested advice", async () => {
+  harness.rows = [];
+  harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "missing-recording",
+    answer: "I don’t have a recording I can use to assess how you sound. Would you like to record a short clip or get general advice?",
+    suggested_actions: ["record_short_clip", "general_speaking_advice"] });
+  harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "general-advice",
+    answer: "Try saying your main point in one short sentence." });
+  const field = await renderLounge(true, false, "en", true);
+  enter(field, "How do I sound to you?");
+  send(field);
+  await flush();
+  const record = [...host.querySelectorAll("button")].find((item) => item.textContent?.startsWith("Record a short clip"));
+  const advice = [...host.querySelectorAll("button")].find((item) => item.textContent?.startsWith("General advice"));
+  expect(record).toBeDefined();
+  expect(advice).toBeDefined();
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    await act(async () => record!.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+  expect(harness.query).toHaveBeenCalledTimes(1);
+  await act(async () => advice!.click());
+  expect(harness.query).toHaveBeenLastCalledWith(expect.objectContaining({ question: "General advice" }));
+  expect(host.textContent).toContain("Try saying your main point in one short sentence.");
+});
+
+it("readies the selected chat’s mic on typed acceptance and waits for a deliberate start", async () => {
+  harness.rows = [];
+  harness.query
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "missing-recording",
+      answer: "Nie słyszałem jeszcze, jak mówisz w tym czacie.",
+      suggested_actions: ["record_short_clip", "general_speaking_advice"] })
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "mic-ready",
+      answer: "Mikrofon jest gotowy.", row_metadata: { chat_recording_ready: true } });
+  const field = await renderLounge(true, false, "pl", true);
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    enter(field, "Jak mówię?");
+    send(field);
+    await flush();
+    expect(host.querySelector("[data-chat-mic][data-practice-ready]")).toBeNull();
+    enter(field, "Tak, proszę.");
+    send(field);
+    await flush();
+    const mic = host.querySelector<HTMLButtonElement>("[data-chat-mic][data-practice-ready]");
+    expect(mic).toBeTruthy();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await act(async () => mic!.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+});
+
+it("keeps the composer available and hides the old Plan and meeting cards on reload", async () => {
+  harness.rows = [
+    { ...QUESTION, client_id: "saved-plan-hello", body: "Hi Artur, good to see you back!",
+      metadata: { place: "speaking", plan: "old-plan", plan_hello: true } },
+    { ...QUESTION, client_id: "saved-plan-call", body: "Kickoff call with your coach",
+      metadata: { place: "speaking", plan: "old-plan", plan_ask: "book" } },
+    { ...QUESTION, client_id: "saved-booking-offer", body: "I can connect you with Artur.",
+      metadata: { place: "speaking", human_coach_handoff: { book: true, send: false } } },
+    { ...QUESTION, client_id: "ordinary-message", body: "What are you preparing for?",
+      metadata: { place: "speaking" } },
+  ];
+  const field = await renderLounge();
+  expect(field.disabled).toBe(false);
+  expect(host.textContent).toContain("What are you preparing for?");
+  expect(host.textContent).not.toMatch(/See your plan|Kickoff call|connect you with Artur/);
+});
+
+describe("passive voice baseline", () => {
+  it("opens the normal text and mic composer without reviving setup questions", async () => {
+    harness.rows = [
+      { ...QUESTION, client_id: "old-setup", body: "How much energy did you feel while speaking?",
+        metadata: { place: "speaking", vv_setup_receipt: true } },
+      { ...QUESTION, client_id: "old-followup", body: "Was there a moment that felt uncomfortable?",
+        metadata: { place: "speaking", baseline_clip: "feeling_negative" } },
+    ];
+    const field = await renderLounge();
+    await flush();
+    expect(field.disabled).toBe(false);
+    expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
+    expect(host.querySelector("[data-chat-mic]")).not.toBeNull();
+    expect(host.textContent).not.toContain("How much energy did you feel");
+    expect(host.textContent).not.toContain("Was there a moment that felt uncomfortable?");
+    expect(host.textContent).not.toContain("Let’s establish your voice baseline.");
+  });
+});
+
 describe("typed answer in the main Will/Lounge chat", () => {
+  it("restores the coach's exact clip above the main chat composer from saved history", async () => {
+    const clip = { arc_id: "old-project", take_session_id: "old-take", snippet_id: "shown-clip", playback: true };
+    harness.rows = [{ ...QUESTION, client_id: "saved-coach-clip", body: "Listen to this passage.",
+      metadata: { place: "speaking", coach_moment: clip } }];
+    const existingFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/v2/user/lounge/moment/shown-clip?take_session_id=old-take")) {
+        return Response.json({ arc_id: "old-project", audio_url: "https://media.example/old.mp3", start_offset_ms: 18_000, duration_ms: 7_000 });
+      }
+      return existingFetch(input, init);
+    }));
+    const field = await renderLounge(true, false, "en", true);
+    await flush();
+    expect(host.querySelector("[data-clip-reply-context]")?.textContent).toBe("Replying to · 0:18–0:25");
+    harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "saved-example",
+      answer: "I’ll prepare an AI example for this passage.",
+      row_metadata: { coach_moment: { ...clip, practise: true, intervention: "ai_audio", playback: false } } });
+    enter(field, "Pokażesz mi AI audio tego?");
+    send(field);
+    await flush();
+    expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({ question: "Pokażesz mi AI audio tego?" }));
+    expect(host.querySelector("[data-clip-reply-context]")?.textContent).toBe("Replying to · 0:18–0:25");
+  });
+
+  it("opens the project picker from the \"+\" inside the chat workspace", async () => {
+    const onStart = vi.fn();
+    await act(async () => root.render(
+      <ChatWorkspace sidebar={null} viewKey="coach">
+        <LoungeThreadProvider signedIn>
+          <Lounge state={"lounge_idle" as never} onStart={onStart} dispatch={() => undefined} />
+        </LoungeThreadProvider>
+      </ChatWorkspace>,
+    ));
+    await waitForComposer();
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-files]")!.click());
+    const projects = [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Your projects");
+    await act(async () => projects!.click());
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a selected Take and the waiting host from the same composer", async () => {
+    const chat: Chat = { id: "host-room", kind: "team", title: "Tomek", subtitle: "", last: null, takes: true };
+    const hostQuestion: ChatMessage = {
+      id: "host-question", kind: "text", body: "What will you present?", mine: false, author: "Tomek",
+      created_at: "2026-11-16T09:59:00Z", meta: { record_answer: true },
+    };
+    harness.rows = [{
+      ...QUESTION, client_id: "take-moment", body: "Your pause made the opening land.",
+      metadata: { arc_id: "arc-a", take_session_id: "take-a", take_exchange: true, take_index: 1 },
+    }];
+    harness.query.mockResolvedValue({
+      answer: "Keep the pause before the call to action.", persisted: true, persisted_client_id: "take-reply",
+    });
+    const fetchHistory = globalThis.fetch;
+    const memberRequests = vi.fn();
+    const json = (body: unknown) => new Response(JSON.stringify(body), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/chats/host-room/host")) {
+        return json({ host: { assistant: "Tomek's assistant", send: ["text", "rec"] } });
+      }
+      if (url.endsWith("/chats/host-room/messages")) {
+        if (init?.method !== "POST") return json({ messages: [hostQuestion] });
+        const sent = JSON.parse(String(init.body));
+        memberRequests(sent);
+        return json({ message: {
+          ...hostQuestion, id: "host-answer", body: sent.body, mine: true, meta: { answer_to: sent.to },
+          created_at: "2026-11-16T10:01:00Z",
+        } });
+      }
+      return fetchHistory(input, init);
+    }));
+
+    const openProject = vi.fn();
+    await act(async () => root.render(
+      <LoungeThreadProvider signedIn room={chat.id}>
+        <ChatThread chat={chat} onBack={vi.fn()} onRecordAnswer={vi.fn()} renderConversation={(member) =>
+          <Lounge member={member} state={"lounge_idle" as never} onStart={vi.fn()} dispatch={vi.fn()}
+            onOpenTakeInProject={openProject} />} />
+      </LoungeThreadProvider>,
+    ));
+    const timeline = host.querySelector("[data-conversation-scroll]")!;
+    const recap = [...timeline.querySelectorAll("button")].find((button) => button.textContent?.includes("Feedback walk"))!;
+    const field = host.querySelector("textarea")!;
+    expect(timeline.textContent).toContain(hostQuestion.body);
+    expect(recap.textContent).toContain("Your pause made the opening land.");
+    expect(host.querySelectorAll("textarea")).toHaveLength(1);
+
+    enter(field, "The pilot results");
+    await act(async () => recap.click());
+    expect(host.querySelector("textarea")).toBe(field);
+    expect(field.value).toBe("");
+    enter(field, "Where else should I pause?");
+    send(field);
+    await flush();
+    expect(memberRequests).not.toHaveBeenCalled();
+    expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
+      question: "Where else should I pause?", projectId: "arc-a", sessionId: "take-a", place: null,
+    }));
+    expect(timeline.textContent).toContain("Keep the pause before the call to action.");
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Clear review context"]')!.click());
+    expect(field.value).toBe("The pilot results");
+    send(field);
+    await flush();
+    expect(memberRequests).toHaveBeenCalledWith({ kind: "text", body: "The pilot results", to: hostQuestion.id });
+    expect(harness.query).toHaveBeenCalledTimes(1);
+    expect(timeline.textContent).toContain("The pilot results");
+
+    harness.rows.push({
+      ...QUESTION, client_id: "fresh-take-moment", body: "Your opening was clear.",
+      metadata: { arc_id: "arc-a", take_session_id: "take-b", take_exchange: true, take_index: 2 },
+    }, {
+      ...QUESTION, client_id: "fresh-practice", body: "Utrzymaj piłeczkę na środku paska.",
+      client_created_at: "2026-11-16T10:03:00.000Z",
+      metadata: {
+        arc_id: "arc-a", take_session_id: "take-b", take_exchange: true,
+        coach_moment: { arc_id: "arc-a", take_session_id: "take-b", snippet_id: "source-clip", practise: true, intervention: "sniper" },
+        chat_practice: { tool: "sniper", words: "Otóż nie, nie znam." },
+      },
+    });
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const now = Date.now();
+    await act(async () => harness.documentSettled!({
+      sessionId: "take-b", arcId: "arc-a", takeIndex: 2, phase: "document",
+      status: "processing", startedAt: now, phaseStartedAt: now, progress: null,
+    }));
+    expect(openProject).not.toHaveBeenCalled();
+    const latest = timeline.querySelector<HTMLButtonElement>('[aria-label="Take 2 · Feedback walk"] button')!;
+    expect(latest.getAttribute("aria-expanded")).toBe("true");
+    expect(host.querySelector("textarea")).toBe(field);
+    expect(timeline.querySelector('[data-coach-intervention="sniper"] [data-practice-words]')?.textContent).toBe("Otóż nie, nie znam.");
+    expect(host.querySelector("[data-practice-ready]")).toBeNull();
+
+    harness.allowPractice = true;
+    await act(async () => latest.click());
+    await act(async () => latest.click());
+    expect(host.querySelectorAll("[data-chat-mic][data-practice-ready]")).toHaveLength(1);
+    harness.transcribe.mockResolvedValue({ text: "Otóż nie, nie znam.", durationMs: 1700, receipt: "verified-retry" });
+    harness.query.mockResolvedValueOnce({ persisted: true, persisted_client_id: "hosted-retry-reply",
+      answer: "Świetnie, tempo jest w porządku." });
+    const voice = new Blob(["test attempt"], { type: "audio/webm" });
+    await act(async () => {
+      expect(await harness.voiceSend!(voice, 1700, "retry-recording", "fresh-practice")).toBe(true);
+    });
+    expect(harness.transcribe).toHaveBeenCalledWith(voice, 1700, { arcId: "arc-a", takeId: "take-b" }, {
+      turnId: "retry-recording", projectId: "arc-a", snippetId: "source-clip", practiceReplyId: "fresh-practice",
+    });
+    expect(harness.attach).toHaveBeenCalledWith("retry-recording", voice, "verified-retry");
+    expect(harness.query.mock.lastCall?.[0]).toEqual(expect.objectContaining({
+      projectId: "arc-a", sessionId: "take-b", place: null, voiceReceipt: "verified-retry",
+      presentationContext: expect.objectContaining({ review_focus: { step: "practise", snippet_id: "source-clip" } }),
+    }));
+    expect(harness.appended.find((row) => row.client_id === "retry-recording")?.metadata?.chat_practice_reply_id).toBe("fresh-practice");
+    expect(memberRequests).toHaveBeenCalledTimes(1);
+    canvas.mockRestore();
+  });
+
   it("keeps project questions out of the general Speaking Coach conversation and its reply context", async () => {
     harness.rows.push({ ...QUESTION, client_id: "general-advice", body: "A deliberate pause helps.", metadata: { place: "speaking" } });
     harness.query.mockResolvedValue({ answer: "Give the main point room to land." });

@@ -18,6 +18,8 @@ The walk's page (C6, C7, H2) says how the clip sits in the walk; where it and th
 
 ## 1. The rules
 
+**Founder calibration · AI → Training.** The founder labels an exact moment in an owned Take before seeing measured cues. GPT‑6.2 Sol and Astra are available through the app’s OpenAI project. The app’s Whisper transcribes a fresh retry. The founder can confirm the words and hear an ElevenLabs emphasis example in their authorized voice. Human labels, interventions and target values are stored as private notes tied to the moment. The current picker reads its live configuration as before.
+
 `LOCKED 2026-10-12 · flow yes · UI yes · words yes · backend rules yes`
 
 Locked by the founder on 2026-10-12 (chat: "D1: Approved", "all ok, L2:
@@ -78,6 +80,14 @@ speaker's own voice, said a little better**, then the speaker tries again.
 - **Audio only.** The label L1 and the one player; never the words.
 - **Never plays by itself.** The speaker taps play.
 - The lens and the chat show the same bubble (one thread, stored once).
+- When a Take reply carries an AI example, its player sits inside the reply
+  bubble alongside the supplied instruction. The cited original recording
+  accompanies it when the coach explicitly wants the speaker to hear that
+  moment (N694).
+- A corrective chat reply can serve an AI example for the next delivery cue
+  after a confirmed improvement (N693). Its playback is tied to the exact
+  recorded retry. The reply shows the cue and words to say, and the shared
+  chat mic highlights when that retry's example is playable.
 - No question, no consent screen and no recording task inside the walk.
 - When the clip fails its check, the provider is down, the limits are
   reached, or the AI voice is off: no bubble; the screen is the locked one.
@@ -328,6 +338,34 @@ better version to copy" (2026-10-15, A) for that clip alone: the Clearer
 version's example clip still has the default, and on a plan the week's
 level still picks its problem (G7).
 
+### Training
+
+- **N731 (2026-12-01)** · The founder workbench opens from **AI** at the developer site's `/admin/ai`. Waiting Room and Library use the same authorized recordings, blind observations and approved reviews. App Takes is available under Experiments. Evals separates the reports on served Picker decisions from comparisons of completed, versioned runs with matching case sets. Comparison files are read locally by the browser.
+
+- **N736 (2026-12-01)** · In **Waiting Room → Real Takes**, save an independent observation on the selected words. The review then opens the Picker’s proposal with coaching text, the practice line, the retry instruction and one exercise. Edit any of those fields, switch the axis, preview it with the local microphone, or choose no exercise. Supported changes to an exact clip can play in a generated preview. For changed wording, the coach can record the example. **Accept in Library** saves the exact accepted version and its audio when available. **Reject proposal** saves the reason in the review history. The original proposal stays visible in the review. Speaker outcomes remain a separate source of evidence.
+- **N742 (2026-12-02)** · After the observation, the local preview uses the available speaker reference to place the target and change the width of the band for the selected exercise and direction. It compares estimated speaking rate, pause share, relative pitch variation or the ending’s relative level. A missing cue uses the general preview for its axis. The mic stays local and the visual guide shows no measurements as numbers.
+- **N743 (2026-12-02)** · Use compatible three-second measurements for the local guide and its saved voice-note reference. The cadence measure counts acoustic peaks per second. Pause share uses gaps of at least 200 ms. Pitch and ending loudness are measured on the same voiced window in both paths. A missing or incompatible reference opens the general guide.
+
+- **N740 (2026-12-02)** · The developer **Waiting Room** shows eligible Real Takes from chat, with **Takes reviewed** and **Takes to review**. A Take counts after its first saved judgment other than **Unsure**. Each exact reviewed fragment counts once toward the first Picker collection target of 200. Training also needs a held-out test set. **Experiments → Recorded examples** opens Act it examples and the record and import actions.
+
+The founder's **My Chat → AI** is the Training panel (N704): no chat, no Experiments, one question per screen, for the two things the app learns.
+
+1. **Which one needs feedback?** Up to three clips of one recording play, A, B and C. Tap **This one** on the clip that most needs feedback, or **None needs it**. This trains the moment picker.
+2. **What should it get?** The chosen clip plays again. Pick one or more of **Sniper**, **AI Audio**, **Rephrase**, **Coach video**, or **Nothing** alone, then **Continue**. This trains the intervention picker.
+3. **Shape the fix** (N705). **Sniper**: play the clip faster or slower with its pitch kept, tap between words where a pause goes, **Keep**. **Rephrase**: the app's better wording for the clip, **Accept** or edit it and **Keep**. **AI Audio** (N706): **Record it the right way**, and the line comes back in your own voice copy with your timing and emphasis; **Say it again** or **Keep**. On a corpus clip, a stranger's voice, AI Audio is kept with no AI version. Coach video is kept as it is. Then the next three clips come.
+
+4. **Waiting room and Library** (N722) replace Act it and the Corpus tab. **App Takes**, **Waiting room**, and **Library** share one navigation row. **Errors** and **Praises** filter both lists. **Record a moment** asks error or praise, then a name, then a recording or an imported file. Both moment recording and **Record a better take** use the conversational chat mic and composer. **Next** advances the setup. A saved moment returns to its Errors or Praises list in the Waiting room. The moment appears when its words are ready, and the row checks again for its VV suite. The composer shows when the mic starts, counts elapsed time, and shows the finished recording for replay or discard before saving. A row shows Recorded, VV suite off or VV suite active, and Accepted. **Measure** retries a missing suite. **Open** shows **Before** and **After**. **Accept** keeps the exact After after it has played (N723). **Rewrite the text** changes the suggested line. **Tell the voice how** guides ElevenLabs Voice Changer with the requested pace, pitch, energy or pauses while keeping the spoken words. **Record a better take** keeps a linked human recording under **Better take**. The Library plays the retained After and any better take, and **Remove** hides a moment without deleting it. Pairs that already exist are already accepted. App Takes still ask which clip needs feedback.
+
+4b. **Act it** (N708, N709, N711), now the recording inside Record a moment. The original form used the label **Tense (high arousal, negative)** (N708). Under N733, this is a historical label. Audible activation can inform the Picker. Threat and challenge are grounded in the speaker’s account of the demands and available resources. Positive or negative valence has no role in Picker matching, coaching decisions, or checking a reframe. **What kind of mistake?**: a name used before, or **Your own name**, and the language (PL, EN). **Record the mistake**, or **Import audio** of one already recorded, listen, **Record again** or **Keep**. While it is recording, the chat's recording bar shows how long it has been going, and the take stops at three minutes; its stop keeps the take and its trash drops it. **Keep** still sends it. A longer recording is cut into moments. **This one** keeps the moment that best fits the mistake; one moment needs no pick. The screen asks after that one recording. "Writing out your words…" while it is written out. A check that cannot get through says "Couldn’t finish writing out that recording." and **Try again** asks after the same recording ("Nie udało się spisać tego nagrania." and **Spróbuj ponownie** when the app is in Polish). A take the server marks failed says to record it again. **Record it the right way**: the same line said correctly, **Say it again**, **Import audio** or **Keep**, and **This one** again when that recording is cut into moments. The pair shows both kept moments, **Your mistake** and **The right way**, and their VV suites side by side, **Vocal** and **Verbal** (backend N709: pitch, voice quality, loudness, voice colour, fluency; fillers, hedges, repairs, tag questions, intensifiers, politeness, sentence length). **Continue** starts the next. An error with no right way yet opens first next time. Acted recordings are never in a coach's queue or the Corpus list. No fix picking and no AI voice in Act it.
+
+5. **Corpus clips are not labelled here** (N722). The Corpus switch, the batch of clips, and the count of corpus labels are gone. The import rows stay stored. App Takes still ask **What should it get?**.
+
+6. **The right way of a labelled corpus clip** (N712, N713). **Generate the right way** shows the new line and plays the guided audio next to the original. **In their voice** is a separate click on that clip: the speaker says the corrected version, the new line or the guided delivery. Nothing clones until that click. If the provider refuses, the screen shows that error and does not play another version in its place. Then **Approve** keeps what he heard, **Reject** keeps a **Reason** when he types one, and **Correct** lets him **Record it the right way** or **Import audio** and **Keep** that version. The kept audio is that clip's intervention.
+
+A switch on top chooses **App Takes** or **Waiting room**. On an app Take, each answer is a label: the chosen clip as needing feedback, with its tool. "None needs it" marks each of the three as needing nothing. Under the questions: how often each picker agreed with these labels on app Takes (N702), and **Your past answers** with **Undo**. Labels are founder-only and are erased with their source. Nothing here changes what a speaker is served.
+
+Gone (N704): Experiments, the AI tile's chat, the calibration chat and retry, the cue numbers, the span and pitch fields, the pattern names, the clip table and the coach's queues on this screen. "Moments to answer" stays in the coach's queue; "Do you hear it?" stays for other coaches in the coach panel.
+
 ### 7. Order of work
 
 Build end to end, test with the founder's own voice, then counsel (L12,
@@ -379,6 +417,31 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-01 · N733 · Training guidance separates audible activation from the speaker's threat or challenge appraisal. Valence is outside Picker matching, coaching decisions and outcome checks · docs only
+- 2026-11-30 · N729 · The founder can open eligible real Takes in the Waiting Room, narrow a nomination or select missed words on the original timeline, and save a blind observation before reading any original suggestion. The Library keeps approved versions for those exact bounds and links an eligible later Take when selected · BE (paired PR), FE (this PR)
+- 2026-11-29 · N723 · Training keeps exact accepted After playback and shows the human better take on the same Library moment. The detail view drops its duplicate Measure control · FE (this PR)
+- 2026-11-29 · N722 Waiting room · Saved moments return to their own filter and show the VV suite when it is ready. Setup uses Next / Dalej · FE (this PR)
+- 2026-11-29 · N722 Training capture · New moments and correction takes use the conversational chat mic. The setup advances with Continue, and capture shows the start, elapsed time and finished draft before Save recording · FE (this PR)
+- 2026-11-29 · N722 Training layout · App Takes, Waiting room and Library use one navigation row. New moments and correction takes show the recording bar with elapsed time · FE (this PR)
+- 2026-11-28 · N722 · The Corpus tab is gone. Waiting room and Library replace it and Act it. A moment is the clip and the generated after; Accept waits until the after has been played · BE (N722 PR), FE (this PR)
+- 2026-11-28 · N719 · Act it asks after the one recording being written out. A check that cannot get through says so, and Try again asks after that same recording. The words are not held for the VV suite · FE (this PR)
+- 2026-11-28 · N711 · Act it's recording uses the chat's recording bar, so the time so far shows, and the take stops at three minutes · FE (this PR)
+- 2026-11-28 · — · Act it asks after one recording, not the whole acted list, and keeps waiting while transcription runs. The three-minute cutoff was reporting a take that was still being written out · FE #1513
+- 2026-11-28 · N713 · After the right way is heard, Approve keeps it, Reject keeps a reason, and Correct keeps his own recording; the moment, the intervention and the matched pair stay on the clip · BE (this PR), FE (this PR)
+- 2026-11-28 · N712 · On a labelled corpus clip, Generate the right way shows the new line and plays the guided audio; In their voice, a separate click, has that speaker say the corrected version. A provider refusal is shown as it came back and is never automatic · BE (this PR), FE (this PR)
+- 2026-11-28 · N710 · On the corpus, Measure starts the VV picker; a recording already measured shows its line without it · FE (this PR)
+- 2026-11-28 · N711 · Act it records a longer take, or imports an audio file, and the founder keeps one of the moments it is cut into; that moment is the acted example · BE (this PR), FE (this PR)
+- 2026-11-28 · — · Act it's wait no longer measures while it asks whether the recording is written out, so the wait finishes or shows the failure it already had · BE #2083, FE #1506
+- 2026-11-28 · N710 · On the corpus, a clip shows what the VV picker thinks it looks like; This one asks which mistake and keeps that error name; Your mistakes counts pairs and corpus labels per name · BE #2082, FE #1505
+- 2026-11-28 · N709 · Act it is a pair: the error, then the same line said the right way, both written out and measured with the VV suite and shown side by side; picking fixes and the AI voice leave Act it · BE (N709 PR), FE (this PR)
+
+- 2026-11-27 · N708 · Act it: the founder names a mistake in the tense state, records it and labels its fixes (AI Audio, Rephrase, Sniper, Coach video) on the acted clip; the recording goes through the corpus import lane, kept out of coach queues · BE (N708 PR), FE (this PR)
+
+- 2026-11-27 · N706 · AI Audio is shaped by recording the line the right way; ElevenLabs speech-to-speech says it back in the founder's own voice copy; own Takes only · BE (N706 PR), FE (this PR)
+- 2026-11-26 · N705 · more than one fix per clip; Sniper keeps a chosen speed and pause places, Rephrase the accepted or edited wording next to the app's; the panel says whether no Takes were found, none had clips, or all are answered · BE (N705 PR), FE (this PR)
+- 2026-11-26 · N704 · AI is the Training panel, one question per screen: which clip needs feedback, then what it should get; Experiments, the chat, the calibration chat, the clip table and the queue rows leave it · FE (this PR)
+- 2026-11-26 · N702 · Training's clips are one table per source (Your Takes, Training Corpus), a row per clip with its label and **Label** to open it, instead of choosing a recording and then a clip; the coach's three queues fold into one "Waiting for you · N" line · FE (this PR)
+- 2026-11-25 · N702 · AI → Training is one page: for the founder, the labeling page with the coach's queues on top; the kept-replies count (20, 200), the dead "Standard / Your own" switch and "Images, coming" are gone for everyone; Pattern Library opens with how often each picker agreed with the founder's labels · BE (N702 PR), FE (this PR)
 - 2026-11-04 · — · §1 (N120, N123): the rules text brought in line with N379 and N338: no "Your turn." in the One thing walk's fix; N123's said fresh marked as replaced by the signed lines, rotating; no rule changes · docs (this PR)
 - 2026-11-04 · N459 · the walk's AI clip on a moment too long for it (17 s at the slow reading) says the part around what it teaches (`fit_to_clip`), whole sentences where they fit; the practice is re-pointed to those words before any try and the answer serves them as `clip.passage`, so the try asks for the same words. Was: the clip failed and only the tip in words showed · BE N459 log (#1689), BE (next PR), FE (this PR)
 - 2026-11-03 · N425 · the One thing walk's AI clip only on a moment whose own clip shows a problem it can teach, the strongest problem, never the runner-up; with none, no clip and no default ("Lean on …") in the walk's fix; the Clearer version's example keeps the default · BE N425 log (#1664), BE #1669, FE (this PR)

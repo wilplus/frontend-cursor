@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -15,7 +15,6 @@ import NativeLinks from "@/components/pwa/NativeLinks";
 import NativeLaunchScreen from "@/components/pwa/NativeLaunchScreen";
 import NativeKeyboard from "@/components/pwa/NativeKeyboard";
 import NativeAppearance from "@/components/pwa/NativeAppearance";
-import BookingReturn from "@/components/booking/BookingReturn";
 import {
   resolveUiLocaleFromRequest,
   UI_LOCALE_COOKIE,
@@ -86,12 +85,19 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 5,
-  userScalable: true,
-};
+/** The website keeps pinch zoom. The iPhone app does not zoom, as an app
+ *  does not: a double tap or a tapped text box zoomed the page in and left
+ *  it zoomed, so the chat ran off the right edge and its top bar slid under
+ *  the clock (founder screenshots, 2 December 2026). */
+export function generateViewport(): Viewport {
+  const app = isAppUserAgent(headers().get("user-agent"));
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: app ? 1 : 5,
+    userScalable: !app,
+  };
+}
 
 // The nonce-based CSP (middleware.ts) needs every page rendered per request:
 // build-time-prerendered HTML ships inline bootstrap scripts without the
@@ -139,7 +145,6 @@ export default function RootLayout({
               Project Take after OAuth. Renders nothing. */}
           <PendingCoachSend />
           <GuestProjectClaim />
-          <BookingReturn />
         </UiLocaleProvider>
       </body>
     </html>

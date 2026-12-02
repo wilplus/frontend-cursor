@@ -20,24 +20,12 @@ export interface TrainingTake {
   feedbackAvailable: boolean;
   /** The Take's own generated review has finished processing. */
   reviewAvailable?: boolean;
+  /** Inclusive one-based slides that were recorded in this Take. */
+  recordedRange?: { startSlide: number; endSlide: number };
   /** The upload key the Take was sent with; null when it was made another
    *  way; undefined when the server does not say (before backend #1824).
    *  A Take kept on the phone reads it (backend N556 item 3). */
   uploadKey?: string | null;
-}
-
-export type PracticeDeliveryLabel =
-  | "Not yet there"
-  | "Almost"
-  | "Good"
-  | "Strong delivery";
-
-export interface PracticeChunk {
-  startSlide: number;
-  endSlide: number;
-  attempts: number;
-  deliveryLabel: PracticeDeliveryLabel;
-  latestSessionId: string;
 }
 
 export interface TrainingArc {
@@ -62,50 +50,42 @@ export interface TrainingArc {
   /** When the project's newest Take was made (ISO); null = none or not
    *  sent. The project with the newest Take is the current one (N254). */
   lastTakeAt?: string | null;
-  /** Whole-presentation readiness. Per-chunk detector scores are never sent. */
-  practiceProgress: number;
   practiceCoverage?: { practised: number; total: number; unit: "slides" | "sections" };
-  /** Chronological exact slide-range practice history. */
-  practiceChunks: PracticeChunk[];
 }
 
-const DELIVERY_LABELS = new Set<PracticeDeliveryLabel>([
-  "Not yet there",
-  "Almost",
-  "Good",
-  "Strong delivery",
-]);
+type RecordedRange = NonNullable<TrainingTake["recordedRange"]>;
 
-function mapPracticeChunk(raw: unknown): PracticeChunk | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  if (
-    typeof r.start_slide !== "number" ||
-    typeof r.end_slide !== "number" ||
-    typeof r.attempts !== "number" ||
-    typeof r.latest_session_id !== "string" ||
-    typeof r.delivery_label !== "string" ||
-    !DELIVERY_LABELS.has(r.delivery_label as PracticeDeliveryLabel)
-  ) return null;
-  return {
-    startSlide: Math.max(1, Math.round(r.start_slide)),
-    endSlide: Math.max(1, Math.round(r.end_slide)),
-    attempts: Math.max(1, Math.round(r.attempts)),
-    deliveryLabel: r.delivery_label as PracticeDeliveryLabel,
-    latestSessionId: r.latest_session_id,
-  };
+function mapRecordedRange(raw: unknown): RecordedRange | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { start_slide: first, end_slide: last } = raw as Record<string, unknown>;
+  if (typeof first !== "number" || typeof last !== "number" ||
+      !Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first) return undefined;
+  return { startSlide: first, endSlide: last };
 }
 
-function mapTake(raw: unknown): TrainingTake | null {
+// An older server kept exact ranges on the latest Take of each slide group.
+function legacyRecordedRanges(raw: unknown): Map<string, RecordedRange> {
+  const ranges = new Map<string, RecordedRange>();
+  if (!Array.isArray(raw)) return ranges;
+  for (const entry of raw) {
+    const range = mapRecordedRange(entry);
+    if (range && typeof entry.latest_session_id === "string") ranges.set(entry.latest_session_id, range);
+  }
+  return ranges;
+}
+
+function mapTake(raw: unknown, legacyRanges: ReadonlyMap<string, RecordedRange>): TrainingTake | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.session_id !== "string" || r.session_id.length === 0) return null;
+  const recordedRange = mapRecordedRange(r.recorded_range) ?? legacyRanges.get(r.session_id);
   return {
     sessionId: r.session_id,
     takeIndex: typeof r.take_index === "number" ? r.take_index : 0,
     createdAt: typeof r.created_at === "string" ? r.created_at : null,
     hasSlides: r.has_slides === true,
     feedbackAvailable: r.feedback_available === true,
+    ...(recordedRange ? { recordedRange } : {}),
     ...(typeof r.review_available === "boolean" ? { reviewAvailable: r.review_available } : {}),
     ...("upload_key" in r
       ? { uploadKey: typeof r.upload_key === "string" && r.upload_key ? r.upload_key : null }
@@ -129,13 +109,11 @@ function mapArc(raw: unknown): TrainingArc | null {
   const r = raw as Record<string, unknown>;
   if (typeof r.arc_id !== "string" || r.arc_id.length === 0) return null;
   const coverage = mapCoverage(r.practice_coverage);
+  const legacyRanges = legacyRecordedRanges(r.practice_chunks);
   const takes = (Array.isArray(r.takes) ? r.takes : [])
-    .map(mapTake)
+    .map((take: unknown) => mapTake(take, legacyRanges))
     .filter((t): t is TrainingTake => !!t)
     .sort((a, b) => a.takeIndex - b.takeIndex);
-  const practiceChunks = (Array.isArray(r.practice_chunks) ? r.practice_chunks : [])
-    .map(mapPracticeChunk)
-    .filter((chunk): chunk is PracticeChunk => chunk !== null);
   return {
     arcId: r.arc_id,
     topic:
@@ -167,11 +145,6 @@ function mapArc(raw: unknown): TrainingArc | null {
     archived: r.archived === true,
     lastTakeAt:
       typeof r.last_take_at === "string" && r.last_take_at ? r.last_take_at : null,
-    practiceProgress:
-      typeof r.practice_progress === "number" && Number.isFinite(r.practice_progress)
-        ? Math.max(0, Math.min(100, Math.round(r.practice_progress)))
-        : 0,
-    practiceChunks,
     ...(coverage ? { practiceCoverage: coverage } : {}),
   };
 }
@@ -199,15 +172,28 @@ export async function fetchTrainings(
 ): Promise<TrainingArc[] | null> {
   const token = await getAuthToken();
   if (!token) return null;
+  return readTrainings(token, includeArchived, force);
+}
+
+function readTrainings(token: string, includeArchived: boolean, force: boolean): Promise<TrainingArc[] | null> {
   const key = trainingsCacheKey(token, includeArchived);
   const cached = cachedTrainings.get(key);
   if (!force && cached && Date.now() - cached.cachedAt <= TRAININGS_CACHE_MAX_AGE_MS) {
-    return cached.value;
+    return Promise.resolve(cached.value);
   }
   const existing = inFlightTrainings.get(key);
   if (existing) return existing;
 
-  const read = requestTrainings(includeArchived, key);
+  const read: Promise<TrainingArc[] | null> = requestTrainings(includeArchived).then(async (value) => {
+    // An archive or restore can finish while a Take poll still has the old
+    // list in flight. Re-read so that response can't put the old row back.
+    if (inFlightTrainings.get(key) !== read) {
+      if (await getAuthToken() !== token) return null;
+      return readTrainings(token, includeArchived, false);
+    }
+    if (value) cachedTrainings.set(key, { value, cachedAt: Date.now() });
+    return value;
+  });
   inFlightTrainings.set(key, read);
   const clearInFlight = () => {
     if (inFlightTrainings.get(key) === read) inFlightTrainings.delete(key);
@@ -218,7 +204,6 @@ export async function fetchTrainings(
 
 async function requestTrainings(
   includeArchived: boolean,
-  cacheKey: string,
 ): Promise<TrainingArc[] | null> {
   const res = await bffFetch(
     includeArchived ? "/api/v2/user/trainings?include_archived=1" : "/api/v2/user/trainings",
@@ -233,13 +218,13 @@ async function requestTrainings(
       ? body.arcs
       : null;
   if (!list) return null;
-  const value = list.map(mapArc).filter((a): a is TrainingArc => !!a);
-  cachedTrainings.set(cacheKey, { value, cachedAt: Date.now() });
-  return value;
+  return list.map(mapArc).filter((a): a is TrainingArc => !!a);
 }
 
-/** Test-only reset for the page-scoped read cache. */
-export function __resetTrainingsCacheForTests(): void {
+/** An archive or restore changes both the active and the full project list. */
+export function invalidateTrainingsCache(): void {
   cachedTrainings.clear();
   inFlightTrainings.clear();
 }
+
+export const __resetTrainingsCacheForTests = invalidateTrainingsCache;

@@ -1,12 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { DashboardAccountMenu } from "@/components/dashboard/DashboardHeader";
 import { ChevronLeft } from "lucide-react";
 import { CHUNK_SHEET_COPY } from "@/components/willab/idealEditCopy";
 import { useBackDismiss } from "@/components/willab/useBackDismiss";
 import { LetterCircle, WILL_ROW_TITLE, WillMark } from "./ChatList";
-import type { Chat } from "@/services/api/chats";
-import { PLACE_TITLES, type LoungePlace } from "./loungePlace";
+import { askRenameOpenOwnChat, PLACE_TITLES, useOpenOwnChatTitle, type LoungePlace } from "./loungePlace";
 import { PageHeader } from "../PageHeader";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 import { W } from "./hostsetup/hostSetupCopy";
@@ -51,7 +51,11 @@ export function TopBar({
   onBack,
   onOpen = null,
   right = null,
+  ownChat = false,
 }: {
+  /** One of the speaker's own chats: its own name, and a tap on it renames
+   *  it (backend N700 item 4). */
+  ownChat?: boolean;
   circle: ReactNode;
   title: string;
   subtitle?: string | null;
@@ -62,6 +66,9 @@ export function TopBar({
   onOpen?: (() => void) | null;
 }) {
   const sidebar = useWorkspaceSidebar();
+  const ownTitle = useOpenOwnChatTitle();
+  const renames = ownChat && sidebar !== null && ownTitle !== null;
+  if (renames) title = ownTitle;
   const who = (
     <>
       {circle}
@@ -88,7 +95,11 @@ export function TopBar({
       >
         <ChevronLeft className="h-6 w-6" aria-hidden />
       </button> : null}
-      {onOpen ? (
+      {renames ? (
+        <button type="button" data-chat-rename="" onClick={askRenameOpenOwnChat} className="flex min-w-0 items-center gap-2.5">
+          {who}
+        </button>
+      ) : onOpen ? (
         <button type="button" data-chat-who="" onClick={onOpen} className="flex min-w-0 items-center gap-2.5">
           {who}
         </button>
@@ -96,6 +107,13 @@ export function TopBar({
         <span className="flex min-w-0 items-center gap-2.5">{who}</span>
       )}
       {right ? <span className="ml-auto flex shrink-0 items-center pl-2">{right}</span> : null}
+      {/* The app's menu, top right of every chat (founder, 25 November 2026):
+          it left the sidebar's foot. */}
+      {sidebar !== null ? (
+        <span data-chat-menu className={`${right ? "" : "ml-auto "}flex shrink-0 items-center pl-2`}>
+          <DashboardAccountMenu />
+        </span>
+      ) : null}
     </PageHeader>
   );
 }
@@ -116,20 +134,6 @@ export function WillTopBar({ onBack, place = "will", build = null, right = null 
   useBackDismiss(onBack);
   if (build) return <>{build}</>;
   return (
-    <TopBar circle={<WillMark size={36} />} title={place === "will" ? WILL_ROW_TITLE : PLACE_TITLES[place]} onBack={onBack} right={right} />
-  );
-}
-
-/** A host's chat that takes Takes, drawn over the Lounge as the speaking
- *  chat for that chat (backend N648 item 8): its own top bar, as in the
- *  chat itself (the letter circle, the name, who they are). The phone's
- *  Back is this bar's back, one step to the list. The circle and the name
- *  open the chat as it is today (`onOpen`). */
-export function TakesChatBar({ chat, onBack, onOpen }: { chat: Chat; onBack: () => void; onOpen: () => void }) {
-  useBackDismiss(onBack);
-  return (
-    <div data-takes-chat={chat.id}>
-      <TopBar circle={<LetterCircle id={chat.id} name={chat.title} size={36} />} title={chat.title} subtitle={chat.subtitle} onBack={onBack} onOpen={onOpen} />
-    </div>
+    <TopBar circle={<WillMark size={36} />} title={place === "will" ? WILL_ROW_TITLE : PLACE_TITLES[place]} onBack={onBack} right={right} ownChat />
   );
 }

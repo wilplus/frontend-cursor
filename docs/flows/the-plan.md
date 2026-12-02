@@ -1,6 +1,9 @@
 # The plan: from the first questions to its three levels
 
-> **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
+> **Label: History** · the speaker Plan and coach meetings were retired by backend N739. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
+
+N739 removed the speaker-facing Plan, its prompts, and all coach meeting scheduling. This page records the former behavior and its historical references. Calendar15 uses a standalone date picker for a solo rehearsal. Existing data remains subject to access and deletion rules.
+
 
 One page for the diagnosis and the plan: the questions a new speaker answers
 in the Lounge before the first Take, what the diagnosis reads, the plan card
@@ -10,7 +13,7 @@ decisions log's entries N129 to N157, folded here into the rules as they
 stand; each later entry about the plan is folded in the same way. The entries
 keep their N-numbers and stay the record.
 
-**Built, on for ring 5.** The build started on 26 October 2026, one to one
+**Historical rollout at ring 5.** The build started on 26 October 2026, one to one
 with the prototype (N203, which lifts N147's "not yet"). The questions, the
 calls, the plan card, the practice days in the chat, changing the plan and
 the plan's end are built; their migration, with the ring row `plan` at ring 5
@@ -197,7 +200,7 @@ built and what is still to come.
    gives (N325 item 6, in the words of Privacy section 4e; was N249's),
    with Read more, which opens Privacy section 4e in a
    window, and under it, on the right of the thread, "Not now" (a grey
-   word) and "Yes, ask me" (filled orange) (N319 item 1, N467 item 4, B10;
+   action) and "Yes, ask me" (shared chat action style, N725) (N319 item 1, N467 item 4, B10;
    was in the footer, then a faded grey pill); nothing else is taken while Will waits. "Yes, ask me" goes on with the worry question and
    the ratings. "Not now" adds no line from Will: the worry question and the
    ratings are not asked or kept, the plan is built from what it has and
@@ -268,8 +271,8 @@ built and what is still to come.
    flow while the calls are on.
 1. After the ratings, before the plan card, Will asks "Every plan starts
    with a kickoff session with your coach. Would you like to book it now?"
-   Under it, tap answers on the right of the thread: "Skip" a grey word on
-   the left, "Book now" filled orange on the right (N319 item 1, N325 item
+   Under it, tap answers on the right of the thread: "Skip" on
+   the left and "Book now" on the right, using the shared chat action style (N725) (N319 item 1, N325 item
    2, N467 item 4; was in place of "Type here", then both orange, then
    "Skip" a faded grey pill). The calendar never opens
    by itself; "Book now" opens it, full screen over the chat. The kickoff
@@ -580,26 +583,11 @@ Waiting for the founder's OK:
   the plan is on, with no ring row needed (N457 item 3); a `first_take` row
   can still hold it back, and then B and E5 stand as written · building in
   slices:
-  - Built (backend #1665, FE this PR): a new speaker's plan begins with
-    Will's welcome in four bubbles (N492): "Hi {name}, and welcome. We'd
-    like to learn what you know and what you could teach others."; "Your
-    first Take is a short introduction: five questions, one slide each.
-    Answer out loud, as you'd explain it to a friend. At the end, you'll
-    get a few words on how you came across."; "Wozniak built the computer;
-    Jobs made the world want it. You're probably a Wozniak. We want you to
-    be heard the way Jobs was."; "Record somewhere quiet, where you'd
-    usually take a call and no one will interrupt you. Passing knowledge
-    from one mind to another is, after all, what civilization is made of."
-    (was N462: "Hi {name}!" and "Your first Take is about what you know.
-    Five questions, one slide each. Answer out loud, as you'd tell a
-    friend.") and no question in the chat; "Start your
-    first recording" opens the recording screens at once on the five
-    questions (no set-up, no feelings check, the strip counting up), each
-    with its small title; after that Take's walk Will reads it slide by
-    slide and writes the plan and its card, or asks "When is your
-    deadline?" when no day was said; the Ideal Text draws the questions as
-    its slides; "Record Take 2" from that Take's goodbye opens the real
-    talk's set-up with the plan's topic, after "How do you feel?".
+  - A new speaker opens [Voice setup](feedback-walk-and-chat.md#first-speaking-coach-voice-setup-n725)
+    in the coach conversation. The legacy scripted welcome is retired (N725).
+    The plan still supports its five-slide introduction for existing plans
+    using that track. The newly offered first Take uses the standard
+    recording entry and returns to its project.
   - Built (backend #1672): at the end of that Take's processing its five
     answers are kept, the voice message (slide 2) and the key line (slide
     4) each with its voice, cut from the recording the pipeline downloaded
@@ -802,6 +790,8 @@ The design is the prototype; the newest wins where two disagree.
   (N130; the circle became the scale, N142).
 
 ## 6. Changes
+
+- 2026-12-02 · N746 · The shared month grid now displays the talk date in English or Polish in [Speaking Coach Setup](feedback-walk-and-chat.md#speaking-coach-setup-n746).
 
 - 2026-11-23 · N667 · The plan uses the shared composer for spoken answers and recording actions. A picked answer is confirmed above it.
 

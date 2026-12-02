@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openOwnChatNow, setOpenOwnChat } from "./chats/loungePlace";
+import { giveOwnChatProject } from "@/services/api/ownChats";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { RecordingProgress } from "@/services/api/recordingProgress";
@@ -8,7 +10,7 @@ import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import DumpPullBar from "./DumpPullBar";
 import LoadingState from "./LoadingState";
 import { usePublishLiveSubscription } from "@/hooks/usePublishLiveSubscription";
-import { hasAcceptedConsentLocally, isLabOverlay, useWillabFlow, type WillabState } from "./useWillabFlow";
+import { isLabOverlay, useWillabFlow, type WillabState } from "./useWillabFlow";
 import { countFirstVisit, type FirstVisitStep } from "@/lib/funnel/firstVisit";
 import { useSignedIn } from "./useSignedIn";
 import { usePendingSendHold } from "./usePendingSendHold";
@@ -20,7 +22,7 @@ import { getReviewPending } from "./sendStatus";
 import WelcomeConsent from "./WelcomeConsent";
 import Mlc2FounderConsentGate from "./Mlc2FounderConsentGate";
 import Phase1AcceptanceGate from "./Phase1AcceptanceGate";
-import Lounge from "./Lounge";
+import Lounge, { type LoungeDrafts } from "./Lounge";
 import { LabFadeOut } from "./labFade";
 import { useDocumentSettle } from "./useDocumentSettle";
 import {
@@ -35,23 +37,25 @@ import {
   markCoachLinkSent,
   readCoachLinkSent,
 } from "@/lib/willab/coachLink";
-import { readParked } from "./willabParked";
 import { LoungeThreadProvider } from "./LoungeThreadContext";
 import { useChatsDoor } from "./chats/useChatsDoor";
 import ChatWorkspace from "./chats/ChatWorkspace";
-import type { ReviewExit } from "./TakeReview";
-import { endAnswer, startAnswer, type AnswerFor } from "@/lib/willab/chatAnswer";
+import type { MemberChatContent } from "./chats/ChatThread";
+import type { ReviewExit, TakeReviewTarget } from "./TakeReview";
+import { takeInProject, type TakeInProject } from "@/lib/willab/takeInProject";
+import { answering, endAnswer, startAnswer, type AnswerFor } from "@/lib/willab/chatAnswer";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { afterChatBoot } from "@/lib/chatBoot";
-import { warmIdealTextLink } from "@/services/api/idealText";
 import {
   beginSetupDraft,
   beginSetupDraftWithTopic,
   clearActiveSetupDraft,
   resumeSetupDraft,
+  type DraftPresentation,
+  type TalkDraftDetails,
 } from "@/lib/willab/setupDraft";
-import { startFirstTake, startRealTalk } from "@/lib/willab/firstTake";
-import ProjectChat from "./ProjectChat";
+import { startRealTalk } from "@/lib/willab/firstTake";
+import ProjectChat, { ProjectChatHeader } from "./ProjectChat";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
 import { PendingProjectChat, PendingProjectWait } from "./ProjectRecordingBubbles";
@@ -90,29 +94,34 @@ function holdActiveChatCapture(): boolean {
 /*  inside LabOverlay until the upload handler (BE ③) lands.                   */
 /* -------------------------------------------------------------------------- */
 
+/** A new opening on a Take mounts the project chat afresh on it. */
+function projectChatKey(arcId: string, review: { key: number } | null): string {
+  return `${arcId}:${review?.key ?? 0}`;
+}
+
+function chatCapturePlacement({ state, open, enabled, coachHeading, speaking, project, covered }: {
+  state: WillabState; open: boolean; enabled: boolean; coachHeading: React.ReactNode;
+  speaking: boolean; project: TrainingArc | null; covered: boolean;
+}) {
+  const embedded = enabled && !answering() && Boolean(project || speaking);
+  const capture = open && embedded && (state === "lab_recording" || state === "lab_processing");
+  const takeover = open && !capture;
+  return {
+    embedded, takeover, suspended: takeover || state === "lab_project_pick",
+    heading: capture && project ? <ProjectChatHeader project={project} /> : coachHeading,
+    bodyClass: covered || capture ? "hidden" : "flex min-h-0 flex-1 flex-col",
+  };
+}
+
 export default function WillabSurface({
-  sessionId,
-  insightSessionId,
-  bestPresentationArcId,
-  idealTextArcId = null,
-  idealTextMode = null,
-  idealTextTake,
+  linkTake = null,
+  coachLink = false,
 }: {
-  sessionId: string | null;
-  /** D3 — user deep-link target from `/chat?insight=<id>`; opens the in-Lounge
-   *  InsightsOverlay on mount. */
-  insightSessionId: string | null;
-  /** C — best-presentation deep-link target from `/chat?arc=<arc_id>`; opens the
-   *  in-Lounge BestPresentationOverlay on mount. */
-  bestPresentationArcId: string | null;
-  /** `/chat?idealArc=<id>` — the coach-feedback email CTA. */
-  idealTextArcId?: string | null;
-  /** `&feedback=1` or `?lens=`: open on the coach's feedback;
-   *  `?lens=&mode=review`: the review. */
-  idealTextMode?: "feedback" | "review" | null;
-  /** `&take=<session_id>`: the Take the coach's link names (backend N77);
-   *  the coach-only walk opens on that Take's word. */
-  idealTextTake?: string | null;
+  /** `/chat?take=<session_id>` (backend N691 item 3): the Take the link
+   *  names; the chat opens on its coach bubble. */
+  linkTake?: string | null;
+  /** The link asks for the coach's bubble: the Take's, else the newest. */
+  coachLink?: boolean;
 }) {
   const flow = useWillabFlow();
   // The iPhone app has no welcome (founder 2026-11-02): it opens on the chats.
@@ -130,8 +139,12 @@ export default function WillabSurface({
   // that project, which is its ideal text. Only "Start a new project" (or
   // resuming its draft) goes into the recording onboarding.
   const [pickedProject, setPickedProject] = useState<TrainingArc | null>(null);
+  /** The Take the project chat opens on, with its Ideal Text or its feedback
+   *  (backend N691 item 2): the one place a Take's text is read. */
+  const [projectReview, setProjectReview] = useState<{ target: TakeReviewTarget; key: number } | null>(null);
   const projectExit = useRef<ReviewExit | null>(null);
   const projectDrafts = useRef(new Map<string, string>());
+  const loungeDrafts = useRef<LoungeDrafts>(new Map());
   // The recorder hands the accepted Take back to its owning conversation.
   const [returnProject, setReturnProject] = useState<TrainingArc | null>(null);
   const [handoffTake, setHandoffTake] = useState<string | null>(null);
@@ -174,24 +187,13 @@ export default function WillabSurface({
   useEffect(() => {
     if (signedIn) markCoachLinkSent(null);
     const path = `${window.location.pathname}${window.location.search}`;
-    const href = coachLinkLogin({
-      arcId: idealTextArcId,
-      mode: idealTextMode,
-      signedIn,
-      guestArcIds: [
-        readProcessingTake(null)?.arcId,
-        readExploreArc(null)?.arcId,
-        readParked()?.projectId,
-      ],
-      path,
-      sentBefore: readCoachLinkSent(),
-    });
+    const href = coachLinkLogin({ coach: coachLink, signedIn, path, sentBefore: readCoachLinkSent() });
     if (!href) return;
     markCoachLinkSent(path);
     setLinkLogin(href);
     router.replace(href);
-  }, [idealTextArcId, idealTextMode, signedIn, router]);
-  const linkWaits = linkLogin !== null || (idealTextMode === "feedback" && signedIn === null);
+  }, [coachLink, signedIn, router]);
+  const linkWaits = linkLogin !== null || (coachLink && signedIn === null);
   // Warmed after the thread paints (founder 2026-10-16), not beside it: the
   // recording screens' chunks are not what a /chat open waits for.
   useEffect(
@@ -203,7 +205,8 @@ export default function WillabSurface({
     [],
   );
   const userId = useUserId();
-  const projectTake = useProjectTakeHandoff(userId, pickedProject, returnProject, (project, sessionId) => {
+  const projectTake = useProjectTakeHandoff(userId, pickedProject, returnProject, (project, sessionId, originChatId) => {
+    if (originChatId) setOpenOwnChat(originChatId, project.arcId);
     setPickedProject(project);
     setHandoffTake(sessionId);
   });
@@ -214,6 +217,10 @@ export default function WillabSurface({
       flow.startRecording();
       return;
     }
+    // A Take recorded in one of the speaker's own chats gives that chat its
+    // project (backend N700); a chat that has one keeps it.
+    const own = sessionId ? openOwnChatNow() : null;
+    if (own) void giveOwnChatProject(own, arcId);
     const readProjects = sessionId ? fetchTrainings({ force: true }) : refreshProjectTrainings();
     void readProjects.then((projects) => {
       if (sequence !== projectOpenSequence.current) return;
@@ -224,24 +231,30 @@ export default function WillabSurface({
       }
       pendingProjectHandoff.current = null;
       clearPendingTake();
+      setProjectReview(null);
       setPickedProject(project);
       setHandoffTake(sessionId);
       flow.closeLab();
     });
   }, [clearPendingTake, flow]);
-  // The coach's link (?lens= / ?idealArc=): the Ideal Text page's code and
-  // its opening read start now, beside the boot reads, not once the Lounge
-  // has mounted and the code has loaded. The same page opens on the same
-  // read (idealText.ts warmIdealTextLink), only sooner. Past Welcome only:
-  // before it the page does not open. A Take of this project still being
-  // processed on this device holds the page until it lands, and the page
-  // reads then, so nothing is read early for it.
-  useEffect(() => {
-    if (!idealTextArcId || !hasAcceptedConsentLocally()) return;
-    void import("./IdealTextOverlay");
-    if (!userId || readProcessingTake(userId)?.arcId === idealTextArcId) return;
-    warmIdealTextLink(idealTextArcId, idealTextTake ?? null);
-  }, [idealTextArcId, idealTextTake, userId]);
+  /** A Take's Ideal Text, or its feedback, opens in its project chat (backend
+   *  N691 item 2): never as a screen of its own. The Take is the one named,
+   *  else the one at `takeIndex`, else the project's newest. */
+  const openTakeInProject = useCallback((arcId: string, pick: TakeInProject) => {
+    const sequence = ++projectOpenSequence.current;
+    void fetchTrainings({ force: true }).then((projects) => {
+      if (sequence !== projectOpenSequence.current) return;
+      const project = projects?.find((candidate) => candidate.arcId === arcId);
+      if (!project) return;
+      const take = takeInProject(project, pick);
+      pendingProjectHandoff.current = null;
+      clearPendingTake();
+      setHandoffTake(null);
+      setProjectReview(take ? { target: { take, focus: { step: pick.step } }, key: Date.now() } : null);
+      setPickedProject(project);
+      flow.closeLab();
+    });
+  }, [clearPendingTake, flow]);
   const userEmail = useUserEmail();
   const founderConsentEligible =
     signedIn === null || userEmail === undefined
@@ -324,9 +337,9 @@ export default function WillabSurface({
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = () => {
+  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails) => {
     clearExploreArc(userId);
-    beginSetupDraft(userId);
+    beginSetupDraftWithTopic(userId, details?.topic ?? null, deck, details);
     flow.startNewTopicSetup();
   };
   const chats = useChatsDoor(recordAnswer, {
@@ -341,7 +354,6 @@ export default function WillabSurface({
     navigate,
     onLeaveProject: leaveProject,
     onOpenProject: openProjectChat,
-    onStartNewProject: startNewProject,
     onRemoveProject: (arcId) => { if (pickedProject?.arcId === arcId) leaveProject(); },
   });
   const listedProject = chats.projects.find((arc) => arc.arcId === pickedProject?.arcId);
@@ -359,6 +371,7 @@ export default function WillabSurface({
     pendingProjectHandoff.current = null;
     setRecordingInProgress(false);
     setHandoffTake(null);
+    setProjectReview(null);
     setPickedProject(null);
     clearPendingTake();
   }
@@ -366,6 +379,7 @@ export default function WillabSurface({
   function handoffProjectRecording(take: PendingProjectTake, keepWait: boolean): boolean {
     if (!chats.enabled || (!chats.speakingActive && !returnProject)) return false;
     projectTake.remember(take);
+    if (take.chatId) setOpenOwnChat(take.chatId);
     openPendingProject(take);
     setPickedProject(returnProject ?? chats.projects.find((project) => project.arcId === take.projectId) ?? null);
     setReturnProject(null);
@@ -477,18 +491,16 @@ export default function WillabSurface({
     );
   }
 
-  // Home: the always-mounted Lounge, with the Lab overlay layered when open.
-  // Both share one thread (LoungeThreadProvider) so the Lab can persist a
-  // recording's Readout into the same scrollable history.
+  // The active chat and Lab share the scoped thread so the recorder can
+  // append its result to the conversation it was opened from.
   if (chats.waiting) return authorizedShell(<LoadingState placement="surface" />);
   const draftKey = pickedProject ? `${userId ?? "guest"}:${pickedProject.arcId}` : "";
-  const conversation = (
-    <LoungeThreadProvider signedIn={signedIn}>
-      {chats.heading}
-      {chats.pane}
-      <div className={chats.loungeCovered ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
+  const loungeState = flow.state;
+  const lounge = (member?: MemberChatContent) => (
       <Lounge
-        state={flow.state}
+        member={member}
+        chatDrafts={loungeDrafts.current}
+        state={loungeState}
         onRecordAnswer={recordAnswer}
         onStart={flow.startRecording}
         onStartNewProject={startNewProject}
@@ -497,41 +509,31 @@ export default function WillabSurface({
           flow.startRecordingSetup();
         }}
         onOpenProject={openProject}
+        onOpenTakeInProject={openTakeInProject}
         projectChatActive={projectTake.chatActive}
+        speakingCoach={chats.speakingActive}
         onProjectTakeReady={chats.speakingActive ? (arcId, sessionId, scoped) => {
           if (!scoped || pendingProjectHandoff.current === sessionId) openProject(arcId, sessionId);
         } : undefined}
-        onStartPlanRecording={(topic, start) => {
-          // After the first Take, the real talk is that project's Take 2
-          // (backend N449 item 1): "How do you feel?" with its Skip, then
-          // its set-up afresh, the topic the plan's (N401 item 4).
-          if (start?.afterFirstTake && startRealTalk(userId, topic, flow.startNewTopicSetup)) return;
-          clearExploreArc(userId);
-          if (start?.firstTake?.length) {
-            // The first Take is the onboarding (backend N401 item 2): its
-            // project, the five questions as its deck, and the recording
-            // screens at once, no set-up form and no feelings check.
-            void startFirstTake(start.firstTake, userId, flow.startAnswerSetup);
-            return;
-          }
-          // The plan's first practice (docs/flows/the-plan.md E5, B7): a new
-          // project whose set-up arrives with the topic filled in; the two
-          // ratings took the place of "How do you feel?" (N151). After the
-          // first Take, the real talk: "How do you feel?" with its Skip
-          // first, then the same set-up (backend N401 item 4).
-          beginSetupDraftWithTopic(userId, topic);
-          if (start?.afterFirstTake) flow.startNewTopicSetup();
-          else flow.dispatch("setup_requested");
-        }}
+        onContinueLegacyFirstTake={() => startRealTalk(userId, null, flow.startNewTopicSetup)}
         dispatch={flow.dispatch}
-        initialBestPresentationArcId={bestPresentationArcId}
-        initialIdealTextArcId={idealTextArcId}
-        initialIdealTextMode={idealTextMode}
-        initialIdealTextTake={idealTextTake}
+        coachLink={coachLink}
+        linkTake={linkTake}
         recordingProgress={recordingProgress}
         waitHandedOver={waitHandedOver}
         onWaitHandedOverShown={() => setWaitHandedOver(null)}
       />
+  );
+  const capture = chatCapturePlacement({
+    state: flow.state, open: flow.labOverlayOpen, enabled: chats.enabled,
+    coachHeading: chats.heading, speaking: chats.speakingActive, project: returnProject, covered: chats.loungeCovered,
+  });
+  const conversation = (
+    <LoungeThreadProvider signedIn={signedIn} room={chats.takeRoom}>
+      {capture.heading}
+      {chats.pane}
+      <div className={capture.bodyClass}>
+        {chats.hosted ? chats.hosted(lounge) : lounge()}
       </div>
       {/* Context-aware setup — WHICH project, asked before the Lab opens.
           Picking a title seeds the arc so the setup form prefills from it and
@@ -612,17 +614,18 @@ export default function WillabSurface({
           always starts from this project, never from Will. */}
       {pickedProject ? (
         <ProjectChat
-          key={pickedProject.arcId}
+          key={projectChatKey(pickedProject.arcId, projectReview)}
           project={pickedProject}
+          initialReview={projectReview && projectReview.target}
           handoffTake={handoffTake}
           beforeLeaveRef={projectExit}
           initialDraft={projectDrafts.current.get(draftKey) ?? ""}
           onDraftChange={(draft) => projectDrafts.current.set(draftKey, draft)}
-          analysisPending={pickerSettle.pending}
           recordingInProgress={recordingInProgress}
           pendingRecording={projectTake.pending.find((take) => take.projectId === pickedProject.arcId)}
           onOpenPendingRecording={projectTake.openWait}
           onBack={leaveProject}
+          onProjects={flow.startRecording}
           onRecord={(arcId) => {
             // Repeat/continue is allowed to arrive here from a remounted
             // project chat. Seed the selected arc again at the recorder
@@ -661,8 +664,9 @@ export default function WillabSurface({
       ) : <PendingProjectChat take={projectTake.preview} onOpen={projectTake.openWait} />}
       {flow.labOverlayOpen && (
         <LabOverlay
+          embedRecording={capture.embedded}
           state={flow.state}
-          sessionId={sessionId}
+          sessionId={null}
           dispatch={flow.dispatch}
           onClose={() => {
             if (cancelsPendingProjectRecording(flow.state)) {
@@ -682,12 +686,12 @@ export default function WillabSurface({
       {projectTake.wait ? <PendingProjectWait key={`wait:${projectTake.wait.key}`} take={projectTake.wait}
         onClose={closeWait} /> : null}
       {/* The Lab's screens fade back out over the Lounge (Q-B14 A, D-RC-7). */}
-      <LabFadeOut open={flow.labOverlayOpen} />
+      <LabFadeOut open={capture.takeover} />
     </LoungeThreadProvider>
   );
   return authorizedShell(chats.enabled ? (
     <ChatWorkspace key={userId} sidebar={chats.sidebar} viewKey={chats.activeChat}
-      suspended={flow.labOverlayOpen || flow.state === "lab_project_pick"}>
+      suspended={capture.suspended}>
       {conversation}
     </ChatWorkspace>
   ) : conversation, true, chats.enabled);
@@ -700,7 +704,6 @@ export default function WillabSurface({
 const FIRST_VISIT_STEP: Partial<Record<WillabState, FirstVisitStep>> = {
   lab_recording: "recording",
   lab_processing: "recorded",
-  readout: "ready",
 };
 
 function useFirstVisitSteps(state: WillabState | null, signedIn: boolean | null) {
