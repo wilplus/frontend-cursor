@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import IPhoneNavigation from "./IPhoneNavigation";
 import { DashboardAccountMenu } from "@/components/dashboard/DashboardHeader";
 import { ChevronLeft } from "lucide-react";
 import { CHUNK_SHEET_COPY } from "@/components/willab/idealEditCopy";
@@ -69,6 +70,11 @@ export function TopBar({
   const ownTitle = useOpenOwnChatTitle();
   const renames = ownChat && sidebar !== null && ownTitle !== null;
   if (renames) title = ownTitle;
+  if (sidebar?.iphone) {
+    const titleAction = renames ? askRenameOpenOwnChat : onOpen;
+    return <IPhoneNavigation title={title} subtitle={subtitle} onTitle={titleAction} right={right}
+      onBack={sidebar.show} onProfile={sidebar.settings} profile={sidebar.profile} />;
+  }
   const who = (
     <>
       {circle}
@@ -131,7 +137,8 @@ export function WillTopBar({ onBack, place = "will", build = null, right = null 
 }) {
   // The device's Back (the iPhone's swipe) is this bar's back: one step, to
   // the list, as in a person's chat (N378).
-  useBackDismiss(onBack);
+  const sidebar = useWorkspaceSidebar();
+  useBackDismiss(onBack, undefined, !sidebar?.iphone);
   if (build) return <>{build}</>;
   return (
     <TopBar circle={<WillMark size={36} />} title={place === "will" ? WILL_ROW_TITLE : PLACE_TITLES[place]} onBack={onBack} right={right} ownChat />

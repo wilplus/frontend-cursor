@@ -21,6 +21,7 @@ import type { PendingProjectTake } from "../usePendingProjectTakes";
 import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
 import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
+import { useIPhoneChatRows } from "./IPhoneChatRows";
 
 type Status = "loading" | "ready" | "error";
 type SidebarChat = OwnChat & { unlinked?: true };
@@ -58,6 +59,8 @@ export default function ProductHome({
   onOpenPendingProject?: (take: PendingProjectTake) => void;
 }) {
   const locale = useUiLocale();
+  const phone = useWorkspaceSidebar()?.iphone === true;
+  const rowsRef = useIPhoneChatRows(phone);
   const [projects, setProjects] = useState<TrainingArc[]>(() => (knownProjects ?? []).filter((project) => !project.archived));
   const [status, setStatus] = useState<Status>(knownProjects ? "ready" : "loading");
   const { layout = null, change = unavailableChange } = structure ?? {};
@@ -143,9 +146,16 @@ export default function ProductHome({
     onOpenSpeaking();
   };
 
+  const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded}
+    className={phone ? "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background disabled:opacity-50" :
+      "flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"}>
+    <Plus size={phone ? 19 : 16} aria-hidden />{uiText(locale, "newChat")}
+  </button>;
+  const failure = createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null;
+
   return (
     <div data-product-home data-chat-sidebar-content className="flex min-h-0 flex-1 flex-col">
-      <nav data-chat-list aria-label={uiText(locale, "chatsNavigation")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
+      <nav ref={rowsRef} data-chat-list aria-label={uiText(locale, "chatsNavigation")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-3 pt-1">
           {showOwn ? <PublishedChatRow title={title} change={change} activeChat={activeChat}
             onOpenSection={onOpenOwnSection} /> : null}
           <ChatListStatus status={chatsFailed ? "error" : !ownChatsLoaded ? "loading" : status}
@@ -157,15 +167,12 @@ export default function ProductHome({
               pendingProjects={pendingProjects} onOpenPendingProject={onOpenPendingProject}
               onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
           ) : null}
-          {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
+          {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title} person
             circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
-          <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded}
-            className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60">
-            <Plus size={16} aria-hidden />{uiText(locale, "newChat")}
-          </button>
-          {createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null}
+          {!phone && <>{addChat}{failure}</>}
       </nav>
+      {phone && <div className="px-[22px] py-3">{failure}{addChat}</div>}
     </div>
   );
 }
@@ -304,7 +311,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
       const pending = pendingProjects.find((take) => take.chatId === chat.id);
       const active = project ? activeChat === `project:${project.arcId}`
         : activeChat === "coach" && open === chat.id || Boolean(pending && activeChat === `pending:${pending.key}`);
-      return <HomeRow key={chat.id} id={chat.id} title={title}
+      return <HomeRow key={chat.id} id={chat.id} title={title} section={chat.section ?? undefined} arc={chat.arcId ?? undefined}
         circle={project ? <ProjectCircle project={project} />
           : <LetterCircle id={chat.id} name={title} size={24} />}
         active={active}
@@ -425,6 +432,9 @@ function HomeRow({
   id,
   title,
   circle,
+  arc,
+  section,
+  person,
   active = false,
   subtitle = null,
   actions = null,
@@ -434,6 +444,9 @@ function HomeRow({
   id: string;
   title: string;
   circle?: ReactNode;
+  arc?: string;
+  section?: string;
+  person?: boolean;
   active?: boolean;
   subtitle?: string | null;
   actions?: ReactNode;
@@ -441,7 +454,7 @@ function HomeRow({
   onOpen: () => void;
 }) {
   return (
-    <div data-home-row={id} className={`flex min-w-0 items-center rounded-lg pr-1 ${active ? "bg-[#f8f1ea] dark:bg-[#3c3028]" : "hover:bg-accent"}`}>
+    <div data-home-row={id} data-chat-arc={arc} data-chat-section={section} data-chat-person={person ? "" : undefined} className={`flex min-w-0 items-center rounded-lg pr-1 ${active ? "bg-[#f8f1ea] dark:bg-[#3c3028]" : "hover:bg-accent"}`}>
       <button type="button" data-chat-row={id} aria-current={active ? "page" : undefined}
         title={title} disabled={disabled} onClick={onOpen}
         className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 text-left text-[13.5px] font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60">
@@ -458,7 +471,7 @@ function HomeRow({
 
 function HomeError({ locale, onRetry }: { locale: UiLocale; onRetry: () => void }) {
   return (
-    <div className="flex flex-col items-start gap-2 px-3 py-4">
+    <div data-chat-list-error className="flex flex-col items-start gap-2 px-3 py-4">
       <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
         <VoiceMark size={20} />
         <span>{locale === "pl" ? "Nie udało się załadować czatów." : "Couldn’t load your chats."}</span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
+import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { coerceTargetSeconds, formatRecordingClock } from "../willabHelpers";
@@ -33,6 +34,7 @@ export type ComposerRecording = {
   listening?: boolean;
   targetSeconds?: number | string | null;
   stop?: () => void;
+  finishAndSend?: () => void;
   discard?: () => void;
   stopLabel?: string;
   center?: ReactNode;
@@ -46,6 +48,7 @@ export type ComposerVoiceDraft = {
 };
 
 export type ChatComposerProps = {
+  phoneChat?: boolean;
   placeholder?: string;
   inputLabel?: string;
   inputRef?: Ref<HTMLTextAreaElement>;
@@ -96,6 +99,7 @@ type StagedFile = { file: File; choice: PickAttachment };
 
 /** The three slots stay mounted as a chat moves from writing to capturing. */
 export default function ChatComposer({
+  phoneChat = false,
   placeholder,
   inputLabel,
   inputRef,
@@ -141,6 +145,10 @@ export default function ChatComposer({
   const sendable = voiceRequired ? voiceDraft : voiceDraft ?? fileAction ?? typed;
   const ready = !inputHeld && Boolean(sendable);
   const canSubmit = ready && !busy && !submitting;
+
+  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing],
+    text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
+    setText: updateText, submit: send });
 
   function setField(node: HTMLTextAreaElement | null) {
     field.current = node;
@@ -201,7 +209,7 @@ export default function ChatComposer({
         onRemoveFile={() => setStagedFile(null)} />
       <SendStatus status={status} failed={failed && ready} label={copy.failed} />
       <VoiceStatus recording={recording} transcribing={transcribing} copy={copy} />
-      <form {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
+      <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />

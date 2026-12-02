@@ -3,12 +3,14 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import Logo from "@/components/Logo";
+import { useIPhoneChat } from "@/lib/phone/chatSurface";
+import IPhoneChatWorkspace from "./IPhoneChatWorkspace";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import DumpPullBar from "../DumpPullBar";
 import { ChatArtifactScope } from "./ChatArtifact";
 
-const WorkspaceSidebar = createContext<{ needsSpace: boolean; show: () => void } | null>(null);
+export const WorkspaceSidebar = createContext<{ needsSpace: boolean; show: () => void; iphone?: boolean; profile?: ReactNode; settings?: () => void; scope?: string } | null>(null);
 
 /** Whether the workspace header needs room for its top-left sidebar icon. */
 export function useWorkspaceSidebar() {
@@ -25,12 +27,22 @@ export const ChatScroll = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivEleme
     className={`scrollbar-none flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain [&>*]:shrink-0 ${className}`} />;
 });
 
-export default function ChatWorkspace({ sidebar, viewKey, suspended = false, children }: {
+type WorkspaceProps = {
   sidebar: ReactNode;
   viewKey: string;
   suspended?: boolean;
   children: ReactNode;
-}) {
+  opened?: number;
+  direct?: boolean;
+  navigate?: (action: () => void) => void;
+};
+
+export default function ChatWorkspace(props: WorkspaceProps) {
+  const native = useIPhoneChat();
+  return native ? <IPhoneChatWorkspace {...props} /> : <WebChatWorkspace {...props} />;
+}
+
+function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, children }: WorkspaceProps) {
   const locale = useUiLocale();
   const [desktop, setDesktop] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
@@ -58,7 +70,7 @@ export default function ChatWorkspace({ sidebar, viewKey, suspended = false, chi
     if (document.activeElement?.closest("[data-chat-workspace] > aside") && !desktop) {
       trigger.current?.focus({ preventScroll: true });
     }
-  }, [desktop, suspended, viewKey]);
+  }, [desktop, opened, suspended, viewKey]);
 
   return (
     <div data-chat-workspace className="relative isolate flex h-full min-h-0 w-full flex-1 bg-background"

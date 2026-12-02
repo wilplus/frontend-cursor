@@ -499,6 +499,8 @@ past five minutes. These tests do not call a live microphone or provider.
 
 ## 2. In flight
 
+- 2026-12-02 · iPhone 1.1 chat build (N749). The short chat recording can be sent from the keyboard dock. It uses the chat's current capture and authorization path. The Take recorder retains its separate controls and the existing audio-session owner.
+
 One line per piece of work: `item · what it is · the rules it touches · where it stands · PR`. The session
 doing it fills its line in its PR and deletes the line when the work is merged (the change goes to §6).
 
