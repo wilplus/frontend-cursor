@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openOwnChatNow } from "./chats/loungePlace";
+import { openOwnChatNow, setOpenOwnChat } from "./chats/loungePlace";
 import { giveOwnChatProject } from "@/services/api/ownChats";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -205,7 +205,8 @@ export default function WillabSurface({
     [],
   );
   const userId = useUserId();
-  const projectTake = useProjectTakeHandoff(userId, pickedProject, returnProject, (project, sessionId) => {
+  const projectTake = useProjectTakeHandoff(userId, pickedProject, returnProject, (project, sessionId, originChatId) => {
+    if (originChatId) setOpenOwnChat(originChatId, project.arcId);
     setPickedProject(project);
     setHandoffTake(sessionId);
   });
@@ -378,6 +379,7 @@ export default function WillabSurface({
   function handoffProjectRecording(take: PendingProjectTake, keepWait: boolean): boolean {
     if (!chats.enabled || (!chats.speakingActive && !returnProject)) return false;
     projectTake.remember(take);
+    if (take.chatId) setOpenOwnChat(take.chatId);
     openPendingProject(take);
     setPickedProject(returnProject ?? chats.projects.find((project) => project.arcId === take.projectId) ?? null);
     setReturnProject(null);

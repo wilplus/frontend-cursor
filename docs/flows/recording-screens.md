@@ -650,6 +650,8 @@ unknown server text.
 
 ## 6. Changes
 
+- 2026-12-02 · N747 · An uploaded first Take uses the topic already given in the personal chat. The new project belongs to that chat before the audio is sent.
+
 - 2026-11-28 · N719 · When the take's live readout connection drops, the screen polls from that moment. A connection that is still open is left as it was · FE (this PR)
 - 2026-11-28 · N715 · The wait ends when the Ideal Text is served. It does not stay up for the walk's marks · FE (this PR)
 - 2026-11-28 · N714 · The wait no longer says "Finding feedback moments". The four labels that remain are Processing your recording, Transcribing your take, Building your Ideal Text, and Finding your anchors · FE (this PR)

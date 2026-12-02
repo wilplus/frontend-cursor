@@ -49,6 +49,7 @@ import {
   type LoungeMessageDraft,
 } from "@/services/api/loungeMessages";
 import type { TrainingArc } from "@/services/api/trainings";
+import { setOpenOwnChat } from "./chats/loungePlace";
 
 const state = vi.hoisted(() => ({
   messages: [] as LoungeMessage[],
@@ -703,14 +704,33 @@ describe("project conversation", () => {
 
   });
 
+  it("keeps the original chat's Setup beside the first Take after it gains a project", () => {
+    const row = (clientId: string, chatId: string, body: string): LoungeMessage => ({
+      client_id: clientId, role: "user", kind: "text", client_created_at: "2026-01-01T10:00:00Z",
+      body, metadata: { chat_id: chatId },
+    });
+    state.messages.push(row("original-setup", "setup-chat", "I want to welcome new readers."),
+      row("unrelated-chat", "some-other-chat", "Unrelated setup"));
+    setOpenOwnChat("setup-chat", "arc-a");
+    try {
+      render();
+      expect(host.querySelector("[data-project-recording='take-a']")).not.toBeNull();
+      expect(host.textContent).toContain("I want to welcome new readers.");
+      expect(host.textContent).not.toContain("Unrelated setup");
+    } finally {
+      setOpenOwnChat(null);
+    }
+  });
+
   it("opens the raw transcript for the exact project Take", async () => {
     render();
     act(() => (host.querySelector("[data-project-recording='take-a'] button") as HTMLButtonElement).click());
-    expect(fetchTakeTranscript).toHaveBeenCalledWith("take-a", expect.any(Function));
+    expect(fetchTakeTranscript).toHaveBeenCalledWith("take-a");
     await act(async () => undefined);
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(host.textContent).toContain("Board meeting · Take 1");
-    expect(host.textContent).toContain("raw transcript for take-a");
+    const dialog = host.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain("Board meeting · Take 1");
+    expect(dialog?.textContent).toContain("raw transcript for take-a");
+    expect(dialog?.querySelector("input, select, details, audio")).toBeNull();
   });
 
   it("keeps the Ideal Text in the same chat scroll", async () => {

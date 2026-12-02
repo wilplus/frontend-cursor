@@ -139,8 +139,12 @@ export function typedProjectErrorMetadata({
   };
 }
 
-export function messagesForProject(messages: readonly LoungeMessage[], arcId: string): LoungeMessage[] {
-  return messages.filter((message) => projectIdOf(message) === arcId && !isSpeakingCoachFeature(message));
+export function messagesForProject(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
+  return messages.filter((message) => {
+    const project = projectIdOf(message);
+    const fromSetupChat = !project && ownChatId && message.metadata?.chat_id === ownChatId && message.kind === "text";
+    return Boolean(project === arcId || fromSetupChat) && !isSpeakingCoachFeature(message);
+  });
 }
 
 /** The model reads the project conversation in the same order as the person.
@@ -165,9 +169,9 @@ export function projectConversationHistory(
  * a plain timestamp render would put "Good job" before the question it closes.
  * Keep the shared after-Take rules, then place each released closing after the
  * final row from the same Take. */
-export function orderedProjectMessages(messages: readonly LoungeMessage[], arcId: string): LoungeMessage[] {
+export function orderedProjectMessages(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
   const ordered = afterTakeOrder(
-    messagesForProject(messages, arcId).map((message) => ({ message })),
+    messagesForProject(messages, arcId, ownChatId).map((message) => ({ message })),
   ).map(({ message }) => message);
   const closings = ordered.filter((message) => message.metadata?.next_take === true);
   const conversation = ordered.filter((message) => message.metadata?.next_take !== true);

@@ -20,6 +20,7 @@ import RecordPriceNote from "@/components/tokens/RecordPriceNote";
 import {
   deleteSetupDraft,
   readActiveSetupDraft,
+  type TalkDraftDetails,
   saveSetupDraft,
 } from "@/lib/willab/setupDraft";
 import { recordingText } from "./recordingCopy";
@@ -101,17 +102,18 @@ type StepKey =
 
 /** The setup's visible steps. A staged footer upload has no slide step.
  *  The feelings check reads it too, to count itself in the same dots. */
-export function setupSteps(hideDeck: boolean): StepKey[] {
+export function setupSteps(hideDeck: boolean, hasTopic = false): StepKey[] {
   // "audience", "call_to_action" and "context" are hidden, not deleted
   // (founder 2026-10-12): their state, draft fields and submit wiring stay, so
   // a continued take still carries the project's audience from preloadDeck.
-  return hideDeck ? ["topic", "length"] : ["topic", "length", "slides"];
+  return hideDeck ? (hasTopic ? ["length"] : ["topic", "length"]) : ["topic", "length", "slides"];
 }
 
 export default function RecordingSetup({
   contextArcId,
   preloadDeck,
   hideDeck = false,
+  uploadSetup,
   draftOwnerId,
   leadSteps = 0,
   onSubmit,
@@ -124,6 +126,7 @@ export default function RecordingSetup({
   preloadDeck: ExploreArcDeck | null;
   /** Skip the slide step (deckless-only flows, e.g. a staged footer upload). */
   hideDeck?: boolean;
+  uploadSetup?: TalkDraftDetails;
   /** Setup drafts (founder 2026-09-25) — the account whose ACTIVE draft this
    *  setup restores from and writes to. Undefined = never draft. A staged
    *  upload (hideDeck) or a deck-prefilled continuation never drafts either,
@@ -141,7 +144,7 @@ export default function RecordingSetup({
   onCancel?: () => void;
 }) {
   const locale = useUiLocale();
-  const steps = setupSteps(hideDeck);
+  const steps = setupSteps(hideDeck, Boolean(uploadSetup?.topic));
   // Read once, at mount: the draft being resumed (or the fresh slot "Start a
   // new project" opened). Later renders never re-read it — this form owns it.
   const [active] = useState(() =>
@@ -150,10 +153,10 @@ export default function RecordingSetup({
       : readActiveSetupDraft(draftOwnerId)
   );
   const draft = active?.draft ?? null;
-  const [topic, setTopic] = useState(draft?.topic ?? "");
-  const [audience, setAudience] = useState(draft?.audience ?? "");
+  const [topic, setTopic] = useState(uploadSetup?.topic || draft?.topic || "");
+  const [audience, setAudience] = useState(uploadSetup?.audience || draft?.audience || "");
   const [desiredCallToAction, setDesiredCallToAction] = useState(
-    draft?.desiredCallToAction ?? ""
+    uploadSetup?.desiredCallToAction || draft?.desiredCallToAction || ""
   );
   const [lengthSec, setLengthSec] = useState<number | null>(
     draft?.lengthSec ?? null

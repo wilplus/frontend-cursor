@@ -491,7 +491,7 @@ function composerFileActions({
   speaking: boolean;
   projectsVisible: boolean;
   onProjects: () => void;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
   onSlides?: () => void;
   onStartTake?: () => void;
   onError: (error: string | null) => void;
@@ -503,8 +503,7 @@ function composerFileActions({
       const error = validateAudioUpload(file);
       onError(error);
       if (error) return false;
-      stageLabUpload(file);
-      onUpload();
+      onUpload(file);
       return true;
     },
   });
@@ -544,6 +543,15 @@ function legacyFirstTakeWelcome(message: LoungeMessage) {
     || message.body.startsWith("Wozniak built the computer;")
     || message.body.startsWith("Record somewhere quiet, where you'd usually take a call")
   );
+}
+
+function savedTalkDetails(messages: readonly LoungeMessage[], chatId: string): TalkDraftDetails | undefined {
+  const setup = messages.findLast(({ role, metadata }) =>
+    role === "bot" && metadata?.speaking_setup_chat === chatId
+    && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  if (!setup) return undefined;
+  const field = (key: string) => typeof setup[key] === "string" ? setup[key] : "";
+  return { topic: field("topic"), audience: field("audience"), desiredCallToAction: field("goal") };
 }
 
 const SENT_CHIP_ACTIONS = new Set<ChipAction>([
@@ -596,7 +604,7 @@ function LoungeComposer({
   busy: boolean;
   onSend: () => Promise<boolean>;
   onProjects: () => void;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
   onSlides?: () => void;
   onStartTake?: () => void;
   citation?: TakeCitation | null;
@@ -1032,14 +1040,10 @@ export default function Lounge({
   }
 
   function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
-    const setup = messages.findLast(({ metadata }) => ownChat && metadata?.speaking_setup_chat === ownChat
-      && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+    const setup = ownChat ? savedTalkDetails(messages, ownChat) : undefined;
     if (setup && onStartNewProject) {
       const staged = setupDeckKey ? readActiveSetupDraft(setupDeckKey) : null;
-      const field = (key: string) => typeof setup[key] === "string" ? setup[key] : "";
-      onStartNewProject(staged?.draft ?? undefined, {
-        topic: field("topic"), audience: field("audience"), desiredCallToAction: field("goal"),
-      });
+      onStartNewProject(staged?.draft ?? undefined, setup);
       if (staged && setupDeckKey) deleteSetupDraft(setupDeckKey, staged.id);
       return;
     }
@@ -1979,7 +1983,13 @@ export default function Lounge({
     if (resume?.status === "analyzing") setOpenedProcessingSessionId(resume.sessionId);
   }
   const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
-  const startInConversation = onStartInProject ?? onStart;
+  function startInConversation(file: File) {
+    const origin = thread.signedIn && ownChat && !member && !projectChatActive
+      ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
+      : undefined;
+    stageLabUpload(file, origin);
+    (onStartInProject ?? onStart)();
+  }
   // The box only when Will asks for words (N483 item 2): "Something else",
   // his follow-up with no answers to tap, or "What was missing?".
   // Will's setup question that waits (backend N503): typed words answer it,

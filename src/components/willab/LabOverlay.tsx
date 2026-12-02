@@ -694,7 +694,8 @@ export default function LabOverlay({
   // A file the user picked from the Lounge footer ("Upload a recording"),
   // consumed once on mount. When present, the context form collects the topic
   // then submits this file straight through (deckless) instead of live-record.
-  const stagedUploadRef = useRef<File | null>(takeLabUpload());
+  const [pickedUpload] = useState(takeLabUpload);
+  const stagedUploadRef = useRef(pickedUpload);
 
   // Drive flow transitions off the mic state machine.
   useEffect(() => {
@@ -787,6 +788,7 @@ export default function LabOverlay({
     // advice and the job's marker share the moment the wait began, so the
     // Lounge's view of this same wait opens on the advice already showing.
     const waitStartedAt = Date.now();
+    const uploadChatId = lastWasUploadRef.current ? pickedUpload?.chatId : undefined;
     const key = uploadKeyFor(blob);
     const releasePreparation = prepareTakeUpload(key);
     const slideClockOffsetMs = measureSlideClockOffset(mic.getAudioStartedAt(), recordStartRef.current);
@@ -843,7 +845,7 @@ export default function LabOverlay({
     handoffProjectTake.current = (keepWait, sessionId) => {
       const handoff = projectTakeCallbacks.current.onProjectRecordingHandoff;
       if (!handoff || !userId || answer || discarded) return false;
-      handedToChat = handoff({ key, ownerId: userId, topic: context.topic, projectId, takeIndex: arcTakeIndex,
+      handedToChat = handoff({ key, ownerId: userId, chatId: uploadChatId, topic: context.topic, projectId, takeIndex: arcTakeIndex,
         startedAt: waitStartedAt, audio: blob, sessionId, error: failure }, keepWait);
       return handedToChat;
     };
@@ -910,6 +912,7 @@ export default function LabOverlay({
       if (!projectId) {
         const created = await createProject({
           displayName: context.topic,
+          ownChatId: uploadChatId,
           presentationRef: servedRef,
           setup: {
             topic: context.topic,
@@ -1662,7 +1665,8 @@ export default function LabOverlay({
           <LabEntryGate entry={entry}>
               <FeelingsCheckIn
                 ask={signedIn}
-                setupSteps={stepsAfterCheckIn(preloadDeck, stagedUploadRef.current !== null)}
+                setupSteps={stepsAfterCheckIn(preloadDeck, stagedUploadRef.current !== null,
+                  Boolean(stagedUploadRef.current?.setup?.topic))}
                 onCancel={handleClose}
                 onReady={checkInReady}
               />
@@ -1701,6 +1705,7 @@ export default function LabOverlay({
                 // no prior arc bleeds into it.
                 preloadDeck={stagedUploadRef.current ? null : preloadDeck}
                 hideDeck={stagedUploadRef.current !== null}
+                uploadSetup={stagedUploadRef.current?.setup}
                 // Setup drafts — RecordingSetup itself refuses to draft a staged
                 // upload or a take pre-filled from an existing project's deck.
                 draftOwnerId={userId}
@@ -1725,7 +1730,7 @@ export default function LabOverlay({
                     setContext({ ...ctx, slides: [], presentationRef: null });
                     slideAdvancesRef.current = [];
                     durationRef.current = 0; // the BE backfills duration from the file
-                    setBlob(staged);
+                    setBlob(staged.file);
                     dispatch("upload_submitted");
                     return;
                   }
@@ -2040,8 +2045,8 @@ function drawsOwnTopBar(state: WillabState): boolean {
 
 /** The set-up's steps that follow "How do you feel?": none when the
  *  project's setup is restored, else the setup's own count. */
-function stepsAfterCheckIn(preloadDeck: ExploreArcDeck | null, staged: boolean): number {
-  return restoredSetupFor(preloadDeck, staged) ? 0 : setupSteps(staged).length;
+function stepsAfterCheckIn(preloadDeck: ExploreArcDeck | null, staged: boolean, hasTopic: boolean): number {
+  return restoredSetupFor(preloadDeck, staged) ? 0 : setupSteps(staged, hasTopic).length;
 }
 
 /** On the way into recording: the read of a later Take's helper words runs

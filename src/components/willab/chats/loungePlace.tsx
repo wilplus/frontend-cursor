@@ -142,12 +142,14 @@ export function useOpenPlace(): LoungePlace | null {
 
 // ── One of the speaker's own chats (backend N700) ──────────────────────
 let openOwn: string | null = null;
+let openOwnProject: string | null = null;
 const ownListeners = new Set<() => void>();
 
 /** The speaker's own chat open now (null: none, or before the list is read). */
-export function setOpenOwnChat(id: string | null): void {
-  if (openOwn === id) return;
+export function setOpenOwnChat(id: string | null, project: string | null = null): void {
+  if (openOwn === id && openOwnProject === project) return;
   openOwn = id;
+  openOwnProject = project;
   ownListeners.forEach((listen) => listen());
 }
 
@@ -155,11 +157,17 @@ export function openOwnChatNow(): string | null {
   return openOwn;
 }
 
+function subscribeOwnChat(listen: () => void) {
+  ownListeners.add(listen);
+  return () => { ownListeners.delete(listen); };
+}
+
 export function useOpenOwnChat(): string | null {
-  return useSyncExternalStore((listen) => {
-    ownListeners.add(listen);
-    return () => ownListeners.delete(listen);
-  }, () => openOwn, () => null);
+  return useSyncExternalStore(subscribeOwnChat, () => openOwn, () => null);
+}
+
+export function useOwnChatForProject(project: string): string | null {
+  return useSyncExternalStore(subscribeOwnChat, () => project === openOwnProject ? openOwn : null, () => null);
 }
 
 // The open own chat's name, for its header; and a tap on that name, which
