@@ -320,6 +320,23 @@ it("shows both no-recording choices and opens the mic or sends the requested adv
   expect(host.textContent).toContain("Try saying your main point in one short sentence.");
 });
 
+it("keeps the composer available and hides the old Plan and meeting cards on reload", async () => {
+  harness.rows = [
+    { ...QUESTION, client_id: "saved-plan-hello", body: "Hi Artur, good to see you back!",
+      metadata: { place: "speaking", plan: "old-plan", plan_hello: true } },
+    { ...QUESTION, client_id: "saved-plan-call", body: "Kickoff call with your coach",
+      metadata: { place: "speaking", plan: "old-plan", plan_ask: "book" } },
+    { ...QUESTION, client_id: "saved-booking-offer", body: "I can connect you with Artur.",
+      metadata: { place: "speaking", human_coach_handoff: { book: true, send: false } } },
+    { ...QUESTION, client_id: "ordinary-message", body: "What are you preparing for?",
+      metadata: { place: "speaking" } },
+  ];
+  const field = await renderLounge();
+  expect(field.disabled).toBe(false);
+  expect(host.textContent).toContain("What are you preparing for?");
+  expect(host.textContent).not.toMatch(/See your plan|Kickoff call|connect you with Artur/);
+});
+
 describe("passive voice baseline", () => {
   it("opens the normal text and mic composer without reviving setup questions", async () => {
     harness.rows = [

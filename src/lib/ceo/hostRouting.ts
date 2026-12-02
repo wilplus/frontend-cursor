@@ -17,7 +17,6 @@ const CEO_SURFACE_PATHS = [
   "/admin/errors",
   // Booking page settings (founder 2026-10-13). The public /book pages stay
   // on the main host.
-  "/admin/booking",
   // The training corpus, the admin menu's row (backend N416, N511).
   "/admin/training-corpus",
 ];

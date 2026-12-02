@@ -240,23 +240,7 @@ tense.
 Approved on the clickable prototype <https://claude.ai/artifact/3GtUo7eVdf9SAhZQCDsTR7>:
 "approved as drawn".
 
-- A card on Data & consent, **Personal answers in your plan**, between Help
-  improve WillpowerLab and WhatsApp (after AI version of your voice when that
-  card shows). On: "Will asks how stressed and how ready you feel, what
-  worries you, and how you feel before each Take. Your coach and Will use the
-  answers to shape your plan." and **Turn off**, which asks first, in the shape
-  of the training card's turn-off question: **Turn off personal answers?** /
-  "We stop asking, and delete the personal answers you have given. Your plan
-  stays." The outcome line, only once the answers are deleted: "Off. We
-  deleted your personal answers." Off: "Off. Turn it on and Will asks how
-  stressed and how ready you feel, what worries you, and how you feel before
-  each Take." and **Turn on**.
-- Hidden for anyone the backend answers `enabled: false` (the switch
-  `PLAN_CONSENT_ENABLED`, off until Privacy 3.9 is published, or the plan's
-  ring).
-- Will's own ask for the same yes, in the Lounge, with **Read more** (Privacy
-  section 4e in a window, **Continue** to close), is the plan's rule D5:
-  [`the-plan.md`](the-plan.md).
+- N739 retired the practice Plan and its consent prompt. **Saved personal answers** remains available in Data & consent for speakers with a prior grant. Its confirmation deletes the stored personal answers through the existing withdrawal flow. The confirmation appears after successful deletion.
 
 ### Amended 2026-10-27: WhatsApp as a way in (backend N214)
 

@@ -84,21 +84,8 @@ describe("NoticeBar", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("shows the lesson price on the web, never in the iPhone app", async () => {
-    const lesson: BarAsk = {
-      id: "a4", kind: "lesson", consent_key: null,
-      lesson: { slug: "artur", host_name: "Artur", duration_min: 60, price_cents: 4000, list_price_cents: 6000, currency: "eur" },
-    };
-    await mount(lesson);
-    expect(container.textContent).toContain("See times");
-
-    // A new visit, in the iPhone app: nothing.
-    act(() => root.unmount());
-    window.sessionStorage.clear();
-    container = document.createElement("div");
-    root = createRoot(container);
-    native.isNativeApp.mockReturnValue(true);
-    await mount(lesson);
+  it("ignores a saved lesson offer from an older server", async () => {
+    await mount({ id: "a4", kind: "lesson", consent_key: null } as unknown as BarAsk);
     expect(container.textContent).toBe("");
   });
 

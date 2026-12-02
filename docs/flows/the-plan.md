@@ -1,6 +1,9 @@
 # The plan: from the first questions to its three levels
 
-> **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
+> **Label: History** · the speaker Plan and coach meetings were retired by backend N739. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
+
+N739 removed the speaker-facing Plan, its prompts, and all coach meeting scheduling. This page records the former behavior and its historical references. Calendar15 uses a standalone date picker for a solo rehearsal. Existing data remains subject to access and deletion rules.
+
 
 One page for the diagnosis and the plan: the questions a new speaker answers
 in the Lounge before the first Take, what the diagnosis reads, the plan card
@@ -10,7 +13,7 @@ decisions log's entries N129 to N157, folded here into the rules as they
 stand; each later entry about the plan is folded in the same way. The entries
 keep their N-numbers and stay the record.
 
-**Built, on for ring 5.** The build started on 26 October 2026, one to one
+**Historical rollout at ring 5.** The build started on 26 October 2026, one to one
 with the prototype (N203, which lifts N147's "not yet"). The questions, the
 calls, the plan card, the practice days in the chat, changing the plan and
 the plan's end are built; their migration, with the ring row `plan` at ring 5

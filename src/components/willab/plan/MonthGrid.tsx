@@ -2,10 +2,7 @@
 
 import { monthTitle } from "@/lib/willab/planCopy";
 
-/* The plan's small calendar (rules: the-plan.md §1 F): the one the
-   deadline's question, Change your plan and a chat's "When do you need to be
-   ready?" open. The calls' full-screen calendar (PlanCalendar.tsx) shares
-   its helpers. */
+/* Shared date grid for choosing a day. */
 
 export const HEAD = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 

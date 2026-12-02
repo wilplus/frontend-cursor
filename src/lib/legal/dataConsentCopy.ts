@@ -52,14 +52,10 @@ export const DATA_CONSENT_COPY = {
   // The plan's own yes (founder 2026-10-27, "approved as drawn", backend
   // N211): the card, its two lines, its turn-off question and its outcome
   // line. Will's ask in the Lounge is services/plan.py COPY, not here.
-  planTitle: "Personal answers in your plan",
-  planOn:
-    "Will asks how stressed and how ready you feel, what worries you, and how you feel before each Take. Your coach and Will use the answers to shape your plan.",
-  planOff:
-    "Off. Turn it on and Will asks how stressed and how ready you feel, what worries you, and how you feel before each Take.",
-  planOffTitle: "Turn off personal answers?",
-  planOffBody:
-    "We stop asking, and delete the personal answers you have given. Your plan stays.",
+  planTitle: "Saved personal answers",
+  planOn: "You can delete the personal answers you saved in the previous practice plan.",
+  planOffTitle: "Delete your saved personal answers?",
+  planOffBody: "This deletes your saved personal answers.",
   planOffDone: "Off. We deleted your personal answers.",
   trainingTitle: "Help improve WillpowerLab",
   trainingOffTitle: "Turn off training?",

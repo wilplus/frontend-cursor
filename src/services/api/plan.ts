@@ -221,40 +221,6 @@ export function sendRating(value: number): Promise<PlanState | null> {
   return send("/api/v2/plan/rating", { json: { value } });
 }
 
-export type CallWhich = "kickoff" | "summary";
-
-/** The open times for a call, as ISO strings. */
-export async function callSlots(which: CallWhich, from: string, to: string): Promise<string[]> {
-  try {
-    const result = await bffFetch(`/api/v2/plan/slots${zoneQuery({ which, from, to })}`, { cache: "no-store" });
-    if (result.kind !== "response" || !result.ok) return [];
-    const slots = (result.body as { slots?: unknown } | null)?.slots;
-    return Array.isArray(slots) ? slots.filter((s): s is string => typeof s === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-export type CallResult = { state: PlanState; checkout: { url?: string; client_secret?: string } | null };
-
-/** Book a call at ``start``, or Skip it (null). A paid call may come back
- *  with a checkout to finish, as the booking page does. */
-export async function bookCall(which: CallWhich, start: string | null): Promise<CallResult | null> {
-  try {
-    const result = await bffFetch("/api/v2/plan/call", {
-      method: "POST",
-      cache: "no-store",
-      timeoutMs: 60_000,
-      json: { which, start, tz: browserZone() },
-    });
-    if (result.kind !== "response" || !result.ok) return null;
-    const body = (result.body ?? {}) as { checkout?: CallResult["checkout"] };
-    return { state: { ...stateOf(result.body), enabled: true, wrote: true }, checkout: body.checkout ?? null };
-  } catch {
-    return null;
-  }
-}
-
 /** Change the talk's date ("Change your plan", "Edit"); there are no
  *  practice days to change (backend N564). */
 export function changePlan(change: { deadline?: string }): Promise<PlanState | null> {

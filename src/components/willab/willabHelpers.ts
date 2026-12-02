@@ -20,9 +20,12 @@ export const LOUNGE_HISTORY_TURNS = 20;
 export function isRetiredLoungeMessage(
   message: Pick<LoungeMessage, "role" | "kind" | "metadata">
 ): boolean {
+  const handoff = message.metadata?.human_coach_handoff as { book?: unknown; send?: unknown } | undefined;
   return (
     message.role === "bot" &&
-    ((message.kind === "cadence" && message.metadata?.beat === 0) ||
+    (typeof message.metadata?.plan === "string" ||
+      (handoff?.book === true && handoff.send !== true) ||
+      (message.kind === "cadence" && message.metadata?.beat === 0) ||
       (message.kind === "text" && message.metadata?.note === "human_check") ||
       (message.kind === "ideal_text" &&
         message.metadata?.variant === "take_processed") ||

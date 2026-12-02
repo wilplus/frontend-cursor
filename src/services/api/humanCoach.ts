@@ -3,7 +3,6 @@ import { bffFetch } from "@/lib/api/bffFetch";
 export type HumanCoachOffer = {
   project_id: string | null;
   take_session_id: string | null;
-  book: boolean;
   send: boolean;
 };
 
@@ -12,20 +11,9 @@ export function humanCoachOffer(value: unknown): HumanCoachOffer | null {
   const row = value as Record<string, unknown>;
   const project = typeof row.project_id === "string" && row.project_id ? row.project_id : null;
   const take = typeof row.take_session_id === "string" && row.take_session_id ? row.take_session_id : null;
-  const book = row.book === true;
   const send = row.send === true && Boolean(project && take);
-  return book || send ? { project_id: project, take_session_id: take, book, send } : null;
+  return send ? { project_id: project, take_session_id: take, send } : null;
 }
-
-export type CoachCalendar = {
-  duration_min: number;
-  timezone: string;
-  price_cents: number;
-  currency: string;
-  needs_name: boolean;
-  needs_email: boolean;
-  slots: string[];
-};
 
 export type ReviewPreview = {
   project_title: string;
@@ -86,17 +74,6 @@ async function call<T>(path: string, body?: object): Promise<T> {
   const error = result.kind === "response" ? result.body as { code?: string; error?: string } | null : null;
   throw new HumanCoachError(error?.code ?? "HANDOFF_UNAVAILABLE", error?.error ?? "Please try again.");
 }
-
-export const readCoachCalendar = () => call<CoachCalendar>("/calendar");
-export const bookCoachCall = (body: {
-  project_id: string | null;
-  start: string;
-  price_cents: number;
-  duration_min: number;
-  currency: string;
-  name: string;
-  email: string;
-}) => call<{ when: string }>("/calendar", body);
 
 export const readCoachReviewPreview = (project: string, take: string) => call<ReviewPreview>(reviewPath(project, take));
 export const sendCoachReview = (project: string, take: string, note: string) =>

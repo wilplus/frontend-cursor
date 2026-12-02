@@ -29,7 +29,6 @@ export const PLAN_COPY = {
    *  N173), shown at once while it is saved (N281). */
   bookedAt: (when: string) => `Booked: ${when}.`,
   changeYourPlan: "Change your plan",
-  seeYourPlan: "See your plan",
   yourPlan: "Your plan",
   deadline: "Deadline",
   newEvent: "I have a new event",

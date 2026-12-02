@@ -85,6 +85,9 @@ personality or challenge/threat state from voice alone (N663).
 
 ## 1. The rules
 
+**N739 · The former Plan and coach meetings are retired.** Chat opens directly to conversation and Take actions. Saved Plan prompts and cards are omitted from the chat. Written Take review stays available. Calendar15 is proposed as standalone solo rehearsal setup.
+
+
 ### Chat workspace and Take review (N666, N670, N671)
 
 One sidebar sits beside the active chat (N732, N735, N737). Personal and project chats use the same list from initial load. **New chat** appears beneath the rows. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
@@ -95,7 +98,7 @@ Each chat uses the same scrollable message stream, bubble style and composer (N6
 
 Long message lists retain their natural height inside the shared scrolling pane, so the first message and the latest reply remain reachable while the header and composer stay in place. This also applies to expanded Take exchanges and long documents. (Founder, report of unreachable project chat history, 25 November 2026; restores N692.)
 
-The plan opens from its existing prompts in the conversation. In Settings, **Your projects** opens the archive and deletion requests (N737).
+In Settings, **Your projects** opens the archive and deletion requests (N737).
 
 A project describes progress as the number of distinct slides or sections covered in completed spoken Takes. Repeating a slide adds a Take while leaving coverage at the same number. The live review opens in the active project as soon as its Take is ready. Leaving folds the exchange into a single preview below its recording. Opening the preview restores the conversation, including saved messages and practices across storage pages.
 
@@ -115,9 +118,9 @@ When asked for a weaker moment, Project Chat gives one grounded observation and 
 
 When the speaker asks about subsequent slides, the answer cites evidence from later in the active Take. An explicit request for AI audio on a cited fragment prepares the example inside the reply. It plays when ready. The original recording accompanies it when hearing that source supports the cue. If the reply has a practice cue and no available Picker activity, the speaker can ask to hear an example in that bubble.
 
-#### Human coach handoff (N688)
+#### Written human review (N688, N739)
 
-The Speaking Coach and its projects can show **Book a call** and **Send Take to Artur** inside one coach reply. The calendar uses live slots and shows the current duration and any amount due before booking. The private review confirmation names the exact Take and lists the full recording, Ideal Text and saved Feedback Walk. An optional short note accompanies Artur's private email link, which opens only for his account. His feedback returns to the owning project chat and stays outside training and blind review. Direct requests can show the actions. The structured reply also supports later calibration of offers after reappraisal or continued unease.
+A speaker can send an exact Take to Artur for written feedback. The private review confirmation lists its full recording, Ideal Text and saved Feedback Walk. An optional short note accompanies the authenticated email link. Artur's reply returns to the owning project chat. Previous booking links and calendar actions are retired.
 
 #### Speakable wording in coaching replies
 
@@ -2415,7 +2418,6 @@ deletes the line when the work is merged (the change goes to §6).
 
 
 
-- **The plan** (backend N129 onward) · the diagnosis, the plan card, the practice days and the plan's end have their own page, [`the-plan.md`](the-plan.md); it meets this page in the Lounge, in the walk's level moment (C, N134 item 2), the bar on the end sheet (N140 item 11) and the pace practice in a pace week (the tempo step), and in the chat's day line before each day's first message (N169, the-plan.md G3) · decided, not built · its rules live there, not here (backend N160). Built, on for ring 5 since 27 October 2026 (N203, N204, backend #1394): the plan in the Lounge, and the bar with "{n} of {total} practices done. Next: {day}." on the walk's end card (`WalkEnd.tsx`, `PlanProgress`); and since 27 October the level's moment in the walk (H1, N209: "This week's level: {level}. Here's where it shows:" above the clip, `LevelHere` in `FeedbackWalk.tsx`)
 
 - **WIL-76** · the stale processing step (urgent) · A1, A2 · confirmed in the app 2026-10-20 ("it doesn't open right after the processing"). Built: the marks are baked in the run right after ready (BE), the processing bubble waits for them and the page keeps asking for late marks to its ceiling and closes its slot when it stops (FE) · BE #1209, FE #896 · the founder checks the app
 - **WIL-89** · the lens as one chat: the opening order, the lenses, the interventions × chat awareness · B, C1, F · built and merged: FE #868, #882, #885, #886; BE #1170, #1190, #1194, #1196. Whether it works as drawn is the founder's check in the app ("success?") · to confirm
@@ -2631,6 +2633,8 @@ The design is the prototype; the newest wins where two disagree.
   <https://claude.ai/artifact/AeRVS91VUAiJLCePB82s3d>.
 
 ## 6. Changes
+
+- 2026-12-02 · N739 · Retired the speaker Plan, its chat link and sheet, and human-coach scheduling. Prior confirmations and written feedback remain available.
 
 - 2026-12-01 · N736 · The developer workbench can opt into a local pitch estimate from the shared pace listener when the coach previews a pitch exercise. See [AI voice in practice](ai-voice-practice.md).
 - 2026-12-01 · N734 · Record immediately. Build the private voice reference from ordinary recordings and remove baseline prompts and generic appraisal tips.
