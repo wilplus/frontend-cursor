@@ -1,6 +1,8 @@
 "use client";
 
 import { chatActionClass } from "./chats/chatAction";
+import { chipLabel, coerceSuggestedActions } from "./loungePrompts";
+import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
 import {
@@ -556,7 +558,7 @@ export default function ProjectChat({
   const reviewContext = askTarget ?? takeReview;
   const currentReviewContext = useRef(reviewContext);
   currentReviewContext.current = reviewContext;
-  const voiceScope = JSON.stringify([userId, activeProject.arcId, reviewContext?.take.sessionId, reviewContext?.focus, chatPractice.replyId]);
+  const voiceScope = JSON.stringify([userId, activeProject.arcId, reviewContext?.take.sessionId, reviewContext?.focus]);
   const [preparedVoice, setPreparedVoice] = useState<{
     scope: string; answer: SpokenChatAnswer; target: ReturnType<typeof turnTarget>;
   } | null>(null);
@@ -568,12 +570,16 @@ export default function ProjectChat({
     label: "Record your answer",
     prepareOnStop: true,
     ready: chatPractice.ready,
+    recordReady: chatPractice.recordReady,
     practiceReplyId: chatPractice.replyId,
     onStream: chatPractice.listen,
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
       if (!outbox.isCurrent()) return false;
-      const captured = turnTarget(undefined, practiceReplyId ? chatPractice.reference : null);
+      const source = practiceReplyId
+        ? coachMomentFromMetadata(messages.find((row) => row.client_id === practiceReplyId)?.metadata?.coach_moment)
+        : null;
+      const captured = turnTarget(undefined, source);
       const take = captured.take ? { arcId: activeProject.arcId, takeId: captured.take } : undefined;
       const spoken = await transcribeChatAnswer(audio, duration, take, {
         turnId, projectId: activeProject.arcId, snippetId: captured.focus?.snippet_id,
@@ -581,7 +587,7 @@ export default function ProjectChat({
       });
       if (!spoken || !turnId || !outbox.isCurrent() || currentReviewContext.current !== reviewContext) return false;
       const answer = { ...spoken, turnId, audio };
-      if (practiceReplyId) {
+      if (practiceReplyId || invited) {
         return Boolean(spoken.receipt) && await answerText(undefined, { ...answer, practiceReplyId }, captured);
       }
       setPreparedVoice({ scope: voiceScope, answer, target: captured });
@@ -717,6 +723,7 @@ export default function ProjectChat({
         const exchange = turn.user.metadata?.take_exchange;
         return { role: "bot", kind: "text", body: replyBody(response, thread.messages),
           metadata: { ...typedProjectTurnMetadata({ ...scope, role: "reply" }), ...response.row_metadata,
+            ...(response.suggested_actions ? { suggested_actions: response.suggested_actions } : {}),
             ...(offersNextTake(response) ? { suggested_action: "record_again" } : {}),
             ...(exchange === undefined ? {} : { take_exchange: exchange }) } };
       });
@@ -729,8 +736,9 @@ export default function ProjectChat({
     }
   }
 
-  async function answerText(retry?: PendingChatTurn, spoken?: SpokenChatAnswer, captured = turnTarget(retry)): Promise<boolean> {
-    const answer = retry?.request.question ?? spoken?.text ?? draft.trim();
+  async function answerText(retry?: PendingChatTurn, spoken?: SpokenChatAnswer, captured = turnTarget(retry),
+    actionText?: string): Promise<boolean> {
+    const answer = retry?.request.question ?? spoken?.text ?? actionText ?? draft.trim();
     if (!answer || sending || sendingRef.current || !outbox.ready) return false;
     const { focus, question, take } = captured;
     const existing = retry ?? (spoken ? undefined : outbox.turns.findLast((t) => samePending(t, answer, take, question, focus)));
@@ -741,7 +749,7 @@ export default function ProjectChat({
       const hasAudio = spoken ? await keepChatReplyAudio(spoken, userId) : false;
       if (!outbox.isCurrent()) return false;
       if (!retry) {
-        setDraft("");
+        if (!actionText) setDraft("");
         if (spoken) setPreparedVoice(null);
       } else if (!spoken) setDraft((current) => current === retry.draft ? "" : current);
       setTypingQuestion(null);
@@ -829,7 +837,16 @@ export default function ProjectChat({
     if (message.role !== "bot") return null;
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
-    return destination || offer ? <>{destination}{offer}</> : null;
+    const actions = coerceSuggestedActions(message.metadata?.suggested_actions)
+      .filter((action) => action === "record_short_clip" || action === "general_speaking_advice");
+    if (!destination && !offer && !actions.length) return null;
+    return <>{destination}{offer}{actions.map((action) => (
+      <button key={action} type="button" className={chatActionClass} disabled={sending}
+        onClick={() => action === "record_short_clip" ? voice.startInvited()
+          : void answerText(undefined, undefined, turnTarget(), chipLabel(action, locale))}>
+        {chipLabel(action, locale)}
+      </button>
+    ))}</>;
   }
 
 

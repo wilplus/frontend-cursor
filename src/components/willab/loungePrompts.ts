@@ -21,6 +21,9 @@ export type ChipAction =
   | "feedback_skip"
   | "start_first_recording"
   | "record_short_clip"
+  | "include_archived_chats"
+  | "focus_this_chat"
+  | "use_found_recording"
   | "general_speaking_advice";
 
 export const CHIP_LABEL: Record<ChipAction, string> = {
@@ -35,6 +38,9 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
   // (founder 2026-10-29); the empty Lounge's own button, same words.
   start_first_recording: "Start your first recording",
   record_short_clip: "Record a short clip",
+  include_archived_chats: "Include archived chats",
+  focus_this_chat: "Focus on this chat",
+  use_found_recording: "Use this recording",
   general_speaking_advice: "General advice",
 };
 
@@ -44,6 +50,9 @@ export function chipLabel(action: ChipAction, locale: UiLocale): string {
   if (action === "start_first_recording") return uiText(locale, "startFirstRecording");
   if (locale === "pl" && action === "record_short_clip") return "Nagraj krótką próbkę";
   if (locale === "pl" && action === "general_speaking_advice") return "Ogólna wskazówka";
+  if (locale === "pl" && action === "include_archived_chats") return "Uwzględnij zarchiwizowane czaty";
+  if (locale === "pl" && action === "focus_this_chat") return "Skup się na tym czacie";
+  if (locale === "pl" && action === "use_found_recording") return "Użyj tego nagrania";
   return CHIP_LABEL[action];
 }
 
@@ -69,6 +78,9 @@ const VALID_ACTIONS: readonly ChipAction[] = [
   "feedback_skip",
   "start_first_recording",
   "record_short_clip",
+  "include_archived_chats",
+  "focus_this_chat",
+  "use_found_recording",
   "general_speaking_advice",
 ];
 
