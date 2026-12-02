@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { watchPaceStream, type PaceMic } from "@/lib/willab/pace/paceMic";
 import { takeSessionOf } from "@/lib/willab/takeExchange";
+import { ownChatOfRow } from "./loungePlace";
 import { coachMomentFromMetadata, type CoachMomentReference } from "@/services/api/coachMoment";
 import { readPractiseOffered } from "@/services/api/consentChoices";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
@@ -12,6 +13,7 @@ import PaceScale from "../pace/PaceScale";
 type ChatPractice =
   | { tool: "sniper"; words: string }
   | { tool: "ai_audio"; words: string; retryId: string; guidance?: string }
+  | { tool: "rewrite" | "appraisal"; words: string }
   | { tool: "right_way"; words: string };
 
 export function chatPractice(message: LoungeMessage): ChatPractice | null {
@@ -19,7 +21,7 @@ export function chatPractice(message: LoungeMessage): ChatPractice | null {
   if (message.role !== "bot" || !raw || typeof raw !== "object") return null;
   const { words, tool, retry_message_id, guidance } = raw as Record<string, unknown>;
   if (typeof words !== "string" || !words.trim()) return null;
-  if (tool === "sniper" || tool === "right_way") return { tool, words };
+  if (tool === "sniper" || tool === "right_way" || tool === "rewrite" || tool === "appraisal") return { tool, words };
   if (tool === "ai_audio" && typeof retry_message_id === "string" && retry_message_id) {
     return { tool, words, retryId: retry_message_id, guidance: typeof guidance === "string" ? guidance : undefined };
   }
@@ -27,10 +29,11 @@ export function chatPractice(message: LoungeMessage): ChatPractice | null {
 }
 
 type TakePracticeScope = { arcId: string; takeId: string };
-type PracticeScope = string | false | TakePracticeScope;
+type PracticeScope = string | false | TakePracticeScope | { ownChat: string };
 
 function replyInScope(row: LoungeMessage, scope: PracticeScope | undefined) {
   if (typeof scope === "object") {
+    if ("ownChat" in scope) return ownChatOfRow(row) === scope.ownChat;
     return row.metadata?.arc_id === scope.arcId && takeSessionOf(row) === scope.takeId;
   }
   if (scope) return row.metadata?.arc_id === scope;
@@ -39,14 +42,28 @@ function replyInScope(row: LoungeMessage, scope: PracticeScope | undefined) {
 
 function latestReply(rows: readonly LoungeMessage[], scope: PracticeScope | undefined) {
   if (scope === false) return undefined;
-  return rows.findLast((row) => row.role === "bot" && row.kind === "text" && replyInScope(row, scope));
+  for (let index = rows.length - 1; index >= 0; index--) {
+    const row = rows[index];
+    if (row.role !== "bot" || row.kind !== "text" || !replyInScope(row, scope)) continue;
+    const resolution = row.metadata?.chat_practice_resolution as { keep_offer?: unknown } | undefined;
+    if (chatPractice(row)) return row;
+    if (row.metadata?.chat_practice_completed || resolution?.keep_offer === false) return undefined;
+  }
+  return undefined;
+}
+
+export function recordingIsReady(rows: readonly LoungeMessage[], scope?: PracticeScope): boolean {
+  if (scope === false) return false;
+  const relevant = rows.findLast((row) => replyInScope(row, scope)
+    && (row.metadata?.chat_recording_ready === true || row.metadata?.will_voice === true));
+  return relevant?.role === "bot" && relevant.metadata?.chat_recording_ready === true;
 }
 
 export function useChatPractice(rows: readonly LoungeMessage[], scope?: PracticeScope) {
   const reply = latestReply(rows, scope);
   const reference = coachMomentFromMetadata(reply?.metadata?.coach_moment);
-  const project = typeof scope === "object" ? scope.arcId : scope;
-  const plan = reply && reference && (!project || project === reference.arc_id) ? chatPractice(reply) : null;
+  const project = typeof scope === "object" ? ("arcId" in scope ? scope.arcId : null) : scope;
+  const plan = reply && (!reference || !project || project === reference.arc_id) ? chatPractice(reply) : null;
   const replyId = plan ? reply?.client_id : undefined;
   const sniperId = plan?.tool === "sniper" ? replyId : undefined;
   const [permittedSniper, setPermittedSniper] = useState<string>();
@@ -94,7 +111,9 @@ export function useChatPractice(rows: readonly LoungeMessage[], scope?: Practice
   }
 
   return {
-    replyId, ready: plan?.tool === "right_way" || sniperReady || Boolean(replyId && plan?.tool === "ai_audio" && played.has(replyId)),
+    replyId, ready: plan?.tool === "right_way" || plan?.tool === "rewrite" || plan?.tool === "appraisal"
+      || sniperReady || Boolean(replyId && plan?.tool === "ai_audio" && played.has(replyId)),
+    recordReady: recordingIsReady(rows, scope),
     reference, listen, listening, activity, audioReady,
   };
 }
@@ -103,9 +122,11 @@ export const ChatPracticeContext = createContext<ReturnType<typeof useChatPracti
 
 export function useSpeakingPractice(
   rows: readonly LoungeMessage[], place: string | null, room: string | null,
-  citation: TakePracticeScope | null, reviewingHostedTake: boolean,
+  citation: TakePracticeScope | null, reviewingHostedTake: boolean, ownChat?: string | null,
 ) {
-  const scope = reviewingHostedTake && citation ? citation : place === "speaking" && !room && !citation ? undefined : false;
+  const scope = reviewingHostedTake && citation ? citation
+    : ownChat && !room && !citation ? { ownChat }
+      : place === "speaking" && !room && !citation ? undefined : false;
   return useChatPractice(rows, scope);
 }
 

@@ -528,7 +528,8 @@ function ReviewCitation({ citation, showTake, onClear }: {
 
 function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof useSpeakingPractice>) {
   const signed = !wordsAlways(place);
-  return { signed, prepareOnStop: signed, ready: practice.ready, practiceReplyId: practice.replyId, onStream: practice.listen };
+  return { signed, prepareOnStop: signed, ready: practice.ready, recordReady: practice.recordReady,
+    practiceReplyId: practice.replyId, onStream: practice.listen };
 }
 
 function recordAnswerLabel(locale: "en" | "pl") {
@@ -799,12 +800,14 @@ export default function Lounge({
   const [thinkingHere, setBotThinking] = useState(false);
   const botThinking = outbox.busy(thinkingHere);
 
-  const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing);
-  const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus, chatPractice.replyId]);
+  const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
+  const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus]);
   const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
   const voiceInput = loungeVoiceInput(place, chatPractice);
   function hostedPractice(replyId?: string) {
-    return openChat && replyId && replyId === chatPractice.replyId ? chatPractice.reference : null;
+    return openChat && replyId ? coachMomentFromMetadata(
+      messages.find((row) => row.client_id === replyId)?.metadata?.coach_moment,
+    ) : null;
   }
   const reviewVoice = useComposerVoice({
     enabled: thread.signedIn && memberState.useTakeComposer,
@@ -813,7 +816,7 @@ export default function Lounge({
     ...voiceInput,
     label: recordAnswerLabel(uiLocale),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
       if (!outbox.isCurrent()) return false;
       const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
       const practice = hostedPractice(practiceReplyId);
@@ -827,7 +830,7 @@ export default function Lounge({
       if (voiceInput.prepareOnStop) {
         if (!turnId) return false;
         const answer = { ...spoken, turnId, audio };
-        if (practiceReplyId) {
+        if (practiceReplyId || invited) {
           return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId });
         }
         draft.prepare({ scope: voiceScope, answer });
@@ -1013,11 +1016,11 @@ export default function Lounge({
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
   function onChip(action: ChipAction): void {
     if (action === "record_short_clip") {
-      const mic = reviewVoice.mic;
-      if (mic && !mic.disabled) mic.start();
+      reviewVoice.startInvited();
       return;
     }
-    if (action === "general_speaking_advice") {
+    if (action === "general_speaking_advice" || action === "include_archived_chats"
+        || action === "focus_this_chat" || action === "use_found_recording") {
       if (botThinking || sendingRef.current || !outbox.ready) return;
       const ask = chipLabel(action, uiLocale);
       void sendTypedTurn(beginTypedTurn(ask, null, ask));
@@ -2271,7 +2274,8 @@ export default function Lounge({
         }) : null;
         return {
           role: "bot", kind: "text", body,
-          metadata: { ...typedHint(openChat && reviewFocus ? null : place, project?.arcId, openChat), ...chatReplyMetadata(response),
+          metadata: { ...typedHint(openChat && reviewFocus ? null : place, project?.arcId, openChat),
+            ...(ownChat ? { chat_id: ownChat } : {}), ...chatReplyMetadata(response),
             ...projectMeta, ...response.row_metadata, ...(reviewFocus ? { review_focus: reviewFocus } : {}) },
         };
       });

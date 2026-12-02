@@ -320,6 +320,37 @@ it("shows both no-recording choices and opens the mic or sends the requested adv
   expect(host.textContent).toContain("Try saying your main point in one short sentence.");
 });
 
+it("readies the selected chat’s mic on typed acceptance and waits for a deliberate start", async () => {
+  harness.rows = [];
+  harness.query
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "missing-recording",
+      answer: "Nie słyszałem jeszcze, jak mówisz w tym czacie.",
+      suggested_actions: ["record_short_clip", "general_speaking_advice"] })
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "mic-ready",
+      answer: "Mikrofon jest gotowy.", row_metadata: { chat_recording_ready: true } });
+  const field = await renderLounge(true, false, "pl", true);
+  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  try {
+    enter(field, "Jak mówię?");
+    send(field);
+    await flush();
+    expect(host.querySelector("[data-chat-mic][data-practice-ready]")).toBeNull();
+    enter(field, "Tak, proszę.");
+    send(field);
+    await flush();
+    const mic = host.querySelector<HTMLButtonElement>("[data-chat-mic][data-practice-ready]");
+    expect(mic).toBeTruthy();
+    expect(getUserMedia).not.toHaveBeenCalled();
+    await act(async () => mic!.click());
+    expect(getUserMedia).toHaveBeenCalledOnce();
+  } finally {
+    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+});
+
 it("keeps the composer available and hides the old Plan and meeting cards on reload", async () => {
   harness.rows = [
     { ...QUESTION, client_id: "saved-plan-hello", body: "Hi Artur, good to see you back!",

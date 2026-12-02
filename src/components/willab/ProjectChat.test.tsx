@@ -1490,7 +1490,7 @@ describe("project conversation", () => {
   });
 });
 
-it("shows Sniper with the line, sends the retry from the one mic, and then offers the matching AI example", async () => {
+it("closes the improved Sniper retry and uses the same clip when AI Audio is requested", async () => {
   const moment = { arc_id: "arc-a", take_session_id: "take-a", snippet_id: "clip-a", practise: true };
   const words = "Otóż nie, nie znam.";
   const retryId = "d166833f-8b09-400c-8188-5a1306430011";
@@ -1505,11 +1505,8 @@ it("shows Sniper with the line, sends the retry from the one mic, and then offer
     })];
     state.transcribeChatAnswer.mockResolvedValueOnce({ text: words, durationMs: 1800, receipt: "sniper-receipt" });
     state.chatQuery.mockResolvedValueOnce({
-      persisted: true, persisted_client_id: "opening-offer", answer: "Świetnie, tempo jest w porządku.",
-      row_metadata: {
-        coach_moment: { ...moment, intervention: "ai_audio" },
-        chat_practice: { tool: "ai_audio", words, retry_message_id: retryId, guidance },
-      },
+      persisted: true, persisted_client_id: "sniper-done", answer: "Świetnie, tempo jest w porządku.",
+      row_metadata: { chat_practice_resolution: { reply_id: "sniper-offer", outcome: "improved", keep_offer: false } },
     });
     momentApi.prepare.mockResolvedValue({ ok: true, data: "practice-id" });
     momentApi.readVoice.mockReturnValueOnce(preparingAudio.promise);
@@ -1531,7 +1528,19 @@ it("shows Sniper with the line, sends the retry from the one mic, and then offer
       { arcId: "arc-a", takeId: "take-a" }, expect.objectContaining({ practiceReplyId: "sniper-offer", snippetId: "clip-a" }));
     expect(state.attachChatVoice).toHaveBeenCalledTimes(1);
     expect(state.chatQuery).toHaveBeenCalledTimes(1);
-    expect(host.querySelector('[data-project-message="opening-offer"]')?.textContent).toContain("tempo jest w porządku");
+    expect(host.querySelector('[data-project-message="sniper-done"]')?.textContent).toContain("tempo jest w porządku");
+    expect(host.querySelector("[data-chat-mic][data-practice-ready]")).toBeNull();
+    expect(host.querySelector('[data-coach-intervention="ai_audio"]')).toBeNull();
+    state.chatQuery.mockResolvedValueOnce({
+      persisted: true, persisted_client_id: "opening-offer", answer: "Posłuchaj przykładu tego fragmentu.",
+      row_metadata: {
+        coach_moment: { ...moment, intervention: "ai_audio" },
+        chat_practice: { tool: "ai_audio", words, retry_message_id: retryId, guidance },
+      },
+    });
+    enterAnswer("Pokaż AI Audio tego fragmentu.");
+    submitAnswer();
+    await flush();
     expect(momentApi.prepare).toHaveBeenCalledWith(expect.objectContaining(moment), "opening-offer");
     expect(momentApi.readVoice).toHaveBeenCalledWith("practice-id", retryId);
     expect(host.textContent).not.toContain(guidance);
@@ -1546,6 +1555,7 @@ it("shows Sniper with the line, sends the retry from the one mic, and then offer
     state.transcribeChatAnswer.mockResolvedValueOnce({ text: words, durationMs: 1600, receipt: "opening-receipt" });
     state.chatQuery.mockResolvedValueOnce({
       persisted: true, persisted_client_id: "opening-done", answer: "Początek teraz wybrzmiewa mocniej.",
+      row_metadata: { chat_practice_resolution: { reply_id: "opening-offer", outcome: "improved", keep_offer: false } },
     });
     await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-mic][data-practice-ready]")!.click());
     await flush();
