@@ -6,7 +6,7 @@ import { openLiveStream, type LiveStream } from "@/lib/willab/liveStream";
 import { liveWords, type LiveWord } from "@/lib/willab/liveNoteWords";
 import { dropNote, keepNote, noteKey, outboxOwner, type OutboxNote } from "@/lib/willab/voiceNoteOutbox";
 import { tapHaptic } from "@/lib/phone/haptic";
-import { TAKE_MIC_AUDIO } from "@/hooks/useDualCaptureMic";
+import { VOICE_NOTE_MIC_AUDIO } from "@/hooks/useDualCaptureMic";
 import { hushVoices } from "@/lib/willab/oneVoice";
 
 /* -------------------------------------------------------------------------- */
@@ -273,7 +273,7 @@ export function useVoiceNote({
     try {
       // The voice as it is, but echo cancelling stays on: a chat can be playing
       // another voice note out loud while this one records.
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { ...TAKE_MIC_AUDIO, echoCancellation: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: VOICE_NOTE_MIC_AUDIO });
     } catch {
       startingRef.current = false;
       if (mountedRef.current) {

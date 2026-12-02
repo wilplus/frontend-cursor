@@ -23,12 +23,11 @@ export async function startPaceMic(
   cfg: InstantConfig = INSTANT_CONFIG,
   onPitch?: (hz: number | null) => void,
   onSamples?: (samples: Float32Array, sampleRate: number) => void,
+  capture: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
 ): Promise<PaceMic | null> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: capture });
   } catch {
     return null;
   }
