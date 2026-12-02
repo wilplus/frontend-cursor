@@ -128,9 +128,6 @@ src/app/api/v2/me/meChoices.route.test.ts,Story,"As a newcomer, I want my ""Join
 O2  The speaking-match switch is sent (POST) to the backend with its body.","O1 -> ""relays the community-offer answer with its body""
 O2 -> ""relays the speaking-match switch with its body""",
 src/app/api/v2/models/[modelId]/setup/data/route.test.ts,Story,"As someone starting a model, ""I don't have any"" on the data step goes on, as ""Use this data"" does: the step's answer reaches the backend as JSON, and only a file is relayed as an upload (the founder's trial).",,"one test, named TRIAL-DATA-BFF",
-src/app/api/v2/plan/answers/[answerId]/audio/route.test.ts,Story,"As a speaker on Safari, I want my own voice answers to play when I tap them, so that I can hear what I told Will.","O1  The player's byte-range request reaches the backend, and the part it
-answers comes back as a part: 206 with its Content-Range, which
-Safari needs before it plays anything.","O1 -> ""relays a byte range as a byte range""",The founder's voice bubbles didn't play in Safari on a Mac (backend N262 item 4); docs/flows/the-plan.md §6.
 src/app/api/v2/processing-authorization/[[...path]]/route.test.ts,Story,"As a speaker, I want to be able to cancel my own account deletion, and nobody to reach the erase-my-data route through the app, so that deletion is safe both ways.","O1  Cancelling one's own deletion (POST with a valid deletion id) reaches
 the backend and is never cached.
 O2  The cancel is refused (404, nothing sent) as a GET, with a bad id, or
