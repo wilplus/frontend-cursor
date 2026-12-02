@@ -24,7 +24,10 @@ export type ChipAction =
   | "include_archived_chats"
   | "focus_this_chat"
   | "use_found_recording"
-  | "general_speaking_advice";
+  | "general_speaking_advice"
+  | "continue_to_practice"
+  | "pick_talk_deadline"
+  | "edit_talk_setup";
 
 export const CHIP_LABEL: Record<ChipAction, string> = {
   trainings: "Your projects",
@@ -42,6 +45,9 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
   focus_this_chat: "Focus on this chat",
   use_found_recording: "Use this recording",
   general_speaking_advice: "General advice",
+  continue_to_practice: "Continue to Practice",
+  pick_talk_deadline: "Choose date",
+  edit_talk_setup: "Change speaking date",
 };
 
 /** Fixed quick-action copy. Conversation text remains exactly as received. */
@@ -53,6 +59,9 @@ export function chipLabel(action: ChipAction, locale: UiLocale): string {
   if (locale === "pl" && action === "include_archived_chats") return "Uwzględnij zarchiwizowane czaty";
   if (locale === "pl" && action === "focus_this_chat") return "Skup się na tym czacie";
   if (locale === "pl" && action === "use_found_recording") return "Użyj tego nagrania";
+  if (locale === "pl" && action === "continue_to_practice") return "Przejdź do ćwiczeń";
+  if (locale === "pl" && action === "pick_talk_deadline") return "Wybierz datę";
+  if (locale === "pl" && action === "edit_talk_setup") return "Zmień termin wystąpienia";
   return CHIP_LABEL[action];
 }
 
@@ -82,6 +91,9 @@ const VALID_ACTIONS: readonly ChipAction[] = [
   "focus_this_chat",
   "use_found_recording",
   "general_speaking_advice",
+  "continue_to_practice",
+  "pick_talk_deadline",
+  "edit_talk_setup",
 ];
 
 /**

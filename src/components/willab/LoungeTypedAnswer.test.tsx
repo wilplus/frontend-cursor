@@ -254,6 +254,14 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   const slides = [{ title: "Pilot", body: "Approve the pilot" }];
   const presentationRef = "/files/presentation.pdf";
   harness.extractDeck.mockResolvedValue({ status: "ok", deck: { slides, presentationRef, warnings: [] } });
+  harness.query
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "setup-question",
+      answer: "When will you speak?", suggested_actions: ["pick_talk_deadline", "continue_to_practice"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat", speaking_setup: { step: "deadline" } } })
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-ready",
+      answer: "I saved your speaking date.", suggested_actions: ["start_first_recording", "edit_talk_setup"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat",
+        speaking_setup: { step: "practice", topic: "Pilot", audience: "Board", goal: "Approve the pilot" } } });
   await act(async () => root.render(
     <UiLocaleProvider initialLocale="en">
       <LoungeThreadProvider signedIn>
@@ -286,7 +294,29 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   Object.defineProperty(input, "files", { value: [pdf] });
   await act(async () => input!.dispatchEvent(new Event("change", { bubbles: true })));
   expect(harness.extractDeck).toHaveBeenCalledWith(pdf, "en");
-  expect(startSetup).toHaveBeenCalledWith({ slides, presentationRef });
+  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
+    question: "Set up my talk",
+    presentationContext: expect.objectContaining({ speaking_setup_slides: ["Pilot Approve the pilot"] }),
+  }));
+  expect(startSetup).not.toHaveBeenCalled();
+  const action = (label: string) => [...host.querySelectorAll("button")]
+    .find((button) => button.textContent?.trim().startsWith(label));
+  expect(action("Continue to Practice")).toBeDefined();
+  await act(async () => action("Choose date")?.click());
+  const calendar = host.querySelector("form:has(input[type=time])");
+  const today = new Date();
+  const day = [...(calendar?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]") ?? [])]
+    .find((button) => button.textContent === String(today.getDate()));
+  expect(day).toBeDefined();
+  await act(async () => day?.click());
+  await act(async () => action("Save speaking date")?.click());
+  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
+    question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  }));
+  await act(async () => action("Start your first recording")?.click());
+  expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
+    topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",
+  });
 });
 
 it("shows both no-recording choices and opens the mic or sends the requested advice", async () => {

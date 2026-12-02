@@ -109,7 +109,8 @@ import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import { offersUpdateSlides, SlidesAskSlot, useSlidesAsk } from "./UpdateSlides";
 import PresentationInput from "./PresentationInput";
-import type { DraftPresentation } from "@/lib/willab/setupDraft";
+import { beginSetupDraftWithTopic, deleteSetupDraft, readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
+import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
 import NoticeBar from "./NoticeBar";
 import {
@@ -545,19 +546,24 @@ function legacyFirstTakeWelcome(message: LoungeMessage) {
   );
 }
 
-function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject, shown,
+const SENT_CHIP_ACTIONS = new Set<ChipAction>([
+  "general_speaking_advice", "include_archived_chats", "focus_this_chat", "use_found_recording",
+  "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
+]);
+
+function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown,
   locale, voice, keyLine, notebook }: {
   ownChat: string | null;
   member?: MemberChatContent;
   projectChatActive: boolean;
-  onStartNewProject?: (deck?: DraftPresentation) => void;
+  onStagePresentation?: (deck: DraftPresentation) => void;
   shown: readonly ThreadItem[];
   locale: "en" | "pl";
   voice: ReturnType<typeof useComposerVoice>;
   keyLine: KeyLineHear;
   notebook: VoiceNotebook;
 }) {
-  if (!ownChat || member || projectChatActive || !onStartNewProject
+  if (!ownChat || member || projectChatActive || !onStagePresentation
       || shown.some(({ message }) => !legacyFirstTakeWelcome(message))) return null;
   const mic = voice.mic;
   const held = Boolean(keyLine.hear || keyLine.recording
@@ -567,8 +573,8 @@ function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartN
       <p>{locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?" : "What’s your next speaking challenge?"}</p>
       <div className="flex flex-wrap items-start justify-center gap-2">
         <PresentationInput compact locale={locale} slides={[]} presentationRef={null}
-          onChange={(slides, presentationRef) => onStartNewProject({ slides, presentationRef })} />
-        {mic ? <button type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={mic.start}>
+          onChange={(slides, presentationRef) => onStagePresentation({ slides, presentationRef })} />
+        {mic ? <button type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={voice.startTalkIntro}>
           <Mic className="size-5 text-muted-foreground" aria-hidden />
           {locale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
         </button> : null}
@@ -734,7 +740,7 @@ export default function Lounge({
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: (deck?: DraftPresentation) => void;
+  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
@@ -768,6 +774,7 @@ export default function Lounge({
   const place = useOpenPlace();
   // The speaker's own chat open now (backend N700): the thread draws its rows.
   const ownChat = useOpenOwnChat();
+  const setupDeckKey = userId && ownChat ? `${userId}:${ownChat}` : null;
   const sidebar = useWorkspaceSidebar();
   const openChat = member?.id ?? null;
   const showTakeArtifacts = Boolean(openChat) || place !== "speaking" || onProjectTakeReady === undefined;
@@ -816,7 +823,7 @@ export default function Lounge({
     ...voiceInput,
     label: recordAnswerLabel(uiLocale),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro) => {
       if (!outbox.isCurrent()) return false;
       const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
       const practice = hostedPractice(practiceReplyId);
@@ -831,7 +838,7 @@ export default function Lounge({
         if (!turnId) return false;
         const answer = { ...spoken, turnId, audio };
         if (practiceReplyId || invited) {
-          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId });
+          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
         }
         draft.prepare({ scope: voiceScope, answer });
         return true;
@@ -1014,15 +1021,40 @@ export default function Lounge({
   // (but a signed-out visitor's first one, start_first_recording):
   // the bot points at the permanent record button in words. (arc_checkout, the
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
-  function onChip(action: ChipAction): void {
+  function stageTalkPresentation(deck: DraftPresentation) {
+    if (!setupDeckKey || !outbox.isCurrent()) return;
+    const existing = readActiveSetupDraft(setupDeckKey);
+    if (existing) deleteSetupDraft(setupDeckKey, existing.id);
+    beginSetupDraftWithTopic(setupDeckKey, null, deck);
+    if (!outbox.ready || sendingRef.current || botThinking) return;
+    const ask = uiLocale === "pl" ? "Ustaw moje wystąpienie" : "Set up my talk";
+    void sendTypedTurn(beginTypedTurn(ask, null, ask, undefined, deck));
+  }
+
+  function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
+    const setup = messages.findLast(({ metadata }) => ownChat && metadata?.speaking_setup_chat === ownChat
+      && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+    if (setup && onStartNewProject) {
+      const staged = setupDeckKey ? readActiveSetupDraft(setupDeckKey) : null;
+      const field = (key: string) => typeof setup[key] === "string" ? setup[key] : "";
+      onStartNewProject(staged?.draft ?? undefined, {
+        topic: field("topic"), audience: field("audience"), desiredCallToAction: field("goal"),
+      });
+      if (staged && setupDeckKey) deleteSetupDraft(setupDeckKey, staged.id);
+      return;
+    }
+    if (project) (sidebar?.show ?? onStart)();
+    else (onStartNewProject ?? onStart)();
+  }
+
+  function onChip(action: ChipAction, value?: string): void {
     if (action === "record_short_clip") {
       reviewVoice.startInvited();
       return;
     }
-    if (action === "general_speaking_advice" || action === "include_archived_chats"
-        || action === "focus_this_chat" || action === "use_found_recording") {
+    if (SENT_CHIP_ACTIONS.has(action)) {
       if (botThinking || sendingRef.current || !outbox.ready) return;
-      const ask = chipLabel(action, uiLocale);
+      const ask = value ?? chipLabel(action, uiLocale);
       void sendTypedTurn(beginTypedTurn(ask, null, ask));
       return;
     }
@@ -1053,8 +1085,7 @@ export default function Lounge({
       return;
     }
     if (action === "start_first_recording") {
-      if (project) (sidebar?.show ?? onStart)();
-      else (onStartNewProject ?? onStart)();
+      startRecordingFromChat(project);
       return;
     }
     if (action === "feedback_skip") {
@@ -2223,7 +2254,7 @@ export default function Lounge({
     }
   }
 
-  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer) {
+  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, deck?: DraftPresentation) {
     const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, citation, hostedPractice(spoken?.practiceReplyId));
     const turnPlace = openChat ? null : place;
     const hint = typedHint(turnPlace, arcId, openChat);
@@ -2248,7 +2279,12 @@ export default function Lounge({
       question: q, history, historySource: thread.signedIn ? "screen" : undefined,
       projectId: arcId, sessionId: takeId, place: turnPlace, persist: thread.signedIn,
       voiceReceipt: spoken?.receipt,
-      presentationContext: { ...currentPresentationContext(), ...(reviewFocus ? { review_focus: reviewFocus } : {}) },
+      presentationContext: {
+        ...currentPresentationContext(),
+        ...(reviewFocus ? { review_focus: reviewFocus } : {}),
+        ...(deck ? { speaking_setup_slides: deck.slides.slice(0, 8).map(({ title, body }) => `${title} ${body}`.trim().slice(0, 360)) } : {}),
+        ...(spoken?.talkIntro ? { speaking_setup_intro: true } : {}),
+      },
     });
     rememberPlace(turn.user.client_id, place);
     return turn;
@@ -2443,7 +2479,8 @@ export default function Lounge({
       />
     );
 
-  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject,
+  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive,
+    onStagePresentation: onStartNewProject ? stageTalkPresentation : undefined,
     shown: shownItems, locale: uiLocale, voice: reviewVoice, keyLine, notebook });
 
   return (
@@ -2812,7 +2849,7 @@ function BotWays({
   onOpenConfidencePractice,
 }: {
   metadata: LoungeMessage["metadata"];
-  onChip?: (action: ChipAction) => void;
+  onChip?: (action: ChipAction, value?: string) => void;
   onOpenFeedback?: (target: FeedbackBubbleTarget) => void;
   onOpenConfidencePractice?: (practiceId: string) => void;
 }) {
@@ -2864,7 +2901,10 @@ function BotWays({
         {goalCardSpeaker ? (
           <ChatLink label="Open speaker" onClick={() => requestOpenSpeaker(goalCardSpeaker)} />
         ) : null}
-        {ways.map((action) => (
+        {ways.map((action) => action === "pick_talk_deadline" ? (
+          <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
+            onSave={(value) => onChip?.(action, value)} />
+        ) : (
           <ChatLink key={action} label={chipLabel(action, uiLocale)} onClick={() => onChip!(action)} />
         ))}
       </ChatLinks>
@@ -3071,7 +3111,7 @@ function BubbleBody({
   ) => boolean | Promise<boolean>;
   /** Coach-shared exercise opens independently of the three-take journey. */
   onOpenConfidencePractice?: (practiceId: string) => void;
-  onChip?: (action: ChipAction) => void;
+  onChip?: (action: ChipAction, value?: string) => void;
   recordOffer?: ReactNode;
   /** F1/F2/F7 — which offer's action pair is currently armed (for the ring). */
   activeOffer?: OfferType | null;

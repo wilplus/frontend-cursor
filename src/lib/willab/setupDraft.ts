@@ -38,6 +38,7 @@ export interface SetupDraft {
 
 export type SetupDraftFields = Omit<SetupDraft, "id" | "updatedAt">;
 export type DraftPresentation = Pick<SetupDraftFields, "slides" | "presentationRef">;
+export type TalkDraftDetails = Pick<SetupDraftFields, "topic" | "audience" | "desiredCallToAction">;
 
 interface Store {
   active: string | null;
@@ -162,17 +163,18 @@ export function beginSetupDraftWithTopic(
   ownerId: string | null,
   topic: string | null,
   deck?: DraftPresentation,
+  details?: TalkDraftDetails,
 ): void {
   beginSetupDraft(ownerId);
   const words = (topic ?? "").trim();
-  if (!words && !deck) return;
+  if (!words && !deck && !details) return;
   const id = read(ownerId).active;
   if (!id) return;
   saveSetupDraft(ownerId, id, {
     step: 0,
     topic: words,
-    audience: "",
-    desiredCallToAction: "",
+    audience: details?.audience ?? "",
+    desiredCallToAction: details?.desiredCallToAction ?? "",
     lengthSec: null,
     slides: deck?.slides ?? [],
     presentationRef: deck?.presentationRef ?? null,
