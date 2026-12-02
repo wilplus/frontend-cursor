@@ -16,5 +16,4 @@
 .iphone-panel h1 { font-size: 37px; font-weight: 700; line-height: 1.14; letter-spacing: -.05em; margin: 9px 0 15px; }
 [data-iphone-chat] [data-chat-header] [data-chat-menu] { display: none; }
 [data-iphone-chat] [data-chat-header] { flex: none; }
-[data-iphone-chat] [data-chat-bar] { padding-bottom: 6px; }
-[data-iphone-chat] [data-chat-bar]:has([data-native-present]) { padding-inline: 14px; }
+[data-iphone-chat] [data-chat-phone] { padding-inline: 14px; padding-bottom: 6px; }

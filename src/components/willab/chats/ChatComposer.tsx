@@ -202,7 +202,7 @@ export default function ChatComposer({
   }
 
   return (
-    <div data-chat-bar="" className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", className)}>
+    <div data-chat-bar="" data-chat-phone={phoneChat ? "" : undefined} className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", className)}>
       {above}
       <ComposerDrafts stagedFile={stagedFile} voiceDraft={recording ? undefined : voiceDraft}
         queued={Boolean(voiceRequired || recording || !fileAction)} locked={submitting}
