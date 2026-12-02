@@ -348,8 +348,7 @@ is unclear and offer an action suited to that moment.
   "About 2 minutes to record. Your feedback comes about a minute later."
   (founder 2026-10-29, N273 item 2, on the prototype
   <https://claude.ai/artifact/H2CwSoSWXF7wttNEXsPMYb>). The one button,
-  "Start your first recording", is the mic action in the shared composer (B14). With the plan, its questions come first and the
-  hello and the line don't show (the-plan.md B1).
+  "Start your first recording", is the mic action in the shared composer (B14).
 
   **The Feedback walk bubble:** light grey, on the left. It reads "Feedback
   walk"; under it one small grey line: "🔒 Take N" at its start for an older
@@ -378,11 +377,7 @@ is unclear and offer an action suited to that moment.
   **Record buttons:** no bubble carries a button (N294 item 7). The chat's
   recording action is in the mic slot (B14): "Record Take N" for the
   newest Take, "Start your first recording" before any, the black button
-  with the red dot. A practice day's "Record Take N" is the plan's:
-  [`the-plan.md`](the-plan.md) G6. Was: "Record Take N" alone in the
-  message box's place once the speaker tapped to continue, with a grey ✕
-  beside it (N296 state 4, N395); with a plan, "Start your first
-  recording" in place of the bar under the plan card (N161, N319 item 2).
+  with the red dot.
 
   (Founder 2026-10-26, N192: "there should be just the ideal text after the
   take and the feedback walk above it", "make sure that all of these are in
@@ -648,12 +643,8 @@ is unclear and offer an action suited to that moment.
   arrive on their own move it as before.
 - **B16** **A question is the last bubble, right above its answers**
   (founder 2026-11-06, backend N537), everywhere in the app: when Will
-  asks something with answers to tap (the plan's own yes, the ratings, a
-  new project's question, an ask after a Take), nothing he says comes
-  between the question and its buttons. After a Take on a plan the order
-  is the goodbye, the plan's bar when it shows (D4, N623), then the
-  question with its answers under it (D4). Was: the plan's yes
-  over the goodbye and the bar, its buttons far below it.
+  asks something with answers to tap, nothing comes between the question
+  and its buttons.
 - **B17** **A Take's bubble opens its words** (backend N576, for N331): under
   the player of "Your Recording" in Will's chat, "Read it" opens what was
   said, one paragraph per slide in the slides' order, inside the bubble;
@@ -1190,20 +1181,8 @@ praised moment:
      buttons);
   3. only then the goodbye, "Good job. See you next time." (backend
      `services/after_take.py`), held back while the chain runs. No push to
-     the next Take (founder 2026-10-31, N294 item 6). On a plan the goodbye
-     is the same, naming no day (N564 item 7), then Will's grey bubble with
-     the plan's bar, the level's name and its four marks (the-plan.md E3,
-     G13), only on a day the hello did not already show it (N623). Was:
-     the bar after every walk (N564); before that "That's your 15 minutes
-     for today.", "Good job. See you tomorrow." or "See you {weekday}."
-     (N347 item 2) and the bar with "{n} of {total} practices done." (N319
-     item 7). A question the plan asks there (its own yes, the ratings, a
-     new project's) comes last, under the goodbye and the bar when it
-     shows, right above its answers (B16, N537). While Will's question or its
-     follow-up waits, nothing of this comes under it, whoever asks: the
-     goodbye, the plan's lines and the bar wait until it is answered or
-     skipped (N545; was guarded on the Lounge's call only, and the goodbye
-     could come under the key line). Under them the mic action is "Record
+     the next Take (founder 2026-10-31, N294 item 6). While Will's question
+     waits, the goodbye follows its answer or dismissal (N545). Under them the mic action is "Record
      Take N" (B14), which opens the text as its own button does (the
      sharing question first from Take 2, G); after the first Take it
      records the real talk (N449 item 1). The speaker may simply close the
@@ -1211,8 +1190,6 @@ praised moment:
      opens its Ideal Text with its own "Record Take N". Was: the tap "I
      want to continue my practice" first, then "Record Take N" alone with a
      grey ✕ (N294 item 6, N296 state 4, N395; N483 item 7).
-     A practice day's one thing, newer than the goodbye, holds the chat's
-     one record button: [`the-plan.md`](the-plan.md) G6.
 
   **Between two Takes** (N244, N251). From the moment the next Take is
   recorded, in any project, the bar's "Record Take N" is the new Take's:
@@ -2453,9 +2430,6 @@ The four lines above were filled from main's history by the page's keeper on
     best-version card and the Ideal Text card's black button
     (`ReportCard.tsx` `IdealTextHeroCard`, `IdealTextCard`): a button inside
     Will's card, or "the one thing to do".
-  - **The plan's "See your plan"** (an underlined word inside Will's hello)
-    and **"Choose a date"** (a black pill in the summary call's card)
-    (`PlanRows.tsx`): a link with ›, an answer, or "the one thing to do".
   - **"Try processing again"** (a full-width outlined pill above the bar,
     `Lounge.tsx`): one answer, or "the one thing to do".
   - **Will's bubbles that open a lens** with a › on them (the Sunday note,

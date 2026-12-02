@@ -132,7 +132,8 @@ function takeMessageParts(message: LoungeMessage) {
   const own = message.role === "user";
   const video = typeof meta.video === "string" ? meta.video : null;
   const ai = message.role === "bot" ? aiVoiceOfMeta(meta) : null;
-  const text = own ? message.body : withoutCoachTranscriptFooter(message.body);
+  const oldOffer = meta.human_coach_handoff as { book?: unknown } | undefined;
+  const text = own ? message.body : oldOffer?.book === true ? "" : withoutCoachTranscriptFooter(message.body);
   const content = own ? null : chatArtifactContent(meta.chat_artifact);
   const document = content && artifactDocument(content.output) ? { title: content.title, text: content.output } : null;
   const artifact = document && content ? { ...content, output: undefined } : content;
