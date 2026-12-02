@@ -45,10 +45,13 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bffFetch } from "@/lib/api/bffFetch";
+import { startPaceMic } from "@/lib/willab/pace/paceMic";
+import { InstantMeter } from "@/lib/willab/pace/paceSignal";
 import AiWorkbench from "@/components/admin/ai/AiWorkbench";
 import type { PatternExample } from "./speakingPatterns";
 
 vi.mock("@/lib/api/bffFetch", () => ({ bffFetch: vi.fn() }));
+vi.mock("@/lib/willab/pace/paceMic", () => ({ startPaceMic: vi.fn() }));
 vi.mock("@/services/api/trainings", () => ({
   fetchTrainings: async () => [{ topic: "Pitch", takes: [{ sessionId: "take-1", takeIndex: 1 }] }],
 }));
@@ -494,6 +497,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     nominations: [{ id: "candidate", start_ms: 600, end_ms: 1800 }],
     reviews: [] as object[],
     better_takes: [],
+    feedback_targets: {},
   };
   const proposal = { version: "exact-take-intervention-1", rewrite: "", delivery: "",
     appraisal: "You already have the words for this part.",
@@ -513,6 +517,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     if (url === path + "/real-take") {
       if (json?.action === "preview_example" || json?.action === "read_example") body = media;
       else if (method === "POST") {
+        detail.feedback_targets = { pause: { reference: 0.25, tolerance: 0.1 } };
         detail.reviews = [{
           id: "r", start_ms: 1000, end_ms: 1800, observation,
           nomination: { relation: "narrowed", words: "Our decision today.", rewrite: "Original machine wording.",
@@ -562,6 +567,23 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   await change("Wording", "Let’s decide today.");
   await change("Exercise", "pause");
   expect(host.querySelector('[aria-label="Speech and pauses"]')).toBeTruthy();
+  vi.mocked(startPaceMic).mockImplementation(async (onRead) => {
+    for (let frame = 0; frame < 200; frame++) {
+      const gap = frame >= 100 && frame < 150;
+      const gapMs = gap ? (frame - 99) * 10 : 0;
+      onRead({ activity: 0.5, voiced: !gap, runMs: 0, pauseMs: gapMs >= 250 ? gapMs : 0, floorDb: -60, db: -25 });
+    }
+    return { meter: new InstantMeter(), voiceLike: () => 1, stop: vi.fn() };
+  });
+  const recentPauseLevel = () => parseFloat((host.querySelector('[role="img"][aria-label="Speech and pauses"]')
+    ?.lastElementChild as HTMLElement).style.height);
+  await press("Try with microphone");
+  expect(recentPauseLevel()).toBeCloseTo(37.5);
+  await press("Stop preview");
+  await change("Target", "shorten");
+  await press("Try with microphone");
+  expect(recentPauseLevel()).toBeCloseTo(62.5);
+  await press("Stop preview");
   await press("Generate audio preview");
   expect(calls.at(-1)?.json).toMatchObject({
     action: "preview_example", review_id: "r", exercise: { tool: "pause", pause_after: 1, line: "decision today." },
@@ -573,6 +595,7 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
     action: "approve", review_id: "r", version: 1, intervention: { decision: "approve", example: media },
   });
   expect(host.textContent).toContain("Accepted in Library");
+  detail.feedback_targets = { pause: { reference: 0.50, tolerance: 0.20 } };
   await act(async () => root.render(null));
   await act(async () => root.render(<TrainingPanel />));
   await settle();
@@ -581,6 +604,10 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   expect(host.textContent).toContain("The last two words run together.");
   expect(host.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Let’s decide today.");
   expect(host.querySelector("audio")?.getAttribute("src")).toContain("/take.wav");
+  await press("Try with microphone");
+  expect(recentPauseLevel()).toBeCloseTo(31.25);
+  await press("Stop preview");
+  vi.mocked(startPaceMic).mockReset();
   await press("Load saved example");
   expect(calls.at(-1)?.json).toMatchObject({ action: "read_example", review_id: "r", version: 1 });
   expect(host.querySelector('audio[aria-label="Feedforward example"]')?.getAttribute("src")).toBe(expectedAudio);

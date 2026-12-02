@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
 import InterventionExercise, { audioKey, type Example, type Exercise, type Intervention } from "./InterventionExercise";
+import type { FeedbackTargets } from "./VoiceFeedbackPreview";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath, type PatternKind } from "./speakingPatterns";
 
@@ -82,6 +83,7 @@ type Review = Window & {
 type Detail = {
   take: Take; words: Word[]; playback: Playback; nominations: Nomination[];
   reviews: Review[]; better_takes: Take[];
+  feedback_targets?: FeedbackTargets;
 };
 type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
 type Page = { items: Item[]; next_offset: number | null };
@@ -255,7 +257,7 @@ export function RealTakeReview({ locale, reference, onBack }: {
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
-        previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
+        targets={detail.feedback_targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
         : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
@@ -407,9 +409,9 @@ function isValidExercise(exercise?: Exercise) {
     || Boolean(exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim());
 }
 
-function ApprovedReview({ locale, path, words, review, playback, later, busy, previewing, onBusy, onSave, onAudioError }: {
+function ApprovedReview({ locale, path, words, review, playback, later, targets, busy, previewing, onBusy, onSave, onAudioError }: {
   locale: Locale; path: string; words: Word[]; review: Review; playback: Playback; later: Take[]; busy: boolean;
-  previewing: boolean; onBusy: (busy: boolean) => void;
+  targets?: FeedbackTargets; previewing: boolean; onBusy: (busy: boolean) => void;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 }) {
   const latest = review.versions.at(-1);
@@ -453,7 +455,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, busy, pr
     </label>)}
     {exercise ? <>
       <InterventionExercise locale={locale} path={path} reviewId={review.id} words={words.map((word) => word.text)}
-        exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion}
+        exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion} targets={targets}
         onBusy={onBusy} disabled={busy} />
       <label className="flex flex-col gap-1">{say(locale, "reason")}
         <textarea className={patternInput} value={reason} maxLength={1200} disabled={disabled}
