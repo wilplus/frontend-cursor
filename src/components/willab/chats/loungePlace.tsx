@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { isSpeakingCoachFeature } from "@/lib/willab/projectChat";
-import { TYPE_YOUR_ANSWER } from "../WillQuestion";
+import { uiText, type UiLocale } from "@/lib/uiLocale";
 
 /* -------------------------------------------------------------------------- */
 /*  Three chats over the one Lounge thread (backend N635, N636 items 1 to 5), */
@@ -234,10 +234,10 @@ export function emptyHelloIn(place: LoungePlace | null, threadEmpty: boolean): b
 /** The text field's words (backend N640): "Message Will" in Will's chat,
  *  "Write here" in Principles; else the field's own, "Type your answer"
  *  (the speaking chat's, and everyone's without the ring). */
-export function placeholderIn(place: LoungePlace | null): string {
-  if (place === "will") return "Message Will";
-  if (place === "principles") return "Write here";
-  return TYPE_YOUR_ANSWER;
+export function placeholderIn(place: LoungePlace | null, locale: UiLocale = "en"): string {
+  if (place === "will") return uiText(locale, "messageWill");
+  if (place === "principles") return uiText(locale, "writeHere");
+  return uiText(locale, "typeYourAnswer");
 }
 
 const asked = new Set<(place: LoungePlace) => void>();
