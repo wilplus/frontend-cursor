@@ -344,6 +344,8 @@ level still picks its problem (G7).
 
 - **N736 (2026-12-01)** · In **Waiting Room → Real Takes**, save an independent observation on the selected words. The review then opens the Picker’s proposal with coaching text, the practice line, the retry instruction and one exercise. Edit any of those fields, switch the axis, preview it with the local microphone, or choose no exercise. Supported changes to an exact clip can play in a generated preview. For changed wording, the coach can record the example. **Accept in Library** saves the exact accepted version and its audio when available. **Reject proposal** saves the reason in the review history. The original proposal stays visible in the review. Speaker outcomes remain a separate source of evidence.
 
+- **N740 (2026-12-02)** · The developer **Waiting Room** shows eligible Real Takes from chat, with **Takes reviewed** and **Takes to review**. A Take counts after its first saved judgment other than **Unsure**. Each exact reviewed fragment counts once toward the first Picker collection target of 200. Training also needs a held-out test set. **Experiments → Recorded examples** opens Act it examples and the record and import actions.
+
 The founder's **My Chat → AI** is the Training panel (N704): no chat, no Experiments, one question per screen, for the two things the app learns.
 
 1. **Which one needs feedback?** Up to three clips of one recording play, A, B and C. Tap **This one** on the clip that most needs feedback, or **None needs it**. This trains the moment picker.

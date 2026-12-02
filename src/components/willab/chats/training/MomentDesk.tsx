@@ -109,8 +109,8 @@ function keepLatest(desk: Desk | null, row: Row): Desk {
     .filter((item) => item.session_id !== row.session_id)] };
 }
 
-export default function MomentDesk({ room, navigation, onWaiting }: {
-  room: DeskRoom; navigation: ReactNode; onWaiting: () => void;
+export default function MomentDesk({ room, navigation, onWaiting, showRealTakes = true }: {
+  room: DeskRoom; navigation: ReactNode; onWaiting: () => void; showRealTakes?: boolean;
 }) {
   const locale = useUiLocale();
   const [desk, setDesk] = useState<Desk | null>(null);
@@ -190,7 +190,7 @@ export default function MomentDesk({ room, navigation, onWaiting }: {
           </button>
         </div>
       </div>
-      <RealTakeList key={room} locale={locale} room={room} onOpen={setReal} />
+      {showRealTakes ? <RealTakeList key={room} locale={locale} room={room} onOpen={setReal} /> : null}
       {!desk && !notice ? <p role="status" className="m-0 py-6 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
       {desk && (shown.length ? <div className="divide-y divide-border border-y border-border">
         {shown.map((row) => <MomentRow key={row.session_id} locale={locale} row={row} library={room === "library"}

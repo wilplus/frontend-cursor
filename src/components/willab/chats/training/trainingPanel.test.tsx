@@ -45,6 +45,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bffFetch } from "@/lib/api/bffFetch";
+import AiWorkbench from "@/components/admin/ai/AiWorkbench";
 import type { PatternExample } from "./speakingPatterns";
 
 vi.mock("@/lib/api/bffFetch", () => ({ bffFetch: vi.fn() }));
@@ -128,6 +129,40 @@ async function pressRecorder(label: string) {
   await settle();
 }
 const shown = () => [...host.querySelectorAll("[data-train-clip]")].map((n) => n.getAttribute("data-train-clip"));
+
+it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {
+  const paths: string[] = [];
+  vi.mocked(bffFetch).mockImplementation(async (path) => {
+    const url = String(path);
+    paths.push(url);
+    const body = url.includes("view=progress")
+      ? { takes_reviewed: 2, takes_to_review: 5, reviewed_fragments: 9, first_picker_target: 200 }
+      : url.includes("real-takes")
+        ? { items: [
+          { take: { id: "take-1", take_index: 1, created_at: "2026-12-02T09:30:00Z" }, reviewed: true },
+          { take: { id: "take-2", take_index: 2, created_at: "2026-12-02T09:31:00Z" }, reviewed: false },
+        ], next_offset: null }
+        : { recordings: [{ session_id: "acted-1", pattern: "Filler words example", status: "ready",
+          vv: true, clips: [] }], names: [] };
+    return { kind: "response", ok: true, status: 200, body, headers: new Headers() };
+  });
+  await act(async () => root.render(<AiWorkbench />));
+  await settle();
+  const counts = host.querySelector('[aria-label="First Picker training"]');
+  expect([...counts!.querySelectorAll("dt,dd")].map((element) => element.textContent)).toEqual([
+    "Takes reviewed", "2", "Takes to review", "5",
+  ]);
+  expect(counts?.textContent).toContain("9 / 200 reviewed fragments");
+  expect(host.querySelector('[aria-label="Real Takes"]')?.textContent).toContain("To review");
+  expect(paths.some((path) => path.endsWith("/acted"))).toBe(false);
+  expect(host.textContent).not.toContain("Filler words example");
+
+  await press("Experiments");
+  await press("Recorded examplesRecord, import and review example clips.");
+  expect(host.textContent).toContain("Filler words example");
+  expect(host.textContent).toContain("Record a moment");
+  expect(host.querySelector('[aria-label="Real Takes"]')).toBeNull();
+});
 
 it("one question per screen", async () => {
   await act(async () => root.render(<TrainingPanel />));
