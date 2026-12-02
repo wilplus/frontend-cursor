@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
-import ClipReplyContext from "./chats/ClipReplyContext";
+import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
 import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./chats/ChatComposer";
 import { ChatArtifactScope } from "./chats/ChatArtifact";
 import { useComposerVoice } from "./chats/useComposerVoice";
@@ -526,8 +526,9 @@ function ReviewCitation({ citation, showTake, onClear }: {
   </div>;
 }
 
-function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof useSpeakingPractice>) {
+function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof useSpeakingPractice>, cleared: boolean) {
   const signed = !wordsAlways(place);
+  if (cleared) return { signed, prepareOnStop: signed };
   return { signed, prepareOnStop: signed, ready: practice.ready, recordReady: practice.recordReady,
     practiceReplyId: practice.replyId, onStream: practice.listen };
 }
@@ -815,45 +816,6 @@ export default function Lounge({
   const [thinkingHere, setBotThinking] = useState(false);
   const botThinking = outbox.busy(thinkingHere);
 
-  const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
-  const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus]);
-  const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
-  const voiceInput = loungeVoiceInput(place, chatPractice);
-  function hostedPractice(replyId?: string) {
-    return openChat && replyId ? coachMomentFromMetadata(
-      messages.find((row) => row.client_id === replyId)?.metadata?.coach_moment,
-    ) : null;
-  }
-  const reviewVoice = useComposerVoice({
-    enabled: thread.signedIn && memberState.useTakeComposer,
-    held: botThinking || !outbox.ready,
-    maxSeconds: 120,
-    ...voiceInput,
-    label: recordAnswerLabel(uiLocale),
-    scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro) => {
-      if (!outbox.isCurrent()) return false;
-      const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
-      const practice = hostedPractice(practiceReplyId);
-      const target = practice ? { arcId: practice.arc_id, takeId: practice.take_session_id }
-        : citation ?? (linked ? { arcId: linked.arcId, takeId: linked.takeSessionId } : undefined);
-      const spoken = await transcribeChatAnswer(audio, duration, target, voiceInput.signed ? {
-        turnId, projectId: target?.arcId, snippetId: practice?.snippet_id ?? citation?.focus?.snippet_id,
-        ...(practiceReplyId ? { practiceReplyId } : {}),
-      } : undefined);
-      if (!spoken || currentCitation.current !== citation || currentComposerScope.current !== draftScope || !outbox.isCurrent()) return false;
-      if (voiceInput.prepareOnStop) {
-        if (!turnId) return false;
-        const answer = { ...spoken, turnId, audio };
-        if (practiceReplyId || invited) {
-          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
-        }
-        draft.prepare({ scope: voiceScope, answer });
-        return true;
-      }
-      return handleSend({ ...spoken, turnId });
-    },
-  });
   // F2/F7 — the offer (one of Will's asks) whose action pair is open in
   // the footer (replacing the record button). null → the record button shows.
   // The offers themselves persist as thread bubbles (loungeOffers); this only
@@ -950,6 +912,49 @@ export default function Lounge({
   // (founder 2026-10-26, N202); a walk that still runs has no card yet.
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);
   const shownItems = useMemo(() => inPairs(drawnItems, (item) => item.message.client_id, pairs), [drawnItems, pairs]);
+  const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
+  const clipReply = useClipReplyContext(shownMessages, composerScope);
+  const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
+  const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus, clipReply.cleared]);
+  const currentVoiceScope = useRef(voiceScope);
+  currentVoiceScope.current = voiceScope;
+  const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
+  const voiceInput = loungeVoiceInput(place, chatPractice, clipReply.cleared);
+  function hostedPractice(replyId?: string) {
+    return openChat && replyId ? coachMomentFromMetadata(
+      messages.find((row) => row.client_id === replyId)?.metadata?.coach_moment,
+    ) : null;
+  }
+  const reviewVoice = useComposerVoice({
+    enabled: thread.signedIn && memberState.useTakeComposer,
+    held: botThinking || !outbox.ready,
+    maxSeconds: 120,
+    ...voiceInput,
+    label: recordAnswerLabel(uiLocale),
+    scope: voiceScope,
+    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro) => {
+      if (!outbox.isCurrent()) return false;
+      const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
+      const practice = hostedPractice(practiceReplyId);
+      const target = practice ? { arcId: practice.arc_id, takeId: practice.take_session_id }
+        : citation ?? (linked ? { arcId: linked.arcId, takeId: linked.takeSessionId } : undefined);
+      const spoken = await transcribeChatAnswer(audio, duration, target, voiceInput.signed ? {
+        turnId, projectId: target?.arcId, snippetId: practice?.snippet_id ?? citation?.focus?.snippet_id,
+        ...(practiceReplyId ? { practiceReplyId } : {}),
+      } : undefined);
+      if (!spoken || currentCitation.current !== citation || currentVoiceScope.current !== voiceScope || !outbox.isCurrent()) return false;
+      if (voiceInput.prepareOnStop) {
+        if (!turnId) return false;
+        const answer = { ...spoken, turnId, audio };
+        if (practiceReplyId || invited) {
+          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
+        }
+        draft.prepare({ scope: voiceScope, answer });
+        return true;
+      }
+      return handleSend({ ...spoken, turnId });
+    },
+  });
   const takeConversations = useMemo(() => {
     const groups = new Map<string, { arcId: string; takeId: string; rows: LoungeMessage[]; anchor?: string }>();
     if (!openChat) return groups;
@@ -1982,7 +1987,12 @@ export default function Lounge({
   function openProcessing(resume: { sessionId: string; status: string } | null): void {
     if (resume?.status === "analyzing") setOpenedProcessingSessionId(resume.sessionId);
   }
-  const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
+  function selectClip(reference: CoachMomentReference, quote: string) {
+    clipReply.select();
+    setCitation({ arcId: reference.arc_id, takeId: reference.take_session_id, takeIndex: null,
+      focus: { step: "feedback", snippet_id: reference.snippet_id }, quote });
+    focusComposer();
+  }
   function startInConversation(file: File) {
     const origin = thread.signedIn && ownChat && !member && !projectChatActive
       ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
@@ -2095,7 +2105,8 @@ export default function Lounge({
       return true;
     }
     const retry = spoken ? undefined : outbox.turns.findLast((turn) =>
-      !turn.user.metadata?.will_voice && turn.request.question === q && turn.question?.client_id === typedQuestion?.client_id);
+      !turn.user.metadata?.will_voice && turn.request.question === q && turn.question?.client_id === typedQuestion?.client_id &&
+      turn.request.presentationContext?.clip_reference === (clipReply.cleared ? "cleared" : undefined));
     if (retry) {
       await sendTypedTurn(retry);
       return true;
@@ -2292,6 +2303,8 @@ export default function Lounge({
       presentationContext: {
         ...currentPresentationContext(),
         ...(reviewFocus ? { review_focus: reviewFocus } : {}),
+        ...(citation?.focus?.snippet_id ? { clip_reference: "selected" as const }
+          : clipReply.cleared && !spoken?.practiceReplyId ? { clip_reference: "cleared" as const } : {}),
         ...(deck ? { speaking_setup_slides: deck.slides.slice(0, 8).map(({ title, body }) => `${title} ${body}`.trim().slice(0, 360)) } : {}),
         ...(spoken?.talkIntro ? { speaking_setup_intro: true } : {}),
       },
@@ -2393,7 +2406,7 @@ export default function Lounge({
         onCitation={(next) => {
           if (next) setReadyHostedTake((current) => current === next.takeId ? null : current);
           setCitation((current) => next ?? (current?.takeId === take.takeId ? null : current));
-          if (next?.quote) focusComposer();
+          if (next?.quote) { clipReply.select(); focusComposer(); }
         }} onReload={() => { void reload(); }}
         renderFooter={(message) => {
           const failed = outbox.turns.find((turn) => turn.user.client_id === message.client_id && !outbox.isSending(turn));
@@ -2455,6 +2468,7 @@ export default function Lounge({
         message={item.message}
         showTakeArtifacts={showTakeArtifacts}
         recordingDock={recordingDock}
+        onReplyToClip={speakingCoach ? selectClip : undefined}
         shareLine={shares.get(item.message.client_id) ?? null}
         shareChange={shareChange?.recording === item.message.client_id ? shareChange : null}
         onOpenBestPresentation={(arcId) =>
@@ -2651,11 +2665,20 @@ export default function Lounge({
       <div className="peer-[:not(:empty)]:hidden">
         <LoungeComposer key={composerScope}
           place={place} openChat={openChat} draft={draft} keyLine={keyLine} notebook={notebook}
-          clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach} />}
+          clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach && !clipReply.cleared}
+            onClear={() => { clipReply.dismiss(); focusComposer(); }} />}
           held={recordBarHeld(takeInFlight, thread, false)}
           busy={botThinking || !outbox.ready}
           citation={citation} voice={reviewVoice} memberComposer={memberInput(member, memberState.reviewing, draft)}
-          clearCitation={() => setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null)}
+          clearCitation={() => {
+            if (citation?.focus?.snippet_id) {
+              clipReply.dismiss();
+              setCitation(null);
+            } else {
+              setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null);
+            }
+            focusComposer();
+          }}
           onSend={() => stagedVoice && draftText.trim()
             ? handleSend({ ...stagedVoice.answer, text: draftText.trim() })
             : handleSend()} onProjects={onStart}
@@ -3097,8 +3120,10 @@ function BubbleBody({
   shareLine = null,
   shareChange = null,
   onOpenPastIdealText,
+  onReplyToClip,
 }: {
   message: LoungeMessage;
+  onReplyToClip?: (reference: CoachMomentReference, quote: string) => void;
   recordingDock?: HTMLDivElement | null;
   showTakeArtifacts?: boolean;
   /** An older Ideal Text card opens its own version, read only (backend N375). */
@@ -3187,10 +3212,12 @@ function BubbleBody({
     );
   }
   if (message.role === "bot") {
+    const reference = coachMomentFromMetadata(message.metadata?.coach_moment);
     return (
       <>
         {hasTakeReplyContent(message, showTakeArtifacts) ? (
-          <TakeConversationMessage message={message} recordingDock={recordingDock} standalone />
+          <TakeConversationMessage message={message} recordingDock={recordingDock} standalone
+            onRefer={reference && onReplyToClip ? (_, quote) => onReplyToClip(reference, quote) : undefined} />
         ) : <SequentialBotBubbles
           chunks={splitBotMessage(showTakeArtifacts ? withoutCoachTranscriptFooter(message.body) : speakingCoachReplyText(message))}
           animate={animate}
