@@ -22,13 +22,16 @@ export function boxOf(element: Element): NativeBox {
   const { x, y, width, height } = element.getBoundingClientRect();
   return { x, y, width, height };
 }
-function exposed(element: HTMLElement, box: NativeBox) {
+function exposed(element: HTMLElement, box: NativeBox, decorative: boolean) {
   if (!element.isConnected || !box.width || !box.height || document.hidden) return false;
   const x = box.x + box.width / 2;
   const top = Math.max(box.y + 2, 1);
   const bottom = Math.min(box.y + box.height - 2, window.innerHeight - 1);
   if (bottom < top) return false;
-  return [top, (top + bottom) / 2, bottom].every(y => element.contains(document.elementFromPoint(x, y)));
+  return [top, (top + bottom) / 2, bottom].every(y => {
+    const hit = document.elementFromPoint(x, y);
+    return element.contains(hit) || (decorative && hit?.contains(element));
+  });
 }
 
 const updates = new Set<() => void>();
@@ -76,6 +79,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     let stop: (() => void) | undefined;
     const originalAria = element.getAttribute("aria-hidden");
     const remove = () => {
+      if (kind === "editor") latest.current.onAction?.({ id, action: "keyboard", value: "" });
       if (hasIPhoneChat()) void plugin.remove({ id }).catch(() => undefined);
       if (element.hasAttribute("data-native-present")) {
         element.removeAttribute("data-native-present");
@@ -85,7 +89,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     const update = () => {
       if (!active || !hasIPhoneChat()) return;
       const box = boxOf(element);
-      const data = exposed(element, box) ? latest.current.model() : null;
+      const data = exposed(element, box, kind === "mark") ? latest.current.model() : null;
       if (!data) { if (last) { last = ""; remove(); } return; }
       const next = JSON.stringify([box, data]);
       if (next === last) return;
@@ -100,14 +104,14 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     void plugin.addListener("action", (event) => {
       if (active && event.id === id) latest.current.onAction?.(event);
     }).then(handle => {
-      if (!active) { void handle.remove(); return; }
+      if (!active) { if (hasIPhoneChat()) void handle.remove(); return; }
       listener = handle; stop = watch(update, element);
     }).catch(() => undefined);
     const leave = () => { last = ""; remove(); };
     window.addEventListener("pagehide", leave);
     window.addEventListener("pageshow", refreshChatSurfaces);
     return () => {
-      active = false; stop?.(); void listener?.remove(); remove();
+      active = false; stop?.(); if (hasIPhoneChat()) void listener?.remove(); remove();
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", refreshChatSurfaces);
     };
