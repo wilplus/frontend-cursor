@@ -70,7 +70,7 @@ import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import { PROJECT_SPEAKER_BUBBLE, scrollWithinProject } from "./walk/InlineWalkHost";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
 import CoachWordingCard, { linkedSavedWordings } from "./CoachWordingCard";
-import { withoutCoachTranscriptFooter } from "./willabHelpers";
+import { isRetiredCoachScheduling, withoutCoachTranscriptFooter } from "./willabHelpers";
 
 type PendingTapTurn = {
   question: LoungeMessage;
@@ -540,7 +540,7 @@ export default function ProjectChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const messages = useMemo(
     () => withProjectChatPlacement(orderedProjectMessages(outbox.messages, activeProject.arcId)).filter(
-      (message) => !isPersistedTerminalReplay(message, thread.messages),
+      (message) => !isRetiredCoachScheduling(message) && !isPersistedTerminalReplay(message, thread.messages),
     ),
     [outbox.messages, thread.messages, activeProject.arcId],
   );

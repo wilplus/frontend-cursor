@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 type Params = { params: { handoff: string[] } };
 const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
-const ROUTE = new RegExp("^(?:calendar|inbox/" + UUID + "|projects/" + UUID + "/reviews(?:/" + UUID + ")?)$", "i");
+const ROUTE = new RegExp("^(?:inbox/" + UUID + "|projects/" + UUID + "/reviews(?:/" + UUID + ")?)$", "i");
 
 async function relay(req: NextRequest, { params }: Params) {
   if (!ROUTE.test(params.handoff.join("/"))) {

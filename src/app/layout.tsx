@@ -15,7 +15,6 @@ import NativeLinks from "@/components/pwa/NativeLinks";
 import NativeLaunchScreen from "@/components/pwa/NativeLaunchScreen";
 import NativeKeyboard from "@/components/pwa/NativeKeyboard";
 import NativeAppearance from "@/components/pwa/NativeAppearance";
-import BookingReturn from "@/components/booking/BookingReturn";
 import {
   resolveUiLocaleFromRequest,
   UI_LOCALE_COOKIE,
@@ -139,7 +138,6 @@ export default function RootLayout({
               Project Take after OAuth. Renders nothing. */}
           <PendingCoachSend />
           <GuestProjectClaim />
-          <BookingReturn />
         </UiLocaleProvider>
       </body>
     </html>

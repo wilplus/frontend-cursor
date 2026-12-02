@@ -128,9 +128,6 @@ src/app/api/v2/me/meChoices.route.test.ts,Story,"As a newcomer, I want my ""Join
 O2  The speaking-match switch is sent (POST) to the backend with its body.","O1 -> ""relays the community-offer answer with its body""
 O2 -> ""relays the speaking-match switch with its body""",
 src/app/api/v2/models/[modelId]/setup/data/route.test.ts,Story,"As someone starting a model, ""I don't have any"" on the data step goes on, as ""Use this data"" does: the step's answer reaches the backend as JSON, and only a file is relayed as an upload (the founder's trial).",,"one test, named TRIAL-DATA-BFF",
-src/app/api/v2/plan/answers/[answerId]/audio/route.test.ts,Story,"As a speaker on Safari, I want my own voice answers to play when I tap them, so that I can hear what I told Will.","O1  The player's byte-range request reaches the backend, and the part it
-answers comes back as a part: 206 with its Content-Range, which
-Safari needs before it plays anything.","O1 -> ""relays a byte range as a byte range""",The founder's voice bubbles didn't play in Safari on a Mac (backend N262 item 4); docs/flows/the-plan.md §6.
 src/app/api/v2/processing-authorization/[[...path]]/route.test.ts,Story,"As a speaker, I want to be able to cancel my own account deletion, and nobody to reach the erase-my-data route through the app, so that deletion is safe both ways.","O1  Cancelling one's own deletion (POST with a valid deletion id) reaches
 the backend and is never cached.
 O2  The cancel is refused (404, nothing sent) as a GET, with a bad id, or
@@ -953,7 +950,7 @@ O2 -> ""Yes and No walk the send kinds, and this screen has no list""",
 src/components/willab/chats/hostsetup/visitor.test.tsx,Story,"As someone who opens a chat set up with the blank setup, I meet the host's hello and taps, send in the way the host takes, get back what the host chose with each model's line naming whose model it is, and may say whether it was useful without it ever standing before my next message (backend N616 items 4 to 6, N618 item 8; VIS-01 to VIS-06).","O1  What the backend's host read and reply rows carry (the recipe v2
 contract, backend #1893) is what the visitor sees, in its words.
 O2  ""Was this useful?"" never takes the bar away.","one test per story, named by its id",
-src/components/willab/chats/humanCoachHandoff.test.tsx,Story,I want to book a call or ask Artur to review this Take privately.,I see the selected time or Take before I confirm the handoff.,"""books a selected slot and sends only the confirmed Take to Artur""","N688, offer and confirmation in the same chat."
+src/components/willab/chats/humanCoachHandoff.test.tsx,Story,I want to ask Artur to review this Take privately.,I see the selected Take before I confirm the handoff.,"""sends only the confirmed Take to Artur""","N688, offer and confirmation in the same chat."
 src/components/willab/chats/lockedBars.test.ts,Story,"Build, a row's chat and the talk wear the same top bar and the same bottom bar as every other chat.","O1  The locked bar is the content rail, 60px, with the chat's own
 composer. The builder does not draw a second one.","O1 -> ""the builder uses the locked top bar and the locked composer""",
 src/components/willab/chats/loungePlace.test.tsx,Story,"As someone with the chat builder's ring, the one Lounge is three chats: Will (the model, the chat's setup, what needs me) with the text field always; the speaking chat with my Takes and the text field by default; Principles with its rows and the text field. Without the ring it is one chat, as it was (backend N635, N636 items 1 to 5).","O1  The speaking chat has the normal text composer at rest, switching to a
@@ -1595,143 +1592,6 @@ error.
 O3  A cancelled render is not reported as a failed slide.","O1 -> ""a parent re-render with a new onError keeps the slide drawn""
 O2 -> ""a page change cancels the old render and redraws""
 O3 -> ""does not report a cancellation as a failed slide""","Founder 2026-09-19 ""the slides are gone"": an inline onError restarted the render on a busy canvas and latched the slide off. The fake below enforces pdf.js's one-render-per-canvas rule."
-src/components/willab/plan/PlanCalendar.test.tsx,Story,"As a speaker on a plan, I want Will to ask before I book my calls with my coach, then a big calendar I can swipe through that goes as soon as I book, so that booking takes a few taps and never stands between me and my first Take.","O1  Will's ask for a call has ""Skip"" and ""Book now"" under it, tap
-answers in the thread (N319 item 1), ""Skip"" a grey word on the
-left, ""Book now"" orange on the right (N325 item 2, N467); the calendar
-does not open by itself (N281).
-O2  ""Book now"" opens it full screen: the call's name, ""0 of 2 booked""
-and the deadline; only a day with an open time can be picked, and
-Book waits for a time.
-O3  Edit moves the deadline from the same screen (N168).
-O4  A day, then a time, then Book sends exactly that time, and the
-calendar is gone at once.
-O5  ""Skip"" passes the call on without booking it.","O1 to O4 -> ""Book now, a day, a time, then Book""
-O5 -> ""Skip passes the call on""","The calls' calendar, full screen and asked for first (founder 2026-10-28 and 2026-10-30, backend N248, N281; Skip quieter, backend N325 item 2, a grey word, N467); docs/flows/the-plan.md §1 F."
-src/components/willab/plan/plan.test.tsx,Story,"As a new speaker on the plan's ring, I want Will to ask me my questions one at a time the way he asks after the walk, and to show my plan as it was drawn, so that I reach my first Take without a form.","O1  A choice (the deadline, the plan's own yes, a new project's
-question) is tap answers on the right of the thread, Will's orange
-pills, the plan's ""Not now"" a grey word (N467); the Lounge's bar
-stays under it, the stack and its one black button, and a tap sends
-that answer (N319 item 1, N483 item 2).
-O2  A spoken question makes the bar's middle ""Record your answer"", with
-""Not now"" under the question (N483 item 2); a tap records with the
-one recording bar in the bar's place (the trash on the left, Stop
-inside the strip, no send), the trash throws it away, and Stop sends
-the answer to the plan (N319 item 1, N314). ""Not now"" leaves it: the
-middle goes back to the record button until the chat is opened
-again.
-O3  The 1 to 10 scale sits in the thread under its question; a tap is
-sent once, and the number is never written back into the chat
-(N178): the tap comes back as my turn, a lock and ""Answered""
-(N339).
-O4  One action a step: the plan's questions never cover the next Take
-(N483 item 2); before the first Take the bar's middle is ""Start your
-first recording"", which opens the plan's first Take. A Take recorded
-first: its walk comes before the questions (N262).
-O5  While the plan asks there is no box to type in: the answer is a tap
-or your voice (N319 item 3, N483 item 7: the faded ""Type here"" and
-its note are gone).
-O6  The plan's rows are drawn by their metadata: the speaker's voice
-answer as their own bubble; the card as the plan only (N319 item
-6, N564): ""Plan"", the level's name, its four marks with the done
-ones filled, and ""Change your plan""; no practice days, no key line,
-no call, and a date only for someone preparing a talk; ""See your
-plan"" shows the same card; the plan's bar after the walk as Will's
-bubble with the level's name and its four marks, never ""{n} of
-{total} practices done."" nor any number; the hello says ""Hi
-Artur, good to see you back!"" with the bar; a plain row is left to
-the Lounge.
-O13 ""Change your plan"" has ""I have a new event"" and, only for someone
-preparing a talk, Deadline; never Practice days (N564).
-O14 In a chat that spans several days, a small grey day line (""Monday
-26 October"") comes before each day's first message; a chat of one
-day has none; a row with its own day line gets no second (G3).
-O7  The chat has one record button: a practice day's one thing holds
-it until a newer Take's closing message takes it back (N167), and
-gives it up once a newer Take is recorded, in any project (N244,
-N251). It is ""Record Take N"", the bar's middle beside the stack,
-never inside the bubble, and a tap starts that Take (N294 item 7,
-N483 item 2: no ✕ beside it).
-O8  ""How do you feel?"" comes before a Take only once the plan's first
-Take is recorded (D4).
-O9  Will's ask for the plan's own yes is drawn as his bubble with Read
-more (N211).
-O10 Before my first Take nothing of the principles is in my way: no
-ask opens; once my first Take lands it does, without opening the app
-again (N243). The voice notebook itself rests (N483 item 7).
-O11 The plan's coach calls are hidden, not removed (N315): with the
-ring row ""plan_calls"" on, the card lists both calls, Book on one
-not booked, and the plan's end shows the summary call; off, none.
-O12 On a first-Take plan (backend N401, the ring row ""first_take""),
-nothing is asked in the chat: ""Start your first recording"" is the
-bar's middle at once, and it starts the first Take with the plan's
-five slides.","O1, O5 -> ""a choice is taps in the thread, and the bar keeps its
-one button""
-O2 -> ""a spoken question: Record your answer records it, Not now
-leaves it""
-O3 -> ""a rating is sent once and never written back""
-O4 -> ""the plan's questions never cover Start your first recording""
-O3, O6 -> ""the plan's rows are drawn as the prototype draws them""
-O7 -> ""a practice day's Record Take N is the bar's middle""
-O8 -> ""the feelings before a Take""
-O9 -> ""Will asks for the plan's own yes""
-O10 -> ""nothing of the principles before my first Take""
-O11 -> ""the plan's calls show only with their ring row""
-O13 -> ""Change your plan: Deadline only for a talk, no Practice days""
-O14 -> ""a day line before each day's first message""
-O12 -> ""a first-Take plan: the bar's button at once, and it starts the five slides""","The plan, built one to one with the prototype (founder 2026-10-26, backend N203, N204); the principles waiting for the onboarding, backend N243; record first, backend N262; every question the after-walk way, one action a step, typing waits before Take 1, backend N319 items 1 to 3, its note signed, backend N323 item 1, and on a choice, backend N325 item 4, wherever the box is faded, backend N350 item 4; the calls hidden, backend N315; the plan card simplified, backend N319 item 6; no bubble carries a button, backend N294 item 7; one bar in every chat, backend N483; docs/flows/the-plan.md §1."
-src/components/willab/plan/planNewEvent.test.tsx,Story,"As a speaker with a plan, I want ""I have a new event"" out of my way while my Take is still processing, so that I never tap something that leaves me with nothing to do.","O1  While the Take is processing, Change your plan has no ""I have a new
-event"", and the plan's end shows only ""Keep practising"".
-O2  Once the Take has landed, both show ""I have a new event"" again.","O1, O2 -> ""a new event waits for the Take being processed""","The founder, 2026-10-28 (backend N242); docs/flows/the-plan.md §1 H1 and I2."
-src/components/willab/plan/wayIn.test.tsx,Story,"As a newcomer in Artur's chat, while my first Take is processed, I want Will to check what he heard and ask what I'd like to do here, so that my plan and my next step are mine before the walk ends.","W1  While Take 1 is processed its wait is a thin row on top of Will's
-chat, ""Processing your recording"", in place of the full wait; the
-app asks the way in (POST /api/v2/plan/way-in, chat ""artur"") and
-reads the thread when it wrote; the row turns orange, ""Your
-feedback is ready."", and a tap opens the walk; nothing waits for
-the beats (FT-05; N453 items 1 and 7).
-W2  ""Here's how others will see you:"" is a card: the name from sign-up,
-the role, About, ""Ask about {topic}""; ""That's right"" and ""Change
-it"" go to the backend, which keeps it; ""Tell me what to change."" is
-answered out loud, ""Record your answer"" in the bar's middle (FT-06;
-N453 item 2).
-W3  ""What would you like to do here first?"": ""Something else"" first,
-""Learn from others"", ""Share what I know"", ""Prepare a talk""; several,
-then ""Send"" in the bar's middle; ""Something else"" opens the typing
-box and its words go with the picks (WID-04; N573).
-W4  ""When is it?"" with ""Pick a date"" and ""No date yet""; the plan's own
-""When is your deadline?"" is not asked while the way in runs (FT-10,
-PLAN-16; N564 item 1).
-W5  The questions for people who join are their own rows; the
-agreement ""Do you accept it?"" with ""I agree""; one ""You're set."" with
-""Copy my link ›"" and ""Your questions for people who join ›"" (FT-11,
-FT-12, FT-13; N572).
-W6  After ""You're set."": ""Your feedback is almost ready. It will appear
-at the top of this chat."" as Will's bubble; ""Your feedback is
-ready."" with ""Open your feedback ›""; after the walk one bubble by
-the choice (""Next, ask someone who knows. Tap + to start.""), and
-""Tell me what you'd like to do, and I'll show you where."" waits for
-typed words, with the first choice's other answers as taps, one of
-which answers it (WAYIN-N604-1; backend N604); ""Record Take 2""
-stays faded until the walk is done (FT-14, FT-15,
-WAYIN-N592-1..4; N592).
-W7  The way in is the speaking chat's: every call names it (WAYIN-N590-1;
-N590).
-W8  A newcomer who came by the link of someone at a business is offered
-that business's community once, after ""Here's how others will see
-you:"" and before the first choice's taps: ""{inviter} is in {name}'s
-community on WillpowerLab. Join it, so people there can answer your
-Takes?"" with ""Join"" and ""Not now""; either answer is sent once and
-the choice comes back; with no offer, or a 404, no bubble. Its words
-are drafted, so it stays off until the founder signs them (MATCH-06;
-N559 item 1, Never 4).
-W9  After the walk, a sharer's bubble (""Next, set up your assistant,
-..."") carries ""Set up my chat ›"", the setup's own words, which
-begins the setup of their own chat in Will's chat; without the chat
-builder's ring, no link (WAYIN-N578-4; backend
-`way_in._after_walk_row` opens ""setup_chat"", N578 item 4).
-W10 While the way in waits and nothing new comes (a Take with no
-words), the app asks less and less often, never more than once a
-minute, and stops after a long quiet instead of asking forever
-(WAYIN-POLL-1).",each test's name begins with the story it proves.,"backend PR #1854 (`services/way_in.py`, POST /v2/plan/way-in); N453, N564, N572, N573, N590, N592; docs/flows/the-plan.md §2. W8: N559 item 1 (founder, 9 November 2026), backend PR #1862."
 src/components/willab/practiceStep.test.tsx,Story,"As a speaker, I want my answer on a bookmark with no exercise to lead to the right lane, so that a No always leads somewhere and Audio unclear leads nowhere.","O1  No (a recognised problem, no exercise): the sheet says the coach is
 working on it, with my recording, and Next closes the sheet.
 O2  Audio unclear on the same bookmark: no coach sentence, the sheet closes.

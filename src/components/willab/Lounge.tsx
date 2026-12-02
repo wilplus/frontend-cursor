@@ -8,7 +8,6 @@ import { useComposerVoice } from "./chats/useComposerVoice";
 import { ChatPracticeContext, useSpeakingPractice } from "./chats/ChatPractice";
 import LoungeTakeConversation, { type TakeCitation } from "./LoungeTakeConversation";
 import { isChatPracticeTurn, takeSessionOf } from "@/lib/willab/takeExchange";
-import type { PlanLounge } from "./plan/usePlanLounge";
 import RecordNextTakeLink from "./chats/RecordNextTakeLink";
 import { fetchTrainings } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
@@ -194,7 +193,7 @@ import { isWillVoice, useKeyLineHear, WillVoiceBubble, type KeyLineHear } from "
 import { JoinSetupBubble, joinSetupOf, joinSetupWaiting, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
 import BundleQueue from "./chats/BundleQueue";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
-import { PlaceOnly, PlaceOpening, emptyHelloIn, placeholderIn, rememberPlace, shownIn, speakingFirst, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
+import { PlaceOnly, PlaceOpening, emptyHelloIn, placeholderIn, rememberPlace, shownIn, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
 import { requestOpenSpeaker } from "@/lib/willab/openSpeaker";
 import type { RecordingProgress } from "@/services/api/recordingProgress";
 import {
@@ -206,11 +205,7 @@ import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { useWaitScreen } from "./useWaitScreen";
 import { useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
 import { clearerPieces, type ClearerPiece } from "@/lib/willab/clearerPieces";
-import { usePlanLounge, type PlanStart } from "./plan/usePlanLounge";
 import { isFirstTakeArc } from "@/lib/willab/firstTake";
-import { planRowFor, type PlanRowCtx } from "./plan/PlanRows";
-import { WayInTop } from "./plan/WayIn";
-import { firstTakeArcOf } from "@/lib/willab/wayIn";
 import { DayLine, dayLinesFor } from "./plan/dayLines";
 import { hostRowsAround } from "./chats/hostChatMessages";
 import TypingDots, { ChatRecordingStatus, CHUNK_DELAY_MS, TypingGlyph } from "./TypingDots";
@@ -550,7 +545,7 @@ function legacyFirstTakeWelcome(message: LoungeMessage) {
 }
 
 function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject, shown,
-  locale, voice, plan, keyLine, notebook }: {
+  locale, voice, keyLine, notebook }: {
   ownChat: string | null;
   member?: MemberChatContent;
   projectChatActive: boolean;
@@ -558,14 +553,13 @@ function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartN
   shown: readonly ThreadItem[];
   locale: "en" | "pl";
   voice: ReturnType<typeof useComposerVoice>;
-  plan: PlanLounge;
   keyLine: KeyLineHear;
   notebook: VoiceNotebook;
 }) {
   if (!ownChat || member || projectChatActive || !onStartNewProject
       || shown.some(({ message }) => !legacyFirstTakeWelcome(message))) return null;
   const mic = voice.mic;
-  const held = Boolean(plan.hear || keyLine.hear || plan.recording || keyLine.recording
+  const held = Boolean(keyLine.hear || keyLine.recording
     || notebook.recording || notebook.fixing || voice.sending);
   return (
     <div key={ownChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
@@ -583,13 +577,12 @@ function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartN
 }
 
 function LoungeComposer({
-  place, openChat, draft, plan, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
+  place, openChat, draft, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
   citation, clearCitation, voice, memberComposer, clipContext,
 }: {
   place: LoungePlace | null;
   openChat: string | null;
   draft: ReturnType<typeof useLoungeDraft>;
-  plan: PlanLounge;
   keyLine: KeyLineHear;
   notebook: VoiceNotebook;
   held: boolean;
@@ -608,8 +601,8 @@ function LoungeComposer({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const locale = useUiLocale();
   const speaking = !openChat && !wordsAlways(place);
-  const hear = speaking && !citation?.focus ? plan.hear ?? keyLine.hear : null;
-  const guidedRecording = speaking ? plan.recording ?? keyLine.recording : undefined;
+  const hear = speaking && !citation?.focus ? keyLine.hear : null;
+  const guidedRecording = speaking ? keyLine.recording : undefined;
   const notebookRecording = notebook.recording ? {
     elapsedMs: notebook.note.elapsedMs,
     discard: notebook.note.cancel,
@@ -721,7 +714,7 @@ export default function Lounge({
   projectChatActive = false,
   speakingCoach = false,
   onProjectTakeReady,
-  onStartPlanRecording,
+  onContinueLegacyFirstTake,
   dispatch,
   coachLink = false,
   linkTake = null,
@@ -753,11 +746,7 @@ export default function Lounge({
   projectChatActive?: boolean;
   speakingCoach?: boolean;
   onProjectTakeReady?: (arcId: string, sessionId: string, scoped: boolean) => void;
-  /** The plan's "Start your first recording" (the-plan.md E5): the set-up
-   *  with the topic filled in from the voice message, no feelings check; or,
-   *  on a first-Take plan, the five questions at once (backend N401), and
-   *  after that Take the real talk's set-up (`afterFirstTake`). */
-  onStartPlanRecording?: (topic: string | null, start?: PlanStart) => void;
+  onContinueLegacyFirstTake?: () => boolean;
   /** What happened; useWillabFlow's table decides the state. */
   dispatch: (event: WillabEvent) => void;
   /** `/chat?take=` or a coach's older link (backend N691 item 3): once the
@@ -1187,12 +1176,6 @@ export default function Lounge({
     string | null
   >(null);
   const processingTriggerRef = useRef<HTMLButtonElement | null>(null);
-  // The Take being processed is the speaking way in's Take 1 (backend N453,
-  // N592), from the plan as last read: its wait is the thin row on top of
-  // the chat, and its walk waits for the speaker's tap. `wayInReadyArc`: its
-  // project, once its feedback is ready.
-  const wayInTakeRef = useRef(false);
-  const [wayInReadyArc, setWayInReadyArc] = useState<string | null>(null);
   // The one wait on screen, from the Lab's hand-off to the walk (founder
   // 2026-10-21: "make it stay"; "it still loads the walk").
   const waitScreen = useWaitScreen({
@@ -1205,9 +1188,7 @@ export default function Lounge({
     openedSessionId: openedProcessingSessionId,
     show: (view) => {
       setProcessingResume(view);
-      // The way in's Take 1 (backend N453 item 1): the thin row on top of
-      // the chat stands in for the full wait.
-      if (!wayInTakeRef.current) setOpenedProcessingSessionId(view.sessionId);
+      setOpenedProcessingSessionId(view.sessionId);
     },
   });
   const [retryingProcessing, setRetryingProcessing] = useState(false);
@@ -1556,7 +1537,7 @@ export default function Lounge({
         void reload().catch(() => undefined);
         return;
       }
-      if (place === "speaking" && take.arcId && onProjectTakeReady && (take.projectChat || !wayInTakeRef.current)) {
+      if (place === "speaking" && take.arcId && onProjectTakeReady) {
         onProjectTakeReady(take.arcId, take.sessionId, take.projectChat === true);
         void reload().catch(() => undefined);
         return;
@@ -1582,10 +1563,7 @@ export default function Lounge({
       // FROM THE TAKE STRAIGHT INTO THE WALK (founder 2026-11-01, N319 item
       // 10): the walk opens at once, its wait over it from this Take's own
       // marker, and the chat fills in underneath; it is never shown between.
-      // The way in's Take 1 (N453 item 7, N592 item 1): the row on top turns
-      // orange and the speaker opens the walk when done.
-      if (take.arcId && wayInTakeRef.current) setWayInReadyArc(take.arcId);
-      else if (take.arcId) {
+      if (take.arcId) {
         waitScreen.coverWalk(take);
         openIdealText(take.arcId, "review");
       }
@@ -1638,32 +1616,9 @@ export default function Lounge({
   const resending = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
   const takeInFlight = [analysing, resending].some(Boolean);
 
-  // One's own chat (backend N582, the chat builder's ring): Will's offer,
-  // the builder's way in, and whether "Set up my chat ›" can begin it.
-  // The plan in the Lounge (docs/flows/the-plan.md): its rows, its answers
-  // in the thread with the Lounge's bar under them (N319 item 1), its sheets.
-  // Off unless the ring row reaches.
-  const plan = usePlanLounge({
-    signedIn: thread.signedIn,
-    thread,
-    setThinking: setBotThinking,
-    onStartRecording: onStartPlanRecording,
-    recordHeld: takeInFlight,
-    onOpenFeedback: () => openFirstTakeFeedback(),
-    onJoinQuestions: () => void joinSetup.again().then(followAnswer),
-    // In the ring's speaking chat these two go to Will's chat (N636 item 3).
-    ownChatLinks: false,
-    onWords: focusComposer,
-  });
-  wayInTakeRef.current = plan.firstTakeWayIn;
   const showLoungeProcessing = showsLoungeProcessing(projectChatActive, Boolean(readProcessingTake(userId)?.projectChat),
-    place === "speaking" && Boolean(processingResume?.arcId), plan.firstTakeWayIn);
+    place === "speaking" && Boolean(processingResume?.arcId), false);
   const loungeResume = showLoungeProcessing ? processingResume : null;
-  /** "Open your feedback ›", or the orange row on top: Take 1's walk. */
-  function openFirstTakeFeedback(): void {
-    const arc = wayInReadyArc ?? firstTakeArcOf(messages);
-    if (arc) openIdealText(arc, "review");
-  }
   const closeProcessingOverlay = useCallback(() => {
     setOpenedProcessingSessionId(null);
     requestAnimationFrame(() =>
@@ -1923,7 +1878,7 @@ export default function Lounge({
     signedIn: thread.signedIn,
     userId,
     threadLoading,
-    held: plan.holdsPrinciples,
+    held: false,
     drawn,
     openOffer,
     reload,
@@ -2048,10 +2003,7 @@ export default function Lounge({
       if (!takeIndex) return;
       if (project.archived && !await unarchiveProject(arcId)) return;
       if (!stillHere()) return;
-      if (isFirstTakeArc(userId, arcId, takeIndex) && onStartPlanRecording) {
-        onStartPlanRecording(plan.topic, { afterFirstTake: true });
-        return;
-      }
+      if (isFirstTakeArc(userId, arcId, takeIndex) && onContinueLegacyFirstTake?.()) return;
       const share = await readPrivateTakeShare();
       if (!stillHere()) return;
       keepNextTakeShare(null);
@@ -2102,12 +2054,6 @@ export default function Lounge({
       !turn.user.metadata?.will_voice && turn.request.question === q && turn.question?.client_id === typedQuestion?.client_id);
     if (retry) {
       await sendTypedTurn(retry);
-      return true;
-    }
-    // The way in waits for these words: "Something else", or Will's last
-    // question after the walk (backend N573, N592 item 2).
-    if (!typedQuestion && plan.say(q)) {
-      followAnswer();
       return true;
     }
     if (!typedQuestion && setupWaits) {
@@ -2470,8 +2416,6 @@ export default function Lounge({
         onOpenFeedback={openFeedback}
         onOpenIdealText={openIdealText}
         onOpenPastIdealText={openPastIdealText}
-        // A plan row's sheet is the speaking chat's: its tap opens that chat first.
-        planRows={speakingFirst(plan.rows, place)}
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
@@ -2496,7 +2440,7 @@ export default function Lounge({
     );
 
   const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, onStartNewProject,
-    shown: shownItems, locale: uiLocale, voice: reviewVoice, plan, keyLine, notebook });
+    shown: shownItems, locale: uiLocale, voice: reviewVoice, keyLine, notebook });
 
   return (
     <MemberConversationFrame member={member}>
@@ -2527,17 +2471,6 @@ export default function Lounge({
       {/* Notifications: one at a time, in a bar at the top, never in the
           buttons under the chat (founder 2026-11-03, backend N391). */}
       <NoticeBar signedIn={thread.signedIn} whatsapp={whatsapp} />
-      {/* The speaking way in's Take 1 (backend N453 items 1 and 7, N592): a
-          thin row on top of the chat while it is processed, in place of the
-          full wait; orange once its walk is ready. */}
-      <WayInTop
-        on={plan.firstTakeWayIn}
-        resume={loungeResume}
-        readyArc={wayInReadyArc}
-        walkReady={plan.wayInWalkReady}
-        label={PROCESSING_STAGES[0]}
-        onOpen={openFirstTakeFeedback}
-      />
       {/* Founder 2026-07-30 — the status region above the thread is GONE, and
           with it the last top banner. U5 moved the sent confirmation into the
           thread and U6 did the same for insights ready; the parked card was
@@ -2561,7 +2494,7 @@ export default function Lounge({
         )}
 
         <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
-          empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={plan.holdsEmpty} hostRowsAfter={hostRowsAfter}
+          empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
           emptyActions={personalStart}
           rows={() => shownItems.map((item, i) => {
             const line = dayLines.get(i);
@@ -2582,17 +2515,14 @@ export default function Lounge({
         {/* What needs you, for the chat builder's ring (backend N629 item 1);
             nothing without it, where the setup's read is 404. */}
 
-        {/* The plan's answers under Will's question, the after-walk way
-            (N319 item 1): tap answers on the right, or the 1 to 10 scale. */}
         <PlaceOnly place={place} in={["speaking"]}>
-          {plan.asks}
           {keyLine.notNow}
         </PlaceOnly>
 
         {/* While a Take processes (founder lock 2026-10-12, section 1): a
             bubble in the chat with the typing dots (founder 2026-10-20, in
             place of the breathing mark); its tap opens the processing view. */}
-        {bottomProcessing(loungeResume, plan.firstTakeWayIn) ? (
+        {bottomProcessing(loungeResume, false) ? (
           <div className="mr-auto flex max-w-[88%] items-end gap-1.5">
             <button
               ref={processingTriggerRef}
@@ -2653,12 +2583,7 @@ export default function Lounge({
           </SlidesAskSlot>
           </NewProjectAskSlot>
         </div>
-        <PlaceOnly place={place} in={["speaking"]}>
-          {plan.dock}
-          {plan.barMiddle}
-        </PlaceOnly>
         <VoiceNoteThread notebook={notebook} />
-        {plan.pending}
         {/* A lens's bubbles, when one is open (ChatLens, backend N691 item 5). */}
         <div {...{ [CHAT_LENS_THREAD]: "" }} className="flex flex-col empty:hidden" />
         {isCoach && <CoachWalkEntry />}
@@ -2667,17 +2592,14 @@ export default function Lounge({
         <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice} />
       </ChatScroll>
 
-      <PlaceOnly place={place} in={["speaking"]}>
-        {plan.sheets}
-      </PlaceOnly>
       {/* A lens or guided recording can take over the shared composer. */}
       <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
       <div ref={setRecordingDock} className="peer empty:hidden" />
       <div className="peer-[:not(:empty)]:hidden">
         <LoungeComposer key={composerScope}
-          place={place} openChat={openChat} draft={draft} plan={plan} keyLine={keyLine} notebook={notebook}
+          place={place} openChat={openChat} draft={draft} keyLine={keyLine} notebook={notebook}
           clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach} />}
-          held={recordBarHeld(takeInFlight, thread, plan.recordWaits)}
+          held={recordBarHeld(takeInFlight, thread, false)}
           busy={botThinking || !outbox.ready}
           citation={citation} voice={reviewVoice} memberComposer={memberInput(member, memberState.reviewing, draft)}
           clearCitation={() => setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null)}
@@ -3015,7 +2937,6 @@ function askBubble(
     onOpenWhy,
     onOpenStrength,
     sundayWaiting,
-    planRows,
   }: {
     activeOffer?: OfferType | null;
     onOpenOffer?: (type: OfferType) => void;
@@ -3027,11 +2948,8 @@ function askBubble(
     onOpenWhy?: (line: WhyLine) => void;
     onOpenStrength?: (strengthId: string) => void;
     sundayWaiting?: (noteId: string) => boolean;
-    planRows?: PlanRowCtx;
   },
 ) {
-  const planned = planRowFor(message, planRows);
-  if (planned) return <>{planned}</>;
   if (isWillVoice(message)) return <WillVoiceBubble message={message} />;
   const head = sundayHeadOf(message.metadata);
   if (head) {
@@ -3118,7 +3036,6 @@ function BubbleBody({
   onOpenWhy,
   onOpenStrength,
   sundayWaiting,
-  planRows,
   animate = false,
   latestForArc = false,
   shareLine = null,
@@ -3170,13 +3087,11 @@ function BubbleBody({
   /** "We spotted a strength!": its › opens the lens again (backend N241 N2). */
   onOpenStrength?: (strengthId: string) => void;
   sundayWaiting?: (noteId: string) => boolean;
-  /** The plan's rows (docs/flows/the-plan.md): drawn by their metadata. */
-  planRows?: PlanRowCtx;
   /** U3 — true only for a freshly-arrived last message → sequential reveal. */
   animate?: boolean;
 }) {
   const ask = askBubble(message, {
-    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenLifeGoal, onOpenSunday, onOpenWhy, onOpenStrength, sundayWaiting, planRows,
+    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenLifeGoal, onOpenSunday, onOpenWhy, onOpenStrength, sundayWaiting,
   });
   if (ask) return ask;
   // Insights come only when asked (backend N691 item 4): the cards that
@@ -3264,9 +3179,7 @@ function LoungeEmptyState({ hidden }: { hidden: boolean }) {
   // WILL SAYS HELLO FIRST (founder 2026-10-29, N273 item 2, on its
   // prototype). The empty Lounge opens with N270's signed hello and one quiet
   // line on how long the first Take takes; "Start your first recording" is
-  // the shared composer's mic (N667). With the plan
-  // (the-plan.md B1) its questions come first, so all of it waits while the
-  // plan is read and stays away while it asks.
+  // the shared composer's mic (N667).
   if (hidden) return null;
   return (
     <div className="flex flex-1 flex-col justify-end gap-3.5">

@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { MessageCircle, ShieldCheck, Tag, CalendarDays, X } from "lucide-react";
+import { MessageCircle, ShieldCheck, Tag, X } from "lucide-react";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
-import { shortDate, type LessonOffer, type PlanPromotion } from "@/lib/booking/offers";
+import { shortDate, type PlanPromotion } from "@/lib/booking/offers";
 import { money } from "@/lib/booking/time";
 import { planLabel } from "@/components/tokens/copy";
 import { OFFER_PROMPT } from "./loungeOffers";
@@ -45,12 +45,11 @@ const WARM: Partial<Record<BarAsk["kind"], () => void>> = {
 
 export interface BarAsk {
   id: string;
-  kind: "whatsapp" | "consent" | "promo" | "lesson";
+  kind: "whatsapp" | "consent" | "promo";
   consent_key: string | null;
   /** The next visit's WhatsApp ask opens with it (N295). */
   opener?: string;
   promotion?: PlanPromotion | null;
-  lesson?: LessonOffer | null;
 }
 
 /** The CEO panel's consent ask (founder 2026-10-13, step 2). */
@@ -88,22 +87,17 @@ export function barText(ask: BarAsk): string | null {
       ? `Artur set a price for you: ${planLabel(p.plan)} for ${money(p.price_cents, "usd")} instead of ${money(p.list_cents, "usd")}, until ${shortDate(p.ends_at)}.`
       : null;
   }
-  const l = ask.lesson;
-  if (ask.kind === "lesson") {
-    return l
-      ? `Artur set a price for you: a 1-on-1 lesson for ${money(l.price_cents, l.currency)} instead of ${money(l.list_price_cents, l.currency)}.`
-      : null;
-  }
-  return ask.kind === "whatsapp" ? OFFER_PROMPT.whatsapp : CONSENT_LINE;
+  if (ask.kind === "whatsapp") return OFFER_PROMPT.whatsapp;
+  return ask.kind === "consent" ? CONSENT_LINE : null;
 }
 
 /** A bar that names a price in money and leads to buying: the web only
  *  (N495, N555). */
 function isPriceAsk(ask: BarAsk): boolean {
-  return ask.kind === "promo" || ask.kind === "lesson";
+  return ask.kind === "promo";
 }
 
-const ICON = { whatsapp: MessageCircle, consent: ShieldCheck, promo: Tag, lesson: CalendarDays };
+const ICON = { whatsapp: MessageCircle, consent: ShieldCheck, promo: Tag };
 
 export default function NoticeBar({ signedIn, whatsapp }: { signedIn: boolean; whatsapp: WhatsAppOffer }) {
   const router = useRouter();
@@ -138,7 +132,7 @@ export default function NoticeBar({ signedIn, whatsapp }: { signedIn: boolean; w
     }
     report(ask.id, "opened");
     close();
-    router.push(ask.kind === "promo" ? "/dashboard/pricing" : `/book/${encodeURIComponent(ask.lesson?.slug ?? "artur")}`);
+    router.push("/dashboard/pricing");
   };
 
   return (
@@ -154,9 +148,9 @@ export default function NoticeBar({ signedIn, whatsapp }: { signedIn: boolean; w
           <span className="flex flex-col gap-0.5">
             {ask.opener ? <span className="text-[13px] text-muted-foreground">{ask.opener}</span> : null}
             <span className="text-[15px] font-semibold leading-snug text-foreground">{text}</span>
-            {ask.kind === "promo" || ask.kind === "lesson" ? (
+            {ask.kind === "promo" ? (
               <span className="mt-1 self-start rounded-full bg-primary px-4 py-2 text-[15px] font-semibold text-primary-foreground">
-                {ask.kind === "promo" ? "See prices" : "See times"}
+                See prices
               </span>
             ) : null}
           </span>

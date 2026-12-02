@@ -85,6 +85,9 @@ personality or challenge/threat state from voice alone (N663).
 
 ## 1. The rules
 
+**N739 · The former Plan and coach meetings are retired.** Chat opens directly to conversation and Take actions. Saved Plan prompts and cards are omitted from the chat. Written Take review stays available. Calendar15 is proposed as standalone solo rehearsal setup.
+
+
 ### Chat workspace and Take review (N666, N670, N671)
 
 One sidebar sits beside the active chat (N732, N735, N737). Personal and project chats use the same list from initial load. **New chat** appears beneath the rows. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
@@ -95,7 +98,7 @@ Each chat uses the same scrollable message stream, bubble style and composer (N6
 
 Long message lists retain their natural height inside the shared scrolling pane, so the first message and the latest reply remain reachable while the header and composer stay in place. This also applies to expanded Take exchanges and long documents. (Founder, report of unreachable project chat history, 25 November 2026; restores N692.)
 
-The plan opens from its existing prompts in the conversation. In Settings, **Your projects** opens the archive and deletion requests (N737).
+In Settings, **Your projects** opens the archive and deletion requests (N737).
 
 A project describes progress as the number of distinct slides or sections covered in completed spoken Takes. Repeating a slide adds a Take while leaving coverage at the same number. The live review opens in the active project as soon as its Take is ready. Leaving folds the exchange into a single preview below its recording. Opening the preview restores the conversation, including saved messages and practices across storage pages.
 
@@ -115,9 +118,9 @@ When asked for a weaker moment, Project Chat gives one grounded observation and 
 
 When the speaker asks about subsequent slides, the answer cites evidence from later in the active Take. An explicit request for AI audio on a cited fragment prepares the example inside the reply. It plays when ready. The original recording accompanies it when hearing that source supports the cue. If the reply has a practice cue and no available Picker activity, the speaker can ask to hear an example in that bubble.
 
-#### Human coach handoff (N688)
+#### Written human review (N688, N739)
 
-The Speaking Coach and its projects can show **Book a call** and **Send Take to Artur** inside one coach reply. The calendar uses live slots and shows the current duration and any amount due before booking. The private review confirmation names the exact Take and lists the full recording, Ideal Text and saved Feedback Walk. An optional short note accompanies Artur's private email link, which opens only for his account. His feedback returns to the owning project chat and stays outside training and blind review. Direct requests can show the actions. The structured reply also supports later calibration of offers after reappraisal or continued unease.
+A speaker can send an exact Take to Artur for written feedback. The private review confirmation lists its full recording, Ideal Text and saved Feedback Walk. An optional short note accompanies the authenticated email link. Artur's reply returns to the owning project chat. Previous booking links and calendar actions are retired.
 
 #### Speakable wording in coaching replies
 
@@ -345,8 +348,7 @@ is unclear and offer an action suited to that moment.
   "About 2 minutes to record. Your feedback comes about a minute later."
   (founder 2026-10-29, N273 item 2, on the prototype
   <https://claude.ai/artifact/H2CwSoSWXF7wttNEXsPMYb>). The one button,
-  "Start your first recording", is the mic action in the shared composer (B14). With the plan, its questions come first and the
-  hello and the line don't show (the-plan.md B1).
+  "Start your first recording", is the mic action in the shared composer (B14).
 
   **The Feedback walk bubble:** light grey, on the left. It reads "Feedback
   walk"; under it one small grey line: "🔒 Take N" at its start for an older
@@ -375,11 +377,7 @@ is unclear and offer an action suited to that moment.
   **Record buttons:** no bubble carries a button (N294 item 7). The chat's
   recording action is in the mic slot (B14): "Record Take N" for the
   newest Take, "Start your first recording" before any, the black button
-  with the red dot. A practice day's "Record Take N" is the plan's:
-  [`the-plan.md`](the-plan.md) G6. Was: "Record Take N" alone in the
-  message box's place once the speaker tapped to continue, with a grey ✕
-  beside it (N296 state 4, N395); with a plan, "Start your first
-  recording" in place of the bar under the plan card (N161, N319 item 2).
+  with the red dot.
 
   (Founder 2026-10-26, N192: "there should be just the ideal text after the
   take and the feedback walk above it", "make sure that all of these are in
@@ -645,12 +643,8 @@ is unclear and offer an action suited to that moment.
   arrive on their own move it as before.
 - **B16** **A question is the last bubble, right above its answers**
   (founder 2026-11-06, backend N537), everywhere in the app: when Will
-  asks something with answers to tap (the plan's own yes, the ratings, a
-  new project's question, an ask after a Take), nothing he says comes
-  between the question and its buttons. After a Take on a plan the order
-  is the goodbye, the plan's bar when it shows (D4, N623), then the
-  question with its answers under it (D4). Was: the plan's yes
-  over the goodbye and the bar, its buttons far below it.
+  asks something with answers to tap, nothing comes between the question
+  and its buttons.
 - **B17** **A Take's bubble opens its words** (backend N576, for N331): under
   the player of "Your Recording" in Will's chat, "Read it" opens what was
   said, one paragraph per slide in the slides' order, inside the bubble;
@@ -1187,20 +1181,8 @@ praised moment:
      buttons);
   3. only then the goodbye, "Good job. See you next time." (backend
      `services/after_take.py`), held back while the chain runs. No push to
-     the next Take (founder 2026-10-31, N294 item 6). On a plan the goodbye
-     is the same, naming no day (N564 item 7), then Will's grey bubble with
-     the plan's bar, the level's name and its four marks (the-plan.md E3,
-     G13), only on a day the hello did not already show it (N623). Was:
-     the bar after every walk (N564); before that "That's your 15 minutes
-     for today.", "Good job. See you tomorrow." or "See you {weekday}."
-     (N347 item 2) and the bar with "{n} of {total} practices done." (N319
-     item 7). A question the plan asks there (its own yes, the ratings, a
-     new project's) comes last, under the goodbye and the bar when it
-     shows, right above its answers (B16, N537). While Will's question or its
-     follow-up waits, nothing of this comes under it, whoever asks: the
-     goodbye, the plan's lines and the bar wait until it is answered or
-     skipped (N545; was guarded on the Lounge's call only, and the goodbye
-     could come under the key line). Under them the mic action is "Record
+     the next Take (founder 2026-10-31, N294 item 6). While Will's question
+     waits, the goodbye follows its answer or dismissal (N545). Under them the mic action is "Record
      Take N" (B14), which opens the text as its own button does (the
      sharing question first from Take 2, G); after the first Take it
      records the real talk (N449 item 1). The speaker may simply close the
@@ -1208,8 +1190,6 @@ praised moment:
      opens its Ideal Text with its own "Record Take N". Was: the tap "I
      want to continue my practice" first, then "Record Take N" alone with a
      grey ✕ (N294 item 6, N296 state 4, N395; N483 item 7).
-     A practice day's one thing, newer than the goodbye, holds the chat's
-     one record button: [`the-plan.md`](the-plan.md) G6.
 
   **Between two Takes** (N244, N251). From the moment the next Take is
   recorded, in any project, the bar's "Record Take N" is the new Take's:
@@ -2415,7 +2395,6 @@ deletes the line when the work is merged (the change goes to §6).
 
 
 
-- **The plan** (backend N129 onward) · the diagnosis, the plan card, the practice days and the plan's end have their own page, [`the-plan.md`](the-plan.md); it meets this page in the Lounge, in the walk's level moment (C, N134 item 2), the bar on the end sheet (N140 item 11) and the pace practice in a pace week (the tempo step), and in the chat's day line before each day's first message (N169, the-plan.md G3) · decided, not built · its rules live there, not here (backend N160). Built, on for ring 5 since 27 October 2026 (N203, N204, backend #1394): the plan in the Lounge, and the bar with "{n} of {total} practices done. Next: {day}." on the walk's end card (`WalkEnd.tsx`, `PlanProgress`); and since 27 October the level's moment in the walk (H1, N209: "This week's level: {level}. Here's where it shows:" above the clip, `LevelHere` in `FeedbackWalk.tsx`)
 
 - **WIL-76** · the stale processing step (urgent) · A1, A2 · confirmed in the app 2026-10-20 ("it doesn't open right after the processing"). Built: the marks are baked in the run right after ready (BE), the processing bubble waits for them and the page keeps asking for late marks to its ceiling and closes its slot when it stops (FE) · BE #1209, FE #896 · the founder checks the app
 - **WIL-89** · the lens as one chat: the opening order, the lenses, the interventions × chat awareness · B, C1, F · built and merged: FE #868, #882, #885, #886; BE #1170, #1190, #1194, #1196. Whether it works as drawn is the founder's check in the app ("success?") · to confirm
@@ -2451,9 +2430,6 @@ The four lines above were filled from main's history by the page's keeper on
     best-version card and the Ideal Text card's black button
     (`ReportCard.tsx` `IdealTextHeroCard`, `IdealTextCard`): a button inside
     Will's card, or "the one thing to do".
-  - **The plan's "See your plan"** (an underlined word inside Will's hello)
-    and **"Choose a date"** (a black pill in the summary call's card)
-    (`PlanRows.tsx`): a link with ›, an answer, or "the one thing to do".
   - **"Try processing again"** (a full-width outlined pill above the bar,
     `Lounge.tsx`): one answer, or "the one thing to do".
   - **Will's bubbles that open a lens** with a › on them (the Sunday note,
@@ -2631,6 +2607,8 @@ The design is the prototype; the newest wins where two disagree.
   <https://claude.ai/artifact/AeRVS91VUAiJLCePB82s3d>.
 
 ## 6. Changes
+
+- 2026-12-02 · N739 · Retired the speaker Plan, its chat link and sheet, and human-coach scheduling. Prior confirmations and written feedback remain available.
 
 - 2026-12-01 · N736 · The developer workbench can opt into a local pitch estimate from the shared pace listener when the coach previews a pitch exercise. See [AI voice in practice](ai-voice-practice.md).
 - 2026-12-01 · N734 · Record immediately. Build the private voice reference from ordinary recordings and remove baseline prompts and generic appraisal tips.

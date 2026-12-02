@@ -22,7 +22,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
-import type { Plan } from "@/services/api/plan";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,8 +44,6 @@ vi.mock("@/lib/api/bffFetch", () => ({ bffFetch }));
 vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: vi.fn(async () => "t") }));
 
 import { useLoungeThread } from "./useLoungeThread";
-import { usePlanLounge } from "./plan/usePlanLounge";
-import { planRowFor } from "./plan/PlanRows";
 import ChatThread from "./chats/ChatThread";
 
 let host: HTMLDivElement;
@@ -84,39 +81,10 @@ const tapOn = async (label: string) => {
 
 // ── Will's chat ────────────────────────────────────────────────────────────
 
-const row = (id: string, role: "bot" | "user", body: string, at: string, meta: Record<string, unknown> | null = null): LoungeMessage => ({
-  client_id: id,
-  role,
-  kind: "text",
-  body,
-  metadata: meta,
-  client_created_at: at,
-});
-const WHEN = row("w-when", "bot", "When is it?", "2026-11-10T10:00:00.000Z", {
-  plan: "plan-1",
-  way_in: "talk_date",
-  chips: ["Pick a date", "No date yet"],
-  plan_ask: "way_in_date",
-});
-const PLAN = {
-  id: "plan-1",
-  status: "asking",
-  step: "deadline",
-  deadline: null,
-  total: 0,
-  done: 1,
-  calls: { kickoff: null, summary: null },
-  first_take_done: true,
-  waiting: true,
-  first_take: true,
-  way_in: { asking: "talk_date", done: [], chosen: null, talk_date: null, walk_ready: false, walk_done: false, record_next: false },
-} as unknown as Plan;
-
 const threadRef: { current: ReturnType<typeof useLoungeThread> | null } = { current: null };
 function WillChat() {
   const thread = useLoungeThread(true);
   threadRef.current = thread;
-  const plan = usePlanLounge({ signedIn: true, thread, setThinking: () => {}, recordHeld: false });
   return (
     <div>
       {thread.messages.map((m) =>
@@ -125,56 +93,14 @@ function WillChat() {
             {m.body}
           </div>
         ) : (
-          <div key={m.client_id}>{planRowFor(m, plan.rows) ?? m.body}</div>
+          <div key={m.client_id}>{m.body}</div>
         ),
       )}
-      {plan.asks}
     </div>
   );
 }
 
 describe("one's own bubble in Will's chat (backend N632 item 7)", () => {
-  it("B1: a tap under Will's question shows its bubble before the answer, and once after", async () => {
-    server.rows = [WHEN];
-    const answered = held<Reply>();
-    bffFetch.mockImplementation(async (url: string, init?: unknown) => {
-      const answer = (init as { json?: { answer?: unknown } } | undefined)?.json?.answer;
-      if (url.startsWith("/api/v2/plan/way-in") && answer) return answered.promise;
-      if (url.startsWith("/api/v2/plan/way-in")) return { kind: "response", ok: true, body: { plan: PLAN, messages: [] } };
-      return { kind: "response", ok: true, body: { enabled: true, plan: PLAN } };
-    });
-    await act(async () => root.render(<WillChat />));
-    await flush();
-    await tapOn("No date yet");
-    expect(mine()).toEqual(["No date yet"]);
-
-    // A read of the thread that lands while the answer is on its way keeps it.
-    await act(async () => threadRef.current!.reload());
-    expect(mine()).toEqual(["No date yet"]);
-
-    // A structured response and Will's next line can arrive before the
-    // eventually-consistent user row; the optimistic bubble must survive.
-    server.rows = [
-      WHEN,
-      row("w-pattern", "bot", "We spotted a pattern.", "2026-11-10T10:00:05.000Z", { pattern_card: true }),
-      row("w-next", "bot", "Do you accept it?", "2026-11-10T10:00:06.000Z", { plan: "plan-1" }),
-    ];
-    await act(async () => answered.resolve({ kind: "response", ok: true, body: { plan: PLAN, messages: server.rows.slice(1) } }));
-    await flush();
-    expect(mine()).toEqual(["No date yet"]);
-    expect(host.textContent).toContain("Do you accept it?");
-
-    // Once the authoritative row lands, reconciliation still renders it once.
-    server.rows = [
-      WHEN,
-      row("w-a", "user", "No date yet", "2026-11-10T10:00:07.000Z", { plan: "plan-1", way_in: "talk_date", way_in_answer: true }),
-      row("w-pattern", "bot", "We spotted a pattern.", "2026-11-10T10:00:08.000Z", { pattern_card: true }),
-      row("w-next", "bot", "Do you accept it?", "2026-11-10T10:00:09.000Z", { plan: "plan-1" }),
-    ];
-    await act(async () => threadRef.current!.reload());
-    expect(mine()).toEqual(["No date yet"]);
-  });
-
   it("B2: words typed to Will stay on screen through a read while they are sent, and show once", async () => {
     const stored = held<void>();
     server.appendHeld = stored.promise;

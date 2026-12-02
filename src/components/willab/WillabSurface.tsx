@@ -53,7 +53,7 @@ import {
   resumeSetupDraft,
   type DraftPresentation,
 } from "@/lib/willab/setupDraft";
-import { startFirstTake, startRealTalk } from "@/lib/willab/firstTake";
+import { startRealTalk } from "@/lib/willab/firstTake";
 import ProjectChat, { ProjectChatHeader } from "./ProjectChat";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
@@ -512,28 +512,7 @@ export default function WillabSurface({
         onProjectTakeReady={chats.speakingActive ? (arcId, sessionId, scoped) => {
           if (!scoped || pendingProjectHandoff.current === sessionId) openProject(arcId, sessionId);
         } : undefined}
-        onStartPlanRecording={(topic, start) => {
-          // After the first Take, the real talk is that project's Take 2
-          // (backend N449 item 1): "How do you feel?" with its Skip, then
-          // its set-up afresh, the topic the plan's (N401 item 4).
-          if (start?.afterFirstTake && startRealTalk(userId, topic, flow.startNewTopicSetup)) return;
-          clearExploreArc(userId);
-          if (start?.firstTake?.length) {
-            // The first Take is the onboarding (backend N401 item 2): its
-            // project, the five questions as its deck, and the recording
-            // screens at once, no set-up form and no feelings check.
-            void startFirstTake(start.firstTake, userId, flow.startAnswerSetup);
-            return;
-          }
-          // The plan's first practice (docs/flows/the-plan.md E5, B7): a new
-          // project whose set-up arrives with the topic filled in; the two
-          // ratings took the place of "How do you feel?" (N151). After the
-          // first Take, the real talk: "How do you feel?" with its Skip
-          // first, then the same set-up (backend N401 item 4).
-          beginSetupDraftWithTopic(userId, topic);
-          if (start?.afterFirstTake) flow.startNewTopicSetup();
-          else flow.dispatch("setup_requested");
-        }}
+        onContinueLegacyFirstTake={() => startRealTalk(userId, null, flow.startNewTopicSetup)}
         dispatch={flow.dispatch}
         coachLink={coachLink}
         linkTake={linkTake}
