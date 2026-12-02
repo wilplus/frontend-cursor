@@ -12,12 +12,11 @@ import { postTrackedDecision, type DecisionAction } from "@/lib/willab/idealText
 import { MediaRefreshProvider } from "@/lib/media/mediaRefresh";
 import type { TempoStretch } from "@/lib/willab/tempoStep";
 import { ensureAiVoice, noteAiVoicePlay, readAiVoice } from "@/services/api/aiVoice";
-import { fetchCoachMoment, prepareCoachMomentAudio, type CoachMomentReference } from "@/services/api/coachMoment";
+import { fetchCoachMoment, prepareCoachMomentAudio, prepareVoxtralMoment, type CoachMomentReference } from "@/services/api/coachMoment";
 import { readPractiseOffered } from "@/services/api/consentChoices";
 import { fetchIdealText, type DocumentSuggestion, type IdealTextResult } from "@/services/api/idealText";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { fetchReviewTempo } from "@/services/api/reviewTempo";
-import { suggestionSource, walkPractiseIO } from "@/services/api/walkPractise";
 import { readReviewSteps } from "@/services/api/takeReview";
 import { ArtifactText, StructuredReplyArtifact } from "./chats/ReplyArtifact";
 import IdealTextOverlay from "./IdealTextOverlay";
@@ -161,12 +160,8 @@ function MomentAiAudio({ practiceId, requested, chatRetryId, onPlayable }: {
   </MediaRefreshProvider>;
 }
 
-const openMomentPractice = walkPractiseIO(suggestionSource).open;
-
-export function RequestedAiAudio({ reference, existing, item, chatRetryId, replyId, onPlayable }: {
+export function RequestedAiAudio({ reference, chatRetryId, replyId, onPlayable }: {
   reference: CoachMomentReference;
-  existing: string | null;
-  item?: DocumentSuggestion;
   chatRetryId?: string;
   replyId?: string;
   onPlayable?: (ready: boolean) => void;
@@ -176,17 +171,12 @@ export function RequestedAiAudio({ reference, existing, item, chatRetryId, reply
     let active = true;
     async function find() {
       if (!await readPractiseOffered()) return null;
-      if (existing) return existing;
-      if (!item) {
-        const prepared = replyId ? await prepareCoachMomentAudio(reference, replyId) : await prepareCoachMomentAudio(reference);
-        return prepared.ok ? prepared.data : null;
-      }
-      const servedExercise = item.practiceExercise && (item.openCard === "exercise" || item.practicePrompt);
-      return openMomentPractice(item, { kind: servedExercise ? "exercise" : "plain" });
+      const prepared = await prepareCoachMomentAudio(reference, replyId);
+      return prepared.ok ? prepared.data : null;
     }
     void find().catch(() => null).then((id) => { if (active) setPracticeId(id); });
     return () => { active = false; };
-  }, [existing, item, reference, replyId]);
+  }, [reference, replyId]);
   const locale = useUiLocale();
   if (practiceId === undefined) return <p role="status" className="text-sm text-muted-foreground">
     {locale === "pl" ? "Przygotowujemy przykład AI…" : "Preparing the AI example…"}
@@ -203,6 +193,37 @@ const INTERVENTION_UNAVAILABLE = {
 
 function InterventionUnavailable({ tool }: { tool: NonNullable<CoachMomentReference["intervention"]> }) {
   return <p role="status" className="text-sm text-muted-foreground">{INTERVENTION_UNAVAILABLE[tool][useUiLocale()]}</p>;
+}
+
+function VoxtralMoment({ reference }: { reference: CoachMomentReference }) {
+  const locale = useUiLocale();
+  const [example, setExample] = useState<Awaited<ReturnType<typeof prepareVoxtralMoment>>>({ state: "pending" });
+  useEffect(() => {
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read(remaining: number) {
+      const state = await prepareVoxtralMoment(reference).catch(() => ({ state: "unavailable" as const }));
+      if (!active) return;
+      setExample(remaining > 0 || state.state !== "pending" ? state : { state: "unavailable" });
+      if (state.state === "pending" && remaining > 0) timer = setTimeout(() => void read(remaining - 1), 2000);
+    }
+    setExample({ state: "pending" });
+    void readPractiseOffered().catch(() => false).then((allowed) => {
+      if (!active) return;
+      if (allowed) void read(25);
+      else setExample({ state: "unavailable" });
+    });
+    return () => { active = false; clearTimeout(timer); };
+  }, [reference]);
+  if (example.state === "pending") return <p role="status" className="text-sm text-muted-foreground">
+    {locale === "pl" ? "Przygotowujemy przykład AI…" : "Preparing the AI example…"}
+  </p>;
+  if (example.state !== "ready") return <InterventionUnavailable tool="ai_audio" />;
+  const label = locale === "pl" ? "Przykład AI" : "AI example";
+  return <>
+    <p className="text-xs text-muted-foreground">{label}</p>
+    <WalkPlayer seed={reference.snippet_id} src={example.src} durationMs={null} label={label} look="bare" />
+  </>;
 }
 
 function namedPreview(preview: PracticePreview | null, kind: CoachMomentReference["intervention"]) {
@@ -235,10 +256,7 @@ function useMomentReview(reference: CoachMomentReference, enabled: boolean, refr
     ? namedPreview(practicePreview(context, reference, coach), reference.intervention) : null,
     [enabled, context, reference, coach]);
   const wording = enabled && context ? wordingFor(context.document, reference) : null;
-  const aiSource = reference.intervention === "ai_audio" ? context?.document.suggestions?.find((item) =>
-    item.snippetId === reference.snippet_id && item.takeSessionId === reference.take_session_id &&
-    item.evidence?.takeSessionId === reference.take_session_id && item.evidence.projectId === reference.arc_id) : undefined;
-  return { preview, wording, history, aiSource, permitted, loaded: context !== undefined };
+  return { preview, wording, history, permitted, loaded: context !== undefined };
 }
 
 function relatedPractice(history: LoungeMessage[], snippet: string, practiceId?: string | null): LoungeMessage[] {
@@ -287,18 +305,15 @@ function MomentPractice({ preview, wording, onPractise, onDecision, busy, status
   </div>;
 }
 
-function MomentExample({ reference, existing, item, loaded, hasPractice, canOfferAudio }: {
+function MomentExample({ reference, loaded, hasPractice, canOfferAudio }: {
   reference: CoachMomentReference;
-  existing: string | null;
-  item?: DocumentSuggestion;
   loaded: boolean;
   hasPractice: boolean;
   canOfferAudio: boolean;
 }) {
   const [audioRequested, setAudioRequested] = useState(false);
   const locale = useUiLocale();
-  if (reference.intervention === "ai_audio" || audioRequested) return loaded || existing
-    ? <RequestedAiAudio reference={reference} existing={existing} item={item} /> : null;
+  if (reference.intervention === "ai_audio" || audioRequested) return <VoxtralMoment reference={reference} />;
   if (reference.intervention) return loaded && !hasPractice
     ? <InterventionUnavailable tool={reference.intervention} /> : null;
   if (!loaded || !canOfferAudio || hasPractice) return null;
@@ -324,7 +339,7 @@ function CoachMomentReview({ reference, clip, refreshClip, recordingDock, attach
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [savedDecision, setSavedDecision] = useState<Wording | null>(null);
-  const { preview, wording, history, loaded, aiSource, permitted } = useMomentReview(reference, reference.practise, refreshKey);
+  const { preview, wording, history, loaded, permitted } = useMomentReview(reference, reference.practise, refreshKey);
   const practice = unavailable ? null : preview;
   const running = practising && Boolean(practice);
   const kept = wording ?? savedDecision;
@@ -377,7 +392,7 @@ function CoachMomentReview({ reference, clip, refreshClip, recordingDock, attach
         <MomentPractice preview={practice} wording={kept} busy={saving} status={status} replayOnly={replayOnly}
           onPractise={() => setPractising(true)} onDecision={(item, decision) => void decide(item, decision)} />
       ) : null}
-      {example ?? <MomentExample reference={reference} existing={clip.practiceId} item={aiSource}
+      {example ?? <MomentExample reference={reference}
         loaded={loaded} hasPractice={Boolean(practice)}
         canOfferAudio={permitted && !replayOnly && Boolean(attachment?.intervention)} />}
     </div> : null}

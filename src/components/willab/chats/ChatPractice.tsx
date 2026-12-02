@@ -149,7 +149,7 @@ export function ChatPracticeReply({ plan, reference, replyId, project }: {
           activity={listening && capture ? capture.activity : () => null} />
       ) : plan.tool === "ai_audio" ? <>
         {playable && plan.guidance ? <p>{plan.guidance}</p> : null}
-        <RequestedAiAudio reference={reference} existing={null} chatRetryId={plan.retryId}
+        <RequestedAiAudio reference={reference} chatRetryId={plan.retryId}
           replyId={replyId} onPlayable={onPlayable} />
       </> : null}
       <p data-practice-words className="whitespace-pre-wrap">{plan.words}</p>
