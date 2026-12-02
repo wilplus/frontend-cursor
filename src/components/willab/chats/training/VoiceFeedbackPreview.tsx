@@ -2,18 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startPaceMic, type PaceMic } from "@/lib/willab/pace/paceMic";
-import { FRAME_MS, PaceMeter } from "@/lib/willab/pace/paceSignal";
+import { listenToFeedbackWindows, type VoiceTool } from "./voiceFeedbackFeatures";
 import PaceScale from "../../pace/PaceScale";
 import { choiceBubble } from "./ui";
 
-export type VoiceTool = "sniper" | "pause" | "pitch" | "loudness";
+export type { VoiceTool } from "./voiceFeedbackFeatures";
 type FeedbackTarget = { reference: number; tolerance: number };
 export type FeedbackTargets = Partial<Record<VoiceTool, FeedbackTarget>>;
 const DIRECTION_SHIFT: Partial<Record<string, number>> = {
   slower: -1, quicker: 1, add: 1, shorten: -1, more_variation: 1, less_variation: -1, hold_ending: 1,
 };
-const SAMPLE_MS = 100;
-const WINDOW_SAMPLES = 30;
 
 function feedbackBand(target: FeedbackTarget | undefined, tool: VoiceTool, direction: string) {
   if (!target || !Number.isFinite(target.reference) || !Number.isFinite(target.tolerance) || target.tolerance <= 0) return null;
@@ -25,17 +23,6 @@ function feedbackBand(target: FeedbackTarget | undefined, tool: VoiceTool, direc
 
 function feedbackLevel(value: number, band: NonNullable<ReturnType<typeof feedbackBand>>) {
   return 0.5 + (value - band.centre) / (4 * band.tolerance);
-}
-
-const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length;
-
-function liveMeasure(samples: Array<number | null>, tool: VoiceTool) {
-  const values = samples.filter((value): value is number => value !== null);
-  if (values.length < 10) return null;
-  const centre = mean(values);
-  if (tool === "pause") return centre;
-  if (tool === "loudness") return mean(values.slice(-Math.max(2, Math.floor(values.length / 5)))) - centre;
-  return Math.sqrt(mean(values.map((value) => (value - centre) ** 2)));
 }
 
 function Plot({ values, tool, label, band }: {
@@ -89,33 +76,24 @@ export default function VoiceFeedbackPreview({ tool, direction, targets, polish,
     setState("starting"); setValues([]); pitch.current = null; activity.current = null;
     let ticks = 0;
     let speaking = false;
-    const pace = tool === "sniper" && band ? new PaceMeter({ calibrateMs: 0 }) : null;
-    const samples: Array<number | null> = [];
-    const opened = await startPaceMic((frame) => {
+    const onSamples = band ? listenToFeedbackWindows((measures) => {
       if (request.current !== token) return;
+      const value = measures[tool] ?? null;
+      if (tool === "sniper") {
+        activity.current = value === null ? null : Math.max(0, Math.min(1, feedbackLevel(value, band)));
+      } else setValues((old) => [...old.slice(-99), value]);
+    }) : undefined;
+    const opened = await startPaceMic((frame) => {
+      if (request.current !== token || band) return;
       activity.current = frame.activity;
-      if (pace && band) {
-        if (!speaking && frame.voiced) pace.push(frame.floorDb);
-        const listening = speaking || frame.voiced;
-        const rate = listening ? pace.push(frame.db).wpm10 : null;
-        activity.current = rate === null ? (listening ? 0.5 : null) : Math.max(0, Math.min(1, feedbackLevel(rate, band)));
-      }
       speaking ||= frame.voiced;
-      if (!speaking || tool === "sniper" || ++ticks % (SAMPLE_MS / FRAME_MS) !== 0) return;
+      if (!speaking || tool === "sniper" || ++ticks % 10 !== 0) return;
       const value = tool === "pitch" ? (frame.voiced ? pitch.current : null)
-        : tool === "loudness" ? (frame.voiced ? frame.db : null) : Number(Boolean(frame.pauseMs));
-      samples.push(value);
-      if (samples.length > WINDOW_SAMPLES) samples.shift();
-      if (band && tool === "pause" && frame.pauseMs) {
-        // Include the start of the gap once it is long enough to count.
-        const gapSamples = Math.floor(frame.pauseMs / SAMPLE_MS);
-        samples.fill(1, Math.max(0, samples.length - Math.max(1, gapSamples)));
-      }
-      const point = band ? liveMeasure(samples, tool) : tool === "pause" ? Number(!value) : value;
-      setValues((old) => [...old.slice(-99), point]);
-    }, undefined, tool === "pitch" ? (hz) => {
+        : tool === "loudness" ? (frame.voiced ? frame.db : null) : Number(!frame.pauseMs);
+      setValues((old) => [...old.slice(-99), value]);
+    }, undefined, tool === "pitch" && !band ? (hz) => {
       pitch.current = hz ? 12 * Math.log2(hz / 100) : null;
-    } : undefined);
+    } : undefined, onSamples);
     if (request.current !== token) { opened?.stop(); return; }
     if (!opened) { setState("blocked"); return; }
     input.current = opened;
