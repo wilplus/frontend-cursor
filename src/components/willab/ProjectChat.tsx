@@ -548,6 +548,8 @@ export default function ProjectChat({
     ),
     [outbox.messages, thread.messages, activeProject.arcId],
   );
+  const latestSetupPrompt = messages.findLast((message) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.client_id;
   const linkedWording = linkedSavedWordings(messages);
   const chatPractice = useChatPractice(messages, activeProject.arcId);
   const visibleMessages = messages.filter(
@@ -837,6 +839,7 @@ export default function ProjectChat({
 
   function replyActions(message: LoungeMessage, inReview = false) {
     if (message.role !== "bot") return null;
+    if (message.metadata?.speaking_setup && message.client_id !== latestSetupPrompt) return null;
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
     const actions = coerceSuggestedActions(message.metadata?.suggested_actions)

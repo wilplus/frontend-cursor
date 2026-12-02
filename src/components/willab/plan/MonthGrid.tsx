@@ -5,6 +5,7 @@ import { monthTitle } from "@/lib/willab/planCopy";
 /* Shared date grid for choosing a day. */
 
 export const HEAD = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const POLISH_HEAD = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
 
 export function sameDay(a: Date | null, b: Date | null): boolean {
   return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -28,6 +29,7 @@ export function MonthGrid({
   onPick,
   onMonth,
   large = false,
+  locale = "en",
 }: {
   month: Date;
   enabled: (day: Date) => boolean;
@@ -37,6 +39,7 @@ export function MonthGrid({
   onPick: (day: Date) => void;
   onMonth: (step: number) => void;
   large?: boolean;
+  locale?: "en" | "pl";
 }) {
   const lead = (month.getDay() + 6) % 7;
   const dim = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
@@ -46,22 +49,25 @@ export function MonthGrid({
     ...Array.from({ length: dim }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1)),
   ];
   const earliest = startOfMonth(today);
+  const polish = locale === "pl";
+  const title = polish ? new Intl.DateTimeFormat("pl", { month: "long", year: "numeric" }).format(month)
+    : monthTitle(month);
   return (
     <div className="flex flex-col gap-1">
       <div className={`flex items-center justify-between font-semibold ${large ? "mb-2 text-[16px]" : "text-[15px]"}`}>
         <button
           type="button"
-          aria-label="Earlier month"
+          aria-label={polish ? "Poprzedni miesiąc" : "Earlier month"}
           disabled={month <= earliest}
           onClick={() => onMonth(-1)}
           className={`${large ? "h-9 w-9" : "h-[30px] w-[30px]"} rounded-full text-[18px] disabled:opacity-30`}
         >
           ‹
         </button>
-        <span>{monthTitle(month)}</span>
+        <span>{title}</span>
         <button
           type="button"
-          aria-label="Later month"
+          aria-label={polish ? "Następny miesiąc" : "Later month"}
           onClick={() => onMonth(1)}
           className={`${large ? "h-9 w-9" : "h-[30px] w-[30px]"} rounded-full text-[18px]`}
         >
@@ -69,7 +75,7 @@ export function MonthGrid({
         </button>
       </div>
       <div className={`grid grid-cols-7 text-center ${large ? "gap-1" : "gap-0.5"}`}>
-        {HEAD.map((h) => (
+        {(polish ? POLISH_HEAD : HEAD).map((h) => (
           <div key={h} className="py-1 text-[12px] text-[#8A8A8A] dark:text-muted-foreground">
             {h}
           </div>

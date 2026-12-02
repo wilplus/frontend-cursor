@@ -43,7 +43,7 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
     onSave(`${isoDay(day)}${time ? ` ${time} ${zone.trim()}` : ""}`);
     setOpen(false);
   }}>
-    <MonthGrid month={month} enabled={(date) => isoDay(date) >= isoDay(today)} picked={day}
+    <MonthGrid locale={locale} month={month} enabled={(date) => isoDay(date) >= isoDay(today)} picked={day}
       onPick={setDay} onMonth={(step) => setMonth(new Date(month.getFullYear(), month.getMonth() + step, 1))} />
     <label className="grid gap-1 text-sm">
       {copy.time}

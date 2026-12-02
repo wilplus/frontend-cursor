@@ -313,6 +313,7 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
     question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   }));
+  expect(action("Continue to Practice")).toBeUndefined();
   await act(async () => action("Start your first recording")?.click());
   expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",

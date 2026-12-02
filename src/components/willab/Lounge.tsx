@@ -2417,6 +2417,8 @@ export default function Lounge({
       bubble
     );
   };
+  const latestSetupPrompt = shownItems.findLast(({ message }) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.message.client_id;
   const drawThreadItem = (item: ThreadItem, i: number) =>
     item.message.kind === "walk_step" ? (
       <WalkStepBubble
@@ -2459,7 +2461,7 @@ export default function Lounge({
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
-        onChip={onChip}
+        onChip={item.message.metadata?.speaking_setup && item.message.client_id !== latestSetupPrompt ? undefined : onChip}
         recordOffer={recordOffer(item.message)}
         activeOffer={activeOffer}
         onOpenOffer={setActiveOffer}
