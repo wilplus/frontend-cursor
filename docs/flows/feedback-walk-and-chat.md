@@ -89,6 +89,8 @@ personality or challenge/threat state from voice alone (N663).
 
 **N741 · The selected recording and the fresh retry are the evidence.** A delivery question starts with audio from this conversation. The coach offers the small mic and optional general advice when sound is missing. It names an older recording before using it, asks before widening a pattern search to archived chats, and uses an unambiguous recording the speaker names. Accepting a recording invitation highlights the existing mic. The speaker starts capture deliberately. The saved exercise stays active through unrelated replies and reload. Its fresh retry keeps the original chat and fragment identity, and supported improvement ends that exercise. A later request for AI Audio can still refer to the same fragment.
 
+**N744 · Coaching replies use plain words.** Steven Pinker is the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
+
 
 ### Chat workspace and Take review (N666, N670, N671)
 
@@ -2609,6 +2611,8 @@ The design is the prototype; the newest wins where two disagree.
   <https://claude.ai/artifact/AeRVS91VUAiJLCePB82s3d>.
 
 ## 6. Changes
+
+- 2026-12-02 · N744 · Use the same plain-language rule in chat, recorded replies and the Take feedback walk.
 
 - 2026-12-02 · founder screenshot, 2 December 2026 ("fix the mixed language too") · The composer's placeholder follows the app's language, as the line above it does: "Wpisz odpowiedź", "Napisz do Willa", "Napisz tutaj", "Napisz o tym projekcie" in Polish. `chats/loungePlace.tsx`, `ProjectChat.tsx`, `lib/uiLocale.ts`.
 - 2026-12-02 · N741 · Keep recording access within the chosen scope, carry accepted practice through the shared mic, and close supported improvements without another correction.
