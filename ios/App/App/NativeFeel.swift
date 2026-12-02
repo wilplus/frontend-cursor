@@ -2,36 +2,14 @@ import Capacitor
 import UIKit
 import WebKit
 
-// MARK: - Text size (backend N681 item 1)
+// MARK: - Text size: off for now (backend N745, correcting N681 item 1)
 
-/// The app follows the iPhone's text size (Settings → Display & Brightness →
-/// Text Size, or Accessibility → Larger Text) by scaling its pages, as
-/// Safari's own text size does: the text grows and the layout reflows to fit.
-/// From the default size (1.0) up to 1.35 at the largest standard size; the
-/// accessibility sizes stay at 1.35, and the sizes below the default leave
-/// the app at 1.0 so no tap target shrinks below 44 points. Pinch-to-zoom
-/// stays as it is.
-enum TextSize {
-    /// The page zoom for a text size: Dynamic Type's body point size over
-    /// the default's 17, kept between 1.0 and 1.35.
-    static func zoom(for category: UIContentSizeCategory) -> CGFloat {
-        let body: CGFloat
-        switch category {
-        case .extraLarge: body = 19
-        case .extraExtraLarge: body = 21
-        case .extraExtraExtraLarge: body = 23
-        case _ where category.isAccessibilityCategory: body = 23
-        default: body = 17
-        }
-        return min(max(body / 17, 1.0), 1.35)
-    }
-
-    static func apply(to webView: WKWebView?) {
-        guard let webView else { return }
-        let zoom = zoom(for: UIApplication.shared.preferredContentSizeCategory)
-        if abs(webView.pageZoom - zoom) > 0.001 { webView.pageZoom = zoom }
-    }
-}
+// The app shows its pages at the standard size, as Safari does, whatever
+// the iPhone's text size. It used to zoom the web view with the text size
+// (`pageZoom`, up to 1.35); at "larger text" the page then stayed laid out
+// at the screen's full width while drawn 1.12 times bigger, and the right
+// edge of every screen was cut off (founder, 2 December 2026). Following
+// the text size by enlarging only the text is a decision still to come.
 
 // MARK: - The edge swipe back (backend N681 item 2)
 
@@ -48,24 +26,13 @@ public class NavigationPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setSwipeBack", returnType: CAPPluginReturnPromise),
     ]
 
-    private var observer: NSObjectProtocol?
-
     public override func load() {
-        // Text size lives here too: it needs the web view, and nothing to
-        // say to the page.
+        // The page at the standard size (N745): no zoom from the text size.
         DispatchQueue.main.async {
-            self.bridge?.webView?.allowsBackForwardNavigationGestures = false
-            TextSize.apply(to: self.bridge?.webView)
+            guard let webView = self.bridge?.webView else { return }
+            webView.allowsBackForwardNavigationGestures = false
+            webView.pageZoom = 1.0
         }
-        observer = NotificationCenter.default.addObserver(
-            forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            TextSize.apply(to: self?.bridge?.webView)
-        }
-    }
-
-    deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
     @objc func setSwipeBack(_ call: CAPPluginCall) {
