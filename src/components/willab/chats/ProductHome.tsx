@@ -19,7 +19,7 @@ import { subscribeToProjectTrainings } from "@/lib/willab/projectTrainings";
 import { COACH_PANEL_COPY } from "@/lib/willab/coachPanelCopy";
 import type { PendingProjectTake } from "../usePendingProjectTakes";
 import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
-import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useRenameAsk } from "./loungePlace";
+import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 
 type Status = "loading" | "ready" | "error";
@@ -112,9 +112,14 @@ export default function ProductHome({
 
   const title = layout?.published_chat?.name;
   const showOwn = title && layout?.builder === "active";
-  const visibleOwnChats: SidebarChat[] = ownChats?.filter((chat) => isActiveOwnChat(chat, projects, layout)) ?? [];
+  const selectedProject = activeChat?.startsWith("project:") ? activeChat.slice("project:".length) : "";
+  const selectedOwner = useOwnChatForProject(selectedProject);
+  const ownWithProject = ownChats?.map((chat) => selectedOwner === chat.id && selectedProject
+    ? { ...chat, arcId: selectedProject } : chat) ?? [];
+  const visibleOwnChats: SidebarChat[] = ownWithProject.filter((chat) =>
+    isActiveOwnChat(chat, projects, layout) || (!chat.archived && pendingProjects.some((take) => take.chatId === chat.id)));
   if (ownChats) {
-    const linked = new Set(ownChats.map((chat) => chat.arcId));
+    const linked = new Set(ownWithProject.map((chat) => chat.arcId));
     for (const project of projects) {
       if (!linked.has(project.arcId)) visibleOwnChats.push({
         id: project.arcId, title: project.topic, arcId: project.arcId, section: null, lastUsedAt: null, unlinked: true,
@@ -149,6 +154,7 @@ export default function ProductHome({
           {ownChatsLoaded ? (
             <OwnChatList chats={visibleOwnChats} setChats={editChats} projects={projects} setProjects={setProjects}
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
+              pendingProjects={pendingProjects} onOpenPendingProject={onOpenPendingProject}
               onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
           ) : null}
           {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title}
@@ -180,6 +186,7 @@ function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout
 
 function unmatchedPendingProjects(pending: readonly PendingProjectTake[], projects: readonly TrainingArc[], chats: OwnChat[] | null) {
   return pending.filter((take) => {
+    if (take.chatId && chats?.some((chat) => chat.id === take.chatId)) return false;
     if (take.projectId && (!chats || chats.some((chat) => chat.arcId === take.projectId))) return false;
     return !projects.some((project) => project.arcId === take.projectId || project.takes.some(
       (item) => item.uploadKey === take.key || item.sessionId === take.sessionId,
@@ -202,7 +209,8 @@ function ownChatTitle_(chat: OwnChat, locale: UiLocale): string {
 
 /** The speaker's own chats, one flat list (backend N700): every chat the
  *  same kind, a project chat among them; "New chat" at the end. */
-export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject }: {
+export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject,
+  pendingProjects = [], onOpenPendingProject }: {
   chats: SidebarChat[];
   setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
   projects: TrainingArc[];
@@ -212,6 +220,8 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
   onRemoveProject?: (arcId: string) => void;
   onOpenSpeaking: () => void;
   onOpenProject: (project: TrainingArc) => void;
+  pendingProjects?: readonly PendingProjectTake[];
+  onOpenPendingProject?: (take: PendingProjectTake) => void;
 }) {
   const open = useOpenOwnChat();
   const [editing, setEditing] = useState<{ id: string; value: string; status: RenameStatus } | null>(null);
@@ -223,7 +233,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     const current = chats.find((chat) => chat.id === open);
     if (arc) {
       const mine = chats.find((chat) => chat.arcId === arc);
-      if (mine && !mine.unlinked && mine.id !== open) setOpenOwnChat(mine.id);
+      if (mine && !mine.unlinked) setOpenOwnChat(mine.id, arc);
     } else if (activeChat === "coach" && (!current || current.arcId)) setOpenOwnChat(plain?.id ?? null);
   }, [activeChat, open, plain, chats]);
   const projectOf = (chat: OwnChat) => (chat.arcId ? projects.find((p) => p.arcId === chat.arcId) ?? null : null);
@@ -241,9 +251,11 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     setEditing({ id: open, value: openTitle, status: "editing" });
   }, [renameAsk, open, openTitle, sidebar]);
   const openChat = (chat: SidebarChat) => {
-    setOpenOwnChat(chat.unlinked ? null : chat.id);
+    setOpenOwnChat(chat.unlinked ? null : chat.id, chat.arcId);
     const project = projectOf(chat);
+    const pending = pendingProjects.find((take) => take.chatId === chat.id);
     if (project) onOpenProject(project);
+    else if (pending && onOpenPendingProject) onOpenPendingProject(pending);
     else onOpenSpeaking();
   };
   const save = async (chat: SidebarChat, value: string) => {
@@ -289,7 +301,9 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
           return true;
         },
       };
-      const active = project ? activeChat === `project:${project.arcId}` : activeChat === "coach" && open === chat.id;
+      const pending = pendingProjects.find((take) => take.chatId === chat.id);
+      const active = project ? activeChat === `project:${project.arcId}`
+        : activeChat === "coach" && open === chat.id || Boolean(pending && activeChat === `pending:${pending.key}`);
       return <HomeRow key={chat.id} id={chat.id} title={title}
         circle={project ? <ProjectCircle project={project} />
           : <LetterCircle id={chat.id} name={title} size={24} />}

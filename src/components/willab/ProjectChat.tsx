@@ -36,6 +36,7 @@ import {
   type ProcessingTake,
 } from "@/lib/willab/processingTake";
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
+import { useOwnChatForProject } from "./chats/loungePlace";
 import { useChatTurnOutbox, type PendingChatTurn } from "./useChatTurnOutbox";
 import { ChatTurnRetry } from "./ChatTurnRetry";
 import TakeTranscriptSheet from "./TakeTranscriptSheet";
@@ -542,11 +543,12 @@ export default function ProjectChat({
   const sendingRef = useRef(false);
   const [pendingTap, setPendingTap] = useState<PendingTapTurn | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const ownChatId = useOwnChatForProject(activeProject.arcId);
   const messages = useMemo(
-    () => withProjectChatPlacement(orderedProjectMessages(outbox.messages, activeProject.arcId)).filter(
+    () => withProjectChatPlacement(orderedProjectMessages(outbox.messages, activeProject.arcId, ownChatId)).filter(
       (message) => !isRetiredCoachScheduling(message) && !isPersistedTerminalReplay(message, thread.messages),
     ),
-    [outbox.messages, thread.messages, activeProject.arcId],
+    [outbox.messages, thread.messages, activeProject.arcId, ownChatId],
   );
   const latestSetupPrompt = messages.findLast((message) =>
     message.role === "bot" && message.metadata?.speaking_setup)?.client_id;
@@ -611,7 +613,7 @@ export default function ProjectChat({
   const humanCoachRows = useHumanCoachReviewRows(activeProject, thread.signedIn);
   const timeline = humanCoachRows.length
     ? orderedProjectMessages([...visibleMessages, ...humanCoachRows]
-        .sort((a, b) => a.client_created_at.localeCompare(b.client_created_at)), activeProject.arcId)
+        .sort((a, b) => a.client_created_at.localeCompare(b.client_created_at)), activeProject.arcId, ownChatId)
     : visibleMessages;
   const ordinaryMessages = timeline.filter((message) =>
     !isTakeExchangeMessage(message) || !reviewedTakeIds.has(takeSessionOf(message) ?? ""));
