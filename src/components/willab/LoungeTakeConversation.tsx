@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { isTakeExchangeMessage } from "@/lib/willab/takeExchange";
+import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import TakeReview, { type ReviewExit, type ReviewFocus } from "./TakeReview";
 import TakeConversationMessage from "./chats/TakeConversationMessage";
 import { TakeConversation } from "./chats/TakeConversation";
@@ -57,18 +58,26 @@ export default function LoungeTakeConversation({
     else commit();
   }
 
+  function refer(message: LoungeMessage, snippet: string, quote: string) {
+    const reference = coachMomentFromMetadata(message.metadata?.coach_moment);
+    if (reference && reference.arc_id !== arcId) return;
+    const source = reference?.take_session_id ?? takeId;
+    onCitation({ arcId, takeId: source, takeIndex: source === takeId ? takeIndex : null,
+      focus: { step: "feedback", snippet_id: snippet }, quote });
+  }
+
   return <TakeConversation title={takeIndex ? "Take " + takeIndex + " · Feedback walk" : "Feedback walk"}
     preview={preview} expanded={open} onExpandedChange={change}>
     {project && take ? <TakeReview project={project} target={{ take, focus: { step: "feedback" }, replay: true }}
       runs={[]} messages={rows} chat={chat} recordingDock={recordingDock} exitRef={exit}
       onClose={() => change(false)} onPracticeEnded={onReload} renderFooter={renderFooter}
       savedWordings={savedWordings} onWordingSaved={onReload}
-      onAsk={({ focus, quote }) => onCitation({ arcId, takeId, takeIndex, focus, quote })} />
+      onAsk={({ take: source, focus, quote }) => onCitation({ arcId, takeId: source.sessionId, takeIndex: source.takeIndex, focus, quote })} />
     : loaded ? rows.filter(isTakeExchangeMessage).map((message) =>
       <TakeConversationMessage key={message.client_id} message={message} project={arcId} recordingDock={recordingDock}
         footer={renderFooter?.(message)} replayOnly
         wordingSaved={savedWordings?.has(message.client_id)} onWordingSaved={onReload}
-        onRefer={(snippet, quote) => onCitation({ arcId, takeId, takeIndex, focus: { step: "feedback", snippet_id: snippet }, quote })} />,
+        onRefer={(snippet, quote) => refer(message, snippet, quote)} />,
     ) : <TypingDots label="Loading feedback" />}
   </TakeConversation>;
 }

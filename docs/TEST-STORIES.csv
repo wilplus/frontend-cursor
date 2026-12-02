@@ -701,7 +701,9 @@ O2  A refusal leaves a draft available for retry and an in-flight send is not du
 O3  A queued attachment can be sent only in its original question scope.","O1 -> ""keeps a typed draft and an attachment during recording, then submits each once""
 O2 -> ""keeps a refused message available and coalesces clicks while a send is pending""
 O3 -> ""will only send an attachment in its original question scope""",
-src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.,O1 -> opens another personal chat even when its screen key is the same and Back restores the list,
+src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,"O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
+O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list
+O2 -> keeps the native draft visible above the keyboard and sends its final edit",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words
 closed; ""Read it"" opens them under the player, one paragraph per

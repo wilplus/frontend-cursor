@@ -65,7 +65,7 @@ import { uiText } from "@/lib/uiLocale";
 import { isTakeExchangeMessage, offersIdealText, readyForReview, takeSessionOf, withProjectChatPlacement } from "@/lib/willab/takeExchange";
 import { useHumanCoachReviewRows } from "./chats/useHumanCoachReviewRows";
 import { readReviewRuns, type ReviewRuns } from "@/services/api/takeReview";
-import ClipReplyContext from "./chats/ClipReplyContext";
+import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
 import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
 import { stageLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
@@ -366,9 +366,11 @@ export function ProjectChatHeader({ project, onBack }: {
 
 function samePending(
   turn: PendingChatTurn, answer: string, take: string | undefined, question: LoungeMessage | null, focus: ReviewFocus | undefined,
+  clipReference: "selected" | "cleared" | undefined,
 ): boolean {
   return !turn.user.metadata?.will_voice && turn.request.question === answer && turn.request.sessionId === take &&
     turn.question?.client_id === question?.client_id &&
+    turn.request.presentationContext?.clip_reference === clipReference &&
     JSON.stringify(turn.request.presentationContext?.review_focus) === JSON.stringify(focus);
 }
 
@@ -378,6 +380,13 @@ function typedQuestionTarget(project: TrainingArc, active: LoungeMessage | null,
   const take = retry?.request.sessionId ?? target?.take.sessionId ?? question?.metadata?.take_session_id ??
     project.takes.at(-1)?.sessionId;
   return { focus, question, take: typeof take === "string" ? take : undefined };
+}
+
+function practiceForComposer(practice: ReturnType<typeof useChatPractice>, cleared: boolean) {
+  return cleared ? {} : {
+    ready: practice.ready, recordReady: practice.recordReady,
+    practiceReplyId: practice.replyId, onStream: practice.listen,
+  };
 }
 
 function questionInTakeView(
@@ -561,10 +570,11 @@ export default function ProjectChat({
   const failedTurns = new Map(outbox.turns.filter((t) => !outbox.isSending(t)).map((t) => [t.user.client_id, t]));
   const pendingAnswer = pendingTyped ?? pendingTap;
   const activeQuestion = question ?? pendingAnswer?.question ?? null;
-  const reviewContext = askTarget ?? takeReview;
-  const currentReviewContext = useRef(reviewContext);
-  currentReviewContext.current = reviewContext;
-  const voiceScope = JSON.stringify([userId, activeProject.arcId, reviewContext?.take.sessionId, reviewContext?.focus]);
+  const clipReply = useClipReplyContext(messages, JSON.stringify([userId, activeProject.arcId]));
+  const reviewContext = askTarget ?? (clipReply.cleared ? null : takeReview);
+  const voiceScope = JSON.stringify([userId, activeProject.arcId, reviewContext?.take.sessionId, reviewContext?.focus, clipReply.cleared]);
+  const currentVoiceScope = useRef(voiceScope);
+  currentVoiceScope.current = voiceScope;
   const [preparedVoice, setPreparedVoice] = useState<{
     scope: string; answer: SpokenChatAnswer; target: ReturnType<typeof turnTarget>;
   } | null>(null);
@@ -575,10 +585,7 @@ export default function ProjectChat({
     maxSeconds: 120,
     label: "Record your answer",
     prepareOnStop: true,
-    ready: chatPractice.ready,
-    recordReady: chatPractice.recordReady,
-    practiceReplyId: chatPractice.replyId,
-    onStream: chatPractice.listen,
+    ...practiceForComposer(chatPractice, clipReply.cleared),
     scope: voiceScope,
     onSend: async (audio, duration, turnId, practiceReplyId, invited, _talkIntro, direct) => {
       if (!outbox.isCurrent()) return false;
@@ -591,7 +598,7 @@ export default function ProjectChat({
         turnId, projectId: activeProject.arcId, snippetId: captured.focus?.snippet_id,
         ...(practiceReplyId ? { practiceReplyId } : {}),
       });
-      if (!spoken || !turnId || !outbox.isCurrent() || currentReviewContext.current !== reviewContext) return false;
+      if (!spoken || !turnId || !outbox.isCurrent() || currentVoiceScope.current !== voiceScope) return false;
       const answer = { ...spoken, turnId, audio };
       if (practiceReplyId || invited) {
         return Boolean(spoken.receipt) && await answerText(undefined, { ...answer, practiceReplyId }, captured);
@@ -681,19 +688,23 @@ export default function ProjectChat({
     if (practice) {
       const take = practice.take_session_id;
       const focus: ReviewFocus = { step: "practise", snippet_id: practice.snippet_id };
-      return { focus, question: null, take, review: review?.take.sessionId === take ? review : null, target: null };
+      return { focus, question: null, take, review: review?.take.sessionId === take ? review : null,
+        target: null, clipReference: undefined };
     }
     const questionInView = questionInTakeView(activeQuestion, review, reviewedTakeIds);
     const documentTake = idealOfferTake(ordinaryMessages.find((row) => row.client_id === openedIdealReply), recordingTakes);
     const idealFocus: TakeReviewTarget | null = documentTake ? { take: documentTake, focus: { step: "ideal" } } : null;
-    const target = askTarget ?? (questionInView ? null : reviewFocusRef.current ?? takeReview ?? idealFocus);
-    return { ...typedQuestionTarget(activeProject, questionInView, target, retry), review, target };
+    const clipReference = retry ? retry.request.presentationContext?.clip_reference
+      : askTarget?.focus.snippet_id ? "selected" : clipReply.cleared ? "cleared" : undefined;
+    const target = askTarget ?? (questionInView || clipReference === "cleared" ? null
+      : reviewFocusRef.current ?? takeReview ?? idealFocus);
+    return { ...typedQuestionTarget(activeProject, questionInView, target, retry), review, target, clipReference };
   }
 
   function beginTypedTurn(
     answer: string, captured: ReturnType<typeof turnTarget>, spoken?: SpokenChatAnswer, hasAudio = false,
   ) {
-    const { focus, question, take, review, target } = captured;
+    const { focus, question, take, review, target, clipReference } = captured;
     const arc = activeProject.arcId;
     const scope = { arcId: arc, takeSessionId: take, questionClientId: question?.client_id ?? "", place: "speaking" };
     const focusMetadata = focus ? { review_focus: focus } : {};
@@ -718,6 +729,7 @@ export default function ProjectChat({
         has_pdf: activeProject.takes.some((t) => t.hasSlides),
         ...placement,
         ...focusMetadata,
+        ...(clipReference ? { clip_reference: clipReference } : {}),
       },
     });
   }
@@ -747,8 +759,9 @@ export default function ProjectChat({
     actionText?: string): Promise<boolean> {
     const answer = retry?.request.question ?? spoken?.text ?? actionText ?? draft.trim();
     if (!answer || sending || sendingRef.current || !outbox.ready) return false;
-    const { focus, question, take } = captured;
-    const existing = retry ?? (spoken ? undefined : outbox.turns.findLast((t) => samePending(t, answer, take, question, focus)));
+    const { focus, question, take, clipReference } = captured;
+    const existing = retry ?? (spoken ? undefined
+      : outbox.turns.findLast((t) => samePending(t, answer, take, question, focus, clipReference)));
     if (existing && outbox.isSending(existing)) return false;
     sendingRef.current = true;
     setSending(true);
@@ -809,6 +822,26 @@ export default function ProjectChat({
       setAskTarget(null);
       setTakeReview(target);
     });
+  }
+
+  function clearReplyContext() {
+    setAskTarget(null);
+    clipReply.dismiss();
+    composerRef.current?.focus({ preventScroll: true });
+  }
+
+  function selectReplyContext(target: TakeReviewTarget) {
+    clipReply.select();
+    setAskTarget(target);
+    composerRef.current?.focus({ preventScroll: true });
+  }
+
+  function selectStandaloneReply(message: LoungeMessage, snippet: string, quote: string) {
+    const reference = coachMomentFromMetadata(message.metadata?.coach_moment);
+    if (reference && reference.arc_id !== activeProject.arcId) return;
+    const sessionId = reference?.take_session_id ?? takeSessionOf(message);
+    const take = recordingTakes.find((item) => item.sessionId === sessionId);
+    if (take) selectReplyContext({ take, focus: { step: "feedback", snippet_id: snippet }, quote });
   }
 
   function reviewLink(message: LoungeMessage) {
@@ -885,7 +918,7 @@ export default function ProjectChat({
         }}>
         {selected ? <TakeReview key={take.sessionId} project={activeProject} target={selected}
         runs={runs[take.sessionId] ?? []} messages={forTake} recordingDock={recordingDock} exitRef={reviewExit} focusRef={reviewFocusRef}
-        onAsk={(target) => { setAskTarget(target); composerRef.current?.focus({ preventScroll: true }); }}
+        onAsk={selectReplyContext}
         onClose={() => leavingReview(finishReview)} rememberOpening={rememberLiveOpening}
         onPracticeEnded={() => { refreshRuns(); void thread.reload(); }}
         savedWordings={linkedWording} onWordingSaved={() => { void thread.reload(); }}
@@ -919,6 +952,7 @@ export default function ProjectChat({
         <Fragment key={message.client_id}>
           {hasTakeReplyContent(message) ? (
             <TakeConversationMessage message={message} project={activeProject.arcId} recordingDock={recordingDock} standalone
+              onRefer={(snippet, quote) => selectStandaloneReply(message, snippet, quote)}
               wordingSaved={linkedWording.has(message.client_id)} onWordingSaved={() => { void thread.reload(); }}>
               {link}
             </TakeConversationMessage>
@@ -1030,8 +1064,8 @@ export default function ProjectChat({
       <div className="peer-[:not(:empty)]:hidden">
       <ChatComposer phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
-        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={() => setAskTarget(null)} />
-          : <ClipReplyContext messages={messages} />}
+        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={clearReplyContext} />
+          : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}
         formAttrs={{ "data-project-question-composer": "" }} placeholder={uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
         inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
         onValue={changeDraft} onSend={sendDraft}

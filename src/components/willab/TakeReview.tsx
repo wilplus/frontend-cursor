@@ -426,10 +426,21 @@ export default function TakeReview({
   }, practising);
 
   const refer = (focus: ReviewFocus, quote: string) => onAsk({ ...target, focus, quote, live: inConversation });
+  function referToReply(message: LoungeMessage, snippet: string, words: string) {
+    const reference = coachMomentFromMetadata(message.metadata?.coach_moment);
+    if (!reference || reference.take_session_id === take.sessionId) {
+      refer({ step: "feedback", snippet_id: snippet }, words);
+      return;
+    }
+    const citedTake = project.takes.find((item) => item.sessionId === reference.take_session_id);
+    if (citedTake && reference.arc_id === project.arcId) {
+      onAsk({ ...target, take: citedTake, focus: { step: "feedback", snippet_id: snippet }, quote: words, live: inConversation });
+    }
+  }
   const row = (message: LoungeMessage, footer = renderFooter?.(message)) => <TakeConversationMessage key={message.client_id} message={message}
     project={project.arcId} recordingDock={recordingDock} replayOnly={target.replay}
     wordingSaved={savedWordings?.has(message.client_id)} onWordingSaved={onWordingSaved}
-    onRefer={(snippet, words) => refer({ step: "feedback", snippet_id: snippet }, words)}
+    onRefer={(snippet, words) => referToReply(message, snippet, words)}
     footer={footer} />;
   const document = <TakeReviewDocument artifact={artifact} take={take} project={project} copy={copy}
     draft={draft?.ideal_sections} saveMessage={saveMessage} savingEdit={savingEdit} onPracticeEnded={onPracticeEnded}

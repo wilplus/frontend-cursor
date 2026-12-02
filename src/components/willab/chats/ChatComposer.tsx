@@ -97,6 +97,12 @@ const NO_FILES: readonly ComposerFileAction[] = [];
 
 type StagedFile = { file: File; choice: PickAttachment };
 
+function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerFileAction[]) {
+  if (!staged) return null;
+  return actions.find((action): action is PickAttachment =>
+    "sendFile" in action && action.label === staged.choice.label && action.scope === staged.choice.scope);
+}
+
 /** The three slots stay mounted as a chat moves from writing to capturing. */
 export default function ChatComposer({
   phoneChat = false,
@@ -139,8 +145,7 @@ export default function ChatComposer({
   const waiting = Boolean(submitting || transcribing);
   const inputHeld = Boolean(recording || transcribing);
   const canType = onSend !== undefined && !textDisabled && !voiceRequired && !inputHeld;
-  const fileAction = stagedFile && files.find((action): action is PickAttachment =>
-    "sendFile" in action && action.label === stagedFile.choice.label && action.scope === stagedFile.choice.scope);
+  const fileAction = stagedFileAction(stagedFile, files);
   const typed = canType ? text.trim() : "";
   const sendable = voiceRequired ? voiceDraft : voiceDraft ?? fileAction ?? typed;
   const ready = !inputHeld && Boolean(sendable);

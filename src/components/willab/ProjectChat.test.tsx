@@ -965,6 +965,47 @@ describe("project conversation", () => {
     expect(host.querySelector('[data-project-message="practice-reply"]')?.textContent).toContain("Yes, try the line once.");
   });
 
+  it("clears the suggested fragment and can explicitly reselect its original Take", async () => {
+    const earlier = { ...project.takes[0], sessionId: "take-earlier", takeIndex: 1 };
+    const latest = { ...project.takes[0], takeIndex: 2 };
+    state.messages = [message("cited-reply", "Listen to the older opening.", "bot", {
+      live_take_feedback: true,
+      coach_moment: { arc_id: "arc-a", take_session_id: earlier.sessionId, snippet_id: "older-opening", practise: false },
+    })];
+    render({ ...project, takes: [earlier, latest], takeCount: 2 }, false, {
+      initialReview: { take: latest, focus: { step: "feedback" }, live: true },
+    });
+    const clear = () => host.querySelector<HTMLButtonElement>('[aria-label="Clear review context"]')!;
+    const select = () => host.querySelector<HTMLButtonElement>('button[title="Refer to this moment"]')!;
+    act(() => select().click());
+    act(() => clear().click());
+    expect(host.querySelector("[data-clip-reply-context]")).toBeNull();
+    expect(clear()).toBeNull();
+    act(() => root.unmount());
+    root = createRoot(host);
+    render({ ...project, takes: [earlier, latest], takeCount: 2 }, false, {
+      initialReview: { take: latest, focus: { step: "feedback" }, live: true },
+    });
+    expect(clear()).toBeNull();
+
+    state.chatQuery.mockResolvedValueOnce({ answer: "Which fragment do you mean?", persisted: true, persisted_client_id: "clarification" });
+    enterAnswer("How can I improve it?");
+    submitAnswer();
+    await flush();
+    expect(state.chatQuery.mock.calls[0][0].presentationContext).toMatchObject({ clip_reference: "cleared" });
+    expect(state.chatQuery.mock.calls[0][0].presentationContext.review_focus).toBeUndefined();
+
+    act(() => select().click());
+    state.chatQuery.mockResolvedValueOnce({ answer: "Here is an example.", persisted: true, persisted_client_id: "specific-reply" });
+    enterAnswer("Show me AI audio.");
+    submitAnswer();
+    await flush();
+    expect(state.chatQuery.mock.calls[1][0]).toMatchObject({
+      sessionId: earlier.sessionId,
+      presentationContext: { clip_reference: "selected", review_focus: { step: "feedback", snippet_id: "older-opening" } },
+    });
+  });
+
   it("keeps the processing bubble through a remount and replaces it only with fresh feedback", async () => {
     const refreshed: TrainingArc = {
       ...project,
