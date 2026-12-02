@@ -71,6 +71,8 @@ export interface ChatQueryArgs {
     has_current_project: boolean;
     completed_takes: number;
     has_pdf: boolean;
+    speaking_setup_slides?: string[];
+    speaking_setup_intro?: boolean;
     /** Where a project chat turn should appear after it has been saved. */
     take_exchange?: boolean;
     live_take_feedback?: boolean;

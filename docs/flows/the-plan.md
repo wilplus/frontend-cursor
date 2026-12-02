@@ -791,6 +791,8 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-02 · N746 · The shared month grid now displays the talk date in English or Polish in [Speaking Coach Setup](feedback-walk-and-chat.md#speaking-coach-setup-n746).
+
 - 2026-11-23 · N667 · The plan uses the shared composer for spoken answers and recording actions. A picked answer is confirmed above it.
 
 One line each, newest first: `date · N · what changed · PR`.

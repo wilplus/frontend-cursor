@@ -53,7 +53,7 @@ export async function postWillQuestionVoice(
   }
 }
 
-export type SpokenChatAnswer = { text: string; durationMs: number; receipt?: string; turnId?: string; audio?: Blob; practiceReplyId?: string };
+export type SpokenChatAnswer = { text: string; durationMs: number; receipt?: string; turnId?: string; audio?: Blob; practiceReplyId?: string; talkIntro?: boolean };
 
 export type ChatVoiceFocus = { source: "clip"; turn_id: string; playback?: boolean };
 

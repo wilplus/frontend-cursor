@@ -69,6 +69,7 @@ import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
 import { stageLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
 import { useUpdateSlides } from "./UpdateSlides";
+import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import { PROJECT_SPEAKER_BUBBLE, scrollWithinProject } from "./walk/InlineWalkHost";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
@@ -547,6 +548,8 @@ export default function ProjectChat({
     ),
     [outbox.messages, thread.messages, activeProject.arcId],
   );
+  const latestSetupPrompt = messages.findLast((message) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.client_id;
   const linkedWording = linkedSavedWordings(messages);
   const chatPractice = useChatPractice(messages, activeProject.arcId);
   const visibleMessages = messages.filter(
@@ -836,12 +839,17 @@ export default function ProjectChat({
 
   function replyActions(message: LoungeMessage, inReview = false) {
     if (message.role !== "bot") return null;
+    if (message.metadata?.speaking_setup && message.client_id !== latestSetupPrompt) return null;
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
     const actions = coerceSuggestedActions(message.metadata?.suggested_actions)
-      .filter((action) => action === "record_short_clip" || action === "general_speaking_advice");
+      .filter((action) => action === "record_short_clip" || action === "general_speaking_advice"
+        || action === "pick_talk_deadline" || action === "edit_talk_setup" || action === "continue_to_practice");
     if (!destination && !offer && !actions.length) return null;
-    return <>{destination}{offer}{actions.map((action) => (
+    return <>{destination}{offer}{actions.map((action) => action === "pick_talk_deadline" ? (
+      <SpeakingDeadlineAction key={action} setup={message.metadata?.speaking_setup} disabled={sending}
+        onSave={(value) => void answerText(undefined, undefined, turnTarget(), value)} />
+    ) : (
       <button key={action} type="button" className={chatActionClass} disabled={sending}
         onClick={() => action === "record_short_clip" ? voice.startInvited()
           : void answerText(undefined, undefined, turnTarget(), chipLabel(action, locale))}>

@@ -52,6 +52,7 @@ import {
   clearActiveSetupDraft,
   resumeSetupDraft,
   type DraftPresentation,
+  type TalkDraftDetails,
 } from "@/lib/willab/setupDraft";
 import { startRealTalk } from "@/lib/willab/firstTake";
 import ProjectChat, { ProjectChatHeader } from "./ProjectChat";
@@ -335,9 +336,9 @@ export default function WillabSurface({
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = (deck?: DraftPresentation) => {
+  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails) => {
     clearExploreArc(userId);
-    beginSetupDraftWithTopic(userId, null, deck);
+    beginSetupDraftWithTopic(userId, details?.topic ?? null, deck, details);
     flow.startNewTopicSetup();
   };
   const chats = useChatsDoor(recordAnswer, {
