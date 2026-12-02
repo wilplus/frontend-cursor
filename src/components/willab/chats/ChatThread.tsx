@@ -22,7 +22,7 @@ import {
   type AnswerFor,
 } from "@/lib/willab/chatAnswer";
 import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./ChatComposer";
-import { ChatScroll } from "./ChatWorkspace";
+import { ChatScroll, useWorkspaceSidebar } from "./ChatWorkspace";
 import { conversationBubbleClass, TakeConversation } from "./TakeConversation";
 import { linkedTakeReplies } from "@/lib/willab/takeExchange";
 import { RECORD_YOUR_ANSWER, RECORD_YOUR_QUESTION, SEND_A_FILE, SEND_A_PHOTO, ThanksTaps, composerModes, photoWaits, takesFor, thanksDue, type Takes } from "./ChatBar";
@@ -90,7 +90,8 @@ import { memberRowsForTakeChat } from "./hostChatMessages";
 /** The device's Back (the iPhone's swipe, the browser's Back) closes the
  *  chat while it is the screen: one step, to the list (N378). */
 export function BackIsThisChats({ onBack }: { onBack: () => void }) {
-  useBackDismiss(onBack);
+  const sidebar = useWorkspaceSidebar();
+  useBackDismiss(onBack, undefined, !sidebar?.iphone);
   return null;
 }
 
@@ -1046,6 +1047,7 @@ export default function ChatThread({
     const take = takeThreads.members.get(message.id);
     const deadline = chosenDeadline(message.meta?.setup_answer);
     return <Fragment key={message.id}>
+      <span hidden data-search-anchor={message.id}/>
       {day ? <ChatDay label={day} /> : null}
       {take ? <TakeConversation title={takeTopic(message)} preview={take.slice(1).map((row) => row.words || row.body).find(Boolean)}>
         {take.map((row) => drawMessage(row, true))}
@@ -1106,7 +1108,7 @@ export default function ChatThread({
           {followUps}
         </div>}
       </ChatScroll>
-      <ChatComposer key={chat.id} {...composer} />
+      <ChatComposer phoneChat key={chat.id} {...composer} />
       {overlays}
     </div>
   );

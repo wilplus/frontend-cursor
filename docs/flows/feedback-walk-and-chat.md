@@ -170,6 +170,10 @@ recording keeps its own voice evidence and playback.
 
 The main chat no longer draws the cards that brought a Take's results on their own: "Feedback on …" (`insight`), "Feedback · Take N" (`feedback`) and the retired best presentation. Insights come only when the speaker asks, in either chat. A Take's recording bubble and its Ideal Text card open the Take's feedback in its project chat; the full-screen feedback overlay is gone.
 
+### iPhone chat navigation (N749)
+
+The iPhone opens the existing conversations in one flat list with their current icons. Tapping a row or successfully creating a chat opens its thread. Back returns to the list. Search opens chats, messages and settings. The profile includes English and Polski. In a regular chat, the native field stays above the keyboard and the send arrow can finish and send the recording through its existing authorization and retry path. Older app versions use the web controls.
+
 ### Shared composer (N667)
 
 In Project Chat and Speaking Coach, stopping the small microphone puts the transcript in the message field for editing (N690). When the chat asks for another try, the same mic is lit and the attempt keeps its VV suite. For a paired exercise, the reply compares the measured retry with the speaker’s original fragment and reports meaningful progress toward the target when the intended cues support it (N743). An ordinary discussion message leaves the mic as it is (N714). Send keeps the playable recording and its delivery analysis with that message, linked to the project and selected Take when present. The chat shows a short status while it checks how the recording sounds. The original spoken words supply the analysis, even if the speaker edits the message before sending. A short recording can be used for practice without starting a Take. If a delivery question could refer to either the Take or the short clip, the coach asks which recording to use and continues with the selected source.

@@ -43,6 +43,7 @@ type ChatsDoor = {
   enabled: boolean;
   waiting: boolean;
   activeChat: string;
+  opened: number;
   sidebar: ReactNode;
   heading: ReactNode;
   pane: ReactNode;
@@ -80,6 +81,8 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
   const { chats: people, reload: reloadPeople } = useChatList(enabled);
   useForgetChatsSignedOut(decided);
 
+  const [opened, setOpened] = useState(0);
+  const didOpen = () => setOpened(value => value + 1);
   const [destination, setDestination] = useState<Destination>({ kind: "coach" });
   const [projects, setProjects] = useState<TrainingArc[]>([]);
   const [ownChatsLoaded, setOwnChatsLoaded] = useState(false);
@@ -109,14 +112,17 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
     navigate(() => {
       options?.onLeaveProject?.();
       setDestination(next);
+      didOpen();
     });
   }
   const openCoach = () => open({ kind: "coach" });
   function openProject(arc: TrainingArc) {
-    if (arc.archived || arc.deletion || project?.arcId === arc.arcId) return;
+    if (arc.archived || arc.deletion) return;
+    if (project?.arcId === arc.arcId) { navigate(didOpen); return; }
     navigate(() => {
       setDestination({ kind: "coach" });
       options?.onOpenProject?.(arc);
+      didOpen();
     });
   }
   const openedPerson = (chat: Chat) => open({ kind: "person", chat });
@@ -136,6 +142,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
     enabled,
     waiting: decided === null,
     activeChat,
+    opened,
     loungeCovered,
     takeRoom: takesChatId,
     hosted,
@@ -152,6 +159,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
       onOpenPendingProject={(take) => navigate(() => {
         setDestination({ kind: "coach" });
         options?.onOpenPendingProject?.(take);
+        didOpen();
       })}
       onOpenPerson={(chat) => { setOpenOwnChat(null); openedPerson(chat); }}
       onOpenSpeaking={openCoach}

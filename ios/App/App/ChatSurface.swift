@@ -314,6 +314,7 @@ private final class ChatSearchBar: UISearchBar, UISearchBarDelegate {
         placeholder = model["placeholder"] as? String
         let acknowledged = model["revision"] as? Int ?? 0
         if acknowledged >= revision && searchTextField.markedTextRange == nil { text = model["text"] as? String }
+        revision = max(revision, acknowledged)
         if !requestedFocus { requestedFocus = true; becomeFirstResponder() }
     }
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
