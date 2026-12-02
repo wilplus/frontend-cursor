@@ -93,6 +93,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
     }
     @objc private func keyboardHidden() { action("keyboard", ["value": ""]) }
     func textViewDidBeginEditing(_ textView: UITextView) { action("focus", [:]) }
+    func textViewDidEndEditing(_ textView: UITextView) { action("keyboard", ["value": ""]) }
 
     func place(in host: UIView, frame: CGRect, cssTop: CGFloat) {
         viewportTop = frame.minY - cssTop

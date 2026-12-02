@@ -18,13 +18,19 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Build the paired web app
+        run: npm run build
       - run: npx cap sync ios
       - name: Build for iPhone
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/iphone-build" \
             CODE_SIGNING_ALLOWED=NO build
-          ditto -c -k --keepParent "$RUNNER_TEMP/iphone-build/Build/Products/Debug-iphoneos/App.app" "$RUNNER_TEMP/WillpowerLab-iPhone.zip"
+          app="$RUNNER_TEMP/iphone-build/Build/Products/Debug-iphoneos/App.app"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist"
+          xcrun lipo -archs "$app/App"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/WillpowerLab-iPhone.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: WillpowerLab-unsigned-iPhone

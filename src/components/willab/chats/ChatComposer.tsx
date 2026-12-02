@@ -188,7 +188,7 @@ export default function ChatComposer({
       }
       if (!typed || !onSend) return;
       if (await onSend(text) === false) {
-        field.current?.focus();
+        if (!nativeForm.current?.hasAttribute("data-native-present")) field.current?.focus();
         setFailed(true);
         return;
       }
