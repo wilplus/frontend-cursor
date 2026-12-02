@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { VOICE_NOTE_MIC_AUDIO } from "@/hooks/useDualCaptureMic";
 import { startPaceMic, type PaceMic } from "@/lib/willab/pace/paceMic";
 import { listenToFeedbackWindows, type VoiceTool } from "./voiceFeedbackFeatures";
 import PaceScale from "../../pace/PaceScale";
@@ -93,7 +94,7 @@ export default function VoiceFeedbackPreview({ tool, direction, targets, polish,
       setValues((old) => [...old.slice(-99), value]);
     }, undefined, tool === "pitch" && !band ? (hz) => {
       pitch.current = hz ? 12 * Math.log2(hz / 100) : null;
-    } : undefined, onSamples);
+    } : undefined, onSamples, band ? VOICE_NOTE_MIC_AUDIO : undefined);
     if (request.current !== token) { opened?.stop(); return; }
     if (!opened) { setState("blocked"); return; }
     input.current = opened;

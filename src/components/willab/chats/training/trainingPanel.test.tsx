@@ -567,7 +567,8 @@ it("reviews a narrowed real Take blind and reopens its exact approved version fr
   await change("Wording", "Let’s decide today.");
   await change("Exercise", "pause");
   expect(host.querySelector('[aria-label="Speech and pauses"]')).toBeTruthy();
-  vi.mocked(startPaceMic).mockImplementation(async (_onRead, _config, _onPitch, onSamples) => {
+  vi.mocked(startPaceMic).mockImplementation(async (_onRead, _config, _onPitch, onSamples, capture) => {
+    expect(capture).toMatchObject({ channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false });
     const rate = 12000;
     const window = Float32Array.from({ length: 3 * rate }, (_, i) =>
       i >= rate && i < rate * 1.22 ? 0 : 0.2 * Math.sin(2 * Math.PI * 200 * i / rate));
