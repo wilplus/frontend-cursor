@@ -230,6 +230,8 @@ and [Chat Builder](../chat-builder/flow.md).
 
 When a first Take is uploaded from a personal chat, the upload uses its saved topic and links the new project to that chat before sending the audio. The Setup exchange and the Take stay in the same conversation after reload. The raw transcript opens directly as text in recording order (N747). If the speaker is unsure which moment to revisit during Take feedback, the coach picks a playable clip from that Take and offers it in the reply (N748).
 
+Click a coach message with a recording fragment to reply to that exact clip. The composer close button clears a selected or suggested fragment. The next message can name another fragment or ask a general question. If the speaker still asks about an unspecified fragment, ask which one they mean (N750).
+
 The same personal chat can ask for the upcoming talk's topic, audience, goal and date. The speaker can start by typing, uploading slides or tapping the existing mic action to describe the challenge. Questions arrive in ordinary chat bubbles. The date action opens the shared month grid within the conversation. The speaker can add a time and zone, save only the day or choose **Continue to Practice**. The first Take action opens the existing recorder flow with the talk details and any deck staged on this browser. The official composer and footer serve the whole conversation.
 
 The chat saves these details against the selected conversation and keeps them after reload. A confirmed time makes the talk eligible for Calendar15 in the last fifteen minutes. The rehearsal screen and calendar delivery follow separately.

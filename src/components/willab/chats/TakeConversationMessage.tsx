@@ -5,7 +5,6 @@ import { Quote } from "lucide-react";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { chatArtifactContent } from "@/lib/willab/chatArtifact";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
-import { takeSessionOf } from "@/lib/willab/takeExchange";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { coachWording } from "@/services/api/coachWording";
 import { humanCoachOffer } from "@/services/api/humanCoach";
@@ -139,8 +138,8 @@ function takeMessageParts(message: LoungeMessage) {
   const artifact = document && content ? { ...content, output: undefined } : content;
   const wording = message.role === "bot" ? coachWording(meta.coach_wording) : null;
   const source = takeMessageSource(message, wording);
-  const canRefer = !source.voiceFocus && (!source.reference || source.reference.take_session_id === takeSessionOf(message));
-  const snippet = [meta.snippet_id, source.clip?.snippet_id, source.reference?.snippet_id]
+  const canRefer = !source.voiceFocus;
+  const snippet = [source.reference?.snippet_id, meta.snippet_id, source.clip?.snippet_id]
     .find((id): id is string => typeof id === "string");
   const handoff = message.role === "bot" ? humanCoachOffer(meta.human_coach_handoff) : null;
   return { own, video, ai, text, artifact, document, snippet, handoff, wording, canRefer, ...source };
