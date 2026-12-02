@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
 import InterventionExercise, { audioKey, type Example, type Exercise, type Intervention } from "./InterventionExercise";
 import { Bubble, choiceBubble } from "./ui";
@@ -10,6 +10,18 @@ const PATH = `${speakingPatternPath}/real-takes`;
 const COPY = {
   real: ["Real Takes", "Prawdziwe ujęcia"],
   take: ["Take", "Ujęcie"],
+  reviewed: ["Reviewed", "Ocenione"],
+  toReview: ["To review", "Do oceny"],
+  takesReviewed: ["Takes reviewed", "Ocenione ujęcia"],
+  takesToReview: ["Takes to review", "Ujęcia do oceny"],
+  countsUnit: ["A Take counts as reviewed after your first saved judgment other than Unsure.",
+    "Ujęcie liczy się jako ocenione po zapisaniu pierwszej rozstrzygającej oceny."],
+  firstTraining: ["First Picker training", "Pierwszy trening Pickera"],
+  fragments: ["reviewed fragments", "ocenionych fragmentów"],
+  testSet: ["Collection target. Training also needs a separate test set.",
+    "Cel zbierania danych. Trening wymaga też osobnego zestawu testowego."],
+  loadingCounts: ["Loading review counts…", "Wczytywanie liczby ocen…"],
+  failedCounts: ["Couldn’t load review counts.", "Nie udało się wczytać liczby ocen."],
   more: ["Show more", "Pokaż więcej"],
   loading: ["Loading Takes…", "Wczytywanie ujęć…"],
   failed: ["Couldn’t open or save this review. Try again.", "Nie udało się otworzyć lub zapisać oceny. Spróbuj ponownie."],
@@ -71,8 +83,9 @@ type Detail = {
   take: Take; words: Word[]; playback: Playback; nominations: Nomination[];
   reviews: Review[]; better_takes: Take[];
 };
-type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind };
+type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
 type Page = { items: Item[]; next_offset: number | null };
+type Progress = { takes_reviewed: number; takes_to_review: number; reviewed_fragments: number; first_picker_target: number };
 export type OpenRealTake = { takeId: string; reviewId?: string };
 
 const say = (locale: Locale, key: keyof typeof COPY) => COPY[key][locale === "pl" ? 1 : 0];
@@ -83,6 +96,64 @@ function caption(locale: Locale, take: Take) {
   return `${say(locale, "take")}${take.take_index === null ? "" : ` ${take.take_index}`} · ${new Date(take.created_at).toLocaleString(locale, {
     dateStyle: "medium", timeStyle: "short",
   })}`;
+}
+
+function ReviewCounts({ locale }: { locale: Locale }) {
+  const [progress, setProgress] = useState<Progress | null>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void patternRequest<Progress>(`${PATH}?view=progress`, "GET", undefined, 15_000)
+      .then((counts) => {
+        if (typeof counts.takes_reviewed !== "number" || typeof counts.takes_to_review !== "number"
+            || typeof counts.reviewed_fragments !== "number" || !(counts.first_picker_target > 0)) {
+          throw new Error("Missing progress");
+        }
+        if (active) setProgress(counts);
+      })
+      .catch(() => { if (active) setProgress(null); });
+    return () => { active = false; };
+  }, [attempt]);
+  if (progress === undefined) return <p role="status" className="m-0 text-sm text-muted-foreground">{say(locale, "loadingCounts")}</p>;
+  if (progress === null) return <div className="flex items-center gap-2 text-sm text-muted-foreground">
+    <span role="status">{say(locale, "failedCounts")}</span>
+    <button className="min-h-11 underline underline-offset-4" type="button" onClick={() => {
+      setProgress(undefined); setAttempt((n) => n + 1);
+    }}>{say(locale, "retry")}</button>
+  </div>;
+  const format = new Intl.NumberFormat(locale);
+  return <section className="rounded-lg border border-border p-3 sm:p-4" aria-label={say(locale, "firstTraining")}>
+    <dl className="m-0 grid grid-cols-2 gap-3">
+      <div>
+        <dt className="text-sm text-muted-foreground">{say(locale, "takesReviewed")}</dt>
+        <dd className="m-0 text-xl font-semibold tabular-nums">{format.format(progress.takes_reviewed)}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{say(locale, "takesToReview")}</dt>
+        <dd className="m-0 text-xl font-semibold tabular-nums">{format.format(progress.takes_to_review)}</dd>
+      </div>
+    </dl>
+    <p className="mt-2 text-xs text-muted-foreground">{say(locale, "countsUnit")}</p>
+    <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-3 text-sm">
+      <h3 className="m-0 font-semibold">{say(locale, "firstTraining")}</h3>
+      <span className="tabular-nums text-muted-foreground">
+        {format.format(progress.reviewed_fragments)} / {format.format(progress.first_picker_target)} {say(locale, "fragments")}
+      </span>
+    </div>
+    <progress className="mt-2 h-2 w-full accent-primary" aria-label={say(locale, "firstTraining")}
+      value={Math.min(progress.reviewed_fragments, progress.first_picker_target)} max={progress.first_picker_target} />
+    <p className="mb-0 mt-1 text-xs text-muted-foreground">{say(locale, "testSet")}</p>
+  </section>;
+}
+
+export function RealTakeQueue({ locale, navigation }: { locale: Locale; navigation: ReactNode }) {
+  const [reference, setReference] = useState<OpenRealTake | null>(null);
+  if (reference) return <RealTakeReview locale={locale} reference={reference} onBack={() => setReference(null)} />;
+  return <>
+    {navigation}
+    <ReviewCounts locale={locale} />
+    <RealTakeList locale={locale} room="waiting" onOpen={setReference} />
+  </>;
 }
 
 export function RealTakeList({ locale, room, onOpen }: {
@@ -112,10 +183,13 @@ export function RealTakeList({ locale, room, onOpen }: {
   }, []);
   return <section className="flex flex-col gap-2" aria-label={say(locale, "real")}>
     <h2 className="m-0 text-base font-semibold">{say(locale, "real")}</h2>
-    {page?.items.map(({ take, review_id, words }) => <button key={review_id ?? take.id}
+    {page?.items.map(({ take, review_id, words, reviewed }) => <button key={review_id ?? take.id}
       type="button" className="rounded-lg border border-border px-3 py-2 text-left hover:bg-muted"
       onClick={() => onOpen({ takeId: take.id, reviewId: review_id })}>
-      <span className="block text-sm">{caption(locale, take)}</span>
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+        <span>{caption(locale, take)}</span>
+        {reviewed !== undefined ? <span className="text-muted-foreground">{say(locale, reviewed ? "reviewed" : "toReview")}</span> : null}
+      </span>
       {words ? <span className="block break-words text-sm text-muted-foreground">{words}</span> : null}
     </button>)}
     {busy ? <p role="status" className="m-0 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
