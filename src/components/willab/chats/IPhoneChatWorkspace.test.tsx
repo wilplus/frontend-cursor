@@ -1,4 +1,10 @@
 // @vitest-environment jsdom
+/*
+STORY    A speaker can switch between personal chats on iPhone and return to the flat list.
+OUTCOME
+  O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
+PROVES   O1 -> opens another personal chat even when its screen key is the same and Back restores the list
+*/
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
