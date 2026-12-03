@@ -246,6 +246,21 @@ function scrollMetrics(element: HTMLElement, height = 1_200): { setHeight: (next
   return { setHeight: (next) => { scrollHeight = next; } };
 }
 
+it("sends a finished iPhone chat recording through its authorized turn without a second send", async () => {
+  harness.rows = [];
+  harness.transcribe.mockResolvedValue({ text: "Ready for the opening.", durationMs: 1800, receipt: "chat-receipt" });
+  harness.query.mockResolvedValue({ persisted: true, persisted_client_id: "direct-reply", answer: "Ready." });
+  const field = await renderLounge();
+  const voice = new Blob(["short note"], { type: "audio/mp4" });
+  await act(async () => {
+    expect(await harness.voiceSend!(voice, 1800, "direct-voice", undefined, false, false, true)).toBe(true);
+  });
+  expect(harness.attach).toHaveBeenCalledWith("direct-voice", voice, "chat-receipt");
+  expect(harness.query).toHaveBeenCalledTimes(1);
+  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({ question: "Ready for the opening.", voiceReceipt: "chat-receipt" }));
+  expect(field.value).toBe("");
+});
+
 it("offers a deck upload and the shared mic when only other chats have messages", async () => {
   harness.rows = [{ ...QUESTION, metadata: { chat_id: "different-personal-chat" } }];
   harness.hasMore = true;

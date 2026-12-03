@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
+import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { coerceTargetSeconds, formatRecordingClock } from "../willabHelpers";
@@ -33,6 +34,7 @@ export type ComposerRecording = {
   listening?: boolean;
   targetSeconds?: number | string | null;
   stop?: () => void;
+  finishAndSend?: () => void;
   discard?: () => void;
   stopLabel?: string;
   center?: ReactNode;
@@ -46,6 +48,7 @@ export type ComposerVoiceDraft = {
 };
 
 export type ChatComposerProps = {
+  phoneChat?: boolean;
   placeholder?: string;
   inputLabel?: string;
   inputRef?: Ref<HTMLTextAreaElement>;
@@ -94,8 +97,15 @@ const NO_FILES: readonly ComposerFileAction[] = [];
 
 type StagedFile = { file: File; choice: PickAttachment };
 
+function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerFileAction[]) {
+  if (!staged) return null;
+  return actions.find((action): action is PickAttachment =>
+    "sendFile" in action && action.label === staged.choice.label && action.scope === staged.choice.scope);
+}
+
 /** The three slots stay mounted as a chat moves from writing to capturing. */
 export default function ChatComposer({
+  phoneChat = false,
   placeholder,
   inputLabel,
   inputRef,
@@ -135,12 +145,15 @@ export default function ChatComposer({
   const waiting = Boolean(submitting || transcribing);
   const inputHeld = Boolean(recording || transcribing);
   const canType = onSend !== undefined && !textDisabled && !voiceRequired && !inputHeld;
-  const fileAction = stagedFile && files.find((action): action is PickAttachment =>
-    "sendFile" in action && action.label === stagedFile.choice.label && action.scope === stagedFile.choice.scope);
+  const fileAction = stagedFileAction(stagedFile, files);
   const typed = canType ? text.trim() : "";
   const sendable = voiceRequired ? voiceDraft : voiceDraft ?? fileAction ?? typed;
   const ready = !inputHeld && Boolean(sendable);
   const canSubmit = ready && !busy && !submitting;
+
+  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing],
+    text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
+    setText: updateText, submit: send });
 
   function setField(node: HTMLTextAreaElement | null) {
     field.current = node;
@@ -180,7 +193,7 @@ export default function ChatComposer({
       }
       if (!typed || !onSend) return;
       if (await onSend(text) === false) {
-        field.current?.focus();
+        if (!nativeForm.current?.hasAttribute("data-native-present")) field.current?.focus();
         setFailed(true);
         return;
       }
@@ -194,14 +207,14 @@ export default function ChatComposer({
   }
 
   return (
-    <div data-chat-bar="" className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", className)}>
+    <div data-chat-bar="" data-chat-phone={phoneChat ? "" : undefined} className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", className)}>
       {above}
       <ComposerDrafts stagedFile={stagedFile} voiceDraft={recording ? undefined : voiceDraft}
         queued={Boolean(voiceRequired || recording || !fileAction)} locked={submitting}
         onRemoveFile={() => setStagedFile(null)} />
       <SendStatus status={status} failed={failed && ready} label={copy.failed} />
       <VoiceStatus recording={recording} transcribing={transcribing} copy={copy} />
-      <form {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
+      <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />

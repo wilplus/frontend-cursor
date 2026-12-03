@@ -40,6 +40,7 @@ import {
 import { LoungeThreadProvider } from "./LoungeThreadContext";
 import { useChatsDoor } from "./chats/useChatsDoor";
 import ChatWorkspace from "./chats/ChatWorkspace";
+import { IPhoneSearchHistory } from "./chats/IPhoneSearchTarget";
 import type { MemberChatContent } from "./chats/ChatThread";
 import type { ReviewExit, TakeReviewTarget } from "./TakeReview";
 import { takeInProject, type TakeInProject } from "@/lib/willab/takeInProject";
@@ -530,6 +531,7 @@ export default function WillabSurface({
   });
   const conversation = (
     <LoungeThreadProvider signedIn={signedIn} room={chats.takeRoom}>
+      <IPhoneSearchHistory/>
       {capture.heading}
       {chats.pane}
       <div className={capture.bodyClass}>
@@ -691,7 +693,7 @@ export default function WillabSurface({
   );
   return authorizedShell(chats.enabled ? (
     <ChatWorkspace key={userId} sidebar={chats.sidebar} viewKey={chats.activeChat}
-      suspended={capture.suspended}>
+      opened={chats.opened} direct={Boolean(coachLink || linkTake)} navigate={navigate} suspended={capture.suspended}>
       {conversation}
     </ChatWorkspace>
   ) : conversation, true, chats.enabled);

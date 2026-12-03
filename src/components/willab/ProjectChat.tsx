@@ -587,7 +587,7 @@ export default function ProjectChat({
     prepareOnStop: true,
     ...practiceForComposer(chatPractice, clipReply.cleared),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited, _talkIntro, direct) => {
       if (!outbox.isCurrent()) return false;
       const source = practiceReplyId
         ? coachMomentFromMetadata(messages.find((row) => row.client_id === practiceReplyId)?.metadata?.coach_moment)
@@ -603,6 +603,7 @@ export default function ProjectChat({
       if (practiceReplyId || invited) {
         return Boolean(spoken.receipt) && await answerText(undefined, { ...answer, practiceReplyId }, captured);
       }
+      if (direct) return answerText(undefined, answer, captured);
       setPreparedVoice({ scope: voiceScope, answer, target: captured });
       setDraft(spoken.text);
       return true;
@@ -981,7 +982,7 @@ export default function ProjectChat({
   function renderOrdinaryMessage(message: LoungeMessage) {
     const take = idealOfferTake(message, recordingTakes);
     const close = () => leaveAfterSave(documentExit.current, () => setOpenedIdealReply(null));
-    return <div key={message.client_id} className="flex min-w-0 flex-col gap-2 empty:hidden">
+    return <div key={message.client_id} data-search-message={message.client_id} className="flex min-w-0 flex-col gap-2 empty:hidden">
       <div className={WILLAB_CONTENT_RAIL + " flex min-w-0 flex-col gap-2 empty:hidden"}>
         {renderMessage(message, take)}
       </div>
@@ -1061,7 +1062,7 @@ export default function ProjectChat({
 
       <div ref={setRecordingDock} data-project-walk-capture className={WILLAB_CONTENT_RAIL + " peer empty:hidden"} />
       <div className="peer-[:not(:empty)]:hidden">
-      <ChatComposer key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
+      <ChatComposer phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
         above={askTarget ? <ProjectReviewContext target={askTarget} onClear={clearReplyContext} />
           : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}

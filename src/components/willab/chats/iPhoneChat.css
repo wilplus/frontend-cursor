@@ -1,0 +1,19 @@
+[data-iphone-chat] { max-height: var(--iphone-keyboard-space, 100%); }
+[data-iphone-chat] [hidden] { display: none !important; }
+[data-iphone-list]:not([hidden]), .iphone-panel:not([hidden]) { display: flex; flex-direction: column; }
+.iphone-toolbar, .iphone-thread-nav { min-height: 54px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 22px; }
+.iphone-thread-nav { padding-left: 8px; }
+.iphone-profile { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: hsl(var(--muted)); font-weight: 600; }
+.iphone-back { min-height: 44px; display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; padding: 0 6px; }
+.iphone-search-button { display: flex; align-items: center; gap: 9px; margin: 0 22px 10px; padding: 0 13px; min-height: 44px; border-radius: 14px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+[data-iphone-list] [data-chat-list] { padding: 0; scrollbar-width: none; }
+[data-iphone-list] [data-home-row] { padding: 0 14px 0 22px; border-radius: 0; background: transparent; height: 64px; }
+[data-iphone-list] [data-chat-row] { padding: 0; height: 64px; gap: 12px; font-size: 16px; }
+.iphone-panel { padding: 0 22px 12px; min-height: 0; flex: 1; overflow: auto; }
+[data-iphone-chat]:has([data-iphone-thread-header]) > .iphone-thread-nav { display: none; }
+.iphone-search-group { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.iphone-hit { display: flex; flex-direction: column; justify-content: center; min-height: 48px; flex-shrink: 0; text-align: left; padding-block: 4px; }
+.iphone-panel h1 { font-size: 37px; font-weight: 700; line-height: 1.14; letter-spacing: -.05em; margin: 9px 0 15px; }
+[data-iphone-chat] [data-chat-header] [data-chat-menu] { display: none; }
+[data-iphone-chat] [data-chat-header] { flex: none; }
+[data-iphone-chat] [data-chat-phone] { padding-inline: 14px; padding-bottom: 6px; }

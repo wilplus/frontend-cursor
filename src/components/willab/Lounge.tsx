@@ -644,7 +644,7 @@ function LoungeComposer({
     voiceDraft: voice?.voiceDraft,
     above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
   };
-  return <ChatComposer {...composer} files={[...(composer.files ?? []), ...files]}
+  return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files]}
     transcribing={voice?.sending && !busy}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
@@ -932,7 +932,7 @@ export default function Lounge({
     ...voiceInput,
     label: recordAnswerLabel(uiLocale),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro, direct) => {
       if (!outbox.isCurrent()) return false;
       const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
       const practice = hostedPractice(practiceReplyId);
@@ -949,6 +949,7 @@ export default function Lounge({
         if (practiceReplyId || invited) {
           return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
         }
+        if (direct) return handleSend(answer);
         draft.prepare({ scope: voiceScope, answer });
         return true;
       }
@@ -2570,6 +2571,7 @@ export default function Lounge({
             return <Fragment key={item.reactKey}>
               {member ? hostRows.before[i].map(member.row) : null}
               {line ? <DayLine text={line} /> : null}
+              <span hidden data-search-anchor={item.message.client_id}/>
               {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) && drawShown(item, i)}
             </Fragment>;
           })} />

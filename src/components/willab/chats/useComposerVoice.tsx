@@ -14,7 +14,7 @@ export function useComposerVoice({
   onSend, maxSeconds, enabled = true, held = false, label, attrs, scope, prepareOnStop = false, ready, onStream,
   practiceReplyId, recordReady = false,
 }: {
-  onSend: (audio: Blob, durationMs: number, recordingId?: string, practiceReplyId?: string, invited?: boolean, talkIntro?: boolean) => Promise<boolean> | boolean;
+  onSend: (audio: Blob, durationMs: number, recordingId?: string, practiceReplyId?: string, invited?: boolean, talkIntro?: boolean, direct?: boolean) => Promise<boolean> | boolean;
   maxSeconds: number;
   enabled?: boolean;
   held?: boolean;
@@ -29,8 +29,9 @@ export function useComposerVoice({
 }) {
   const copy = VOICE_COPY[useUiLocale()];
   const [take, setTake] = useState<{
-    audio: Blob; durationMs: number; key: string; scope?: string; practiceReplyId?: string; invited?: boolean; talkIntro?: boolean;
+    audio: Blob; durationMs: number; key: string; scope?: string; practiceReplyId?: string; invited?: boolean; talkIntro?: boolean; direct?: boolean;
   } | null>(null);
+  const sendOnFinish = useRef(false);
   const capturedIn = useRef(scope);
   const capturedReply = useRef<string | undefined>(undefined);
   const capturedInvitation = useRef(false);
@@ -48,11 +49,12 @@ export function useComposerVoice({
     onStream,
     onDone: async ({ audio, durationMs, key }) => {
       const recording = { audio, durationMs, key, scope: capturedIn.current, practiceReplyId: capturedReply.current,
-        invited: capturedInvitation.current, talkIntro: capturedIntro.current };
+        invited: capturedInvitation.current, talkIntro: capturedIntro.current, direct: sendOnFinish.current };
+      sendOnFinish.current = false;
       if (recording.scope !== activeScope.current) return;
-      if (prepareOnStop) {
+      if (prepareOnStop || recording.direct) {
         try {
-          if (await onSend(audio, durationMs, key, recording.practiceReplyId, recording.invited, recording.talkIntro)) return;
+          if (await onSend(audio, durationMs, key, recording.practiceReplyId, recording.invited, recording.talkIntro, recording.direct)) return;
         } catch { /* Keep a failed upload available to retry. */ }
         if (recording.scope !== activeScope.current) return;
         setFailed(true);
@@ -74,6 +76,7 @@ export function useComposerVoice({
 
   function start(fresh = false, talkIntro = false) {
     if (!enabled || held || note.phase !== "idle") return;
+    sendOnFinish.current = false;
     capturedIn.current = scope;
     capturedReply.current = ready && !fresh ? practiceReplyId : undefined;
     capturedInvitation.current = fresh || recordReady;
@@ -92,7 +95,7 @@ export function useComposerVoice({
     attrs,
   } : undefined;
   const recording: ComposerRecording | undefined = note.phase === "recording" ? {
-    elapsedMs: note.elapsedMs, stop: note.send, discard: note.cancel, listening: prepareOnStop, attrs,
+    elapsedMs: note.elapsedMs, stop: note.send, finishAndSend: () => { if (!sendOnFinish.current) { sendOnFinish.current = true; note.send(); } }, discard: note.cancel, listening: prepareOnStop, attrs,
   } : undefined;
   const voiceDraft: ComposerVoiceDraft | undefined = audio && enabled ? {
     preview: <audio src={src} aria-label={copy.listen} controls preload="metadata" className="h-10 w-40 sm:w-52" />,
@@ -117,7 +120,7 @@ export function useComposerVoice({
       if (retrying) return;
       setRetrying(true);
       try {
-        if (await onSend(pending.audio, pending.durationMs, pending.key, pending.practiceReplyId, pending.invited, pending.talkIntro)) {
+        if (await onSend(pending.audio, pending.durationMs, pending.key, pending.practiceReplyId, pending.invited, pending.talkIntro, pending.direct)) {
           setTake(null);
           setFailed(false);
         }
