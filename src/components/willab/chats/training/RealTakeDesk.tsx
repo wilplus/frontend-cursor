@@ -74,6 +74,7 @@ type Playback = { url: string; duration_ms: number };
 type Coaching = { rewrite: string; delivery: string; appraisal: string };
 type Review = Window & {
   id: string;
+  voxtral_example?: boolean;
   observation: { description: string; kind: PatternKind; words: string };
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
@@ -457,6 +458,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
     </label>)}
     {exercise ? <>
       <InterventionExercise locale={locale} path={path} reviewId={review.id} words={words.map((word) => word.text)}
+        voxtral={review.voxtral_example}
         exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion} targets={targets}
         onBusy={onBusy} disabled={busy} />
       <label className="flex flex-col gap-1">{say(locale, "reason")}

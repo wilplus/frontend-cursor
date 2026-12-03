@@ -19,7 +19,7 @@ PROVES   O1 -> "plays a cited moment and opens its served exercise right in chat
          O5 -> "replays the saved attempt for the cited moment"
          O6 -> "saves an explicit wording choice before showing it as output"
          O7 -> "shows the served Sniper instructions for %s", "plays a supplied AI example beside the recording"
-         O8 -> "prepares requested AI audio on the cited Take and gives it a player in that same bubble", "opens the exact served practice when a requested AI example needs preparation", "checks practice permission before reading or preparing a requested example"
+         O8 -> "prepares requested AI audio on the cited Take and gives it a player in that same bubble", "checks practice permission before reading or preparing a requested example"
          O9 -> "shows the supplied exercise without original playback when the coach suppresses it", "keeps a wording correction actionable without replaying its source", "plays a supplied AI example while the original recording is hidden"
          O10 -> "plays the selected mic recording in the coach reply only when explicitly enabled"
 */
@@ -267,44 +267,21 @@ it("plays a supplied AI example beside the recording", async () => {
 });
 
 it("prepares requested AI audio on the cited Take and gives it a player in that same bubble", async () => {
-  const demo = "https://media.example/requested.mp3";
-  api.clip.mockResolvedValue({
-    kind: "response", ok: true,
-    body: { arc_id: "project", audio_url: recordingUrl, start_offset_ms: 1000, duration_ms: 3000,
-      take_index: 2, practice_id: "own-older-practice" },
-  });
-  api.document.mockResolvedValue({ kind: "single", latestTakeSessionId: "later-take", ideal: { text: words }, suggestions: [] });
-  api.ai.mockResolvedValue({ ok: true, data: { demo: "none", clip: null } });
-  api.prepareAi.mockResolvedValue({ ok: true, data: { demo: "ai_voice", clip: { state: "ready", url: demo, durationMs: 2000 } } });
+  const path = "/api/v2/user/lounge/moment/moment/voxtral/project/take-2";
+  const original = api.clip.getMockImplementation();
+  api.clip.mockImplementation((url: string, init: RequestInit) => url === path
+    ? Promise.resolve({ kind: "response", ok: true, body: { state: "ready" } })
+    : original?.(url, init));
   await act(async () => root.render(<TakeConversationMessage standalone project="project" message={{
     role: "bot", kind: "text", body: "Oto ten fragment.", client_id: "reply-requested", client_created_at: "",
-    metadata: { coach_moment: { ...reference, intervention: "ai_audio" } },
+    metadata: { coach_moment: { ...reference, intervention: "ai_audio", playback: false } },
   }} />));
   const bubble = container.querySelector("[data-bubble]");
   expect(bubble?.textContent).toContain("Oto ten fragment.");
-  expect(Array.from(bubble?.querySelectorAll("audio") ?? [], (node) => node.src)).toEqual([recordingUrl, demo]);
-  expect(api.clip).toHaveBeenCalledWith("/api/v2/user/lounge/moment/moment?take_session_id=take-2&intervention=ai_audio", { cache: "no-store" });
-  expect(api.prepareAi).toHaveBeenCalledWith("own-older-practice");
+  expect(bubble?.querySelector("audio")?.getAttribute("src")).toBe(path + "/audio");
+  expect(api.clip).toHaveBeenCalledWith(path, { method: "POST", cache: "no-store" });
+  expect(api.prepareAi).not.toHaveBeenCalled();
   expect(api.openPractice).not.toHaveBeenCalled();
-  expect(container.querySelector("[data-practice]")).toBeNull();
-});
-
-it("opens the exact served practice when a requested AI example needs preparation", async () => {
-  const exact = { ...suggestion, evidence: {
-    projectId: "project", takeSessionId: "take-2", slideIndex: 0, paragraphIndex: 0, start: 0, end: words.length,
-  } };
-  api.document.mockResolvedValue({
-    kind: "single", latestTakeSessionId: "take-2", ideal: { text: words },
-    suggestions: [{ ...exact, id: "other-clip", snippetId: "another" }, exact],
-  });
-  api.openPractice.mockResolvedValue("this-moment");
-  api.ai.mockResolvedValue({ ok: true, data: { demo: "none", clip: null } });
-  api.prepareAi.mockResolvedValue({ ok: true, data: { demo: "ai_voice", clip: { state: "ready",
-    url: "https://media.example/requested.mp3", durationMs: 2000 } } });
-  await act(async () => root.render(<CoachMoment reference={{ ...reference, intervention: "ai_audio" }} />));
-  expect(api.openPractice).toHaveBeenCalledExactlyOnceWith(exact, { kind: "exercise" });
-  expect(api.prepareAi).toHaveBeenCalledExactlyOnceWith("this-moment");
-  expect(container.querySelectorAll("audio")).toHaveLength(2);
 });
 
 it("checks practice permission before reading or preparing a requested example", async () => {
@@ -324,14 +301,13 @@ it("checks practice permission before reading or preparing a requested example",
 it("prepares the cited clip when there is no saved practice or Picker exercise", async () => {
   vi.useFakeTimers();
   try {
-    const demo = "https://media.example/inline-example.mp3";
+    const path = "/api/v2/user/lounge/moment/moment/voxtral/project/take-2";
     api.document.mockResolvedValue({ kind: "single", latestTakeSessionId: "newer-take" });
     const original = api.clip.getMockImplementation();
-    api.clip.mockImplementation((path: string, init: RequestInit) => path.endsWith("/ai-voice")
-      ? Promise.resolve({ kind: "response", ok: true, body: { practice_id: "own-practice" } })
-      : original?.(path, init));
-    api.ai.mockResolvedValueOnce({ ok: true, data: { demo: "ai_voice", clip: { state: "pending" } } })
-      .mockResolvedValue({ ok: true, data: { demo: "ai_voice", clip: { state: "ready", url: demo, durationMs: 2200 } } });
+    const saved = vi.fn().mockResolvedValueOnce({ state: "pending" }).mockResolvedValue({ state: "ready" });
+    api.clip.mockImplementation(async (url: string, init: RequestInit) => url === path
+      ? { kind: "response", ok: true, body: await saved() }
+      : original?.(url, init));
     await act(async () => root.render(<TakeConversationMessage standalone project="project" message={{
       role: "bot", kind: "text", body: "I’ll prepare an AI example for this passage.",
       client_id: "reply", client_created_at: "", metadata: {
@@ -339,15 +315,14 @@ it("prepares the cited clip when there is no saved practice or Picker exercise",
       },
     }} />));
 
-    expect(api.clip).toHaveBeenCalledWith("/api/v2/user/lounge/moment/moment/ai-voice", {
-      method: "POST", cache: "no-store", json: { arc_id: "project", take_session_id: "take-2" },
-    });
+    expect(api.clip).toHaveBeenCalledWith(path, { method: "POST", cache: "no-store" });
     const bubble = container.querySelector("[data-bubble]");
     expect(bubble?.textContent).toContain("Preparing the AI example");
-    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
-    expect(api.ai).toHaveBeenCalledWith("own-practice");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(saved).toHaveBeenCalledTimes(2);
     expect(api.prepareAi).not.toHaveBeenCalled();
-    expect(Array.from(bubble?.querySelectorAll("audio") ?? [], (node) => node.src)).toEqual([recordingUrl, demo]);
+    expect(Array.from(bubble?.querySelectorAll("audio") ?? [], (node) => node.getAttribute("src")))
+      .toEqual([recordingUrl, path + "/audio"]);
     expect(container.querySelector("[data-practice]")).toBeNull();
   } finally {
     vi.useRealTimers();
