@@ -106,6 +106,7 @@ async function makeProject(take: KeptTake): Promise<string | null> {
   const u = take.upload;
   const created = await createProject({
     displayName: u.topic,
+    ownChatId: take.ownChatId,
     presentationRef: u.presentationRef,
     setup: {
       topic: u.topic,
@@ -194,7 +195,7 @@ function showAsProcessing(take: KeptTake, marker: Marker, deps: ResendDeps): voi
       .catch(() => undefined);
   }
   const now = Date.now();
-  writeProcessingTake(take.ownerId, { ...marker, startedAt: now, phaseStartedAt: now });
+  writeProcessingTake(take.ownerId, { ...marker, ...(take.ownChatId ? { projectChat: true } : {}), startedAt: now, phaseStartedAt: now });
 }
 
 function afterAnswer(take: KeptTake, projectId: string, result: LabUploadResult, deps: ResendDeps): Step {

@@ -1,7 +1,7 @@
 "use client";
 
 import { chatActionClass } from "./chats/chatAction";
-import { chipLabel, coerceSuggestedActions } from "./loungePrompts";
+import { chipLabel, coerceSuggestedActions, setupVisibleActions } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
@@ -40,6 +40,7 @@ import { useOwnChatForProject } from "./chats/loungePlace";
 import { useChatTurnOutbox, type PendingChatTurn } from "./useChatTurnOutbox";
 import { ChatTurnRetry } from "./ChatTurnRetry";
 import TakeTranscriptSheet from "./TakeTranscriptSheet";
+import { fetchSessionReadout } from "@/services/api/sessionReadout";
 import TypingDots, { ChatRecordingStatus } from "./TypingDots";
 import { PendingRecordingBubbles, RecordingProcessingBubble } from "./ProjectRecordingBubbles";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
@@ -458,6 +459,39 @@ function ProjectProcessingStatus({ active, failed, retrying, marker, onRetry }: 
   </>;
 }
 
+function TakeRecordingPlayer({ sessionId }: { sessionId: string }) {
+  const locale = useUiLocale();
+  const [src, setSrc] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const play = locale === "pl" ? "Odtwórz nagranie" : "Play recording";
+  async function load() {
+    setFailed(false);
+    setLoading(true);
+    try {
+      const session = await fetchSessionReadout(sessionId);
+      const audio = session?.readout.parentAudioRef;
+      if (audio) setSrc(audio);
+      else setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+  return <div className="mt-1">
+    {src ? <audio controls autoPlay preload="metadata" src={src} aria-label={play}
+      className="h-9 w-60 max-w-full" onError={() => { setSrc(null); setFailed(true); }} />
+      : <button type="button" onClick={() => void load()} disabled={loading}
+        className="text-left text-[13px] underline underline-offset-2">
+        {loading ? (locale === "pl" ? "Wczytuję nagranie…" : "Loading recording…") : play}
+      </button>}
+    {failed ? <p role="status" className="text-xs text-muted-foreground">
+      {locale === "pl" ? "Nie udało się odtworzyć nagrania." : "Couldn’t load the recording."}
+    </p> : null}
+  </div>;
+}
+
 export default function ProjectChat({
   project,
   recordingInProgress = false,
@@ -575,10 +609,6 @@ export default function ProjectChat({
   const voiceScope = JSON.stringify([userId, activeProject.arcId, reviewContext?.take.sessionId, reviewContext?.focus, clipReply.cleared]);
   const currentVoiceScope = useRef(voiceScope);
   currentVoiceScope.current = voiceScope;
-  const [preparedVoice, setPreparedVoice] = useState<{
-    scope: string; answer: SpokenChatAnswer; target: ReturnType<typeof turnTarget>;
-  } | null>(null);
-  const stagedVoice = preparedVoice?.scope === voiceScope ? preparedVoice : null;
   const voice = useComposerVoice({
     enabled: thread.signedIn,
     held: sending || !outbox.ready,
@@ -587,7 +617,7 @@ export default function ProjectChat({
     prepareOnStop: true,
     ...practiceForComposer(chatPractice, clipReply.cleared),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited, _talkIntro, direct) => {
+    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
       if (!outbox.isCurrent()) return false;
       const source = practiceReplyId
         ? coachMomentFromMetadata(messages.find((row) => row.client_id === practiceReplyId)?.metadata?.coach_moment)
@@ -603,10 +633,7 @@ export default function ProjectChat({
       if (practiceReplyId || invited) {
         return Boolean(spoken.receipt) && await answerText(undefined, { ...answer, practiceReplyId }, captured);
       }
-      if (direct) return answerText(undefined, answer, captured);
-      setPreparedVoice({ scope: voiceScope, answer, target: captured });
-      setDraft(spoken.text);
-      return true;
+      return answerText(undefined, answer, captured);
     },
   });
   const typingAnswer = activeQuestion !== null && typingQuestion === activeQuestion.client_id;
@@ -769,8 +796,7 @@ export default function ProjectChat({
       const hasAudio = spoken ? await keepChatReplyAudio(spoken, userId) : false;
       if (!outbox.isCurrent()) return false;
       if (!retry) {
-        if (!actionText) setDraft("");
-        if (spoken) setPreparedVoice(null);
+        if (!actionText && !spoken) setDraft("");
       } else if (!spoken) setDraft((current) => current === retry.draft ? "" : current);
       setTypingQuestion(null);
       pinBottom();
@@ -878,7 +904,7 @@ export default function ProjectChat({
     if (message.metadata?.speaking_setup && message.client_id !== latestSetupPrompt) return null;
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
-    const actions = coerceSuggestedActions(message.metadata?.suggested_actions)
+    const actions = setupVisibleActions(coerceSuggestedActions(message.metadata?.suggested_actions), message.metadata?.speaking_setup)
       .filter((action) => action === "record_short_clip" || action === "general_speaking_advice"
         || action === "pick_talk_deadline" || action === "edit_talk_setup" || action === "continue_to_practice");
     if (!destination && !offer && !actions.length) return null;
@@ -904,9 +930,10 @@ export default function ProjectChat({
         <div data-project-recording={take.sessionId}
           className={PROJECT_SPEAKER_BUBBLE + " ml-auto w-fit max-w-[86%] rounded-[18px] px-4 py-3"}>
           <p className="text-[15px] font-semibold">Your recording · Take {take.takeIndex}</p>
+          <TakeRecordingPlayer sessionId={take.sessionId} />
           <button type="button" onClick={() => setOpenedTranscript({ sessionId: take.sessionId, takeIndex: take.takeIndex })}
             className="mt-1 text-left text-[13px] underline underline-offset-2">
-            Open raw transcript
+            {locale === "pl" ? "Zobacz transkrypcję" : "Open transcript"}
           </button>
         </div>
       </div>
@@ -995,15 +1022,6 @@ export default function ProjectChat({
     </div>;
   }
 
-  function sendDraft(value: string) {
-    return stagedVoice ? answerText(undefined, { ...stagedVoice.answer, text: value.trim() }, stagedVoice.target) : answerText();
-  }
-
-  function changeDraft(value: string) {
-    setDraft(value);
-    if (!value.trim()) setPreparedVoice(null);
-  }
-
   /** The same "+" as the Speaking coach chat (backend N700 item 1): a
    *  recording uploaded here is this project's next Take. */
   function composerFiles(): ComposerFileAction[] {
@@ -1054,7 +1072,8 @@ export default function ProjectChat({
           <PendingProjectAnswer pending={pendingAnswer} visibleMessages={visibleMessages} />
           <ProjectChatTurnError pendingTap={pendingTap} />
           {processingStatus()}
-          {outbox.processingVoice ? <ChatRecordingStatus />
+          {outbox.processingVoice || voice.sending && !sending
+            ? <ChatRecordingStatus transcribing={!outbox.processingVoice} />
             : sending ? <TypingDots label="Will is replying" /> : null}
           </div>
         </div>
@@ -1068,10 +1087,10 @@ export default function ProjectChat({
           : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}
         formAttrs={{ "data-project-question-composer": "" }} placeholder={uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
         inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
-        onValue={changeDraft} onSend={sendDraft}
-        autoFocus={Boolean(stagedVoice) || typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed"} busy={sending || voice.sending}
+        onValue={setDraft} onSend={() => answerText()}
+        autoFocus={typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed"} busy={sending || voice.sending}
         files={composerFiles()}
-        mic={voice.mic} transcribing={voice.sending && !sending && !outbox.processingVoice}
+        mic={voice.mic}
         recording={voice.recording} status={composerStatus()} />
       </div>
       {slides.layer}

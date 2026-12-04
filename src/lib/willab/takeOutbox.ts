@@ -53,6 +53,7 @@ export interface KeptTake {
   savedAt: number;
   /** null until the first try (or a send again) made the project. */
   projectId: string | null;
+  ownChatId?: string;
   /** Recorded on the default deck: its project is made "deckless". */
   deckless: boolean;
   upload: KeptUpload;
@@ -222,6 +223,7 @@ export interface FinishedTake {
   answer: unknown;
   /** A picked file, not a recording: not kept. */
   picked: boolean;
+  ownChatId?: string;
   context: LabSessionContext;
   slides: PresentationSlide[];
   deckless: boolean;
@@ -257,6 +259,7 @@ function keptTakeOf(take: FinishedTake, ownerId: string): KeptTake {
     ownerId,
     savedAt: Date.now(),
     projectId: take.projectId,
+    ownChatId: take.ownChatId,
     deckless: take.deckless,
     upload: {
       durationSec: take.durationSec,

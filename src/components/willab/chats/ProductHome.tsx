@@ -8,6 +8,7 @@ import type { TrainingArc } from "@/services/api/trainings";
 import { archiveProject } from "@/services/api/projectArchive";
 import { renameProject } from "@/services/api/projectRename";
 import { takeTrainings } from "@/services/api/bootPrefetch";
+import { useUserId } from "../useUserId";
 import { VoiceMark } from "../LoadingState";
 import { PdfPage } from "../pdfSlides";
 import { LetterCircle } from "./ChatList";
@@ -42,6 +43,7 @@ export default function ProductHome({
   onOwnChatsLoaded,
   pendingProjects = [],
   onOpenPendingProject,
+  resumeChat = false,
 }: {
   onOpenSpeaking: () => void;
   activeChat?: string;
@@ -57,8 +59,10 @@ export default function ProductHome({
   onOwnChatsLoaded?: (ready: boolean) => void;
   pendingProjects?: readonly PendingProjectTake[];
   onOpenPendingProject?: (take: PendingProjectTake) => void;
+  resumeChat?: boolean;
 }) {
   const locale = useUiLocale();
+  const userId = useUserId();
   const phone = useWorkspaceSidebar()?.iphone === true;
   const rowsRef = useIPhoneChatRows(phone);
   const [projects, setProjects] = useState<TrainingArc[]>(() => (knownProjects ?? []).filter((project) => !project.archived));
@@ -164,6 +168,7 @@ export default function ProductHome({
           {ownChatsLoaded ? (
             <OwnChatList chats={visibleOwnChats} setChats={editChats} projects={projects} setProjects={setProjects}
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
+              resumeChat={resumeChat} resumeOwner={status === "loading" ? null : userId}
               pendingProjects={pendingProjects} onOpenPendingProject={onOpenPendingProject}
               onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
           ) : null}
@@ -214,10 +219,27 @@ function ownChatTitle_(chat: OwnChat, locale: UiLocale): string {
   return chat.title;
 }
 
+const selectionKey = (owner: string) => `willab.selected-personal-chat:${owner}`;
+
+function readChatSelection(owner: string, chats: readonly SidebarChat[]) {
+  try {
+    const id = sessionStorage.getItem(selectionKey(owner));
+    return chats.find((chat) => chat.id === id && !chat.unlinked);
+  } catch {
+    return undefined;
+  }
+}
+
+function keepChatSelection(owner: string, chatId: string) {
+  try {
+    if (sessionStorage.getItem(selectionKey(owner)) !== chatId) sessionStorage.setItem(selectionKey(owner), chatId);
+  } catch { /* History still opens from the sidebar when storage is disabled. */ }
+}
+
 /** The speaker's own chats, one flat list (backend N700): every chat the
  *  same kind, a project chat among them; "New chat" at the end. */
 export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject,
-  pendingProjects = [], onOpenPendingProject }: {
+  pendingProjects = [], onOpenPendingProject, resumeChat, resumeOwner }: {
   chats: SidebarChat[];
   setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
   projects: TrainingArc[];
@@ -229,21 +251,38 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
   onOpenProject: (project: TrainingArc) => void;
   pendingProjects?: readonly PendingProjectTake[];
   onOpenPendingProject?: (take: PendingProjectTake) => void;
+  resumeChat?: boolean;
+  resumeOwner?: string | null;
 }) {
   const open = useOpenOwnChat();
   const [editing, setEditing] = useState<{ id: string; value: string; status: RenameStatus } | null>(null);
   const plain = chats.find((chat) => !chat.arcId) ?? null;
-  // With no selection, open the last-used active plain chat.
-  // A project's chat opened from anywhere (a link, a Take) is its own chat.
-  useEffect(() => {
-    const arc = activeChat?.startsWith("project:") ? activeChat.slice("project:".length) : null;
-    const current = chats.find((chat) => chat.id === open);
-    if (arc) {
-      const mine = chats.find((chat) => chat.arcId === arc);
-      if (mine && !mine.unlinked) setOpenOwnChat(mine.id, arc);
-    } else if (activeChat === "coach" && (!current || current.arcId)) setOpenOwnChat(plain?.id ?? null);
-  }, [activeChat, open, plain, chats]);
   const projectOf = (chat: OwnChat) => (chat.arcId ? projects.find((p) => p.arcId === chat.arcId) ?? null : null);
+  const pendingFor = (chatId: string) => pendingProjects.find((take) => take.chatId === chatId);
+  const openChat = (chat: SidebarChat) => {
+    setOpenOwnChat(chat.unlinked ? null : chat.id, chat.arcId);
+    const project = projectOf(chat);
+    const pending = pendingFor(chat.id);
+    if (project) onOpenProject(project);
+    else if (pending && onOpenPendingProject) onOpenPendingProject(pending);
+    else onOpenSpeaking();
+  };
+  const restored = useRef<string | null>(null);
+  useEffect(() => {
+    if (resumeChat && !resumeOwner) return;
+    if (resumeChat && resumeOwner && restored.current !== resumeOwner) {
+      restored.current = resumeOwner;
+      const previous = activeChat === "coach" && !open ? readChatSelection(resumeOwner, chats) : undefined;
+      if (previous) { openChat(previous); return; }
+    }
+    const arc = activeChat?.startsWith("project:") ? activeChat.slice("project:".length) : null;
+    const mine = chats.find((chat) => arc ? chat.arcId === arc : chat.id === open);
+    if (arc && mine && !mine.unlinked) setOpenOwnChat(mine.id, arc);
+    if (activeChat === "coach" && (!mine || mine.arcId && !pendingFor(mine.id))) {
+      setOpenOwnChat(plain?.id ?? null);
+    }
+    if (resumeChat && resumeOwner && mine && !mine.unlinked) keepChatSelection(resumeOwner, mine.id);
+  });
   const openTitle = (() => { const chat = chats.find((c) => c.id === open); return chat ? ownChatTitle_(chat, locale) : null; })();
   useEffect(() => { setOpenOwnChatTitle(openTitle); }, [openTitle]);
   // A tap on the open chat's name renames it here, in its row.
@@ -257,14 +296,6 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     sidebar?.show();
     setEditing({ id: open, value: openTitle, status: "editing" });
   }, [renameAsk, open, openTitle, sidebar]);
-  const openChat = (chat: SidebarChat) => {
-    setOpenOwnChat(chat.unlinked ? null : chat.id, chat.arcId);
-    const project = projectOf(chat);
-    const pending = pendingProjects.find((take) => take.chatId === chat.id);
-    if (project) onOpenProject(project);
-    else if (pending && onOpenPendingProject) onOpenPendingProject(pending);
-    else onOpenSpeaking();
-  };
   const save = async (chat: SidebarChat, value: string) => {
     const title = value.trim();
     if (!title) return;

@@ -238,7 +238,11 @@ Click a coach message with a recording fragment to reply to that exact clip. The
 
 An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. Chat uses the approved Voxtral revision once the coach has corrected and approved the example in the workbench (N751).
 
-The same personal chat can ask for the upcoming talk's topic, audience, goal and date. The speaker can start by typing, uploading slides or tapping the existing mic action to describe the challenge. Questions arrive in ordinary chat bubbles. The date action opens the shared month grid within the conversation. The speaker can add a time and zone, save only the day or choose **Continue to Practice**. The first Take action opens the existing recorder flow with the talk details and any deck staged on this browser. The official composer and footer serve the whole conversation.
+The same chat asks one question at a time about the topic, audience, goal and deadline. Answer a question by typing or with the composer mic. An active question has no Continue to Practice button. The date action opens the shared month grid. Save a date, optionally with a time and zone, or leave it for later. When Setup is ready, Continue to Practice is the only next action. Practice offers Start Take (N753).
+
+Start Take opens the recorder with the saved topic and staged deck. The current slide stays visible while recording. A deckless Take shows one prompt. Finish Take lands back in the same chat at the recording. The same Take can be played, read as plain text and opened for feedback after reload (N752).
+
+Stopping a short mic recording in a personal chat sends it. A small bubble shows transcription, then audio analysis where applicable. A voice reply to a Setup question supplies its words as the answer. Discarding before Stop sends nothing (N753).
 
 The chat saves these details against the selected conversation and keeps them after reload. A confirmed time makes the talk eligible for Calendar15 in the last fifteen minutes. The rehearsal screen and calendar delivery follow separately.
 

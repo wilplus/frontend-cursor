@@ -148,6 +148,11 @@ export default function WillabSurface({
   const loungeDrafts = useRef<LoungeDrafts>(new Map());
   // The recorder hands the accepted Take back to its owning conversation.
   const [returnProject, setReturnProject] = useState<TrainingArc | null>(null);
+  const [recordingSource, setRecordingSource] = useState<{
+    chatId: string;
+    details?: TalkDraftDetails;
+    deck?: DraftPresentation;
+  }>();
   const [handoffTake, setHandoffTake] = useState<string | null>(null);
   const projectOpenSequence = useRef(0);
   const pendingProjectHandoff = useRef<string | null>(null);
@@ -332,18 +337,26 @@ export default function WillabSurface({
     pendingProjectHandoff.current = null;
     setHandoffTake(null);
     setRecordingInProgress(false);
-    projectTake.select(take);
+    if (!take.chatId) projectTake.select(take);
   }
   const navigate = (action: () => void) => {
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails) => {
+  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string) => {
     clearExploreArc(userId);
+    if (chatId && details?.topic.trim()) {
+      setRecordingSource({ chatId, details, deck });
+      clearActiveSetupDraft(userId);
+      flow.startRecordingSetup(true);
+      return;
+    }
+    setRecordingSource(chatId ? { chatId } : undefined);
     beginSetupDraftWithTopic(userId, details?.topic ?? null, deck, details);
     flow.startNewTopicSetup();
   };
   const chats = useChatsDoor(recordAnswer, {
+    resumeChat: !linkTake && !coachLink,
     activeProject: projectTake.project,
     pendingProjectKey: projectTake.preview?.key,
     pendingProjects: projectTake.pending,
@@ -378,9 +391,13 @@ export default function WillabSurface({
   }
 
   function handoffProjectRecording(take: PendingProjectTake, keepWait: boolean): boolean {
-    if (!chats.enabled || (!chats.speakingActive && !returnProject)) return false;
+    if (!chats.enabled || (!take.chatId && !chats.speakingActive && !returnProject)) return false;
     projectTake.remember(take);
-    if (take.chatId) setOpenOwnChat(take.chatId);
+    if (take.chatId && !returnProject) {
+      setOpenOwnChat(take.chatId);
+      projectTake.openWait(keepWait ? take : null);
+      return true;
+    }
     openPendingProject(take);
     setPickedProject(returnProject ?? chats.projects.find((project) => project.arcId === take.projectId) ?? null);
     setReturnProject(null);
@@ -512,6 +529,8 @@ export default function WillabSurface({
         onOpenProject={openProject}
         onOpenTakeInProject={openTakeInProject}
         projectChatActive={projectTake.chatActive}
+        pendingPersonalTakes={projectTake.pending}
+        onOpenPendingRecording={projectTake.openWait}
         speakingCoach={chats.speakingActive}
         onProjectTakeReady={chats.speakingActive ? (arcId, sessionId, scoped) => {
           if (!scoped || pendingProjectHandoff.current === sessionId) openProject(arcId, sessionId);
@@ -667,6 +686,7 @@ export default function WillabSurface({
       {flow.labOverlayOpen && (
         <LabOverlay
           embedRecording={capture.embedded}
+          recordingSource={recordingSource}
           state={flow.state}
           sessionId={null}
           dispatch={flow.dispatch}
@@ -674,6 +694,7 @@ export default function WillabSurface({
             if (cancelsPendingProjectRecording(flow.state)) {
               setRecordingInProgress(false);
             }
+            setRecordingSource(undefined);
             flow.closeLab();
             // An answer's project was never the speaker's current one.
             endAnswer();
