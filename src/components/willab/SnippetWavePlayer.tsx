@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -176,7 +177,7 @@ export default function SnippetWavePlayer({
 
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <button
+      <IPhoneInlineButton appearance="icon" symbol={playing ? "pause.fill" : "play.fill"}
         type="button"
         onClick={toggle}
         disabled={disabled}
@@ -190,7 +191,7 @@ export default function SnippetWavePlayer({
         )}
       >
         <Icon className={cn("fill-current", compact ? "h-3 w-3" : "h-4 w-4")} aria-hidden />
-      </button>
+      </IPhoneInlineButton>
 
       <span
         className={cn(

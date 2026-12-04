@@ -25,6 +25,7 @@ import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnCha
 import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 import { useIPhoneChatRows } from "./IPhoneChatRows";
+import { isIPhoneApp } from "@/lib/phone/chatSurface";
 
 type Status = "loading" | "ready" | "error";
 type SidebarChat = OwnChat & { unlinked?: true };
@@ -187,7 +188,7 @@ export default function ProductHome({
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           {!phone && <>{addChat}{failure}</>}
       </nav>
-      {ownChatsLoaded ? <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
+      {ownChatsLoaded && !phone && !isIPhoneApp() ? <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
         onClick={() => setChatData("archived")}><Archive size={16} aria-hidden />
         {locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}
       </button> : null}

@@ -1,5 +1,7 @@
 # The Ideal Text page and its helper words
 
+- 2026-12-04 · N759 · The iPhone menu uses the current Ideal Text actions. Edit opens the existing editor and Copy preserves the document’s plain text and rich clipboard representation.
+
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
 
 One page for the Ideal Text page outside the walk: the page, the Feedback sheet, the paragraph sheet, the helper words, Presentation Mode and the export. Started 2026-10-21 (backend N107) from the founder lock it replaces, backend

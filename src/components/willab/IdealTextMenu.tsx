@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useEffect, useState } from "react";
 import {
   Check,
@@ -91,7 +92,7 @@ export default function IdealTextMenu({
 
   return (
     <div className="relative">
-      <button
+      <IPhoneInlineButton appearance="icon" symbol="ellipsis"
         type="button"
         aria-label="More"
         aria-haspopup="menu"
@@ -101,7 +102,7 @@ export default function IdealTextMenu({
         className={OVERLAY_ICON_BUTTON_CLASS}
       >
         <MoreHorizontal className={OVERLAY_ICON_CLASS} aria-hidden />
-      </button>
+      </IPhoneInlineButton>
       {open ? (
         <>
           <button
@@ -116,36 +117,36 @@ export default function IdealTextMenu({
             className="absolute right-0 top-11 z-50 w-60 overflow-hidden rounded-2xl border border-border bg-background py-1.5 shadow-xl"
           >
             {onEdit ? (
-              <button type="button" role="menuitem" aria-label="Edit ideal text" onClick={run(onEdit)} className={ITEM}>
+              <IPhoneInlineButton appearance="menu" symbol="pencil" type="button" role="menuitem" aria-label="Edit ideal text" onClick={run(onEdit)} className={ITEM}>
                 <PencilLine className="h-4 w-4 text-muted-foreground" aria-hidden />
                 Edit ideal text
-              </button>
+              </IPhoneInlineButton>
             ) : null}
             {onPresent ? (
-              <button type="button" role="menuitem" aria-label="Use Presentation Mode" onClick={run(onPresent)} className={ITEM}>
+              <IPhoneInlineButton appearance="menu" symbol="play.rectangle" type="button" role="menuitem" aria-label="Use Presentation Mode" onClick={run(onPresent)} className={ITEM}>
                 <Presentation className="h-4 w-4 text-muted-foreground" aria-hidden />
                 Presentation Mode
-              </button>
+              </IPhoneInlineButton>
             ) : null}
             {onExport ? (
-              <button type="button" role="menuitem" aria-label="Export" onClick={run(onExport)} className={ITEM}>
+              <IPhoneInlineButton appearance="menu" symbol="square.and.arrow.up" type="button" role="menuitem" aria-label="Export" onClick={run(onExport)} className={ITEM}>
                 <Download className="h-4 w-4 text-muted-foreground" aria-hidden />
                 Export
-              </button>
+              </IPhoneInlineButton>
             ) : null}
             {onHistory ? (
-              <button type="button" role="menuitem" onClick={run(onHistory)} className={ITEM}>
+              <IPhoneInlineButton appearance="menu" symbol="clock.arrow.circlepath" type="button" role="menuitem" onClick={run(onHistory)} className={ITEM}>
                 <History className="h-4 w-4 text-muted-foreground" aria-hidden />
                 {BLOCK_VARIANT_COPY.timelineEntry}
-              </button>
+              </IPhoneInlineButton>
             ) : null}
             {slides ? (
-              <button type="button" role="menuitem" onClick={run(slides.onOpen)} className={ITEM}>
+              <IPhoneInlineButton appearance="menu" symbol="doc.badge.plus" type="button" role="menuitem" onClick={run(slides.onOpen)} className={ITEM}>
                 <FileUp className="h-4 w-4 text-muted-foreground" aria-hidden />
                 {slides.label}
-              </button>
+              </IPhoneInlineButton>
             ) : null}
-            <button
+            <IPhoneInlineButton appearance="menu" symbol={copied ? "checkmark" : "doc.on.doc"}
               type="button"
               role="menuitem"
               aria-label={copied ? "Copied" : "Copy the text"}
@@ -158,7 +159,7 @@ export default function IdealTextMenu({
                 <Copy className="h-4 w-4 text-muted-foreground" aria-hidden />
               )}
               {copied ? "Copied" : "Copy the text"}
-            </button>
+            </IPhoneInlineButton>
             <SaveItem saved={saved} saver={saver} />
           </div>
         </>
@@ -187,7 +188,7 @@ function SaveItem({
   }
   return (
     <div className="border-t border-border">
-      <button
+      <IPhoneInlineButton appearance="menu" symbol="bookmark"
         type="button"
         role="menuitem"
         disabled={saver.busy}
@@ -200,7 +201,7 @@ function SaveItem({
           <Save className="h-4 w-4 text-muted-foreground" aria-hidden />
         )}
         {saver.busy ? "Saving…" : "Save the ideal text"}
-      </button>
+      </IPhoneInlineButton>
       {saver.failed ? (
         <p className="px-4 pb-2 text-[12px] text-muted-foreground">
           Couldn&apos;t save that just now. Give it another go.

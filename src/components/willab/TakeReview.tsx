@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { chatActionClass } from "./chats/chatAction";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { fetchArcFeedback, type FeedbackKeyMoment } from "@/services/api/arcFeedback";
@@ -309,8 +310,8 @@ export function InlineTakeIdealText({ project, take, exitRef, onClose }: {
     return () => { active = false; };
   }, [project.arcId, take, request]);
   if (document === undefined) return <TypingDots label="Loading Ideal Text" />;
-  if (!document) return <button type="button" className={chatActionClass}
-    onClick={() => { setDocument(undefined); setRequest((n) => n + 1); }}>Reload Ideal Text</button>;
+  if (!document) return <IPhoneInlineButton appearance="tinted" symbol="arrow.clockwise" type="button" className={chatActionClass}
+    onClick={() => { setDocument(undefined); setRequest((n) => n + 1); }}>Reload Ideal Text</IPhoneInlineButton>;
   return <TakeReviewDocument artifact={document} take={take} project={project} copy={copy}
     draft={draft?.ideal_sections} saveMessage={saveMessage} savingEdit={savingEdit} onPracticeEnded={onClose}
     onEdit={(sections) => setDraft({ ideal_sections: sections })} onSave={() => void exit()} />;
@@ -465,7 +466,7 @@ export default function TakeReview({
         <TypingDots label="Will is replying" />
       </div> : null}
       {idealOffer && target.live ? <div className={WILLAB_CONTENT_RAIL + " flex justify-end"}>
-        <button type="button" className={chatActionClass} onClick={onClose}>Minimise</button>
+        <IPhoneInlineButton appearance="plain" type="button" className={chatActionClass} onClick={onClose}>Minimise</IPhoneInlineButton>
       </div> : null}
     </div>;
   }
@@ -519,7 +520,7 @@ function ReviewPracticeOffer({ evidence, target, seenWalk, onTry }: {
     <ConversationBubble>
       <p className="font-medium">{evidence.activity}</p>
       {evidence.instruction ? <p>{evidence.instruction}</p> : null}
-      <button type="button" className={chatActionClass} onClick={onTry}>{invited ? "Try it" : "Practise"}</button>
+      <IPhoneInlineButton appearance="tinted" symbol="mic" type="button" className={chatActionClass} onClick={onTry}>{invited ? "Try it" : "Practise"}</IPhoneInlineButton>
     </ConversationBubble>
   </div>;
 }
@@ -536,7 +537,7 @@ function TakeReviewStatus({ project, take, replay, loading, failed, onRetry }: {
       {latest && coverage?.total ? <> You’ve practised {coverage.practised} of {coverage.total} {coverage.unit}.</> : null}
       {range ? <> · Slides {range.startSlide}–{range.endSlide}</> : null}
     </p> : null}
-    {failed ? <button type="button" className={chatActionClass} onClick={onRetry}>Try again</button> :
+    {failed ? <IPhoneInlineButton appearance="tinted" symbol="arrow.clockwise" type="button" className={chatActionClass} onClick={onRetry}>Try again</IPhoneInlineButton> :
       loading ? <TypingDots label="Loading feedback" /> : null}
   </>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { Mic } from "lucide-react";
 import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
@@ -661,12 +662,12 @@ function IntroductionSlides({ deck, locale }: { deck: DraftPresentation; locale:
       <SlideRender presentationRef={deck.presentationRef} pageIndex={index} title={slide?.title ?? ""}
         body={slide?.body ?? ""} className="min-h-0 w-full flex-1" fit />
       {deck.slides.length > 1 ? <div className="flex shrink-0 justify-center gap-2">
-        <button type="button" className={chatActionClass} disabled={!index} onClick={() => setIndex(index - 1)}>
+        <IPhoneInlineButton appearance="tinted" symbol="chevron.backward" type="button" className={chatActionClass} disabled={!index} onClick={() => setIndex(index - 1)}>
           {locale === "pl" ? "Poprzedni slajd" : "Previous slide"}
-        </button>
-        <button type="button" className={chatActionClass} disabled={index >= deck.slides.length - 1} onClick={() => setIndex(index + 1)}>
+        </IPhoneInlineButton>
+        <IPhoneInlineButton appearance="tinted" symbol="chevron.forward" type="button" className={chatActionClass} disabled={index >= deck.slides.length - 1} onClick={() => setIndex(index + 1)}>
           {locale === "pl" ? "Następny slajd" : "Next slide"}
-        </button>
+        </IPhoneInlineButton>
       </div> : null}
     </div>
   );
@@ -3140,7 +3141,8 @@ function BotWays({
           if (action === "pick_talk_deadline") return <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
             onSave={(value) => onChip?.(action, value)} />;
           const label = chipLabel(action, uiLocale, Boolean(setup), introduction);
-          return <ChatLink key={action} label={label} onClick={() => onChip!(action, introduction ? label : undefined)} />;
+          return <ChatLink key={action} label={label} nativeSymbol={action === "calendar15_rehearsal" ? "calendar" : setup ? "chevron.forward" : undefined}
+            onClick={() => onChip!(action, introduction ? label : undefined)} />;
         })}
       </ChatLinks>
       {actions.includes("feedback_skip") ? (

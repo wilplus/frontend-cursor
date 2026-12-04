@@ -1,5 +1,7 @@
 # The recording screens
 
+- 2026-12-04 · N759 · The iPhone Back, Next and Finish controls use the same slide timestamps and recording handler as the web chat. The final slide enables Finish under the existing recording rules.
+
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
 
 One page for the recording screens: the learning screen, mic ready, the recording screen with Back / Next slide, the keys and the sideways motion. Started 2026-10-21 (backend N107) from the founder lock it replaces, backend

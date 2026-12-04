@@ -1,10 +1,10 @@
 /* The bridge measures these boxes while UIKit owns them. Keep the anchor in
    layout and hit testing, including when a sheet covers it. Hide the web ink
    and remove its child controls from touch and keyboard navigation. */
-[data-native-present]:not([data-native-present="rows"]) {
+[data-native-present]:not([data-native-present="rows"]):not([data-native-present="inline"]) {
   opacity: 0 !important;
 }
-[data-native-present] > * {
+[data-native-present]:not([data-native-present="inline"]) > * {
   visibility: hidden;
 }
 /* The native table snapshots the actual avatar, including uploaded slide
@@ -13,3 +13,14 @@
   visibility: visible;
   pointer-events: none;
 }
+
+/* UIKit paints inline buttons. WebKit keeps the original button as the touch,
+   keyboard and accessibility target, including the user gesture for Copy. */
+button[data-native-present="inline"] {
+  color: transparent !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+button[data-native-present="inline"] > * { opacity: 0 !important; }
+[data-iphone-chat] [data-iphone-control] { min-height: 44px; min-width: 44px; }

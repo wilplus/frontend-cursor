@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useEffect, useMemo, useState } from "react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { coachMomentFromMetadata, fetchCoachMoment } from "@/services/api/coachMoment";
@@ -67,6 +68,6 @@ export default function ClipReplyContext({ messages, enabled = true, onClear }: 
     <p data-clip-reply-context="" className="min-w-0 flex-1 truncate">
       {locale === "pl" ? "Odpowiedź do" : "Replying to"} · {label}
     </p>
-    <button type="button" aria-label="Clear review context" className="size-11 shrink-0" onClick={onClear}>×</button>
+    <IPhoneInlineButton appearance="icon" symbol="xmark.circle.fill" type="button" aria-label="Clear review context" className="size-11 shrink-0" onClick={onClear}>×</IPhoneInlineButton>
   </div>;
 }

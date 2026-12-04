@@ -1,6 +1,8 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useState } from "react";
+import { useIPhoneChat } from "@/lib/phone/chatSurface";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { isoDay } from "@/lib/willab/planCopy";
 import { chatActionClass } from "./chats/chatAction";
@@ -37,6 +39,7 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
   setup?: unknown;
 }) {
   const locale = useUiLocale();
+  const iphone = useIPhoneChat();
   const today = new Date();
   const saved = savedDeadline(setup);
   const hint = deadlineHint(setup);
@@ -54,9 +57,9 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
     ? { time: "Godzina (opcjonalnie)", zone: "Strefa czasowa", save: "Zapisz termin", later: "Ustaw termin później" }
     : { time: "Time (optional)", zone: "Time zone", save: "Save speaking date", later: "Set the date later" };
 
-  if (!open) return <button type="button" className={chatActionClass} disabled={disabled} onClick={() => setOpen(true)}>
+  if (!open) return <IPhoneInlineButton appearance="tinted" symbol="calendar" type="button" className={chatActionClass} disabled={disabled} onClick={() => setOpen(true)}>
     {chipLabel("pick_talk_deadline", locale)}
-  </button>;
+  </IPhoneInlineButton>;
 
   return <form className="w-full max-w-xs space-y-3" onSubmit={(event) => {
     event.preventDefault();
@@ -64,8 +67,14 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
     onSave(`${isoDay(day)}${time ? ` ${time} ${zone.trim()}` : ""}`);
     setOpen(false);
   }}>
-    <MonthGrid locale={locale} month={month} enabled={(date) => isoDay(date) >= isoDay(today)} picked={day}
-      onPick={setDay} onMonth={(step) => setMonth(new Date(month.getFullYear(), month.getMonth() + step, 1))} />
+    {iphone ? <input type="date" aria-label={chipLabel("pick_talk_deadline", locale)}
+      className="min-h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
+      min={isoDay(today)} value={day ? isoDay(day) : ""} disabled={disabled}
+      onChange={event => {
+        const value = event.currentTarget.value;
+        setDay(value && event.currentTarget.validity.valid ? new Date(value + "T12:00:00") : null);
+      }} /> : <MonthGrid locale={locale} month={month} enabled={(date) => isoDay(date) >= isoDay(today)} picked={day}
+      onPick={setDay} onMonth={(step) => setMonth(new Date(month.getFullYear(), month.getMonth() + step, 1))} />}
     <label className="grid gap-1 text-sm">
       {copy.time}
       <input type="time" value={time} onChange={(event) => setTime(event.target.value)}
@@ -77,9 +86,9 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
         className="rounded-lg border border-border bg-background px-2 py-1" />
     </label> : null}
     <div className="flex flex-wrap items-center gap-2">
-      <button type="submit" className={chatActionClass} disabled={disabled || !day}>{copy.save}</button>
-      {Object.keys(saved).length === 0 ? <button type="button" className="px-2 py-2 text-sm text-muted-foreground"
-        disabled={disabled} onClick={() => { onSave(copy.later); setOpen(false); }}>{copy.later}</button> : null}
+      <IPhoneInlineButton appearance="filled" type="submit" className={chatActionClass} disabled={disabled || !day}>{copy.save}</IPhoneInlineButton>
+      {Object.keys(saved).length === 0 ? <IPhoneInlineButton appearance="plain" type="button" className="px-2 py-2 text-sm text-muted-foreground"
+        disabled={disabled} onClick={() => { onSave(copy.later); setOpen(false); }}>{copy.later}</IPhoneInlineButton> : null}
     </div>
   </form>;
 }

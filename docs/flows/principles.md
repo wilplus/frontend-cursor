@@ -1,5 +1,7 @@
 # The principles: the Sunday note and life goals
 
+- 2026-12-04 · N759 · The iPhone Sunday note uses the same saved bug, reflection and principle steps as the web chat. Its controls keep the current note, answer, and retry behavior.
+
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
 
 A reflection and cohesion tool: grounding,
