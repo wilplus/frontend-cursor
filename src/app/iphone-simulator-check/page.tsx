@@ -8,6 +8,7 @@ import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 
 export default function SimulatorCheck() {
   const [picked, setPicked] = useState(false);
+  const [uploads, setUploads] = useState(0);
   const [reviews, setReviews] = useState(0);
   const [native, setNative] = useState({ editor: false, inline: false });
   useEffect(() => {
@@ -31,10 +32,15 @@ export default function SimulatorCheck() {
           onClick={() => setReviews(n => n + 1)}>Open test review</IPhoneInlineButton>
         <p>{reviews === 1 ? "Review opened once" : "Review idle"}</p>
         <p>{picked ? "Attachment action selected" : "Attachment idle"}</p>
+        <p>{uploads === 0 ? "No files sent" : uploads === 1 ? "One file reached the conversation" : "Repeated delivery"}</p>
         <a className="self-start py-2 underline" href="/iphone-simulator-check/actions">Open conversation controls</a>
         <div className="flex-1" />
         <ChatComposer phoneChat inputLabel="Fixture message" onSend={() => false} files={[
-          { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: () => false },
+          { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: file => {
+            if (file.name !== "Chat-check.pdf" || file.size === 0) return false;
+            setUploads(n => n + 1);
+            return true;
+          } },
           { label: "Open attachment action", open: () => setPicked(true) },
         ]} />
       </main>

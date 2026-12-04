@@ -23,51 +23,105 @@ final class ChatInteractionCheck: XCTestCase {
     }
 
     @MainActor
-    func testSpeakingAndReviewControls() {
+    private func conversationControls(_ scene: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
         app.launch()
         let controls = app.links["Open conversation controls"]
         XCTAssertTrue(controls.waitForExistence(timeout: 45), app.debugDescription)
         controls.tap()
+        XCTAssertTrue(app.staticTexts["Conversation controls ready"].waitForExistence(timeout: 45), app.debugDescription)
+        if let scene { app.buttons[scene].tap() }
+        return app
+    }
+
+    @MainActor
+    func testSpeakingSetupAndDate() {
+        let app = conversationControls()
         let five = app.buttons["Five minutes"]
         XCTAssertTrue(five.waitForExistence(timeout: 15), app.debugDescription)
         five.tap()
-        XCTAssertTrue(app.staticTexts["Selected Five minutes"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Selected Five minutes"].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["Choose date"].tap()
         let saveDate = app.buttons["Save speaking date"]
-        XCTAssertTrue(saveDate.waitForExistence(timeout: 6))
+        XCTAssertTrue(saveDate.waitForExistence(timeout: 6), app.debugDescription)
         saveDate.tap()
         XCTAssertTrue(app.staticTexts["Speaking date and zone saved"].waitForExistence(timeout: 6), app.debugDescription)
+    }
 
-        app.buttons["Slides"].tap()
+    @MainActor
+    func testSlideNavigation() {
+        let app = conversationControls("Slides")
         app.buttons["Next slide"].tap()
-        XCTAssertTrue(app.staticTexts["On the closing slide"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["On the closing slide"].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["On the opening slide"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["On the opening slide"].waitForExistence(timeout: 6), app.debugDescription)
+    }
 
-        app.buttons["Take review"].tap()
+    @MainActor
+    func testTakeReviewAndClipRange() {
+        let app = conversationControls("Take review")
         app.buttons["Take one"].tap()
         let play = app.buttons["Play practice excerpt"]
-        XCTAssertTrue(play.waitForExistence(timeout: 6))
+        XCTAssertTrue(play.waitForExistence(timeout: 6), app.debugDescription)
         play.tap()
         XCTAssertTrue(app.staticTexts["Clip started at its selected moment"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(app.staticTexts["Clip stopped at its boundary"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Clip stopped at its boundary"].waitForExistence(timeout: 10), app.debugDescription)
         app.buttons["Take one"].tap()
         XCTAssertFalse(play.exists)
+    }
 
-        app.buttons["Ideal Text"].tap()
+    @MainActor
+    func testIdealTextClipboardAndEditor() {
+        let app = conversationControls("Ideal Text")
         app.buttons["More"].tap()
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Copy the text")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 6), app.debugDescription)
         copy.tap()
         XCTAssertTrue(app.staticTexts["Text reached the clipboard"].waitForExistence(timeout: 8), app.debugDescription)
         let edit = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Edit ideal text")).firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 6))
+        XCTAssertTrue(edit.waitForExistence(timeout: 6), app.debugDescription)
         edit.tap()
-        XCTAssertTrue(app.staticTexts["Edit the text"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Edit the text"].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["Back to ideal text"].tap()
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6), app.debugDescription)
+    }
+
+    @MainActor
+    func testPickedFileIsStagedAndSentOnce() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
+        app.buttons["Add files"].firstMatch.tap()
+        guard let upload = systemControl(["Upload presentation"], in: app) else { XCTFail("Missing upload action"); return }
+        upload.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        guard systemControl(["Browse", "Recents", "On My iPhone", "Locations", "iCloud Drive", "Choose File"], in: app) != nil else {
+            XCTFail("The document browser did not open")
+            return
+        }
+
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Chat-check")).firstMatch
+        for location in ["Browse", "On My iPhone", "WillpowerLab"] {
+            if file.exists && file.isHittable { break }
+            let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", location))
+                .allElementsBoundByIndex.first { $0.isHittable }
+            item?.tap()
+        }
+        XCTAssertTrue(file.waitForExistence(timeout: 8), app.debugDescription)
+        file.tap()
+        let confirm = app.buttons["Open"].firstMatch
+        if confirm.exists && confirm.isHittable { confirm.tap() }
+        XCTAssertTrue(app.buttons["Remove attachment"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Chat-check.pdf"].exists)
+        XCTAssertTrue(app.staticTexts["No files sent"].exists)
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.isHittable)
+        send.tap()
+        XCTAssertTrue(app.staticTexts["One file reached the conversation"].waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertFalse(app.buttons["Remove attachment"].exists)
     }
 
     @MainActor
@@ -76,16 +130,16 @@ final class ChatInteractionCheck: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
         app.launch()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
-        XCTAssertTrue(app.staticTexts["Native review ready"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Native review ready"].waitForExistence(timeout: 15), app.debugDescription)
         app.buttons["Open test review"].tap()
-        XCTAssertTrue(app.staticTexts["Review opened once"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Review opened once"].waitForExistence(timeout: 8), app.debugDescription)
 
         let files = app.buttons["Add files"].firstMatch
-        XCTAssertTrue(files.waitForExistence(timeout: 8))
+        XCTAssertTrue(files.waitForExistence(timeout: 8), app.debugDescription)
         files.tap()
         guard let action = systemControl(["Open attachment action"], in: app) else { XCTFail("The native attachment choices did not open"); return }
         action.tap()
-        XCTAssertTrue(app.staticTexts["Attachment action selected"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Attachment action selected"].waitForExistence(timeout: 8), app.debugDescription)
 
         files.tap()
         guard let upload = systemControl(["Upload presentation"], in: app) else { XCTFail("Upload was absent from the native attachment menu"); return }
@@ -100,7 +154,7 @@ final class ChatInteractionCheck: XCTestCase {
         cancel.tap()
 
         let composer = app.textViews["Fixture message"].firstMatch
-        XCTAssertTrue(composer.waitForExistence(timeout: 8))
+        XCTAssertTrue(composer.waitForExistence(timeout: 8), app.debugDescription)
         composer.tap()
         composer.typeText("Test draft")
         XCTAssertEqual(composer.value as? String, "Test draft")

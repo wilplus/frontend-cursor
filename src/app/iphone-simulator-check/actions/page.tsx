@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
 import { SpeakingIntroChoices } from "@/components/willab/SpeakingIntroChoices";
 import { SpeakingDeadlineAction } from "@/components/willab/SpeakingDeadlineAction";
@@ -16,6 +16,8 @@ const slides = [{ title: "Opening slide", body: "First idea" }, { title: "Closin
 
 export default function ConversationControls() {
   const [scene, setScene] = useState<(typeof scenes)[number]>("Setup");
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [answer, setAnswer] = useState("");
   const [date, setDate] = useState("");
   const [slide, setSlide] = useState(0);
@@ -28,12 +30,13 @@ export default function ConversationControls() {
 
   return <UiLocaleProvider initialLocale="en">
     <main data-iphone-chat className="flex h-[100dvh] flex-col gap-3 p-4">
+      <p>{ready ? "Conversation controls ready" : "Loading conversation controls"}</p>
       <nav className="flex flex-wrap gap-3">{scenes.map(item =>
         <button type="button" className="min-h-11" key={item} onClick={() => setScene(item)}>{item}</button>
       )}</nav>
       {scene === "Setup" ? <>
         <SpeakingIntroChoices setup={{ step: "duration" }} options={["Five minutes", "Ten minutes"]} onAnswer={setAnswer} />
-        {answer && <p>Selected {answer}</p>}
+        {answer && <p>{"Selected " + answer}</p>}
         <SpeakingDeadlineAction setup={{ deadline_hint: { days_from_today: 1, time: "14:30" } }} onSave={setDate} />
         {date && <p>{/^\d{4}-\d{2}-\d{2} 14:30 .+$/.test(date) ? "Speaking date and zone saved" : "Incomplete speaking date"}</p>}
       </> : null}
