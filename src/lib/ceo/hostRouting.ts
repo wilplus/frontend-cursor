@@ -3,6 +3,7 @@ export const CEO_ROOT_PATH = "/admin/ceo";
 
 const CEO_SURFACE_PATHS = [
   CEO_ROOT_PATH,
+  "/admin/ai",
   "/admin/users",
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.
@@ -16,7 +17,6 @@ const CEO_SURFACE_PATHS = [
   "/admin/errors",
   // Booking page settings (founder 2026-10-13). The public /book pages stay
   // on the main host.
-  "/admin/booking",
   // The training corpus, the admin menu's row (backend N416, N511).
   "/admin/training-corpus",
 ];
@@ -32,6 +32,8 @@ const CEO_API_PATHS = [
   "/api/v2/admin/booking",
   "/api/v2/admin/people",
   "/api/v2/research",
+  "/api/v2/user/speaking-patterns",
+  "/api/v2/user/speaking-calibration",
 ];
 /** BFF routes the CEO host serves WITHOUT taking them off the main host: the
  *  library and the speaking errors pages (and the pace panel's library count)
@@ -39,6 +41,7 @@ const CEO_API_PATHS = [
  *  the coach gate on both pages reads the profile. The backend's
  *  `require_admin_or_coach` stays the authorization check. */
 const CEO_SHARED_API_PATHS = [
+  "/api/v2/user/trainings",
   "/api/v2/coach/exercises",
   "/api/v2/coach/catalogue",
   "/api/v2/coach/speaking-errors",
@@ -103,6 +106,7 @@ function isAllowedOnCeoHost(pathname: string): boolean {
     return true;
   }
   if (CEO_HOST_API_PATHS.some((path) => isPathOrChild(pathname, path))) return true;
+  if (/^\/api\/v2\/user\/sessions\/[^/]+\/readout$/.test(pathname)) return true;
   if (pathname === "/api/v2/admin/whoami") return true;
   if (isPathOrChild(pathname, "/api/auth")) return true;
   if (isPathOrChild(pathname, "/auth")) return true;

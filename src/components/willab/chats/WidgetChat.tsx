@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { chatActionClass } from "./chatAction";
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TapRow } from "@/components/willab/WillQuestion";
 import { VoicePlayer } from "@/components/willab/plan/VoicePlayer";
@@ -96,7 +99,7 @@ function Voice({ token, guest, message }: { token: string; guest: string; messag
   return (
     <div data-widget-voice="" className="mr-auto flex max-w-[85%] flex-col rounded-[16px] rounded-bl-md bg-muted px-3 py-2">
       {src ? <VoicePlayer src={src} tone="grey" durationMs={ms} /> : <span className="h-8 w-48" />}
-      {typeof message.words === "string" && message.words ? <VoiceWords words={message.words} mine={false} /> : null}
+      {typeof message.words === "string" && message.words ? <VoiceWords words={message.words} /> : null}
     </div>
   );
 }
@@ -137,7 +140,7 @@ function SetupAnswers({ waiting, busy, onAnswer, onLeave }: {
     return (
       <div className="flex items-center justify-end gap-2 px-3 pb-2">
         <input type="date" aria-label={waiting.message.body} value={day === "pick" ? "" : day} onChange={(e) => setDay(e.target.value || "pick")} className="h-11 rounded-full border border-border bg-background px-3 text-[15px]" />
-        <button type="button" disabled={busy || day === "pick"} onClick={() => onAnswer(waiting.message, ["Yes"], day)} className="h-11 rounded-full bg-primary px-5 text-[15px] font-semibold text-primary-foreground disabled:opacity-50">
+        <button type="button" disabled={busy || day === "pick"} onClick={() => onAnswer(waiting.message, ["Yes"], day)} className={chatActionClass}>
           {SEND_PICKED}
         </button>
       </div>
@@ -163,10 +166,10 @@ function SignUpCard({ name, onSignUp, onLater }: { name: string; onSignUp: () =>
     <div data-widget-sign-up="" className="mx-3 mb-2 flex flex-col gap-2 rounded-2xl border border-border p-3">
       <p data-widget-sign-up-line="" className="text-[15px] font-semibold leading-snug text-foreground">{widgetSignUpLine(name)}</p>
       <p className="text-[13.5px] leading-snug text-muted-foreground">{WIDGET_SIGN_UP_NOTE}</p>
-      <button type="button" data-widget-sign-up-go="" onClick={onSignUp} className="h-11 rounded-full bg-primary text-[15px] font-semibold text-primary-foreground">
+      <button type="button" data-widget-sign-up-go="" onClick={onSignUp} className={cn(chatActionClass, "w-full")}>
         {SIGN_UP}
       </button>
-      <button type="button" data-widget-later="" onClick={onLater} className="h-9 text-[14.5px] font-medium text-muted-foreground">
+      <button type="button" data-widget-later="" onClick={onLater} className={cn(chatActionClass, "w-full")}>
         {NOT_NOW}
       </button>
     </div>
@@ -206,7 +209,7 @@ function Foot({ signUpLater, onSignUp }: { signUpLater: boolean; onSignUp: () =>
   return (
     <footer data-widget-foot="" className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3.5 pb-2.5 pt-1.5 text-[12px] text-muted-foreground">
       {signUpLater ? (
-        <button type="button" data-widget-sign-up-later="" onClick={onSignUp} className="py-1 text-[13.5px] font-semibold text-foreground">
+        <button type="button" data-widget-sign-up-later="" onClick={onSignUp} className={chatActionClass}>
           {SIGN_UP}
         </button>
       ) : (

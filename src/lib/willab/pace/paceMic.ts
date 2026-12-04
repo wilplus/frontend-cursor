@@ -21,15 +21,32 @@ export type PaceMic = {
 export async function startPaceMic(
   onRead: (read: InstantRead) => void,
   cfg: InstantConfig = INSTANT_CONFIG,
+  onPitch?: (hz: number | null) => void,
+  onSamples?: (samples: Float32Array, sampleRate: number) => void,
+  capture: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
 ): Promise<PaceMic | null> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: capture });
   } catch {
     return null;
   }
+  const release = () => stream.getTracks().forEach((track) => track.stop());
+  try {
+    const listener = await watchPaceStream(stream, onRead, cfg, onPitch, onSamples);
+    return { ...listener, stop: () => { listener.stop(); release(); } };
+  } catch {
+    release();
+    return null;
+  }
+}
+
+/** Listen to the shared chat recorder's stream. Its owner stops the tracks. */
+export async function watchPaceStream(
+  stream: MediaStream, onRead: (read: InstantRead) => void, cfg: InstantConfig = INSTANT_CONFIG,
+  onPitch?: (hz: number | null) => void,
+  onSamples?: (samples: Float32Array, sampleRate: number) => void,
+): Promise<PaceMic> {
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audio = new AudioCtx();
   await audio.resume();
@@ -63,11 +80,31 @@ export async function startPaceMic(
 
   const meter = new InstantMeter(cfg);
   const buffer = new Float32Array(analyser.fftSize);
+  const raw = onSamples ? audio.createAnalyser() : null;
+  const rawBuffer = new Float32Array(raw ? analyser.fftSize : 0);
+  if (raw) {
+    raw.fftSize = analyser.fftSize;
+    source.connect(raw);
+  }
   const frameSamples = Math.max(1, Math.round((audio.sampleRate * FRAME_MS) / 1000));
   let lastTick = performance.now();
+  let lastSample = Math.round(audio.currentTime * audio.sampleRate);
   let voiceLike = 0;
 
   const id = window.setInterval(() => {
+    if (raw && onSamples) {
+      // The audio clock advances in samples. Polling the same render block
+      // twice must not duplicate it, and gaps must not enter one window.
+      const sample = Math.round(audio.currentTime * audio.sampleRate);
+      const count = sample - lastSample;
+      lastSample = sample;
+      if (count > rawBuffer.length) onSamples(rawBuffer.subarray(0, 0), audio.sampleRate);
+      else if (count > 0) {
+        raw.getFloatTimeDomainData(rawBuffer);
+        onSamples(rawBuffer.subarray(rawBuffer.length - count), audio.sampleRate);
+      }
+      return;
+    }
     const now = performance.now();
     const frames = Math.min(20, Math.floor((now - lastTick) / FRAME_MS));
     if (frames <= 0) return;
@@ -76,7 +113,7 @@ export async function startPaceMic(
     pitchAnalyser.getFloatTimeDomainData(pitchBuf);
     const startAt = pitchBuf.length - pitchWin.length * step;
     for (let i = 0; i < pitchWin.length; i++) pitchWin[i] = pitchBuf[startAt + i * step];
-    voiceLike = periodicity(pitchWin, pitchRate);
+    voiceLike = periodicity(pitchWin, pitchRate, onPitch);
     // One RMS per 10 ms slice of the newest samples, oldest first.
     for (let f = frames - 1; f >= 0; f--) {
       const end = buffer.length - f * frameSamples;
@@ -93,7 +130,6 @@ export async function startPaceMic(
     voiceLike: () => voiceLike,
     stop: () => {
       window.clearInterval(id);
-      stream.getTracks().forEach((t) => t.stop());
       void audio.close();
     },
   };

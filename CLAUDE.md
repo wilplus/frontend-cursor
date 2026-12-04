@@ -11,9 +11,7 @@ per slide, the **Ideal Text**, and gives evidence-backed feedback after every
 Take. Then they record the next Take. That loop is the product.
 
 Second priority: coach review, Confident Voice and practice. These never
-slow the loop down. The plan (diagnosis, practice days, calls) chooses what
-each walk practises; when it competes with the loop, the loop wins (backend
-N129, N178).
+slow the loop down. Backend N739 retires the speaker Plan and human-coach booking.
 
 This repo: **frontend** (Next.js, Vercel, willpowerlab.com). It talks to the
 backend, `wilplus/backend-cursor` (Flask, Railway, Supabase), through the BFF
@@ -23,7 +21,7 @@ routes under `src/app/api/v2/*`.
 
 1. **No scores, numbers or verdicts shown to speakers.** Feedback is in words. A processing-progress percentage and a token price are not about the speaker and are allowed (founder, 2026-10-19), and so is a count of where the speaker is in their plan ("Practice 2 of 9"); their own 1 to 10 answers are never shown back (backend N178).
 2. **No coach sees the machine's guess before answering.** Coach judgements stay blind.
-3. **Never break record → process → Ideal Text → next Take.** Coaches and exercises are never in the way; the plan's questions come once, inside the first Take, one slide at a time; before any other Take, only the feelings check, with a Skip (backend N136, N140, N178, N262, N319, N325, N401).
+3. **Never break record → process → Ideal Text → next Take.** Coaches and exercises are never in the way. Before a later Take, the feelings check includes Skip (backend N136, N140, N178, N262, N319, N325, N401).
 4. **No new words on screen without the founder's OK.** A fixed line needs it; Will's written walk messages follow the rules the founder approves (backend `services/prompts/walk_voice.py`, N565); a host's own words in their own chat are theirs and pass the same checks (backend N578).
 5. **The Ideal Text is only what the speaker said in their latest Take.** Their helper words stay until they pick new ones. Every old version stays in the history.
 

@@ -6,11 +6,54 @@ import UIKit
 /// web app can call them through Capacitor. Each one runs in the app only; the
 /// website keeps its own way.
 class WillpowerLabViewController: CAPBridgeViewController {
+    private weak var launchArtwork: UIImageView?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        NotificationCenter.default.addObserver(self, selector: #selector(updateLaunchArtwork),
+          name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateLaunchArtwork()
+    }
+
+    // The OS owns the static launch frame. Capacitor then displays a live copy
+    // of our storyboard until the first page is ready. Animate only its image,
+    // leaving the opaque background and the existing splash timeout in place.
+    @objc private func updateLaunchArtwork() {
+        guard let splash = view.viewWithTag(749) as? UIImageView else { return }
+        if launchArtwork?.superview !== splash, let image = splash.image {
+            let artwork = UIImageView(image: image)
+            artwork.frame = splash.bounds
+            artwork.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            artwork.contentMode = splash.contentMode
+            artwork.isAccessibilityElement = false
+            splash.image = nil
+            splash.addSubview(artwork)
+            launchArtwork = artwork
+        }
+        guard let layer = launchArtwork?.layer else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            layer.removeAnimation(forKey: "chatLaunchWait")
+        } else if layer.animation(forKey: "chatLaunchWait") == nil {
+            let pulse = CABasicAnimation(keyPath: "opacity")
+            pulse.fromValue = 0.6
+            pulse.toValue = 1
+            pulse.duration = 0.6
+            pulse.autoreverses = true
+            pulse.repeatCount = .infinity
+            layer.add(pulse, forKey: "chatLaunchWait")
+        }
+    }
+
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
         bridge?.registerPluginInstance(NavigationPlugin())
         bridge?.registerPluginInstance(TakeRecorderPlugin())
+        bridge?.registerPluginInstance(ChatSurfacePlugin())
     }
 }
 

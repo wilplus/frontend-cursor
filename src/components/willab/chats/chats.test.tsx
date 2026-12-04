@@ -3,7 +3,7 @@
 STORY    As a speaker, I want Speaking Coach and my chats in one sidebar that
          is available throughout the chat workspace.
 OUTCOME  Selecting a chat or project swaps the main pane and keeps the sidebar.
-PROVES   The project index is shared and Builder setup is at the bottom.
+PROVES   Personal chats and project chats open from the same navigation.
 */
 import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -17,8 +17,12 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../useSignedIn", () => ({ useSignedIn: () => session.signedIn }));
 vi.mock("../useUserId", () => ({ useUserId: () => session.signedIn ? "signed-in-owner" : null }));
+vi.mock("@/services/api/ownChats", () => ({
+  listOwnChats: async () => [{ id: "chat-1", title: "New chat", arcId: null, section: null, lastUsedAt: null }],
+  createOwnChat: vi.fn(), renameOwnChat: vi.fn(), archiveOwnChat: vi.fn(),
+}));
 vi.mock("@/services/api/chatStructure", () => ({
-  fetchChatStructure: async () => ({ coach: "active", builder: "active", subchats: [] }),
+  fetchChatStructure: async () => ({ coach: "active", builder: "active" }),
   changeChatStructure: vi.fn(),
 }));
 vi.mock("./useChats", () => ({
@@ -31,7 +35,6 @@ vi.mock("./useChats", () => ({
 }));
 vi.mock("@/services/api/trainings", () => ({ fetchTrainings: state.fetchTrainings }));
 vi.mock("@/components/dashboard/DashboardHeader", () => ({ DashboardAccountMenu: () => null }));
-vi.mock("./WillBuild", () => ({ default: () => createElement("div", { "data-builder-pane": "" }) }));
 vi.mock("../useBackDismiss", () => ({ useBackStop: vi.fn(), useBackDismiss: vi.fn() }));
 
 import ChatWorkspace from "./ChatWorkspace";
@@ -49,20 +52,17 @@ const arc = (arcId: string, topic: string, archived = false): TrainingArc => ({
   coverRef: null,
   deletion: null,
   archived,
-  practiceProgress: 0,
-  practiceChunks: [],
 });
 
 let root: Root;
 let host: HTMLDivElement;
 
-function Surface({ onOpenProject, onStartNewProject }: { onOpenProject: (project: TrainingArc) => void; onStartNewProject: () => void }) {
+function Surface({ onOpenProject }: { onOpenProject: (project: TrainingArc) => void }) {
   const [project, setProject] = useState<TrainingArc | null>(null);
   const door = useChatsDoor(undefined, {
     activeProject: project,
     onOpenProject: (arc) => { setProject(arc); onOpenProject(arc); },
     onLeaveProject: () => setProject(null),
-    onStartNewProject,
   });
   if (door.waiting) return createElement("div", { "data-chats-waiting": "" });
   return (
@@ -100,27 +100,25 @@ const click = (button: HTMLButtonElement) => act(async () => button.click());
 describe("the chat workspace", () => {
   it("waits for auth without painting a stale destination", () => {
     session.signedIn = null;
-    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     expect(host.querySelector("[data-chats-waiting]")).not.toBeNull();
     expect(host.textContent).not.toContain("Will");
   });
 
-  it("lists projects under Speaking Coach and opens each directly in the main pane", async () => {
+  it("opens any project directly from the chat list", async () => {
     const openProject = vi.fn();
-    const startNew = vi.fn();
-    act(() => root.render(createElement(Surface, { onOpenProject: openProject, onStartNewProject: startNew })));
+    act(() => root.render(createElement(Surface, { onOpenProject: openProject })));
     await flush();
     expect(state.legacyRead).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain("Speaking coach");
+    expect(host.textContent).toContain("New chat");
     expect(host.textContent).toContain("Board pitch");
     expect(host.textContent).toContain("Team update");
     expect(host.textContent).not.toContain("Old");
-    expect(host.textContent).toContain("Start a new project");
+    expect(host.textContent).not.toContain("Start a new project");
     const workspace = host.querySelector("[data-chat-workspace]")!;
     const sidebar = workspace.querySelector(":scope > aside");
     const main = workspace.querySelector(":scope > [data-chat-main]");
-    const projects = row("speaking-coach").parentElement?.nextElementSibling;
-    expect(projects?.hasAttribute("data-product-projects")).toBe(true);
+    const projects = row("chat-1").closest("[data-own-chats]");
     expect(projects?.contains(row("b"))).toBe(true);
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
 
@@ -132,35 +130,25 @@ describe("the chat workspace", () => {
 
     await click(row("a"));
     expect(main?.querySelector("[data-project-pane]")?.textContent).toBe("Board pitch");
-    await click(row("speaking-coach"));
+    await click(row("chat-1"));
     expect(main?.querySelector("[data-coach-pane]")).not.toBeNull();
     expect(workspace.querySelector(":scope > aside")).toBe(sidebar);
     expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
 
-    await click(host.querySelector<HTMLButtonElement>("[data-start-new-project]")!);
-    expect(startNew).toHaveBeenCalledTimes(1);
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
   });
 
-  it("keeps only Builder setup at the bottom of the shared sidebar", async () => {
-    act(() => root.render(createElement(Surface, {
-      onOpenProject: vi.fn(),
-      onStartNewProject: vi.fn(),
-    })));
+  it("has no dedicated coach or Builder entry", async () => {
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     await flush();
-    const setup = host.querySelector("[data-chat-sidebar-setup]")!;
-    expect(setup.previousElementSibling?.hasAttribute("data-chat-list")).toBe(true);
-    expect(Array.from(setup.querySelectorAll("[data-chat-row]"), (row) => row.getAttribute("data-chat-row")))
-      .toEqual(["start-own-chat"]);
-    await click(row("b"));
-    await click(row("start-own-chat"));
-    await click(document.querySelector<HTMLButtonElement>("[data-own-chat-yes]")!);
-    expect(host.querySelector("[data-chat-main] [data-builder-pane]")).not.toBeNull();
-    expect(state.fetchTrainings).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-chat-row="speaking-coach"]')).toBeNull();
+    expect(host.querySelector("[data-chat-sidebar-setup]")).toBeNull();
+    expect(row("chat-1").textContent).toContain("New chat");
   });
 
   it("closes the mobile sidebar on selection and reopens it from the workspace icon", async () => {
     vi.mocked(window.matchMedia).mockReturnValue({ ...window.matchMedia(""), matches: false });
-    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn(), onStartNewProject: vi.fn() })));
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     await flush();
     const toggle = host.querySelector<HTMLButtonElement>("[data-chat-workspace] > button[aria-controls]")!;
     const sidebar = document.getElementById(toggle.getAttribute("aria-controls")!);

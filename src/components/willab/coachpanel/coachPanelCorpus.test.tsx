@@ -68,7 +68,6 @@ vi.mock("@/services/api/trainingCorpus", async (orig) => ({
 }));
 vi.mock("@/services/api/coachPanel", () => ({
   fetchErrorAudit: vi.fn(async () => null),
-  fetchBlockPicks: vi.fn(async () => null),
 }));
 vi.mock("@/components/admin/AdminGate", () => ({ probeAdmin: async () => true, rememberedAdmin: () => true }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/ceo" }));
@@ -348,7 +347,8 @@ describe("where the corpus opens (N416, N511)", () => {
       [...h.parentElement!.querySelectorAll("a")].map((a) => a.textContent),
     ]);
     expect(groups).toContainEqual(["Data", ["Project deletions", "Training corpus"]]);
-    expect(groups.find(([title]) => title === "Overview")).toEqual(["Overview", ["CEO"]]);
+    expect(groups.find(([title]) => title === "Overview")).toEqual(["Overview", ["CEO", "AI"]]);
+    expect(nav.querySelector("a[href='/admin/ai']")?.textContent).toBe("AI");
     const row = [...nav.querySelectorAll("a")].find((a) => a.textContent === "Training corpus")!;
     expect(row.getAttribute("href")).toBe("/admin/training-corpus");
   });

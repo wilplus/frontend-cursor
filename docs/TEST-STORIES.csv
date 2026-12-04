@@ -100,7 +100,7 @@ O2  The recording-progress stream only asks the backend for the readout,
 never for an endpoint the backend does not have.","O1 -> one test per route in bffEnvelopes.golden.json (named
 file#handler#body)
 O2 -> ""never calls the native-SSE endpoint the backend never served""","Never 4 (no new words without the founder's OK): change the golden only on purpose, never regenerate it to turn red green."
-src/app/api/bffProxyRoutes.contract.test.ts,Guard,The 76 relay-only routes answer and forward exactly what they did before they became one-line proxyRoute() calls.,"Any change in status, body, content type, cache header or the
+src/app/api/bffProxyRoutes.contract.test.ts,Guard,The 72 relay-only routes answer and forward exactly what they did before they became one-line proxyRoute() calls.,"Any change in status, body, content type, cache header or the
 request sent to the backend (URL, method, headers, body), under each
 of the 12 scenarios in bffTestkit (ok, errors, empty, HTML, signed
 out, no backend URL, network failure, timeout).","any drift -> one test per route in bffProxyRoutes.golden.json
@@ -118,6 +118,8 @@ does not export the PUT the client sends.","the models PUT reaches /v2/chats/set
 -> ""PUT /api/v2/chats/setup/models is proxied to the backend""
 every saved setup part has a route that exports PUT
 -> ""every setup part the host saves has a PUT route""","If removed: Teach it fails again with a 405 that never reaches the backend, and the next static setup folder can do the same with nothing failing."
+src/app/api/v2/experiments/baseline-pilot/[[...path]]/route.test.ts,Story,Only an invited speaker can read pilot data through the signed-in app.,"O1  Archive reads keep the signed-in identity and suppress private evaluation data.
+O2  A saved recording is replayed through the exact authorized source, including byte ranges.","O1,O2 -> ""the signed-in baseline transport""",
 src/app/api/v2/lab/presentation/extract/route.test.ts,Story,"As a guest speaker, I want my uploaded slide deck to reach the slide reader with my guest pass, so that my deck is used for my Take.","O1  The upload goes to the backend's slide-reading route with the guest
 owner token (X-Willab-Guest-Owner) passed on.","O1 -> ""forwards a guest's owner token""",
 src/app/api/v2/learning-exposures/ack/route.test.ts,Story,"As the founder, I want every ""the speaker saw this"" receipt the app sends to reach the backend unchanged, so that the records of what each speaker was shown are complete.","O1  The receipt is POSTed to the backend's receipt route exactly as sent,
@@ -126,9 +128,6 @@ src/app/api/v2/me/meChoices.route.test.ts,Story,"As a newcomer, I want my ""Join
 O2  The speaking-match switch is sent (POST) to the backend with its body.","O1 -> ""relays the community-offer answer with its body""
 O2 -> ""relays the speaking-match switch with its body""",
 src/app/api/v2/models/[modelId]/setup/data/route.test.ts,Story,"As someone starting a model, ""I don't have any"" on the data step goes on, as ""Use this data"" does: the step's answer reaches the backend as JSON, and only a file is relayed as an upload (the founder's trial).",,"one test, named TRIAL-DATA-BFF",
-src/app/api/v2/plan/answers/[answerId]/audio/route.test.ts,Story,"As a speaker on Safari, I want my own voice answers to play when I tap them, so that I can hear what I told Will.","O1  The player's byte-range request reaches the backend, and the part it
-answers comes back as a part: 206 with its Content-Range, which
-Safari needs before it plays anything.","O1 -> ""relays a byte range as a byte range""",The founder's voice bubbles didn't play in Safari on a Mac (backend N262 item 4); docs/flows/the-plan.md §6.
 src/app/api/v2/processing-authorization/[[...path]]/route.test.ts,Story,"As a speaker, I want to be able to cancel my own account deletion, and nobody to reach the erase-my-data route through the app, so that deletion is safe both ways.","O1  Cancelling one's own deletion (POST with a valid deletion id) reaches
 the backend and is never cached.
 O2  The cancel is refused (404, nothing sent) as a GET, with a bad id, or
@@ -146,6 +145,9 @@ O2 -> ""still refuses a signed-out read while it holds a copy""
 O3 -> ""keeps the flag-off body too, and never an error""",Founder 2026-10-18: the price list is the same for everyone.
 src/app/api/v2/user/confidence-practice/[practiceId]/attempts/[attemptId]/check/route.test.ts,Story,"As a speaker practising, I want the check of my attempt to reach the right practice and attempt, so that my practice result comes back.","O1  The check is POSTed with an empty body to the backend path for this
 practice and attempt, with odd characters in the ids kept safe.","O1 -> ""relays an empty check body to the encoded attempt path""",
+src/app/api/v2/user/lounge/moment/[snippetId]/route.test.ts,Story,"As a speaker, I can request an AI example on the exact clip I heard in my chat.",O1  The chat proxy sends the specific fragment and recognized AI audio request and keeps the response private.,"O1 -> ""passes an AI audio request for the cited Take through to the backend""",
+src/app/api/v2/user/speaking-calibration/[take]/[snippet]/coach/route.test.ts,Story,"As the founder shaping AI Audio, I want the spoken version I just recorded to play back when the conversion succeeds.","O1  A successful speech-to-speech answer is the MP3 itself, not an empty
+JSON stand-in.","O1 -> ""plays the MP3 the conversion returned""",
 src/app/api/v2/user/takes/[takeSessionId]/feedback-response/route.test.ts,Story,"As a speaker changing my answer to a piece of feedback, I want the server's reply to reach the sheet unchanged, so that my new answer shows as saved.","O1  A changed answer is POSTed to the backend for this Take and the 200
 ""revised"" reply comes back exactly as sent.
 O2  A 409 ""already final"" reply also comes back exactly as sent.","O1 -> ""passes the 200 revised body through unchanged""
@@ -167,13 +169,15 @@ mine.","O1 -> ""N601-1: the page is three lines and Join, nothing under it""
 O2 -> ""signed in, Join joins and opens my chat with the one who invited me""
 O3 -> ""signed out, Join goes to sign in and finishes on the way back""
 O4 -> ""WID-29: from the website chat's Sign up, Join signs me up on that chat, after signing in""",
-src/app/chat/page.test.tsx,Story,"As a speaker tapping a WhatsApp or email link, I want to land on my coach's feedback or on the review, so that the link takes me where it says.","O1  A feedback link (lens, or idealArc with feedback) opens the feedback;
-a link with mode=review opens the review; a bare idealArc link opens
-neither.
-O2  Tapped signed out, the coach's link goes to log in and back to the
-same link (WIL-93), once per tab; a project this device holds as a
-guest's work stays on the guest's own screens.","O1 -> ""opens the coach's feedback from the WhatsApp and email links, the review with mode=review""
-O2 -> ""sends a signed-out speaker to log in and back to the coach's link, never a guest's own project""",
+src/app/chat/page.test.tsx,Story,"As a speaker tapping my coach's WhatsApp, push or email link, I want to land in my chat on the coach's word for that Take, so that the link takes me where it says (backend N691 item 3).","O1  `?take=` names the Take and asks for the coach's bubble; `session` is
+its old name; the coach's old `lens` and `idealArc` links still ask
+for the coach's bubble (their Take, else the newest); a plain open
+asks for nothing.
+O2  Every old parameter leaves the address; only `take` stays.
+O3  Tapped signed out, the coach's link goes to log in and back to the
+same link (WIL-93), once per tab.","O1 -> ""reads the one link and the links already sent""
+O2 -> ""keeps only take in the address""
+O3 -> ""sends a signed-out speaker to log in and back to the coach's link""",
 src/app/coach/corpus/corpusJudgeScreen.test.tsx,Story,"As a coach, I want an imported recording to open on the one Judge screen, save only my answer and move to the next unlabelled piece, so that judging is fast and blind.","O1  An import opens the walk's Judge screen and nothing of the workbench's
 labelling chrome (no note field, no Skip, no ""labelled"" count).
 O2  Never-2: before the coach answers, the sheet shows the question and
@@ -272,7 +276,7 @@ src/components/account/PolicyUpdateCard.test.tsx,Story,"As a speaker, I want a "
 ordinary acceptance screen; accepting there hides the card.
 O2  No card when my receipt is current or I never agreed before.","O1 -> ""offers the update and opens the ordinary acceptance screen""
 O2 -> ""shows nothing when %s""","Founder 2026-09-28, decision 21."
-src/components/account/ProjectsCard.test.tsx,Story,"As a speaker, I want to see my projects in Data & consent, unarchive archived ones, and (once switched on) delete one only after a signed confirm and cancel it while pending, so that I manage my projects safely (deletion).","O1  Delete is switched off in production (PROJECT_DELETE_ENABLED): the list
+src/components/account/ProjectsCard.test.tsx,Story,"As a speaker, I want to see my projects in Data & consent, unarchive archived ones, and request project deletion only after a signed confirm and cancel it while pending, so that I manage my projects safely (deletion).","O1  When deletion is switched off (PROJECT_DELETE_ENABLED), the list
 opens as ""Your projects"" and no project can be deleted or cancelled.
 O2  Archived projects are listed and marked; Unarchive sends one request
 and unmarks the row; a failed unarchive says so and changes nothing.
@@ -282,7 +286,7 @@ O4  Switched on, a pending row the backend says is cancellable offers
 ""Cancel deletion"", which puts the row back.","O1 -> ""switched off, no project can be deleted""
 O2 -> ""archived projects are marked and can be unarchived; a failure changes nothing""
 O3 -> ""asks first with the signed words, and sends nothing until confirmed""
-O4 -> ""offers Cancel deletion, which puts the row back""","Founder 2026-09-26 (N14). O3/O4 pin the delete contract for the day it is switched on; the rest of it (failure, training line, window words) is not tested while Delete cannot run."
+O4 -> ""offers Cancel deletion, which puts the row back""","Founder 2026-09-26 (N14), moved from chat menus on 2026-12-01 (N735)."
 src/components/account/SpeakingMatchCard.test.tsx,Story,"As a person whose practice buddies are matched by how I speak, I want the signed card ""Matching by how you speak"" in Settings, with Turn off, so that I can stop it at any time and have what Will learned from how I speak deleted, my chats kept.","O1  The card shows only while matching by how people speak is switched
 on at all (`available`) and I have it on; off by default, it is not
 there, nor when the switch cannot be read.
@@ -311,6 +315,7 @@ O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the tr
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
+src/components/admin/ai/evalReports.test.ts,Story,"As a reviewer, I want to compare model versions on the same cases and language so missing evidence does not look like a model win.",The report pairs matching cases and refuses incomplete comparisons.,Only the requested language is shown and unscored stays unscored.,
 src/components/auth/LoginForm.test.tsx,Story,"As a person signing in from a link, I want to land on a page of our own site and never on another website, so that a crafted link cannot take me somewhere else right after I type my password.","O1  A redirectTo that leaves the site (another website, ""//"", one hidden
 behind an extra encoding or a backslash) is ignored: I land on /chat.
 O2  A redirectTo on our own site is still honoured, query and all.","O1 -> ""an off-site redirectTo (%s) lands on /chat""
@@ -391,17 +396,25 @@ while its content is still rendered.
 O2  Once visible, exactly one receipt is sent, even when visibility fires
 again and the card re-renders; its exposure id reaches the card.","O1 -> ""creates nothing for a mounted card that never becomes visible""
 O2 -> ""records exactly one exposure when visible, however often visibility fires""","Blind coach review: an exposure is the proof of what the coach saw, and when."
-src/components/willab/CoachMoment.test.tsx,Story,"As a speaker, I want the coach to play the fragment it cites and present the exercise for that moment in my chat.","O1  An authorized clip plays beside the served exercise and opens practice in place.
+src/components/willab/CoachMoment.test.tsx,Story,"As a speaker, I want the coach to play the fragment it cites and present the exercise for that moment in my chat.","O1  An authorized clip and served exercise share the reply bubble and practice opens there.
 O2  An exercise for another moment stays out of the reply.
 O3  An unavailable clip stays out of the reply.
 O4  Older automatic transcript footers disappear while normal text stays.
-O5  A compact reply reopens only the practice saved for its own moment.
-O6  The rewrite becomes an output only after the speaker's choice is saved.","O1 -> ""plays a cited moment and opens its served exercise right in chat""
+O5  A reply replays only the practice saved for its own moment.
+O6  The rewrite becomes an output only after the speaker's choice is saved.
+O7  A served Sniper or AI audio example appears with the original clip.
+O8  Requesting AI audio prepares the cited Take’s authorized example in the same bubble.
+O9  The coach explicitly chooses source playback while wording and exercises stay usable.
+O10 A reply about a new mic recording plays that recording only when explicitly requested.","O1 -> ""plays a cited moment and opens its served exercise right in chat""
 O2 -> ""keeps the clip when the served intervention is for another moment""
 O3 -> ""omits an unauthorized fragment and never looks up its practice""
 O4 -> ""drops the automatic transcript footer while keeping ordinary chat text""
-O5 -> ""reopens the saved attempt for the cited moment""
-O6 -> ""saves an explicit wording choice before showing it as output""",
+O5 -> ""replays the saved attempt for the cited moment""
+O6 -> ""saves an explicit wording choice before showing it as output""
+O7 -> ""shows the served Sniper instructions for %s"", ""plays a supplied AI example beside the recording""
+O8 -> ""prepares requested AI audio on the cited Take and gives it a player in that same bubble"", ""opens the exact served practice when a requested AI example needs preparation"", ""checks practice permission before reading or preparing a requested example""
+O9 -> ""shows the supplied exercise without original playback when the coach suppresses it"", ""keeps a wording correction actionable without replaying its source"", ""plays a supplied AI example while the original recording is hidden""
+O10 -> ""plays the selected mic recording in the coach reply only when explicitly enabled""",
 src/components/willab/ConsentAsk.test.tsx,Story,"As a speaker asked for consent in the chat, I want Yes to save it as the Data & consent page does and No to save nothing, so that my answer means what I chose.","O1  The card shows the question's own words and Read more.
 O2  Yes saves the consent and closes the ask.
 O3  No saves nothing and closes the ask.","O1 -> ""shows the question's own words with Read more""
@@ -421,12 +434,6 @@ O5 -> ""never carries one clip's answer onto the next clip (L3)""",Never 1 (feed
 src/components/willab/FeedbackFailedNotice.test.tsx,Story,"As a speaker whose feedback could not be made, I want the app to try again once by itself and then tell me, with Try again, so that I am never left waiting for nothing.","O1  The app retries once by itself, then shows the signed-off sentence
 and a Try again button that retries; it never retries on its own
 again.","O1 -> ""says so, with Try again, when the retry failed too""",Contract 24h: the server sends no stand-in feedback.
-src/components/willab/FeedbackWalkCard.test.tsx,Story,"As a speaker, I want one compact view of every slide range I have practised, so that I can see where to continue without confusing effort with delivery quality.","O1 Only the latest chunk shows until I ask for earlier chunks.
-O2 One chunk reserves no empty history-control space and both
-destinations open for that chunk.
-O3 No delivery status dot or label is shown on the card.","O1 -> ""shows only the latest chunk until earlier chunks are requested""
-O2 -> ""omits the history control for one chunk and opens the latest destinations""
-O3 -> ""keeps the status out of the result card while its actions still work""","Founder-approved Feedback Walk handoff, 2026-11-16."
 src/components/willab/FeelingsCheckIn.test.tsx,Story,"As a speaker, I want to name how I feel before I record, or skip it, and as a guest not to be asked at all.","O1  Signed in, the check offers a Skip every time it shows.
 O2  Skipping goes on to the recording set-up and keeps no feeling.
 O3  Naming a feeling keeps it and goes on, with nothing said back.
@@ -467,11 +474,18 @@ O3  The accepted bubble and reply are scrolled into view, structured
 replies cannot replace the turn, and stale terminal walk copy is
 rejected as a new answer.
 O4  The general coach keeps old advice as text and shows the weekly
-note while project artifacts stay inside the project.","O1 -> ""uses backend-owned persistence, keeps authoritative metadata locally, and reconciles once""
+note while project artifacts stay inside the project.
+O5  A hosted chat shows the host's messages and Take feedback in
+one timeline, routes each reply, and opens a new Take in place.
+Its consented practice uses that Take and the server's cited fragment.
+O6  ""Your projects"" in the ""+"" opens the project picker, where a
+Take starts, even with the sidebar already open.","O1 -> ""uses backend-owned persistence, keeps authoritative metadata locally, and reconciles once""
 O2 -> ""keeps a refused quick choice once with an explicit recoverable error""
 O3 -> ""keeps a structured contextual turn ordered through refresh and scrolls both sides into view""
 O3 -> ""does not replay an old terminal walk line as the answer to a new message""
-O4 -> ""keeps old suggested words as text and puts the weekly note in Speaking Coach""","Founder lock N655, 2026-11-16; release-blocking chat audit, 2026-11-17."
+O4 -> ""keeps old suggested words as text and puts the weekly note in Speaking Coach""
+O5 -> ""answers a selected Take and the waiting host from the same composer""
+O6 -> ""opens the project picker from the ""+"" inside the chat workspace""","Founder lock N655, 2026-11-16; release-blocking chat audit, 2026-11-17."
 src/components/willab/NextTakeShareScreen.test.tsx,Story,"As a speaker before my next Take, with sending on, I want the people in my chats listed with everyone ticked, the one I sent to last on top, so that one Continue sends my Take to them, and I want the line under it to let me add people later but never unsend. With sending off, I want nothing ticked for me and Continue to wait until I choose, with ""Only me"" counting as a choice, so that any sharing is my own decision; and I want the line under my latest Take's recording to open the same screen with my choice ticked, so that I can change who hears that Take and the ones after it.","O3  With sending on: the three bubbles, Select all and one row per
 person, all ticked, ""Last sent"" under the one sent to last; Select
 all unticked unticks everyone and Continue waits; with one person
@@ -551,15 +565,14 @@ O3  The refusal blocks synchronously and stays blocked if the policy read
 fails; a slow network never creates a usable gap.","O1 -> ""a newer policy blocks the app in the full consent flow""
 O2 -> ""a mid-session policy refusal blocks and resumes only after acceptance""
 O3 -> ""a known refusal blocks before the policy read completes""","Founder 2026-11-18, backend N664."
-src/components/willab/ProjectChat.test.tsx,Story,"As a speaker, I want the project result first and the conversation in human order, using the app's locked chat controls.","O1  Feedback walk and Ideal Text are one readable first card.
+src/components/willab/ProjectChat.test.tsx,Story,"As a speaker, I want recordings and feedback in the conversation where they happened, with the app's shared chat controls.","O1  The Take's own conversation contains its Ideal Text.
 O2  The summary leads into the question; a held goodbye stays hidden
 and, once released, follows the answer instead of jumping ahead.
 O3  The project uses one chat top bar and the standard answer controls.
 O4  Recording another Take is offered by a chat reply. Ideal Text
 keeps its document tools and slide previews.
-O5  The project-card CTAs keep the selected Take and route distinct:
-Feedback opens its exact Feedback Walk range; Ideal Text stays
-on Ideal Text.
+O5  Starting practice from a review reply uses the selected Take's
+exact recorded range and closes back into its chat.
 O6  An accepted typed answer, its one pending state, and its matched
 reply or recoverable error are always brought into view.
 O7  A refused quick choice remains one durable user turn with one
@@ -569,16 +582,22 @@ O9  Feedback opens on the Take's published strength. I can type
 my reaction without a separate action, then open the selected
 practice from the reply and read the same Take's Ideal Text.
 O10 The sayable line and its controls are visible in chat. Saving
-keeps one copy in this project and it can be opened again.","O10 -> ""saves the proposed wording and shows it when the project reopens""
-O1 -> ""puts the result before the project conversation""
+keeps one copy in this project and it can be opened again.
+O11 A new recording offer after Ideal Text survives earlier wording
+and a failed history refresh.
+O12 A reply can cite and explain a fragment from another Take without
+putting that fragment's identifier in the current Take's next request.","O10 -> ""saves the proposed wording and shows it when the project reopens""
+O1 -> ""keeps the Ideal Text in the same chat scroll""
 O2 -> ""keeps the contextual exchange in human order""
 O3 -> ""uses the locked chat bar and answer controls""
 O4 -> ""starts another Take only from the served chat action""
-O5 -> ""keeps the selected Take and range on Feedback while Ideal Text remains separate""
+O5 -> ""practises the older Take on its recorded slide range""
 O6 -> ""shows one pending turn, disables the composer, and scrolls the accepted send and reply into view""
 O7 -> ""keeps a refused quick choice once with one recoverable error""
-O8 -> ""sends a spoken answer in the current project before its first Take""
-O9 -> ""opens feedback on the published strength and keeps practice on the selected fix""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
+O8 -> ""shows an editable spoken draft and attaches playback only on send"", ""shows the sent text and plays the recording in this app session with a transcription-only response""
+O9 -> ""opens feedback on the published strength and keeps practice on the selected fix""
+O11 -> ""keeps a fresh recording offer after Ideal Text even when history refresh fails""
+O12 -> ""shows the coach's cited fragment and keeps the next turn in the active Take""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
 src/components/willab/ProjectPicker.archive.test.tsx,Story,"As a speaker, I want to archive a project from the picker, never delete it there, with pending deletions locked, so that I tidy my list without risk.","O1  Every project row's ⋯ offers Archive and never Delete.
 O2  Archive runs at once (that project only) and the row leaves.
 O3  A failed archive says so and keeps the row.
@@ -671,11 +690,25 @@ O4  A save the server refuses hands the deck the signed
 O2 -> ""the same answer sends nothing""
 O3 -> ""a rewrite never reopens""
 O4 -> ""a failed save hands the deck the signed notice""","Founder QA1 A, decisions log N51.5; build plan D-FW-9."
+src/components/willab/chatMomentReachesCoach.test.tsx,Story,"As a coach, I want every moment a speaker meets in their chat to reach my queue, so that no speaker's Take goes unheard (backend N691 item 1; the promise the Feedback walk kept before it moved into the chat).","O1  A coach reply that shows a moment records it as opened, once,
+with what it showed beside it.
+O2  The speaker's own message that cites a moment records nothing.
+O3  A record that failed is tried again the next time it shows.","O1 -> ""a moment shown in the chat reaches the coach once""
+O2 -> ""the speaker's own message records nothing""
+O3 -> ""a failed record is tried again""",
 src/components/willab/chats/ChatComposer.test.tsx,Story,"As a chat user, I want files, typing, and recording in the same composer so I can switch input without losing a draft.","O1  Recording keeps the mic position and restores the typed and file drafts.
 O2  A refusal leaves a draft available for retry and an in-flight send is not duplicated.
 O3  A queued attachment can be sent only in its original question scope.","O1 -> ""keeps a typed draft and an attachment during recording, then submits each once""
 O2 -> ""keeps a refused message available and coalesces clicks while a send is pending""
 O3 -> ""will only send an attachment in its original question scope""",
+src/components/willab/chats/IPhoneChatControls.test.tsx,Story,A speaker sees one working control when iPhone chat switches between UIKit and the web view.,"O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
+O2  A native thread button runs its existing action once and honours its disabled state.","O1 -> shows one composer and returns the draft to the attachment menu and web fallback
+O2 -> routes a native thread button to its enabled web action",
+src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,"O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
+O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
+O3  Profile opens the account actions directly above Language.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list
+O2 -> keeps the native draft visible above the keyboard and sends its final edit
+O3 -> opens the account actions above Language without a second menu",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words
 closed; ""Read it"" opens them under the player, one paragraph per
@@ -687,7 +720,7 @@ heard?"", no ""Teach Will"", no rating; the asking chat goes and my list
 is read again (App Model MATCH-04; N518 item 1). The rating inside
 the answer waits for its prototype (N518 item 9) and is not built.","O1 -> ""Read it opens the Take's words under its player, one paragraph per slide""
 O2 -> ""no card follows Sent: the answer goes and nothing asks about it""","O2: founder, 5 November 2026, N518 item 1 (""No, never ask"") and item 9. O1: founder, the App Model of 9 November 2026, MATCH-13 (its Then: ""the Take's words open under its player, one paragraph per slide""); a voice's words are closed behind ""Read it"" (backend N331)."
-src/components/willab/chats/ProductHome.test.tsx,Story,"As a speaker, I want one speaking-coach home with all my active projects, so I can keep and practise projects concurrently.","The home paints Speaking coach and Start a new project immediately,
+src/components/willab/chats/ProductHome.test.tsx,Story,"As a speaker, I want one chat list with all my active projects, so I can keep and practise projects concurrently.","The home paints one New chat action immediately,
 then fills the stable project-index slot without blocking the shell.
 Polish app UI localises the fixed rows without translating project names.","Opening a project is a local navigation callback; it never archives
 another project; the locale test keeps user-authored names byte-for-byte.",
@@ -815,7 +848,13 @@ O4 -> ""BAR-N610-FE-4: the + sheet asks, answers and sends a photo""
 O5 -> ""BAR-N610-FE-5: the box types where the host chose Type""
 O6 -> ""BAR-N610-FE-6: a photo asked for takes Add a photo in the middle""
 O7 -> ""BAR-N610-FE-7: typed words a send refuses come back to the box as typed""","The founder locked the two-place bar on 10 November 2026 (""ok lock that"", backend N610) after a morning of drafts; N600's bar, built that morning, put a mic on the right and kept the emoji."
-src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,The project index is shared and Builder setup is at the bottom.,
+src/components/willab/chats/chatLens.test.tsx,Story,"As a speaker, I want a strength, a life goal, my why or the Sunday note to go on in my chat, not in a screen of its own (backend N691 item 5).","O1  In the chat, the lens's lines and answers are bubbles at the
+thread's end with its taps. Input uses the composer slot. On
+close, the conversation stays and the taps go.
+O2  Where there is no chat (the Life Panel's pages), the lens draws
+its own frame.","O1 -> ""runs in the chat and stays after it closes""
+O2 -> ""keeps its own frame where there is no chat""",
+src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,Personal chats and project chats open from the same navigation.,
 src/components/willab/chats/coachbuild/coachBuild.test.tsx,Story,"As the founder, I want to build the speaking coach from today's coach, one question at a time, and a paste must not run.","O1  The builder opens on the parts, and a signed line stays locked.
 O2  A paste that calls eval is kept as not live.","O1 -> starts from today's coach and keeps a locked line
 O2 -> keeps a paste that calls eval as not live","The Chat Builder has to edit the coach in words, and a paste must not become running code (phase 1 of the Chat Builder)."
@@ -824,7 +863,6 @@ row, whether or not the dev read answers.
 O2  A week with fewer than five people reads ""fewer than 5"", and a chart
 that could not be counted is drawn as not counted, never as zero.","O1 -> ""Build has neither a Speaking coach chip nor a Developer mode row""
 O2 -> ""N648 a hidden week reads fewer than 5, and a chart with no weeks is not counted, never zero""",
-src/components/willab/chats/experiments/experimentsArea.test.tsx,Story,A host opens Experiments and moves through a session without seeing a score or a hidden word.,O1  The screens follow the prompt file and stay free of hidden words.,"O1 -> ""the experiment screens""",
 src/components/willab/chats/hostChat.test.tsx,Story,"As someone who invites people, I want to set up my own chat in Will's chat and change it in a builder, and whoever joins through my link to meet my welcome first, as my assistant's, with who I am on top, so that people are met my way (backend N578, N579, N582, N586, N590; behind the ring row chat_builder, N579 item 2).","O1  HOST-N578-7: as a tester, the builder opens on ""Tomek's assistant""
 with Artur's five to start from, and Save sends only what is mine to
 set (the welcome, the questions, how people answer, and the about,
@@ -852,16 +890,9 @@ O2 -> ""HOST-N590-8: the joiner meets the host's welcome first, as the assistant
 O3 -> ""HOST-N582-10: Will's setup of my chat, one question at a time, in the backend's words""
 O5 -> ""HOST-N582-11: typed words the setup refuses come back; the offer, once scrolled away, begins the setup again""
 O4 -> ""HOST-N586-5: Will offers the setup once, only to a tester with no recipe""","Every inviter has a chat of their own, set up in Will's chat (founder, 9 November 2026, N578 to N582, N586, N590)."
-src/components/willab/chats/hostChatMessages.test.tsx,Story,"As a person on the chat builder's ring recording Takes in my chat with a speaking host, I want the host's own messages in that chat too, each in its place among my Takes, so that nothing I had in the chat is gone once it shows my Takes (backend N648 item 8).","O1  The chat's own messages are read for the chat open, and lie among the
-Take rows by time: those before a row right before it, the newer ones
-after the last.
-O2  The tag of a Take made in the chat is not drawn as a message: the
-Take shows through its own rows; opened, the chat no longer reads as
-new in the list.
-O3  A message that asks something of me opens the chat as it is today in
-one tap; one that asks nothing is only read.","O1 -> ""N648-8 the host's messages lie among the Takes by time""
-O2 -> ""N648-8 the chat is read for the chat open, without a Take's tag""
-O3 -> ""N648-8 a message that asks something opens the chat as it is today""",
+src/components/willab/chats/hostChatMessages.test.tsx,Story,"As a person on the chat builder's ring recording Takes in my chat with a speaking host, I want the host's own messages in that chat too, each in its place among my Takes, so that nothing I had in the chat is gone once it shows my Takes (backend N648 item 8).","O1  Host messages appear in timestamp order among the Take rows.
+O2  A Take appears once when its member row references its existing coaching exchange.","O1 -> ""N648-8 the host's messages lie among the Takes by time""
+O2 -> ""keeps the member's messages and shows a Take made here only in its coaching exchange""",
 src/components/willab/chats/hostsetup/hostSetup.test.tsx,Story,"As the first person ever on WillpowerLab, nobody's invitee, I set up a chat with Will one decision per screen, Keep or Change, typing in Will's chat when words are needed; I test it as my people will, open it, and change it later by telling Will (backend N612, N616 to N618; the blank setup's stories FIRST-02 to FIRST-22).","O1  Each screen shows the locked prototype's words, and each Keep reaches
 the backend as one part in the recipe v2 shape (backend #1893).
 O2  Change cycles Will's suggestions with no call; Back keeps the answer.
@@ -888,8 +919,8 @@ worked today, and Start your own; Live is the test chat under the
 chat's name with ""You run this chat."", the switch only once there is
 something to try.
 O8  AI models shows the queue's tasks as models with what waits, each
-opening the queue, and ""Images, coming."" and ""Video, coming."" with
-""I want this"", which tells the founder once (backend N642 item 6).","O1 -> ""N629-3 drafted answers: one per screen, Change sends my own words, Back never sends twice""
+opening the queue (backend N642 item 6); ""Images, coming."" is gone,
+even when the backend still lists it (backend N702).","O1 -> ""N629-3 drafted answers: one per screen, Change sends my own words, Back never sends twice""
 O4 -> ""N630-1 a model left out today because the host is out of tokens gets its line in Will""
 O5 -> ""N633-4 a changed price: Keep keeps the model at the new price, Drop drops it, each line then goes""
 O2 -> ""N642-3 Build's Your chat: Will's line, the chat's parts, each opening its step, then the answers to send; what is taught is not here""
@@ -899,7 +930,7 @@ O3 -> ""N642-2 for the ring the pinned row is one's own chat, its circle, name a
 O6 -> ""N642-5 a ring coach always reaches the moments from their chat: Build's AI models, with or without a chat, from Live too""
 O6 -> ""N642-5 someone who is not a coach has no moments line in AI models""
 O7 -> ""N642-3 AI models: the models and what is taught, each opening where it is worked today, and Start your own""
-O8 -> ""N642-6 AI models shows the queue's tasks as models, each opening the queue, and images and video coming with I want this""
+O8 -> ""N642-6 AI models shows the queue's tasks as models, each opening the queue; nothing is listed as coming (N702)""
 O7 -> ""N642-3 Live is the chat as people meet it, under its name with You run this chat.; the switch shows only once there is something to try""",
 src/components/willab/chats/hostsetup/oneTopBar.test.tsx,Story,"As a host with the chat builder's ring, what I open from Will's lines has one top bar, the back arrow and its name, and Back brings me back to Will's chat, where I came from (backend N639).","O1  ""Your chat"" opened from Will's chat opens over his chat, under the
 chat's own header: back, the circle, ""Lena's chat"", ""You run this
@@ -927,6 +958,7 @@ O2 -> ""Yes and No walk the send kinds, and this screen has no list""",
 src/components/willab/chats/hostsetup/visitor.test.tsx,Story,"As someone who opens a chat set up with the blank setup, I meet the host's hello and taps, send in the way the host takes, get back what the host chose with each model's line naming whose model it is, and may say whether it was useful without it ever standing before my next message (backend N616 items 4 to 6, N618 item 8; VIS-01 to VIS-06).","O1  What the backend's host read and reply rows carry (the recipe v2
 contract, backend #1893) is what the visitor sees, in its words.
 O2  ""Was this useful?"" never takes the bar away.","one test per story, named by its id",
+src/components/willab/chats/humanCoachHandoff.test.tsx,Story,I want to ask Artur to review this Take privately.,I see the selected Take before I confirm the handoff.,"""sends only the confirmed Take to Artur""","N688, offer and confirmation in the same chat."
 src/components/willab/chats/lockedBars.test.ts,Story,"Build, a row's chat and the talk wear the same top bar and the same bottom bar as every other chat.","O1  The locked bar is the content rail, 60px, with the chat's own
 composer. The builder does not draw a second one.","O1 -> ""the builder uses the locked top bar and the locked composer""",
 src/components/willab/chats/loungePlace.test.tsx,Story,"As someone with the chat builder's ring, the one Lounge is three chats: Will (the model, the chat's setup, what needs me) with the text field always; the speaking chat with my Takes and the text field by default; Principles with its rows and the text field. Without the ring it is one chat, as it was (backend N635, N636 items 1 to 5).","O1  The speaking chat has the normal text composer at rest, switching to a
@@ -944,19 +976,32 @@ without the ring, it only opens the sheet. (The door's side, that it
 opens the chat asked for: chats.test.tsx ""N636-1"".)
 O6  A row of a host's chat that takes Takes (place ""chat"", N648 item 8)
 shows only in that chat, never in Will, Speaking coach or Principles.","O1, O2 -> ""N636-2""; O3 -> ""N636-3""; O4 -> ""N636-4""; O5 -> ""N636-5""; O6 -> ""N648-8""",
-src/components/willab/chats/ownChatHome.test.tsx,Story,"As a host, I want to start my own chat from the list, pick its icon, and copy its link, so people I share it with can use it.","O1  Start your own chat sits in the setup section below the chats.
-Close leaves the list as it was.
-O2  Yes opens Build, pins the chat at the top under its name, and
-turns the setup action into Edit your chat.
+src/components/willab/chats/ownChatHome.test.tsx,Story,"As a host, I want to start my own chat from the list, pick its icon, and copy its link, so people I share it with can use it.","O1  Published chats open directly.
+O2  A speaker can start a new project after deleting Speaking Coach.
 O3  The share control copies /c/<id>, or the host's join path when
 one already exists, and says Link copied.
 O4  The circle starts as the initial, can be an emoji, and wears the
 three-dots badge at about 40% of the avatar.
-O5  A new specialist chat can reopen its saved structured reply in place.","O1 -> ""the starter row sits in sidebar setup, and Close changes nothing""
-O2 -> ""Yes pins the chat and gives it a direct setup shortcut""
+O5  A new specialist chat can reopen its saved structured reply in place.","O1 -> ""opens a published chat directly without Builder setup""
+O2 -> ""can start a fresh project after deleting Speaking Coach""
 O3 -> ""Share copies the public link""
 O4 -> ""the icon defaults to the initial and the badge is forty percent""
 O5 -> ""a specialist reply keeps its artifact through a legacy save and reload""",
+src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one sidebar, without a dedicated coach entry (backend N732).","O1  Personal conversations have one flat list.
+O2  Opening a plain chat opens the coach's pane on that chat; opening a
+project's chat opens its project.
+O3  ""New chat"" makes a chat and opens it.
+O4  In an open chat, the thread shows that chat's messages, and a message
+typed there names it.
+O5  A tap on the open chat's name (its header) renames it in its row.
+O6  Archive hides the project or coach from the active list and restore
+brings the same row back.","O1, O2 -> ""opens an ordinary conversation and a project from the same list""
+O3 -> ""makes a new chat and opens it""
+O4 -> ""an open chat shows its own messages and names what is typed in it""
+O5 -> ""a tap on the open chat's name renames it""
+O6 -> ""removes the archived project chat immediately, even while its chat identity is still returned""
+""hides an archived project on load and follows restore and archive from the project list""
+""keeps an archived coach out of the active list and shows it again after restore""",
 src/components/willab/chats/ownWordsInPlace.test.tsx,Story,"As someone with the chat builder's ring, what I type in Principles (or Will's chat, or the speaking chat) is drawn as mine: orange, on the right, like anything I send (the founder's walk-through, 11 November 2026: ""What are my strengths"" in Principles drawn grey on the left, like Will's).","O1  My own row in Principles is drawn as mine, also one written with an
 offer's mark (the mark #1391 gave it), which is never drawn as Will's
 offer; Will's own offer row is still his.
@@ -977,6 +1022,37 @@ matter"", each with the way into that person's chat, which opens it.
 O2  HOST-N587-2: without the ring, or for a Take sent nowhere (404), and
 under a Take someone else sent me, nothing is gathered or drawn.","O1 -> ""HOST-N587-1: my Take's answers, gathered under it, under the two headings""
 O2 -> ""HOST-N587-2: nothing under a Take without the ring, nor under theirs""","""if you send them the request and they all answered, you should be able to receive all of them"" (founder, 9 November 2026, N587)."
+src/components/willab/chats/training/trainingPanel.test.tsx,Story,"As the founder, I want to train the moment picker and the intervention picker one question at a time, so that the only thing I do is say which clip needs feedback and what it should get.","O1  Screen 1 shows up to three clips of one recording and asks ""Which one
+needs feedback?""; picking one opens Screen 2, ""What should it get?"".
+O2  A tool saves the clip as needing feedback with that tool, then the
+next three clips come; ""None needs it"" saves every clip of the three
+as needing nothing.
+O3  Your past answers lists what was saved, and Undo removes it.
+O4  More than one fix can be picked; Sniper keeps its pace and pause
+places, Rephrase keeps the better words next to the app's suggestion
+(backend N705).
+O5  AI Audio: the founder records the line the right way, hears it back
+in their own voice copy, and Keep saves the words they said (N706).
+O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
+name, Act it, its length, and whether the VV suite is off or active (N722).
+O7  The library plays the exact accepted After, and the linked human correction
+has its own player. Measure appears only before VV is available (N723).
+O8  On a labelled clip, Generate the right way shows the new line and
+plays the audio; In their voice is a separate click, and Approve
+keeps it (N712, N713).
+O11 The shared chat mic shows recording start, elapsed time and a finished
+draft before the moment is saved. A check that cannot get through leaves ""Writing out your words…"" and
+says it could not finish. Try again asks after the same recording,
+and the words show without loading every acted recording (N719).
+The new moment appears in its Waiting room filter, then shows its VV suite.","O1 -> ""one question per screen""
+O2 -> ""a tool saves the clip and its tool; None saves the three""
+O3 -> ""past answers can be undone""
+O4 -> ""several fixes, each shaped before it is kept""
+O5 -> ""AI Audio is said the right way and heard back in your voice""
+O6 -> ""the waiting room lists a moment and opens its before and after""
+O7 -> ""the waiting room lists a moment and opens its before and after""
+O8 -> ""generate the right way shows the line and plays it""
+O11 -> ""a dropped check can be tried again, and one recording is enough""","Backend N704: the founder's whole Training panel. Backend N722: the Corpus tab is gone. Waiting room and Library take its place, and Act it's place. Backend N719: a dropped check says so, and Try again asks after the same recording."
 src/components/willab/chats/useChats.test.tsx,Story,"As a speaker, I want a current chat read before any retained rows, so an old list never flashes over the current state.",The kept list is fallback-only when the current read fails.,"The retained people-chat read remains a backend side effect without
 becoming the primary Speaking Coach IA.",
 src/components/willab/coachLinkTake.test.tsx,Story,"As a speaker whose coach left a word on an earlier Take after I recorded a newer one, I want the WhatsApp or email link to open my coach's feedback on the Take the word was written on, with the word, so that the coach's link opens the coach's feedback.","O1  A link naming its Take (`&take=`) opens the coach-only walk on that
@@ -1105,18 +1181,12 @@ word on their latest Take, keeping the words I sent there, and the
 plan leaves my queue.","O1 -> ""a waiting plan comes first, on its speaker's card and as Their plan on their page""
 O2 -> ""Which level comes first? is blind; the pick brings What happened; Keep yours reads the queue again""
 O3 -> ""a stuck level: its name, the line and Record; Share sends the video as the coach's word and answers the plan""","The coach's side of the plan, built as the founder's prototype draws it (backend N213, https://claude.ai/artifact/QznwCAgkBHAVAGDMKVUKvE); Never 2: the coach picks before seeing the machine's level."
-src/components/willab/coachpanel/v4BlindSheets.test.tsx,Story,"As a coach, I want the two V4 sheets to show only the signed words and nothing the machine chose, and to save one answer each, so that my picks stay blind.","O1  Never-2: the moment-pick sheet shows the signed wording and the
+src/components/willab/coachpanel/v4BlindSheets.test.tsx,Story,"As a coach, I want the V4 pick sheet to show only the signed words and nothing the machine chose, and to save one answer each, so that my picks stay blind.","O1  Never-2: the moment-pick sheet shows the signed wording and the
 moments' words, and nothing the machine chose (snippet id, slice,
 sureness).
 O2  Picking a moment and saving sends exactly one answer, for that sheet
-and that moment, then says it is kept.
-O3  Never-2: the surer sheet shows the two versions' words and the three
-answers, and nothing of the machine's slice or level, and no player.
-O4  Each surer answer is saved once for its own pair, then the next pair
-shows; after the last, the kept line.","O1 -> ""draws the signed words and nothing the machine chose""
-O2 -> ""saves one pick for the sheet, then says it is kept""
-O3 -> ""words only, the question and three answers, blind to the slice""
-O4 -> ""saves one answer per pair and moves on""","Never-2 (BLIND COACH), founder S-B8 A."
+and that moment, then says it is kept.","O1 -> ""draws the signed words and nothing the machine chose""
+O2 -> ""saves one pick for the sheet, then says it is kept""","Never-2 (BLIND COACH), founder S-B8 A."
 src/components/willab/coachpanel/willBank.test.tsx,Story,"As the founder, I want to change Will's questions and fill empty slots from the coach panel, so that Will asks my words from the next Take without a code change.","O1  My queue has one row under the blind lists, ""Will's questions"", with
 how many questions and empty slots; another coach's queue has none.
 O2  The row opens the questions in their groups; I change a question or a
@@ -1530,143 +1600,6 @@ error.
 O3  A cancelled render is not reported as a failed slide.","O1 -> ""a parent re-render with a new onError keeps the slide drawn""
 O2 -> ""a page change cancels the old render and redraws""
 O3 -> ""does not report a cancellation as a failed slide""","Founder 2026-09-19 ""the slides are gone"": an inline onError restarted the render on a busy canvas and latched the slide off. The fake below enforces pdf.js's one-render-per-canvas rule."
-src/components/willab/plan/PlanCalendar.test.tsx,Story,"As a speaker on a plan, I want Will to ask before I book my calls with my coach, then a big calendar I can swipe through that goes as soon as I book, so that booking takes a few taps and never stands between me and my first Take.","O1  Will's ask for a call has ""Skip"" and ""Book now"" under it, tap
-answers in the thread (N319 item 1), ""Skip"" a grey word on the
-left, ""Book now"" orange on the right (N325 item 2, N467); the calendar
-does not open by itself (N281).
-O2  ""Book now"" opens it full screen: the call's name, ""0 of 2 booked""
-and the deadline; only a day with an open time can be picked, and
-Book waits for a time.
-O3  Edit moves the deadline from the same screen (N168).
-O4  A day, then a time, then Book sends exactly that time, and the
-calendar is gone at once.
-O5  ""Skip"" passes the call on without booking it.","O1 to O4 -> ""Book now, a day, a time, then Book""
-O5 -> ""Skip passes the call on""","The calls' calendar, full screen and asked for first (founder 2026-10-28 and 2026-10-30, backend N248, N281; Skip quieter, backend N325 item 2, a grey word, N467); docs/flows/the-plan.md §1 F."
-src/components/willab/plan/plan.test.tsx,Story,"As a new speaker on the plan's ring, I want Will to ask me my questions one at a time the way he asks after the walk, and to show my plan as it was drawn, so that I reach my first Take without a form.","O1  A choice (the deadline, the plan's own yes, a new project's
-question) is tap answers on the right of the thread, Will's orange
-pills, the plan's ""Not now"" a grey word (N467); the Lounge's bar
-stays under it, the stack and its one black button, and a tap sends
-that answer (N319 item 1, N483 item 2).
-O2  A spoken question makes the bar's middle ""Record your answer"", with
-""Not now"" under the question (N483 item 2); a tap records with the
-one recording bar in the bar's place (the trash on the left, Stop
-inside the strip, no send), the trash throws it away, and Stop sends
-the answer to the plan (N319 item 1, N314). ""Not now"" leaves it: the
-middle goes back to the record button until the chat is opened
-again.
-O3  The 1 to 10 scale sits in the thread under its question; a tap is
-sent once, and the number is never written back into the chat
-(N178): the tap comes back as my turn, a lock and ""Answered""
-(N339).
-O4  One action a step: the plan's questions never cover the next Take
-(N483 item 2); before the first Take the bar's middle is ""Start your
-first recording"", which opens the plan's first Take. A Take recorded
-first: its walk comes before the questions (N262).
-O5  While the plan asks there is no box to type in: the answer is a tap
-or your voice (N319 item 3, N483 item 7: the faded ""Type here"" and
-its note are gone).
-O6  The plan's rows are drawn by their metadata: the speaker's voice
-answer as their own bubble; the card as the plan only (N319 item
-6, N564): ""Plan"", the level's name, its four marks with the done
-ones filled, and ""Change your plan""; no practice days, no key line,
-no call, and a date only for someone preparing a talk; ""See your
-plan"" shows the same card; the plan's bar after the walk as Will's
-bubble with the level's name and its four marks, never ""{n} of
-{total} practices done."" nor any number; the hello says ""Hi
-Artur, good to see you back!"" with the bar; a plain row is left to
-the Lounge.
-O13 ""Change your plan"" has ""I have a new event"" and, only for someone
-preparing a talk, Deadline; never Practice days (N564).
-O14 In a chat that spans several days, a small grey day line (""Monday
-26 October"") comes before each day's first message; a chat of one
-day has none; a row with its own day line gets no second (G3).
-O7  The chat has one record button: a practice day's one thing holds
-it until a newer Take's closing message takes it back (N167), and
-gives it up once a newer Take is recorded, in any project (N244,
-N251). It is ""Record Take N"", the bar's middle beside the stack,
-never inside the bubble, and a tap starts that Take (N294 item 7,
-N483 item 2: no ✕ beside it).
-O8  ""How do you feel?"" comes before a Take only once the plan's first
-Take is recorded (D4).
-O9  Will's ask for the plan's own yes is drawn as his bubble with Read
-more (N211).
-O10 Before my first Take nothing of the principles is in my way: no
-ask opens; once my first Take lands it does, without opening the app
-again (N243). The voice notebook itself rests (N483 item 7).
-O11 The plan's coach calls are hidden, not removed (N315): with the
-ring row ""plan_calls"" on, the card lists both calls, Book on one
-not booked, and the plan's end shows the summary call; off, none.
-O12 On a first-Take plan (backend N401, the ring row ""first_take""),
-nothing is asked in the chat: ""Start your first recording"" is the
-bar's middle at once, and it starts the first Take with the plan's
-five slides.","O1, O5 -> ""a choice is taps in the thread, and the bar keeps its
-one button""
-O2 -> ""a spoken question: Record your answer records it, Not now
-leaves it""
-O3 -> ""a rating is sent once and never written back""
-O4 -> ""the plan's questions never cover Start your first recording""
-O3, O6 -> ""the plan's rows are drawn as the prototype draws them""
-O7 -> ""a practice day's Record Take N is the bar's middle""
-O8 -> ""the feelings before a Take""
-O9 -> ""Will asks for the plan's own yes""
-O10 -> ""nothing of the principles before my first Take""
-O11 -> ""the plan's calls show only with their ring row""
-O13 -> ""Change your plan: Deadline only for a talk, no Practice days""
-O14 -> ""a day line before each day's first message""
-O12 -> ""a first-Take plan: the bar's button at once, and it starts the five slides""","The plan, built one to one with the prototype (founder 2026-10-26, backend N203, N204); the principles waiting for the onboarding, backend N243; record first, backend N262; every question the after-walk way, one action a step, typing waits before Take 1, backend N319 items 1 to 3, its note signed, backend N323 item 1, and on a choice, backend N325 item 4, wherever the box is faded, backend N350 item 4; the calls hidden, backend N315; the plan card simplified, backend N319 item 6; no bubble carries a button, backend N294 item 7; one bar in every chat, backend N483; docs/flows/the-plan.md §1."
-src/components/willab/plan/planNewEvent.test.tsx,Story,"As a speaker with a plan, I want ""I have a new event"" out of my way while my Take is still processing, so that I never tap something that leaves me with nothing to do.","O1  While the Take is processing, Change your plan has no ""I have a new
-event"", and the plan's end shows only ""Keep practising"".
-O2  Once the Take has landed, both show ""I have a new event"" again.","O1, O2 -> ""a new event waits for the Take being processed""","The founder, 2026-10-28 (backend N242); docs/flows/the-plan.md §1 H1 and I2."
-src/components/willab/plan/wayIn.test.tsx,Story,"As a newcomer in Artur's chat, while my first Take is processed, I want Will to check what he heard and ask what I'd like to do here, so that my plan and my next step are mine before the walk ends.","W1  While Take 1 is processed its wait is a thin row on top of Will's
-chat, ""Processing your recording"", in place of the full wait; the
-app asks the way in (POST /api/v2/plan/way-in, chat ""artur"") and
-reads the thread when it wrote; the row turns orange, ""Your
-feedback is ready."", and a tap opens the walk; nothing waits for
-the beats (FT-05; N453 items 1 and 7).
-W2  ""Here's how others will see you:"" is a card: the name from sign-up,
-the role, About, ""Ask about {topic}""; ""That's right"" and ""Change
-it"" go to the backend, which keeps it; ""Tell me what to change."" is
-answered out loud, ""Record your answer"" in the bar's middle (FT-06;
-N453 item 2).
-W3  ""What would you like to do here first?"": ""Something else"" first,
-""Learn from others"", ""Share what I know"", ""Prepare a talk""; several,
-then ""Send"" in the bar's middle; ""Something else"" opens the typing
-box and its words go with the picks (WID-04; N573).
-W4  ""When is it?"" with ""Pick a date"" and ""No date yet""; the plan's own
-""When is your deadline?"" is not asked while the way in runs (FT-10,
-PLAN-16; N564 item 1).
-W5  The questions for people who join are their own rows; the
-agreement ""Do you accept it?"" with ""I agree""; one ""You're set."" with
-""Copy my link ›"" and ""Your questions for people who join ›"" (FT-11,
-FT-12, FT-13; N572).
-W6  After ""You're set."": ""Your feedback is almost ready. It will appear
-at the top of this chat."" as Will's bubble; ""Your feedback is
-ready."" with ""Open your feedback ›""; after the walk one bubble by
-the choice (""Next, ask someone who knows. Tap + to start.""), and
-""Tell me what you'd like to do, and I'll show you where."" waits for
-typed words, with the first choice's other answers as taps, one of
-which answers it (WAYIN-N604-1; backend N604); ""Record Take 2""
-stays faded until the walk is done (FT-14, FT-15,
-WAYIN-N592-1..4; N592).
-W7  The way in is the speaking chat's: every call names it (WAYIN-N590-1;
-N590).
-W8  A newcomer who came by the link of someone at a business is offered
-that business's community once, after ""Here's how others will see
-you:"" and before the first choice's taps: ""{inviter} is in {name}'s
-community on WillpowerLab. Join it, so people there can answer your
-Takes?"" with ""Join"" and ""Not now""; either answer is sent once and
-the choice comes back; with no offer, or a 404, no bubble. Its words
-are drafted, so it stays off until the founder signs them (MATCH-06;
-N559 item 1, Never 4).
-W9  After the walk, a sharer's bubble (""Next, set up your assistant,
-..."") carries ""Set up my chat ›"", the setup's own words, which
-begins the setup of their own chat in Will's chat; without the chat
-builder's ring, no link (WAYIN-N578-4; backend
-`way_in._after_walk_row` opens ""setup_chat"", N578 item 4).
-W10 While the way in waits and nothing new comes (a Take with no
-words), the app asks less and less often, never more than once a
-minute, and stops after a long quiet instead of asking forever
-(WAYIN-POLL-1).",each test's name begins with the story it proves.,"backend PR #1854 (`services/way_in.py`, POST /v2/plan/way-in); N453, N564, N572, N573, N590, N592; docs/flows/the-plan.md §2. W8: N559 item 1 (founder, 9 November 2026), backend PR #1862."
 src/components/willab/practiceStep.test.tsx,Story,"As a speaker, I want my answer on a bookmark with no exercise to lead to the right lane, so that a No always leads somewhere and Audio unclear leads nowhere.","O1  No (a recognised problem, no exercise): the sheet says the coach is
 working on it, with my recording, and Next closes the sheet.
 O2  Audio unclear on the same bookmark: no coach sentence, the sheet closes.
@@ -1697,12 +1630,6 @@ O4 -> ""uses Polish for fixed setup status without changing slide content""",Fou
 src/components/willab/readout.sayItStronger.test.ts,Story,"As a speaker, I want ""why"" and reason lines that the server removed to be left out, not shown blank, so that I never see empty or forbidden text.","O1  An empty ""why"" or reason becomes nothing to show.","O1 -> ""nulls why + reason when the BE output-guard stripped them (AC-9)""",Never 1; AC-9 (the backend guard strips score-like lines).
 src/components/willab/readout.test.ts,Story,"As a speaker, I want my transcript split by slide in slide order, silent slides included, so that each paragraph lines up with its slide.","O1  Slides and their transcripts come out in slide order; a slide with
 nothing said is kept, with its place in the recording.","O1 -> ""maps deck slides + complete per-slide transcripts (sorted, '' valid)""",
-src/components/willab/readoutFeedbackPending.test.tsx,Story,"As a speaker, I want a paragraph I tap right after a Take to wait for its feedback, not open empty, so that I never see a sheet missing its moment.","O1  The paragraphs are told feedback is still coming while it loads, and
-that it is done once it has landed.","O1 -> ""holds taps while the enrichment read is out, and stops once the server is done""",Audit 2026-10-05 (DL-overlays); founder 2026-09-28.
-src/components/willab/readySignUpMoment.test.tsx,Story,"As a guest whose first Take is processed, I want to hear one real piece of my result on the account wall, so that I know what an account keeps for me.","O1  The wall plays the clip of the Take's most confident moment, the one
-the walk praises first, with ""This was your most confident moment.""
-O2  With no such moment (or no clip), the wall is exactly as before.","O1 -> ""shows the most confident moment's clip and the walk's line""
-O2 -> ""is unchanged when the Take has no praised most confident moment""","Founder 2026-10-29, backend N273 item 5."
 src/components/willab/recordingCopy.test.ts,Story,"As the founder, I want the recording screens' words fixed to the signed set with no digits or score words, so that nothing unapproved or numeric reaches the speaker.","O1  Never 4 (no new words without the founder's OK): RECORDING_COPY holds
 exactly the signed keys, typed exactly as signed.
 O2  Never 1 (no scores or numbers): no signed line carries a digit, a % or
@@ -1840,7 +1767,8 @@ O3  ""Load earlier messages"" with no answer keeps the button, so a tap
 asks again; answered, the older messages come in above.
 O4  In a host's chat that takes Takes (backend N648 item 8) the thread is
 that chat's rows alone, read with ?chat=; back in the Lounge, its own
-thread again, with nothing of the other kept.
+thread again. An older page still loading belongs to the chat that
+requested it, even after switching to another.
 O5  A failed optimistic write keeps one exact bubble; retry reuses its
 client id, and the authoritative reload replaces rather than duplicates it.
 O6  A short user turn stays beside a structured response while the server
@@ -1848,6 +1776,7 @@ read is eventually consistent, then reconciles to one row.
 O7  Intentionally repeated identical sends remain two turns; an older equal
 quick answer cannot consume the optimistic new one during reconciliation.","O1 -> ""a failed read again keeps the chat on screen, an answered one replaces it""
 O4 -> ""N648-8 a host's chat that takes Takes reads its own rows, and the Lounge its own again""
+O4 -> ""keeps a delayed older page in the chat that requested it""
 O2 -> ""an open with no answer waits and reads again, never an empty chat""
 O3 -> ""an older page with no answer keeps the button""
 O5 -> ""N655 keeps a failed optimistic row retryable and reconciles the same client id once""
@@ -1866,9 +1795,10 @@ unavailable history into an empty one.","O1 -> ""readout reconciliation is non-b
 O2 -> ""a scoped status failure does not jump the chat""",
 src/components/willab/useWillabFlow.chatBoot.test.tsx,Story,"As a speaker opening the chat, I want my conversation drawn before the menu's side lookups (the wallet, the Life gate, the product discoveries) go out, so that the chat appears fast (founder 2026-10-16, chatBoot.ts).","O1  The menu drawn with the chat while it opens waits for the thread to
 paint, though React runs the menu's effects before the chat's own.","O1 -> ""the menu drawn with the opening chat waits for the thread""",
-src/components/willab/useWillabFlow.test.ts,Story,"As a speaker, I want the app always to go record, then process, then Ideal Text, then the next Take, so that the loop never breaks.","O1  Starting, stopping and finishing processing lead to the readout;
-from there the next Take, a pause, or ""sign up to send"" (and on to
-review) are expected steps.","O1 -> ""is the record → process → Ideal Text loop""",Never 3; audit Q-C4.
+src/components/willab/useWillabFlow.test.ts,Story,"As a speaker, I want the app always to go record, then process, then my chat, where the Ideal Text and the feedback are, then the next Take, so that the loop never breaks.","O1  Starting and stopping a Take lead to processing; a rejected upload
+goes back to the mic; the next Take can start from processing. The
+finished Take leaves the recording screens for its chat (LabOverlay,
+backend N691): there is no readout state.","O1 -> ""is the record → process loop, with no readout""",Never 3; audit Q-C4; backend N691.
 src/components/willab/voiceNoteOutbox.test.tsx,Story,"As a speaker, I want a voice note left on the phone to go only to my own account, and not to be lost when my sign-in runs out, so that nobody else gets my words and none of mine are lost.","O1  A note waiting on a phone goes only under the person who said it: while another person is signed in it is neither shown nor sent, and it stays on the phone for its owner. A note saved before notes named their owner goes only under a sign-in that began before it was said.
 O2  A note refused because the sign-in ran out (401) stays on the phone, under its clock, and goes after the next sign-in.
 O3  A note refused for good (422: no words heard) leaves the phone.","O1 -> A's note is never sent while B is signed in
@@ -2238,10 +2168,10 @@ O4 -> approved copy and interpolation",
 src/lib/willab/additionsAndLock.test.ts,Story,"As a speaker, I want rewording a locked paragraph to keep it the same paragraph but need a new lock, so that a lock always protects my exact words.","O1  After a reword the paragraph keeps its identity, has the new words and is no longer locked.",O1 -> keeps identity but reopens after a reword,
 src/lib/willab/aiGeneratedMark.test.ts,Story,"As a speaker, I want AI-written text marked as AI on every Ideal Text surface and copy, with no score in the label, so that I know what is generated (EU AI Act Art. 50).","O1  The labels say the text is AI-generated and carry no digit, score,
 rating or verdict. Never-1: no score shown to a speaker.
-O2  Both Ideal Text mounts (the notebook and the post-Take readout) render
-the visible AI note with the Take it names, on a marked container, and
-their Copy puts the marked text on the clipboard.","O1 -> ""states provenance and never a score, rating, band or verdict""
-O2 -> ""<mount> shows the AI note and copies marked text"" (x2)","Regulation (EU) 2024/1689 Art. 50(2), in force since 2 August 2026."
+O2  The Ideal Text mount (the notebook; the post-Take readout is gone,
+N691) renders the visible AI note with the Take it names, on a marked
+container, and its Copy puts the marked text on the clipboard.","O1 -> ""states provenance and never a score, rating, band or verdict""
+O2 -> ""the notebook (IdealTextOverlay) shows the AI note and copies marked text""","Regulation (EU) 2024/1689 Art. 50(2), in force since 2 August 2026."
 src/lib/willab/answeredBookmark.test.ts,Story,"As a speaker, I want tapping a bookmark to open that paragraph's own sheet unless a judgement is still waiting, and always when I have saved helper words, so that a tap goes to the right place.","O1  An answered paragraph, a locked one, one with no feedback or one with only a rewrite waiting opens its own sheet; a waiting judgement does not.
 O2  Saved helper words always open the sheet.","O1 -> opens its own sheet unless a judgement waits; saved words always open it
 O2 -> opens its own sheet unless a judgement waits; saved words always open it",
@@ -2350,8 +2280,6 @@ src/lib/willab/enrichmentSettle.test.ts,Story,"As a speaker, I want a feedback p
 O2  The page keeps asking for late marks until its ninety seconds are up,
 not for a handful of asks (founder 2026-10-20, WIL-76).","O1 -> is false with nothing to report, so an honest empty lane closes
 O2 -> keeps asking to the ceiling, and stops there",
-src/lib/willab/experiments/overlap.test.ts,Story,Two interventions do not fire for the same moment when an earlier step already covers it.,"O1  At most two interventions show, and the earliest step wins.","O1 -> ""fires at most two, and the earliest step in the file's order wins""",
-src/lib/willab/experiments/promptsYaml.test.ts,Story,The experiment prompts file is the one the screens read.,"O1  The file on disk matches the parsed order, lists, and words.","O1 -> ""reads the real file""",
 src/lib/willab/exploreArc.test.ts,Story,"As a speaker on a shared device, I want my open project never shown to another account, so that my work stays private.",O1  Another account reads nothing of the project I have open.,O1 -> never exposes one account's active project to another,
 src/lib/willab/f1LoopContract.test.ts,Story,"As the founder, I want one gate that turns red when the loop's promises break (true paragraph states, no numbers to speakers, the page only shows what the server said), so that parallel work can't quietly break the loop.","O1  Each of the four paragraph states (untouched, clean, waiting, locked) is
 reached from what the speaker and the server actually did.
@@ -2428,29 +2356,14 @@ replace it; once it has gone it is never sent again (N541).","O1 -> shares the n
 O2 -> Only me shares nothing
 O3 -> says a kept or changed choice as its Take's line, and only the latest Take's line opens the screen
 O4 -> keeps a people send that fails until it goes: tried again, then at the next open, never twice","Founder lock 2026-10-12, section 5; O3: founder 2026-10-31, backend N309 item 5 (sharing is asked once; the choice is the line under each Take's recording, which opens the screen to change it). O4: founder 2026-11-06, backend N541 (""Fix both""), for N470 item 8 (every Take a speaker sends reaches the people they chose) and R2."
-src/lib/willab/pace/paceSignal.test.ts,Story,"As the founder, I want the Pace Circle's ball and rim to follow my voice as the three signed definitions say, so that tuning it on a real voice tunes the right thing.","O1  Speed counts syllables per second of speech, with pauses left out.
-O2  Only gaps of a quarter second or longer count as pause.
-O3  The rim goes green, amber, deep amber, and never further.
-O4  The ball goes right when fast, left when slow, up with few pauses,
-down with many, and holds an axis that is not ready yet.
-O5  The centre moves to the speaker's own rhythm gradually, at most 80%,
-inside the healthy band (N130).
-O6  The reads move as the speaker speaks: speed catches up with a new
-speed within about two seconds, and a pause sinks the ball while it
-lasts (N134).","O1 -> ""counts syllables per second of speech"", ""leaves pauses out, so a pause does not make the speaker slower""
-O2 -> ""counts only gaps of a quarter second or longer""
-O3 -> ""turns the rim green, amber, deep amber and never further""
-O4 -> ""goes right when fast, left when slow, up with no pauses, down with many"", ""holds an axis that is not ready yet""
-O5 -> ""moves to the speaker's own rhythm gradually, at most 80%, inside the healthy band""
-O6 -> ""catches up with a new speed within about two seconds"", ""sinks a little more with every moment of a pause""","CONSTRUCT fence: SPEC §17 pace-speed-v1, pace-pause-share-v1 and pace-pause-length-v1 each move one thing on the screen (N133)."
+src/lib/willab/pace/paceSignal.test.ts,Story,The generic cadence guide follows the current microphone.,Voice moves the guide and a sustained gap is recognized by the meter.,"""follows speech and qualifying gaps in the generic guide""",
 src/lib/willab/paragraphOverlay.test.ts,Story,"As a speaker, I want the paragraph sheet to open on the most useful card with the right buttons, and Next to open helper words only when mine are not saved, so that feedback leads me to the useful step.","O1  A moment that needed work opens on its rewrite if there is one, else on the moment itself, with the matching buttons.
 O2  With helper words already saved, Next does not open the word picker.","O1 -> a moment that needed work opens on its exercise, else its rewrite, else itself
 O2 -> Next opens the helper words on unsaved words only",
 src/lib/willab/partsFromCorePieces.test.ts,Story,"As a speaker, I want locking a paragraph never to merge my slides into one block of text, so that my deck keeps its slides.",O1  Paragraphs built from the server's pieces keep the server's paragraph identities.,O1 -> keeps the core's Paragraph identity,Reported from real use 2026-09-18: a lock merged the whole presentation into one text.
 src/lib/willab/practiceResume.test.ts,Story,"As a speaker continuing a project, I want my chosen fragment to apply to one Take, so that later practices keep their own choices.","O1  The choice is scoped to account and project.
-O2  The durable checkpoint is the slide where recording actually
-stopped, not the slide where it began.","O1 -> ""keeps my fragment private to my account and project""
-O2 -> ""keeps the actual stopping slide after consuming the selection""",Founder 2026-11-15: timer and fragment choice belong to continuation.
+O2  A consumed recording choice clears before the next Take.","O1 -> ""keeps my fragment private to my account and project""
+O2 -> ""clears the recording choice after it is consumed""",Founder 2026-11-15: timer and fragment choice belong to continuation.
 src/lib/willab/praiseLane.test.ts,Story,"As a speaker, I want praise to compare me only to myself and never show a number, so that feedback is personal and in words.","O1  No praise line compares me to others (""than most/others/average""); the
 lines that compare say ""you usually"".
 O2  No praise line carries a digit. Never-1: feedback is in words.","O1 -> ""compares them to THEMSELVES, never to other speakers""
@@ -2477,6 +2390,8 @@ src/lib/willab/setupDraft.test.ts,Story,"As a speaker on a shared device, I want
 src/lib/willab/takeHaptics.test.ts,Story,"As a speaker recording in the iPhone app, I want to feel the Take start, the slide move, the Take finish and a Take thrown away, so that I know without looking (backend N678 item 1).","O1  In the app each recording moment gives its own tick.
 O2  In a browser nothing is asked of the phone.","O1 -> ""ticks each recording moment in the app""
 O2 -> ""stays silent in a browser""",
+src/lib/willab/takeInProject.test.ts,Story,"As a speaker, I want every way into a Take's Ideal Text or feedback to open that Take in its project chat, so that the text is a bubble of the chat and never a screen of its own (backend N691 item 2).","O1  The Take a link or card names opens; else the Take at the
+version's index; else the project's newest Take.","O1 -> ""opens the Take named, else the one at its index, else the newest""",
 src/lib/willab/takeOutbox.test.ts,Story,"As a speaker on the iPhone app, I want a Take I finished to stay on my phone until the server has it, and to go up again by itself when I next open the app or my connection comes back, so that closing the app or losing the connection never loses a Take, and it is never made twice or put over a newer one.","O1  A Take whose answer never came goes up again at the next open, with
 the same upload key, and shows as processing with its ""Your
 Recording"" line.
@@ -2675,8 +2590,6 @@ O2 -> ""withholds Practise when sensitive information is withdrawn (B6-3)""
 O3 -> ""withholds Practise when Personalised practice is off""
 O4 -> ""leaves the server to decide when there is no agreement yet""
 O4 -> ""leaves the server to decide when the read fails""","B6-3: a practice attempt is new recording, and withdrawing sensitive information stops new recording."
-src/services/api/experiments.test.ts,Story,A host's experiment session stays on this device until they export or delete it.,"O1  Opening, saving, exporting, and deleting a session keep the
-stored takes consistent.","O1 -> ""the experiment store""",
 src/services/api/glueContracts.test.ts,Guard,"Each of 61 service clients still sends exactly the request and gives back exactly the answer it did before the shared-fetch refactor, signed in and signed out (golden file glueContracts.golden.json).","A change to a URL, method, header, body, credentials, cache setting
 or returned value that a speaker, coach or the backend would notice.","one test per client case, titled by its name, e.g. ""checkPracticeAttempt"",
 ""shareTake refused"", ""setPartLock undecided"", ""uploadCoachVideo""",If removed: A wire-contract change in any of these clients could ship unnoticed; keep it only while it is the single wire-contract home.
@@ -2692,14 +2605,10 @@ O2  A handover between 3 s and 30 s old paints and is marked for
 revalidation behind it.
 O3  A handover past 30 s is not painted: the page reads fresh.
 O4  The two enrichment lanes started at settle are requested once, served
-to whichever surface asks, then consumed.
-O5  The coach's link starts the page's read, and the marks' lane, as /chat
-opens; the page opens on them without asking again, and the coach's
-own lane is still read for the Take the link names.","O1 -> ""paints a trusted handover as-is, without a request""
+to whichever surface asks, then consumed.","O1 -> ""paints a trusted handover as-is, without a request""
 O2 -> ""paints a 3-30 s handover and asks for a revalidation""
 O3 -> ""reads fresh past 30 s, never painting the old handover""
-O4 -> ""serves the two lanes to whichever surface asks, without asking again""
-O5 -> ""the coach's link reads the page as /chat opens, and the page opens on that read""","P1 (founder 2026-10-08): the Lounge's read paints the page for up to 30 s, revalidated behind it past the trusted 3 s. Loading time (2026-11-05): the coach's link waited for the Lounge to mount first."
+O4 -> ""serves the two lanes to whichever surface asks, without asking again""","P1 (founder 2026-10-08): the Lounge's read paints the page for up to 30 s, revalidated behind it past the trusted 3 s."
 src/services/api/idealText.pieces.test.ts,Story,"As a speaker, I want each paragraph placed on a slide only when the server says which one, so that a paragraph never lands on a guessed slide.","O1  A slide number outside the deck means no slide placement at all.
 O2  A paragraph without a slide number falls back to one paragraph per
 slide only when the counts match exactly.","O1, O2 -> ""an out-of-range or missing slide_index kills the explicit mapping""",
@@ -2892,8 +2801,12 @@ O2 -> ""reads afresh after a write""",
 src/services/api/trainingCorpus.test.ts,Story,"As a coach labelling clips, I want never to see the machine's rating or score, so that my judgement stays blind.","O1  The clips I label carry no machine rating or score, even if the
 server sent one.","O1 -> ""never surfaces a band or machine read even if one were served (N1)""",Never-rule 2: no coach sees the machine's guess before answering.
 src/services/api/trainings.test.ts,Story,"As the chat and project surfaces open together, I want one current trainings read shared by them, without ever seeing another account's projects.","O1  Concurrent and recent reads use one authenticated request.
-O2  A different authenticated user gets a separate result.","O1 -> ""one fetch is shared and the successful result is reused""
-O2 -> ""the cache is scoped to the authenticated identity""",
+O2  A different authenticated user gets a separate result.
+O3  A Take's range follows the recording on new and older responses.
+O4  A successful archive or restore refreshes the active project list.","O1 -> ""one fetch is shared and the successful result is reused""
+O2 -> ""the cache is scoped to the authenticated identity""
+O3 -> ""retains the recorded slide range on each matching Take""
+O4 -> ""refetches the active list after a project is archived or restored""",
 src/services/api/userProfile.test.ts,Guard,"Concurrent profile reads share one request, and a failed read is not shared, so page load does not hammer the backend and one blip does not stick.","Each caller fetching its own profile; or a failed (null) read being
 served to every later caller for the rest of the window.","one request -> ""serves every caller from one request""
 no failure  -> ""does not share a failed read: the next caller asks again""","If removed: A change to the shared read could multiply profile requests per page, or pin a signed-in coach to ""no profile"" after one error."

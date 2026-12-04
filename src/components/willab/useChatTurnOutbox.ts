@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { postChatQuery, type ChatQueryResponse } from "@/services/api/chatQuery";
+import { attachChatVoice } from "@/services/api/willQuestion";
+import { dropNote, readChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
   newestStamp, stampLoungeMessage, type LoungeMessage, type LoungeMessageDraft,
 } from "@/services/api/loungeMessages";
@@ -37,7 +39,8 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
   const saved = useMemo(() => key ? readChatTurns(key) : [], [key, version]);
   const writes = useRef(new Map<string, RecoverableAppend>());
   const settled = useMemo(() => {
-    const bots = thread.messages.filter((m) => m.role === "bot");
+    const localReplies = new Set(saved.map((turn) => turn.confirmedReply?.client_id));
+    const bots = thread.messages.filter((row) => row.role === "bot" && (row.id || !localReplies.has(row.client_id)));
     const ids = new Set(bots.map((m) => m.metadata?.reply_to_client_id));
     const persisted = new Set(bots.filter((m) => m.id).map((m) => m.client_id));
     return saved.filter((t) => ids.has(t.user.client_id) ||
@@ -48,6 +51,7 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
     if (!key) return;
     for (const turn of settled) {
       writes.current.delete(turn.user.client_id);
+      if (turn.user.metadata?.voice_clip === true) void dropNote(turn.user.client_id);
       replaceChatTurn(key, turn.user.client_id);
     }
   }, [key, settled]);
@@ -71,6 +75,7 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
 
   function forget(turn: PendingChatTurn) {
     writes.current.delete(turn.user.client_id);
+    if (turn.user.metadata?.voice_clip === true) void dropNote(turn.user.client_id);
     if (key) replaceChatTurn(key, turn.user.client_id);
   }
 
@@ -88,6 +93,13 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
       // The signed-in query commits both rows. Its acknowledgement is
       // sufficient even if the parallel optimistic append is still waiting.
       const stored = user.retry();
+      if (turn.user.metadata?.voice_clip === true) {
+        if (!(await stored) || !owner || !turn.request.voiceReceipt) throw new Error("Spoken message was not kept");
+        const audio = await readChatReplyAudio(id, owner);
+        if (!audio || !await attachChatVoice(id, audio, turn.request.voiceReceipt)) {
+          throw new Error("Spoken recording was not attached");
+        }
+      }
       const response: ChatQueryResponse = turn.reply ? {} : await postChatQuery({
         ...turn.request, clientId: id, clientCreatedAt: turn.user.client_created_at,
       });
@@ -103,7 +115,9 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
       }
       let reply: LoungeMessage;
       if (thread.signedIn) {
-        reply = thread.appendLocalOnly({ ...replyOf(response), clientId: response.persisted_client_id });
+        const draft = replyOf(response);
+        reply = thread.appendLocalOnly({ ...draft, clientId: response.persisted_client_id,
+          metadata: { ...draft.metadata, reply_to_client_id: id } });
       } else {
         reply = turn.reply ?? stampLoungeMessage(replyOf(response), newestStamp([...messages, turn.user]));
         replaceChatTurn(key, id, { ...turn, reply });
@@ -111,6 +125,7 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
         if (!written || !(await stored)) throw new Error("Local chat turn was not persisted");
       }
       if (response.persisted_client_id) {
+        if (turn.user.metadata?.voice_clip === true) void dropNote(id);
         writes.current.delete(id);
         replaceChatTurn(key, id, { ...turn, request: { question: turn.request.question }, confirmedReply: reply });
       } else {
@@ -125,12 +140,13 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
 
   return {
     ready: key !== null, messages, turns, begin, deliver, forget,
+    processingVoice: turns.some((t) => t.user.metadata?.voice_clip === true && active.has(t.user.client_id)),
     waitingForHistory: thread.loading && kept.length === 0,
     readingHistory: thread.loading && !thread.unanswered,
     busy: (local: boolean) => local || turns.some((t) => active.has(t.user.client_id)),
     isSending: (t: PendingChatTurn) => active.has(t.user.client_id),
     isPending: (t: PendingChatTurn) => key !== null && current.current === key &&
-      readChatTurns(key).some((savedTurn) => savedTurn.user.client_id === t.user.client_id),
+      readChatTurns(key).some((savedTurn) => savedTurn.user.client_id === t.user.client_id && !savedTurn.confirmedReply),
     isCurrent: () => key !== null && current.current === key,
   };
 }

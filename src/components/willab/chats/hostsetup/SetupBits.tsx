@@ -40,7 +40,7 @@ export const FrameNote = createContext<ReactNode>(null);
  *  chat). Null everywhere else that opens from Will's lines. */
 export const FrameBar = createContext<((onBack?: () => void) => ReactNode) | null>(null);
 
-/** The shared bottom bar: tap-to-choose answers, then the chat's composer.
+/** A setup step has inline answers and the shared composer.
  *  A screen passes its own; otherwise the setup's default (the composer).
  *  `null` on a screen that already has its own box. */
 export type SetupDockSpec = {
@@ -61,7 +61,7 @@ export const FrameLead = createContext<ReactNode>(null);
  *  last one is the one that keeps. */
 function BigChoices({ labels, onChoice, disabled }: { labels: string[]; onChoice: (label: string) => void; disabled?: boolean }) {
   return (
-    <div data-setup-dock-choices="" className="flex gap-2 px-2 pt-2">
+    <div className="flex flex-wrap gap-2">
       {labels.map((label, i) => (
         <button
           key={label}
@@ -111,20 +111,21 @@ export function BinaryRow({ title, sub, on, onLabel, offLabel, onPick }: {
   );
 }
 
-/** One bar for every setup screen: two big taps when the step has a pair,
- *  then the chat's composer, always open. */
-export function SetupDock({ choices, onChoice, onSend, placeholder, lines, disabled, initial }: SetupDockSpec) {
-  const pair = choices && choices.length > 0 && choices.length <= 2 && onChoice;
-  return (
-    <div data-setup-dock="" className="shrink-0 bg-background">
-      {pair ? <BigChoices labels={choices} onChoice={onChoice} disabled={disabled} /> : choices?.length && onChoice ? (
-        <div className="px-2 pt-2">
-          <TapRow even={false} disabled={disabled} labels={choices} onTap={onChoice} dataAttr={{ "data-setup-dock-choices": "" }} />
-        </div>
-      ) : null}
-      <Box key={`${placeholder ?? ""}:${initial ?? ""}`} placeholder={placeholder ?? W.typeHere} onSend={onSend} lines={lines} initial={initial} />
-    </div>
-  );
+/** The quick replies follow the current setup message in the thread. */
+function SetupChoices({ choices, onChoice, disabled }: SetupDockSpec) {
+  if (!choices?.length || !onChoice) return null;
+  return <div data-setup-inline-choices="" className="max-w-[86%] self-start rounded-2xl bg-muted p-2">
+    {choices.length <= 2 ? <BigChoices labels={choices} onChoice={onChoice} disabled={disabled} /> : (
+      <TapRow even={false} disabled={disabled} labels={choices} onTap={onChoice} dataAttr={{ "data-setup-taps": "" }} />
+    )}
+  </div>;
+}
+
+function SetupDock({ onSend, placeholder, lines, initial }: SetupDockSpec) {
+  return <div data-setup-dock="" className="shrink-0 bg-background">
+    <Box key={`${placeholder ?? ""}:${initial ?? ""}`} placeholder={placeholder ?? W.typeHere}
+      onSend={onSend} lines={lines} initial={initial} />
+  </div>;
 }
 
 /** One screen: its top bar, Will's lines, and what to tap at the foot. The
@@ -169,8 +170,9 @@ export function Frame({ title, onBack, circle, foot, bar = null, dock, children 
         {history}
         {children}
         {note}
+        {dockSpec ? <SetupChoices {...dockSpec} /> : foot ? <div data-host-inline-actions="" className="flex flex-col gap-2">{foot}</div> : null}
       </div>
-      {dockSpec ? <SetupDock {...dockSpec} /> : foot ? <div data-host-foot="" className="bar-space flex flex-col gap-2 border-t border-border">{foot}</div> : null}
+      {dockSpec ? <SetupDock {...dockSpec} /> : null}
     </div>
   );
 }

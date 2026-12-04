@@ -1,5 +1,13 @@
 # The Feedback walk and the chat
 
+- 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
+- 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
+- 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.
+
+- 2026-12-01 · N732 · Personal conversations share one sidebar, composer, rename, archive and restore controls. The former Speaking Coach history remains with its original chat. Each conversation keeps coaching and recording in its own scope. The AI workbench remains on the developer site. Founder-Approved: General Design chat, 2026-12-01.
+
+- 2026-12-01 · N731 · The public chat retires Builder creation, editing and preview. Published chats still open with their saved conversation history. The Speaking Coach row opens coaching directly, while its adjacent disclosure expands projects. The workbench is available in the developer site's AI tab. Founder-Approved: Speaking Coach chat, 2026-12-01.
+
 - 2026-11-18 · N663, N665, N660 · Speaking Coach uses the authorized longitudinal answer path and retains unfinished turns for same-ID retry. Project Chat retains its audience and goal context for follow-up messages. Every turn retains its project identity through submission, storage, reload and retry; project dialogue never becomes Speaking Coach conversation. Feedback, Ideal Text, transcription and recording navigation remain present. Founder-Approved: contact-point chat, integration and production release request, 2026-11-18.
 
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
@@ -48,9 +56,8 @@ feedback overlays use it without changing their existing Back, title, profile,
 browser-back or overlay-close behavior. Onboarding progress starts at the
 safe rail's left edge rather than being globally centered. Mobile side margins
 and safe-area spacing remain the caller's existing values. The implementation is
-in `src/components/willab/PageHeader.tsx`, `src/components/willab/ProjectChat.tsx`,
-`src/components/willab/FeedbackOverlay.tsx` and
-`src/components/willab/chats/TopBar.tsx`.
+in `src/components/willab/PageHeader.tsx`, `src/components/willab/ProjectChat.tsx`
+and `src/components/willab/chats/TopBar.tsx` (the feedback overlay is gone, N691).
 
 The 2026-11-18 screenshot correction anchors the viewport divider to the
 header's bottom edge and centers it to `100vw`; the content rail and all
@@ -78,11 +85,24 @@ personality or challenge/threat state from voice alone (N663).
 
 ## 1. The rules
 
+**N739 · The former Plan and coach meetings are retired.** Chat opens directly to conversation and Take actions. Saved Plan prompts and cards are omitted from the chat. Written Take review stays available. Calendar15 is proposed as standalone solo rehearsal setup.
+
+**N741 · The selected recording and the fresh retry are the evidence.** A delivery question starts with audio from this conversation. The coach offers the small mic and optional general advice when sound is missing. It names an older recording before using it, asks before widening a pattern search to archived chats, and uses an unambiguous recording the speaker names. Accepting a recording invitation highlights the existing mic. The speaker starts capture deliberately. The saved exercise stays active through unrelated replies and reload. Its fresh retry keeps the original chat and fragment identity, and supported improvement ends that exercise. A later request for AI Audio can still refer to the same fragment.
+
+**N744 · Coaching replies use plain words.** Steven Pinker is the reference for English and Mariusz Szczygieł for Polish. Name a detail the speaker can check and offer one concrete action when there is something to try. Keep spoken examples in the speaker’s own voice.
+
+
 ### Chat workspace and Take review (N666, N670, N671)
 
-One sidebar sits beside the active chat. The Speaking Coach row opens general guidance, with its projects listed underneath. Each project row opens its own conversation, Takes, feedback, and contextual questions. Owned chats, subchats, and other conversations use the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer. Setup for a person's own chat sits at the bottom. This replaces the full-page chat list, the Projects selector, and the sidebar inside a project.
+One sidebar sits beside the active chat (N732, N735, N737). Personal and project chats use the same list from initial load. **New chat** appears beneath the rows. Existing hosted chats open from the same sidebar. The sidebar icon stays at the top left. On a phone the sidebar opens as a drawer.
 
-On 23 November 2026, the sidebar's separate Speaking Coach setup shortcut was retired (N676). The plan opens from its existing prompts in the coach conversation. If the person previously deleted Speaking Coach, **Start a new project** can create a fresh project from the sidebar. An archived coach is restored from **Archived chats**.
+For an empty personal chat, the selected chat’s visible history determines whether to show the two centred start actions. **Upload presentation** opens the existing PDF intake. **Tell me briefly** starts the shared composer’s mic to describe the next speaking challenge. A voice reply follows the composer’s usual review and send flow. When a speaker asks how they sound and there is no usable recording for the request, the coach explains what it needs and offers **Record a short clip** and **General advice** together. The former uses the shared mic, and the latter gives a general speaking exercise.
+
+Each chat uses the same scrollable message stream, bubble style and composer (N692). In a hosted chat that accepts Takes, the host's messages and the Take feedback share one timeline. Reply to the host in place. Open a Take recap to ask about that Take in the same composer. The label above the composer shows which Take the question refers to. A draft stays with its intended host or Take. Each chat keeps its own history and available send actions. A new Take started from that chat belongs to it. (Founder, Take design Codex chat, 24 November 2026.)
+
+Long message lists retain their natural height inside the shared scrolling pane, so the first message and the latest reply remain reachable while the header and composer stay in place. This also applies to expanded Take exchanges and long documents. (Founder, report of unreachable project chat history, 25 November 2026; restores N692.)
+
+In Settings, **Your projects** opens the archive and deletion requests (N737).
 
 A project describes progress as the number of distinct slides or sections covered in completed spoken Takes. Repeating a slide adds a Take while leaving coverage at the same number. The live review opens in the active project as soon as its Take is ready. Leaving folds the exchange into a single preview below its recording. Opening the preview restores the conversation, including saved messages and practices across storage pages.
 
@@ -94,11 +114,23 @@ In the inline Walk, the speaker's messages and recordings use the project conver
 
 Speaking Coach and Project Chat both use the speaker's words and available delivery cues from the exact passage. Project Chat uses the authorised Takes in that project, including the selected moment during a review. It answers the speaker's question in context and can give one useful line to say or one thing to try. When delivery is unavailable, the coach describes what the words support.
 
-The owning project plays an exact recording moment beside its reply. If the Picker serves an intervention for that moment, the project reply presents the instruction and available demonstration. Practise opens the activity with the shared microphone. Reopening checks current project access and recording permissions. Speaking Coach uses ordinary text for its advice and guides the speaker to the project for a Take's artifacts. Automatic transcript footers are hidden. Speaker-wide Strengths and weekly principles appear in Speaking Coach (N683).
+The coach plays the exact recording moment inside its reply when listening to it supports the observation or the speaker asks to hear it (N694). Sniper, a wording exercise, an AI audio example or a coach video uses that same bubble in the live conversation, ordinary follow-ups and reopened Takes. Source playback is optional alongside the exercise. Practise opens the activity with the shared microphone. Reopening checks current project access and recording permissions. Speaking Coach uses ordinary text for its advice and guides the speaker to the project for a Take's artifacts. Automatic transcript footers are hidden. Speaker-wide Strengths and weekly principles appear in Speaking Coach (N683).
+
+The small mic shows “Listening…” in the composer while recording and “Transcribing your recording…” after stopping, in the same place where the editable words will appear (N699). Delivery analysis after sending keeps its own status in the conversation.
+
+When asked for a weaker moment, Project Chat gives one grounded observation and a cue to try on that passage. The Picker supplies the available activity for the exact fragment (N686). A speaker can also name a passage by its topic or refer to the last cited clip, including from an earlier authorised Take in the project. The coach can discuss how the speaker says it felt and what the recording supports in the same reply. The clip and any supplied practice use their original Take, while follow-up messages stay in the active exchange.
+
+When the speaker asks about subsequent slides, the answer cites evidence from later in the active Take. An explicit request for AI audio on a cited fragment prepares the example inside the reply. It plays when ready. The original recording accompanies it when hearing that source supports the cue. If the reply has a practice cue and no available Picker activity, the speaker can ask to hear an example in that bubble.
+
+#### Written human review (N688, N739)
+
+A speaker can send an exact Take to Artur for written feedback. The private review confirmation lists its full recording, Ideal Text and saved Feedback Walk. An optional short note accompanies the authenticated email link. Artur's reply returns to the owning project chat. Previous booking links and calendar actions are retired.
 
 #### Speakable wording in coaching replies
 
 When a recommendation changes what to say or how to say it, the coach gives one line the speaker can use, with a short delivery direction where it helps. Project Chat shows the line with **Practise** and **Save wording**. Practise uses the shared recording composer for a short local try and playback. Saving keeps the exact wording and its source Take in the project. The later Take can open the latest saved wording above the recording controls alongside its existing helper words.
+
+Every correction includes an immediately usable intervention, such as the proposed wording and a cue for saying it. A wording correction presents those words and its practice without automatically replaying the original. New replies carry an explicit `coach_moment.playback` choice. `false` hides source playback while preserving the exact reference, exercise and available AI or coach example. For a recorded chat utterance, `chat_voice_focus` names the saved microphone message. Its source player appears only for `playback: true` and uses that message's authenticated audio route. Older saved wording and guided exercise replies also keep source playback optional. The speaker's sent microphone recording retains its transcript and playback. (Founder, Take design Codex chat, 25 November 2026, N694.)
 
 When asked about the last two recordings, Speaking Coach compares those authorised Takes and gives an example in the reply text. Older wording replies keep their words and delivery direction visible as text. If the recording clip is unavailable, the coach can demonstrate with the supported words and a delivery direction.
 
@@ -106,24 +138,67 @@ When asked about the last two recordings, Speaking Coach compares those authoris
 
 The conversation opens at its original place in the chat and uses the full reading area. Each reply and speaker turn has its own bubble. The original clip, coach video, AI example, suggested wording, and saved Sniper trace or attempt appear where they were sent. Saved exercises can be replayed. A quote from an exact moment carries the Take and available moment reference into the regular composer. A spoken follow-up is heard under the existing recording authorization and its words enter the same chat query and outbox path. Retry keeps the original turn, recording context, and referenced moment.
 
-The Ideal Text opens below the recorded walk in the same scroll, with its existing editing, copy, delivery and export actions. Other long generated documents occupy the same width. Later follow-ups continue in ordinary chat bubbles. The Take preview is shared by project and hosted coaching chats and by member and website threads with replies linked to an authorized Take. The conversation's own permissions determine the media and text it serves. (Founder approval in the Take design thread, 23 November 2026. Amends N670 and N673.)
+The Ideal Text opens below the recorded walk in the same scroll, with its existing editing, copy, delivery and export actions. Other long generated documents occupy the same width. Later follow-ups continue in ordinary chat bubbles. When the coach offers Ideal Text in the main project conversation, the document opens directly under that reply. Its preview reopens it in the same place. The Take preview is shared by project and hosted coaching chats and by member and website threads with replies linked to an authorized Take. The conversation's own permissions determine the media and text it serves. An explicit request such as "pokażesz mi AI audio tego?" uses the cited Take and moment. Available AI audio, Sniper, and coach video open with the recording in the reply. A rephrase keeps its words and practice in that same reply. The audio request uses the existing practice and voice permissions. (Founder approval in the Take design thread, 23 November 2026. Amends N670 and N673.)
 
-Chat Builder creates a main conversation and can add named subchats in Settings. Each subchat has an opening question and its own saved history. Archive and restore preserve that history. Deleting the main chat includes its subchats. Deleting Speaking Coach lists the projects that are included before starting the existing project deletion process.
+Chat Builder creates one conversation with its own saved history. There are no subchats (N696). Archive and restore preserve that history, and deleting the chat deletes it. Test answers from the chat as built, at once, and keeps no draft for the host to send (N696). Settings changes to the first taps reach the saved chat. Deleting Speaking Coach lists the projects that are included before starting the existing project deletion process.
+
+In Project Chat, each recording and its recap appear where the Take happened. Earlier messages stay above newer Takes, and later replies follow them.
+
+The standalone Progress card is retired (N689). Open the Take's conversation for feedback, saved practice and Ideal Text. The recorded slide range belongs to the Take and supplies its practice scope.
+
+#### A moment shown in the chat reaches the coach (N691 item 1)
+
+A coach reply that shows a moment of the speaker's Take records it as opened for the coach's queue, once, with what it showed beside it (an exercise, the coach's video). The speaker's own messages record nothing. This is the record the walk wrote; no answer of the speaker's travels with it (blind coach). `src/lib/willab/momentReached.ts`, from `chats/TakeConversationMessage.tsx`.
+
+#### Follow-ups to a displayed clip (N728)
+
+Speaking Coach and Project Chat resolve relative corrections and AI Audio
+requests against the latest coach clip in that conversation. The saved
+reply supplies the recording and fragment across reload. An explicit
+quote or a different named source switches the reference. If that clip
+is ambiguous or inaccessible, ask for the source before coaching.
+
+The shared composer shows the active clip and its time range when
+available. AI Audio uses the exact supported Take fragment. A short mic
+recording keeps its own voice evidence and playback.
+
+#### The chat's one link (N691 item 3)
+
+`/chat?take=<Take>` opens the chat and, once the thread has painted, scrolls to the coach's bubble for that Take, or the newest one, which pulses once. No screen opens. The coach's WhatsApp message, the iPhone push and the coach-feedback email send only this. `session` is its old name. Links already sent keep working: the coach's old `lens` and `idealArc` links open the chat on the coach's bubble (their `take`, else the newest), and `lens`, `idealArc`, `arc`, `mode`, `feedback`, `insight` and `session` leave the address on arrival. Signed out, the link goes to log in and back to itself, once per tab. The dump screen opens first only on a plain open. `src/lib/willab/chatLink.ts`, `src/lib/willab/coachLink.ts`, `src/app/chat/`.
+
+#### No results cards; feedback opens in the project chat (N691 items 1 and 4)
+
+The main chat no longer draws the cards that brought a Take's results on their own: "Feedback on …" (`insight`), "Feedback · Take N" (`feedback`) and the retired best presentation. Insights come only when the speaker asks, in either chat. A Take's recording bubble and its Ideal Text card open the Take's feedback in its project chat; the full-screen feedback overlay is gone.
+
+### iPhone chat navigation (N749)
+
+The iPhone opens the existing conversations in one flat list with their current icons. Tapping a row or successfully creating a chat opens its thread. Back returns to the list. Search opens chats, messages and settings. The profile includes English and Polski. In a regular chat, the native field stays above the keyboard and the send arrow can finish and send the recording through its existing authorization and retry path. Older app versions use the web controls.
+
+On iPhone, the logo, profile and chat controls align with the search field. The logo has no outline. Conversation text uses 17 px. Profile shows the account menu entries above the language choices, including the entries available to that account. The selected thread appears as soon as the existing navigation checks allow it (N756).
+
+Once UIKit presents a chat control, only its native version is visible and interactive. The composer reserves the home-indicator space until the keyboard opens. Attachment menus and other states without a native equivalent use the working web control and keep the draft. Upload presentation, Tell me briefly and Load earlier messages use iOS buttons on supported builds. They open the same PDF picker, start the short introduction and prepend history at the reader’s place (N758).
 
 ### Shared composer (N667)
 
+In Project Chat and Speaking Coach, stopping the small microphone puts the transcript in the message field for editing (N690). When the chat asks for another try, the same mic is lit and the attempt keeps its VV suite. For a paired exercise, the reply compares the measured retry with the speaker’s original fragment and reports meaningful progress toward the target when the intended cues support it (N743). An ordinary discussion message leaves the mic as it is (N714). Send keeps the playable recording and its delivery analysis with that message, linked to the project and selected Take when present. The chat shows a short status while it checks how the recording sounds. The original spoken words supply the analysis, even if the speaker edits the message before sending. A short recording can be used for practice without starting a Take. If a delivery question could refer to either the Take or the short clip, the coach asks which recording to use and continues with the selected source.
+
+A corrective reply includes the exercise and the words to say (N693). A published pace fix puts the Sniper and its exact passage in the bubble. With practice enabled, the highlighted chat mic drives the ball and submits the retry when stopped. The coach checks the same passage or its paraphrase against the original cue. A confirmed improvement can be followed by an inline AI example for the next cue, such as more energy at the opening. The mic lights up when that example can play. Incomplete evidence keeps the current exercise available. In a hosted chat, the selected Take supplies the scope, and the retry uses the exact source named by the exercise.
+
 The same bottom composer serves Speaking Coach, project chats, review
 follow-ups, people chats, the website widget, Builder setup and test chats,
-experiments, and spoken practice. Files stay on the left, the message field
+and spoken practice. Files stay on the left, the message field
 stays in the middle, and the microphone stays on the right. The up-arrow Send
 appears immediately before the mic when the current draft can be sent. The
 composer keeps touch-sized controls and accounts for the phone's safe area.
+Each conversation has one visible composer. Prompts, quick replies,
+progress, and project actions belong in the scrollable message thread
+(N724). A guided text or voice input uses the same composer slot.
 
 - In a conversation, type or start recording from the same row. Files opens
   the attachments or upload actions supported by the current chat on an opaque surface. A place
-  without a particular input keeps its slot disabled. Context chips, tap
-  answers, consent, ratings, slide navigation and progress stay outside the
-  message field.
+  without a particular input keeps its slot disabled. Chat context and tap
+  answers are shown where they apply in the thread. A recording screen
+  retains its slide navigation and consent flow.
 - In Speaking Coach and project chat the conversation mic records a reply.
   Stop prepares the answer for preview. Send transcribes it under the
   speaker's recording authorization and submits its words through the
@@ -135,15 +210,14 @@ composer keeps touch-sized controls and accounts for the phone's safe area.
   when the chat allows it, with the draft still there. Files picked for an
   ordinary message stay queued during a voice-only answer in that chat.
 - Drafts follow the chat in which they were entered. Files and recordings
-  that need confirmation appear above the row. In Builder tests and live
-  experiments, Stop prepares a local clip. Play, discard or record again
-  before sending it. The experiment preview uses sample answers and keeps
-  the composer available for questions. Send submits the next eligible
+  that need confirmation appear above the row. In Builder tests, Stop
+  prepares a local clip. Play, discard or record again before sending it
+  (Experiments are gone, N704). Send submits the next eligible
   draft, starting with a ready recording, then an attachment, then text.
   A refused send keeps that draft available for retry.
 - Guided answers, exercises and official Takes keep their existing completion
   paths. Stop sends a guided answer or submits the attempt for checking.
-  Discard uses that flow's existing exit or Skip. An official Take enables
+  Discard uses that flow's existing exit. An official Take enables
   Finish take in the mic slot on its last slide and keeps the discard
   confirmation and processing handoff.
 - In Speaking Coach the mic opens the first or next Take when a voice
@@ -159,6 +233,25 @@ The implementation lives in `ChatComposer.tsx`, with `useComposerVoice.tsx`
 for a local audio draft and `RecordingBar.tsx` for guided recording.
 See [recording screens](recording-screens.md), [people chats and widget](customer-requests.md)
 and [Chat Builder](../chat-builder/flow.md).
+
+#### Speaking Coach Setup (N746)
+
+When a first Take is uploaded from a personal chat, the upload uses its saved topic and links the new project to that chat before sending the audio. The Setup exchange and the Take stay in the same conversation after reload. The raw transcript opens directly as text in recording order (N747). If the speaker is unsure which moment to revisit during Take feedback, the coach picks a playable clip from that Take and offers it in the reply (N748).
+
+Click a coach message with a recording fragment to reply to that exact clip. The composer close button clears a selected or suggested fragment. The next message can name another fragment or ask a general question. If the speaker still asks about an unspecified fragment, ask which one they mean (N750).
+
+The same personal chat can ask for the upcoming talk's topic, audience, goal and date. The speaker can start by typing, uploading slides or tapping the existing mic action to describe the challenge. Questions arrive in ordinary chat bubbles. The date action opens the shared month grid within the conversation. The speaker can add a time and zone, save only the day or choose **Continue to Practice**. The first Take action opens the existing recorder flow with the talk details and any deck staged on this browser. The official composer and footer serve the whole conversation.
+
+The chat saves these details against the selected conversation and keeps them after reload. A confirmed time makes the talk eligible for Calendar15 in the last fifteen minutes. The rehearsal screen and calendar delivery follow separately.
+
+#### Private voice reference (N734)
+
+The normal composer and first Take are available immediately. Eligible private
+voice notes and ordinary Takes supply measured speech for the voice reference.
+The earlier warm-up, progress gate, energy and pleasant/unpleasant questions,
+and later baseline follow-ups are retired. Saved speaker messages remain in
+their chat. The coach can ask one focused question when the speaker’s obstacle
+is unclear and offer an action suited to that moment.
 
 ### A · After a Take
 
@@ -188,7 +281,9 @@ and [Chat Builder](../chat-builder/flow.md).
   that needs work. When the coach offers the Ideal Text, it opens inline
   after that reply. A brief assessment in words and the invitation to
   rehearse follow the text. The existing next Take link comes with that
-  offer. The completed exchange can fold into its Take recap and reopen
+  offer. A request after viewing the Ideal Text uses that document as the
+  conversation context and can show a fresh recording offer. The completed
+  exchange can fold into its Take recap and reopen
   with its saved messages and media (N685).
 - **A2** In the legacy review flow, the walk opens when processing finishes, with
   nothing in between: the waiting screen stays over it until the walk's
@@ -231,6 +326,23 @@ and [Chat Builder](../chat-builder/flow.md).
 
 ### B · One chat, two views
 
+- **B0** **One kind of chat** (backend N700). Every chat of one's own is the
+  same kind, in one flat list in the sidebar, including each project's chat,
+  older sections with their history, and any new chat.
+  Each has the same composer and "+" (Upload a recording, Your projects,
+  Update slides); a project's chat adds "Record the next take" at the top.
+  Your projects opens the project picker (each project, and "Start a new
+  project"), where a Take starts. A message and Will's reply belong to the chat they were
+  written in (`metadata.chat_id`); the backend labels each row of a page with
+  its chat (`own_chat_id`), placing older rows by their project or section.
+  A Take recorded in a chat gives it its project, one per chat. A chat is
+  renamed from its ⋯ or by tapping its name in the top bar; a project's chat
+  renames its project too. Will's unprompted messages go to the chat used
+  last. Chats with other people stay as they are. Until the list is read the
+  sidebar is drawn as before. `chats/ProductHome.tsx` (`OwnChatList`),
+  `chats/loungePlace.tsx`, `chats/TopBar.tsx`, `ProjectChat.tsx`,
+  `services/api/ownChats.ts`.
+- **B0 archive** (backend N14 and N735). Archive removes the row from the sidebar after success. **Your projects** lists the archived conversation and restores it with its history. Archived chats with or without linked projects can request deletion there (N737).
 - **B1** One thread, stored once: the Lounge thread (`lounge_messages`,
   kind `walk_step`). Every step is a message with one author: the speaker,
   the app (line bank), the coach, the rewrite (LLM) or the summary (GPT-4o).
@@ -258,8 +370,7 @@ and [Chat Builder](../chat-builder/flow.md).
   "About 2 minutes to record. Your feedback comes about a minute later."
   (founder 2026-10-29, N273 item 2, on the prototype
   <https://claude.ai/artifact/H2CwSoSWXF7wttNEXsPMYb>). The one button,
-  "Start your first recording", is the mic action in the shared composer (B14). With the plan, its questions come first and the
-  hello and the line don't show (the-plan.md B1).
+  "Start your first recording", is the mic action in the shared composer (B14).
 
   **The Feedback walk bubble:** light grey, on the left. It reads "Feedback
   walk"; under it one small grey line: "🔒 Take N" at its start for an older
@@ -288,11 +399,7 @@ and [Chat Builder](../chat-builder/flow.md).
   **Record buttons:** no bubble carries a button (N294 item 7). The chat's
   recording action is in the mic slot (B14): "Record Take N" for the
   newest Take, "Start your first recording" before any, the black button
-  with the red dot. A practice day's "Record Take N" is the plan's:
-  [`the-plan.md`](the-plan.md) G6. Was: "Record Take N" alone in the
-  message box's place once the speaker tapped to continue, with a grey ✕
-  beside it (N296 state 4, N395); with a plan, "Start your first
-  recording" in place of the bar under the plan card (N161, N319 item 2).
+  with the red dot.
 
   (Founder 2026-10-26, N192: "there should be just the ideal text after the
   take and the feedback walk above it", "make sure that all of these are in
@@ -532,6 +639,9 @@ and [Chat Builder](../chat-builder/flow.md).
   draft and optimistic identity retained for retry. The backend returning a
   prior `next_take` terminal line as the new answer is also a failure, never a
   reply; a later authoritative read cannot resurrect a duplicate of that line.
+  A saved reply with its own identity and an explicit next-Take offer stays
+  visible even if the offer uses familiar words. A history refresh can land
+  after the reply has been acknowledged, without restoring its draft.
   Reconciliation matches the optimistic row by its exact client identity or a
   newly arrived server row, never an older same-body row, so deliberately
   repeated words remain deliberately repeated. Cards and quick actions follow
@@ -555,12 +665,8 @@ and [Chat Builder](../chat-builder/flow.md).
   arrive on their own move it as before.
 - **B16** **A question is the last bubble, right above its answers**
   (founder 2026-11-06, backend N537), everywhere in the app: when Will
-  asks something with answers to tap (the plan's own yes, the ratings, a
-  new project's question, an ask after a Take), nothing he says comes
-  between the question and its buttons. After a Take on a plan the order
-  is the goodbye, the plan's bar when it shows (D4, N623), then the
-  question with its answers under it (D4). Was: the plan's yes
-  over the goodbye and the bar, its buttons far below it.
+  asks something with answers to tap, nothing comes between the question
+  and its buttons.
 - **B17** **A Take's bubble opens its words** (backend N576, for N331): under
   the player of "Your Recording" in Will's chat, "Read it" opens what was
   said, one paragraph per slide in the slides' order, inside the bubble;
@@ -1097,20 +1203,8 @@ praised moment:
      buttons);
   3. only then the goodbye, "Good job. See you next time." (backend
      `services/after_take.py`), held back while the chain runs. No push to
-     the next Take (founder 2026-10-31, N294 item 6). On a plan the goodbye
-     is the same, naming no day (N564 item 7), then Will's grey bubble with
-     the plan's bar, the level's name and its four marks (the-plan.md E3,
-     G13), only on a day the hello did not already show it (N623). Was:
-     the bar after every walk (N564); before that "That's your 15 minutes
-     for today.", "Good job. See you tomorrow." or "See you {weekday}."
-     (N347 item 2) and the bar with "{n} of {total} practices done." (N319
-     item 7). A question the plan asks there (its own yes, the ratings, a
-     new project's) comes last, under the goodbye and the bar when it
-     shows, right above its answers (B16, N537). While Will's question or its
-     follow-up waits, nothing of this comes under it, whoever asks: the
-     goodbye, the plan's lines and the bar wait until it is answered or
-     skipped (N545; was guarded on the Lounge's call only, and the goodbye
-     could come under the key line). Under them the mic action is "Record
+     the next Take (founder 2026-10-31, N294 item 6). While Will's question
+     waits, the goodbye follows its answer or dismissal (N545). Under them the mic action is "Record
      Take N" (B14), which opens the text as its own button does (the
      sharing question first from Take 2, G); after the first Take it
      records the real talk (N449 item 1). The speaker may simply close the
@@ -1118,8 +1212,6 @@ praised moment:
      opens its Ideal Text with its own "Record Take N". Was: the tap "I
      want to continue my practice" first, then "Record Take N" alone with a
      grey ✕ (N294 item 6, N296 state 4, N395; N483 item 7).
-     A practice day's one thing, newer than the goodbye, holds the chat's
-     one record button: [`the-plan.md`](the-plan.md) G6.
 
   **Between two Takes** (N244, N251). From the moment the next Take is
   recorded, in any project, the bar's "Record Take N" is the new Take's:
@@ -1694,15 +1786,17 @@ before the next recording":
   we", "So where"). On the founder's Take 4 the rules write six Clearer
   versions: four for the "just"s and the "okay?", two for a "So," alone.
 - **H4** How one clip gets its willfidence, as built (WIL-102;
-  `services/moment_pick.py` `read`, with `services/willfidence.py`,
-  `services/voice_confidence.py` and `services/slide_alignment.py`). A clip
+  `services/moment_pick.py` `read`, with `services/willfidence.py` and
+  `services/voice_confidence.py`). The slide-fit score is no longer written;
+  an old clip that still has a stored one is read, and a new clip has none.
+  A clip
   is one piece the Take was cut into, about a sentence, with its own
   transcript and its own sound measurements. Every clip is read the same
   way, in four steps. No step is ever shown to the speaker (Never 1, AC-9).
 
   ```
   1  S  the voice     7 cues against the speaker's usual → −1 … +1 → 0 … 1
-  2  W  the words     the mean of: fillers · hedges · slide fit      0 … 1
+  2  W  the words     the mean of: fillers · hedges                 0 … 1
   3  willfidence      S × W                                          0 … 1
   4  it is used for   the pick (H1) · the praise's level · the coach's
                       line (N104) · the founder's Takes table (N105)
@@ -1745,16 +1839,9 @@ before the next recording":
     count does not).
   - The line for both: none → 1, 3 per 100 words → 0.7, 5 → 0.5, 10 or more
     → 0.
-  - **Slide fit**, from the point-by-point check run when the Take is
-    processed. The slide is split into its points (its title and each line
-    of its body; for the clips inside the processing budget a model writes
-    the points and checks each one against the clip). Each point is
-    covered (1), partly made (0.5) or not (0), and the clip takes its best
-    point, so one sentence is never marked down for not saying the whole
-    slide. Without the model, a point is covered when 6 in 10 of its words
-    longer than two letters are in the clip, and partly made from 1 in 4.
-    Under 4 words, or a slide with no text, gives no slide fit; 3 seconds
-    or more of silence on a slide gives 0.
+  - **Slide fit** is no longer computed when a Take is processed. An old
+    clip that still has a stored score is read; a new clip has none, so W
+    is the mean of the fillers and the hedges.
   - W is the mean of the signals present. One that could not be read is
     left out; with none at all, W = 1, and the voice alone orders the clip.
 
@@ -1979,32 +2066,14 @@ October (backend N111).
   2026-11-11): bubbles that do not fill the screen sit at the bottom, right
   above the bar, the newest lowest; the three dots of an answer coming are the
   lowest line, never at the top; a longer chat scrolls, opened at its newest.
-  Four rules, one component each (`WillQuestion.tsx`):
-  your answers sit on your side, on the right, right under the question;
-  one answer look, N371's orange pill with the likely answer filled,
-  whoever asks (`TapRow`, `AnswerPair`); saying no is a grey word, "Not
-  now", "Skip", "Cancel" and "Close" never get a pill (`TapRow` draws
-  those four as a word wherever they are offered); going somewhere is a
-  link on Will's side, a line of text with › and no card (`ChatLink`):
-  "What would help?"'s "Your presentations" and "Create new project",
-  "Replace PDF", "Open exercise", "Review coach feedback", "Open speaker",
-  a product's action and the coach's "See the feedback", with "Skip" a grey
-  word on the right. A card says what happened and its answers sit under
-  it on your side: under "I couldn't create your Ideal Text this time.",
-  "View this take's feedback" and "Try creating it again", filled. The
-  black-and-grey pairs in the chat are answers under their grey card: a new
-  project (Cancel, Continue), the slides (Cancel, Upload PDF), the WhatsApp
-  number (Not now, Save; then Not now, Continue). The consent ask, the
-  policy update and the one-project sheet keep their black-and-grey pair
-  (`SymmetricPair.tsx`). A yes-or-no ask has "Yes" last; the 1 to 10
-  scale's picked number is orange ([the plan's page](the-plan.md) B10).
-  Orange is what you say, grey is how you leave, black is the one thing to
-  do on a screen ("Record Take 2", "Accept and practise"). Stays: Will's
-  question chips, the walk and the lenses, the bar's one command and the
-  emoji bar. Was: Will's chat started at the top; offers' "Not now" an
-  outlined orange pill (N415) and the plan's a faded grey pill; grey cards
-  with ›, small outlined buttons and buttons inside Will's cards; black and
-  grey pills; the picked number black and "Yes" first.
+  Conversation actions (N725) use `chatActionClass` for one neutral outlined
+  button treatment. `TapRow`, `PickRow`, `AnswerPair`, `ChatLink`, direct
+  review actions, human-coach actions, voice retries, and pilot and widget
+  quick replies share it. Quick replies sit on the speaker's side. Coach
+  actions sit with the message. Width, position, icons and accessible
+  pressed state identify the action. Composer, media and navigation
+  controls use the shared primitives for their respective roles.
+
 - **J8** The rhythm of a run (founder 2026-11-04, N469, as on WhatsApp, on
   the page "Getting To Know You"
   <https://claude.ai/artifact/LD1cXKQA8t4T5B6H92FErs>, version 10), in
@@ -2348,7 +2417,6 @@ deletes the line when the work is merged (the change goes to §6).
 
 
 
-- **The plan** (backend N129 onward) · the diagnosis, the plan card, the practice days and the plan's end have their own page, [`the-plan.md`](the-plan.md); it meets this page in the Lounge, in the walk's level moment (C, N134 item 2), the bar on the end sheet (N140 item 11) and the pace practice in a pace week (the tempo step), and in the chat's day line before each day's first message (N169, the-plan.md G3) · decided, not built · its rules live there, not here (backend N160). Built, on for ring 5 since 27 October 2026 (N203, N204, backend #1394): the plan in the Lounge, and the bar with "{n} of {total} practices done. Next: {day}." on the walk's end card (`WalkEnd.tsx`, `PlanProgress`); and since 27 October the level's moment in the walk (H1, N209: "This week's level: {level}. Here's where it shows:" above the clip, `LevelHere` in `FeedbackWalk.tsx`)
 
 - **WIL-76** · the stale processing step (urgent) · A1, A2 · confirmed in the app 2026-10-20 ("it doesn't open right after the processing"). Built: the marks are baked in the run right after ready (BE), the processing bubble waits for them and the page keeps asking for late marks to its ceiling and closes its slot when it stops (FE) · BE #1209, FE #896 · the founder checks the app
 - **WIL-89** · the lens as one chat: the opening order, the lenses, the interventions × chat awareness · B, C1, F · built and merged: FE #868, #882, #885, #886; BE #1170, #1190, #1194, #1196. Whether it works as drawn is the founder's check in the app ("success?") · to confirm
@@ -2384,9 +2452,6 @@ The four lines above were filled from main's history by the page's keeper on
     best-version card and the Ideal Text card's black button
     (`ReportCard.tsx` `IdealTextHeroCard`, `IdealTextCard`): a button inside
     Will's card, or "the one thing to do".
-  - **The plan's "See your plan"** (an underlined word inside Will's hello)
-    and **"Choose a date"** (a black pill in the summary call's card)
-    (`PlanRows.tsx`): a link with ›, an answer, or "the one thing to do".
   - **"Try processing again"** (a full-width outlined pill above the bar,
     `Lounge.tsx`): one answer, or "the one thing to do".
   - **Will's bubbles that open a lens** with a › on them (the Sunday note,
@@ -2565,6 +2630,31 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-02 · N744 · Use the same plain-language rule in chat, recorded replies and the Take feedback walk.
+
+- 2026-12-02 · founder screenshot, 2 December 2026 ("fix the mixed language too") · The composer's placeholder follows the app's language, as the line above it does: "Wpisz odpowiedź", "Napisz do Willa", "Napisz tutaj", "Napisz o tym projekcie" in Polish. `chats/loungePlace.tsx`, `ProjectChat.tsx`, `lib/uiLocale.ts`.
+- 2026-12-02 · N741 · Keep recording access within the chosen scope, carry accepted practice through the shared mic, and close supported improvements without another correction.
+
+- 2026-12-02 · N739 · Retired the speaker Plan, its chat link and sheet, and human-coach scheduling. Prior confirmations and written feedback remain available.
+
+- 2026-12-01 · N736 · The developer workbench can opt into a local pitch estimate from the shared pace listener when the coach previews a pitch exercise. See [AI voice in practice](ai-voice-practice.md).
+- 2026-12-01 · N734 · Record immediately. Build the private voice reference from ordinary recordings and remove baseline prompts and generic appraisal tips.
+
+- 2026-11-28 · N721 · Appraisal, after an intervention or practice, is supportive and asks less. Nerves are energy. The reply can add: breathe out once, then start a little slower. FE (this PR)
+- 2026-11-28 · N720 · In a later session, one light question when the message is not itself a question: the switched-on moment, then what felt good, then whether a moment felt uncomfortable. A slower, lower moment is kept as low energy. Nobody is asked to sound drained. FE (this PR)
+- 2026-11-30 · N725 · Voice setup choice and follow-ups in conversation, shared composer countdown, partial continuation, inline Take capture and one neutral outlined action style. Updates N724's setup presentation and N467's suggested-answer styling.
+- 2026-11-29 · N724 · Required voice warm-up and saved-speech progress in the Speaking Coach bubble. Contextual choices are in the thread and the shared composer is the only chat bottom bar. Supersedes the N718 warm-up placement and question controls.
+- 2026-11-28 · N716 · One feature at a time. A function that is not in the take flow is proposed for deletion and removed only after a yes. The list is the backend's deletion proposal. FE (this PR)
+- 2026-11-28 · N715 · A finished take opens as soon as the Ideal Text is ready. The chat then names the closest error and its right way, and the mic is ready to try it. The reply says whether the try moved closer or further. FE (this PR)
+- 2026-11-28 · N714 · A presentation take no longer looks for memorable moments. The wait drops "Finding feedback moments". A try-it reply can add which suite the attempt sits with, in words. FE (this PR)
+- 2026-11-27 · N700 · founder in chat, 27 November 2026 ("I click my projects and nothing happens… the onboarding do not open at all") · "Your projects" in the "+" opens the project picker again, as before the sidebar; it only opened the sidebar, which on a computer is already open, so it did nothing and no new project could be started. A project's chat "+" adds "Record the next take" (the words of its existing link). No new words. `Lounge.tsx`, `ProjectChat.tsx`, `WillabSurface.tsx`, `chats/RecordNextTakeLink.tsx`.
+- 2026-11-25 · N700 · One kind of chat: the sidebar is one flat list of one's own chats with "New chat" in place of "Start a new project"; a message belongs to the chat it was written in; a project's chat has the same "+" as the Speaking coach chat; tapping a chat's name in its top bar renames it. `chats/ProductHome.tsx`, `chats/loungePlace.tsx`, `chats/TopBar.tsx`, `ProjectChat.tsx`, `services/api/ownChats.ts`.
+- 2026-11-25 · founder screenshot, 25 November 2026 · The app's menu (☰) moves from the foot of the chats sidebar to the right end of every chat's top bar, after any Live · Build switch; it opens downwards. `chats/TopBar.tsx`, `chats/ChatWorkspace.tsx`.
+- 2026-11-25 · N691 items 1 and 2 · An older Take's bubble opens that Take's feedback in its project chat; the older-Take review screen (`OlderTakeReview`) and the recording screens' readout are deleted.
+- 2026-11-25 · N691 items 1 and 4 · The results cards (`insight`, `feedback`, `best_presentation_ready`) are no longer drawn in the main chat, and the recording bubble and Ideal Text card open the Take's feedback in its project chat; `FeedbackOverlay.tsx` is deleted.
+- 2026-11-24 · N691 items 1 and 2 · A Take finished in the main chat, the first Take's "Open your feedback", and the recording bubble open the Take's feedback in its project chat; the walk no longer opens as a screen from the main chat.
+- 2026-11-24 · N691 item 3 · One link, `/chat?take=`, opens the chat on the coach's bubble; the lens and Ideal Text links (`lens`, `idealArc`, `arc`, `mode`, `feedback`) and the unused `insight` and `session` no longer open a screen, and leave the address.
+- 2026-11-24 · N691 item 1 · A moment shown in a chat reply is recorded as opened for the coach's queue, as the walk recorded it; before this, moments met only in the chat never reached a coach.
 - 2026-11-23 · project rehearsal handoff · the selected Feedback Walk's proven server slide span passes through the one `PracticeResumeSelection` contract to the real recorder. A provisional card cannot invent a practice span from a local checkpoint. Both localized Ideal Text rehearsal choices remain available after Take 1. Current behavior and business-test ownership: [Ideal Text, project rehearsal choices](ideal-text.md#project-rehearsal-choices-2026-11-23) and [recording scope](recording-screens.md#fragment-and-whole-rehearsal-2026-11-23).
 - 2026-11-23 · N667 · The shared composer replaces the separate message and recording layouts in B14, C7, E3 and T. Earlier layouts below are historical.
 
@@ -2577,6 +2667,7 @@ The design is the prototype; the newest wins where two disagree.
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-11-26 · N704 · the composer no longer serves Experiments, which leave the app with the AI tile's chat · FE (this PR)
 - 2026-11-17 · release-blocking chat reliability audit · B14, B15: an accepted typed or quick-choice turn draws exactly one durable orange bubble and brings it into view; the composer and choices disable behind one typing state until its contextual reply or the existing recoverable-error line arrives, with a 45-second request timeout. A stale `next_take` terminal line cannot answer or reappear as a new turn; structured replies stay after their typed trigger; authoritative reloads reconcile the exact optimistic identity without consuming an intentional repeated same-body message. Both the Lounge and project chat pin the send and settlement on desktop/mobile while history reads otherwise keep their place (`Lounge.tsx`, `ProjectChat.tsx`, `WillQuestion.tsx`, `useLoungeThread.ts`, `projectChat.ts`, `chatQuery.ts`). No new visible copy · FE (this PR)
 - 2026-11-16 · They send and the walk's contents are one yes or no at a time. The saved list is the same, and never empty. In a setup row, Send a photo and Send a file are not in the + sheet. · FE (this PR)
 - 2026-11-16 · A try that lands, one miss, and the last miss read their sentences from the coach document when one is published. With none, the signed lines stay. · FE (this PR)
@@ -2881,3 +2972,5 @@ One line each, newest first: `date · N · what changed · PR`.
 - 2026-11-17 · Founder-approved project Feedback Walk card hierarchy correction: the latest captured slide span is the card title; Progress and the existing qualitative delivery label are proportionally more readable; attempts, progress meaning, CTAs, responsive layout and all data behavior stay unchanged. A closing Walk step with no summary fetch is absent rather than showing an idle typing loader; fetched summaries still use the existing wait state (`FeedbackWalkCard.tsx`, `WalkSummary.tsx`). Founder-approved, 2026-11-17.
 - 2026-11-17 · Founder-approved project-card routing correction · the black Feedback CTA opens the existing Feedback Walk review path with the selected chunk's exact Take session id, Take index and 1-based slide range; its review analytics, walk thread writes, and close/reload side effects remain attached to that Take. The white Ideal text CTA continues to open the current Ideal Text route without inheriting Feedback Walk state. The locked Feedback Walk and Ideal Text designs are unchanged. Founder-Approved: source thread `01a1d59c-9be3-7640-b932-b4cbf92ab66e`, 2026-11-17.
 - 2026-11-18 · N663 · Founder-approved project-card Feedback completion correction · the black Feedback CTA requests the selected Take's Feedback Walk even when no moment is waiting, and that route never reveals Ideal Text if the walk cannot immediately produce a step; the white Ideal text CTA and ordinary review fallbacks remain unchanged. (`ProjectChat.tsx`, `IdealTextOverlay.tsx`, `TranscriptReviewDeck.tsx`). Founder-Approved: N663, source thread `01a1d59c-9be3-7640-b932-b4cbf92ab66e`, 2026-11-18.
+
+**N743 (2026-12-02) · Evidence-qualified Take matches and retries.** Match a library pair only when the measured deviation supports it. When a retry uses a paired target, judge movement toward the intended delivery from the speaker's own original fragment. The calibrated developer preview uses the same feature definitions and requests the same mono and echo-cancellation settings as the saved chat voice notes. Keep the existing acted pairs for the current matcher.

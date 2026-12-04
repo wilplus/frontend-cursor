@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyNextTakeShare } from "@/lib/willab/nextTakeShare";
 import { answerRecorded, answerTake, answering, type AnswerFor } from "@/lib/willab/chatAnswer";
-import { useRouter } from "next/navigation";
 import OverlayCloseButton from "./OverlayCloseButton";
 import { Button } from "@/components/ui/button";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -40,11 +39,6 @@ import {
   idealTextUnconfirmedDraft,
   readoutSummaryDraft,
 } from "./loungeReports";
-import { clearParked, readParked, writeParked } from "./willabParked";
-import { setPendingSend, setReviewPending } from "./sendStatus";
-import type { ReadoutPayload } from "./readout";
-import IdealTextReadout from "./IdealTextReadout";
-import SendGate from "./SendGate";
 import FeelingsCheckIn from "./FeelingsCheckIn";
 import LoadingState, { LoadingSurface, VoiceMark } from "./LoadingState";
 import ProcessingWait from "./ProcessingWait";
@@ -97,7 +91,6 @@ import {
   readPracticeResume,
   practiceSlideRange,
   type PracticeResumeSelection,
-  writePracticeCheckpoint,
 } from "@/lib/willab/practiceResume";
 
 /* -------------------------------------------------------------------------- */
@@ -167,7 +160,16 @@ export interface LabSessionContext {
   contextDocument?: File;
 }
 
+function captureInPane(embedded: boolean, state: WillabState) {
+  return embedded && (state === "lab_recording" || state === "lab_processing");
+}
+
+function captureSlides(embedded: boolean, deckless: boolean, slides: PresentationSlide[]) {
+  return embedded && deckless ? [] : slides;
+}
+
 export default function LabOverlay({
+  embedRecording = false,
   state,
   sessionId,
   dispatch,
@@ -178,6 +180,7 @@ export default function LabOverlay({
   onProjectRecordingAccepted,
   onRecordingProgress,
 }: {
+  embedRecording?: boolean;
   state: WillabState;
   sessionId: string | null;
   /** What happened in the Lab; useWillabFlow's table decides the state. */
@@ -205,23 +208,30 @@ export default function LabOverlay({
   // waits in Will's chat), the answer's project is never the current one,
   // and no community share applies to it. Read once, as the screens open.
   const [answer] = useState(answering);
-  // D-3 — back-gesture / Back exits the Lab instead of routing away. During the
-  // readout phase, Back first steps the readout's own layout (collapse a moment,
-  // page back) before it exits the Lab.
-  const readoutBackRef = useRef<(() => boolean) | null>(null);
+  // D-3 — back-gesture / Back exits the Lab instead of routing away.
   // Device Back does what the ✕ does, in every state (backend N560 item 1):
   // while the mic records it asks "Discard this take?" and the screens stay
-  // (backStaysHere); closing DURING the readout PARKS the recording (hold,
-  // don't discard — §4); anything else closes, as the ✕ does.
+  // (backStaysHere); anything else closes, as the ✕ does.
   // useBackDismiss stores the latest closures in refs, so this is safe.
-  const suppressBackOnClose = useBackDismiss(closeWithoutAsking, backStaysHere);
-  const router = useRouter();
+  useBackDismiss(closeWithoutAsking, backStaysHere);
   // T8 — the Lab transcribes server-side (Whisper) and never shows a live
   // transcript, so skip Web Speech: its per-result events would re-render the
   // whole recording overlay many times a second (worse the longer the take),
   // which is what made the screen go stale / the slide Next feel unresponsive.
   // In the iPhone app with the switch on, the phone records (N655, N662).
   const mic = useTakeMic();
+  const [recordingArmed, setRecordingArmed] = useState(false);
+  const embedded = captureInPane(embedRecording, state);
+
+  function beginCapture() {
+    if (embedRecording) setRecordingArmed(true);
+    else void mic.start();
+  }
+
+  function startArmedCapture() {
+    setRecordingArmed(false);
+    void mic.start();
+  }
   const { getPausedMs } = mic;
   const { cancel: cancelMic } = mic;
   // From what this tab already knows, so "How do you feel?" draws on the
@@ -264,6 +274,7 @@ export default function LabOverlay({
       })),
     [recordingDeck],
   );
+  const visibleSlides = captureSlides(embedded, recordingDeck.isDefault, recordingSlides);
   const { append: appendToThread, reload: reloadThread } = useLoungeThreadCtx();
   const publishIdealTextUnconfirmed = async (target: {
     sessionId: string;
@@ -408,7 +419,6 @@ export default function LabOverlay({
   const [initArc, setInitArc] = useState<ExploreArc | null>(null);
   const [arcId, setArcId] = useState<string | null>(null);
   const [arcTakeIndex, setArcTakeIndex] = useState<number>(1);
-  const [exploreEnabled, setExploreEnabled] = useState<boolean>(false);
   // FE-1 — the deck to pre-fill the setup form with. Starts from localStorage
   // (initArc.deck) and is backfilled from the server below when the cache lost
   // it, so take 2+ restores its slides instead of dead-ending / going deckless.
@@ -458,7 +468,6 @@ export default function LabOverlay({
     setInitArc(cached);
     setArcId(cached?.arcId ?? null);
     setArcTakeIndex(cached?.nextTakeIndex ?? 1);
-    setExploreEnabled(!!cached);
     // The real talk after the first Take (backend N449 item 1): that
     // project's Take 2, set up afresh. The five questions are not its deck,
     // so nothing is restored; its own slides are new from this Take (N257).
@@ -554,8 +563,6 @@ export default function LabOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initArc?.sessionId, signedIn]);
 
-  // Upload → Readout (seam ③).
-  const [readout, setReadout] = useState<ReadoutPayload | null>(null);
   const [labSessionId, setLabSessionId] = useState<string | null>(null);
   // The Say It Stronger poll is RETIRED (founder 2026-08-10: the manager
   // engine is the sole gatekeeper). The BE nulls the cards on user
@@ -687,7 +694,8 @@ export default function LabOverlay({
   // A file the user picked from the Lounge footer ("Upload a recording"),
   // consumed once on mount. When present, the context form collects the topic
   // then submits this file straight through (deckless) instead of live-record.
-  const stagedUploadRef = useRef<File | null>(takeLabUpload());
+  const [pickedUpload] = useState(takeLabUpload);
+  const stagedUploadRef = useRef(pickedUpload);
 
   // Drive flow transitions off the mic state machine.
   useEffect(() => {
@@ -695,7 +703,6 @@ export default function LabOverlay({
     if (s.status === "recording" && startPendingRef.current) {
       startPendingRef.current = false;
       reportedRef.current = false; // fresh recording → allow a new history entry
-      readoutEnteredRef.current = false;
       // T8 — start the slide timeline: slide 0 is on screen at t=0. State was
       // already flipped to lab_recording on the Setup submit (optimistic), so
       // there is no dispatch here — this only pins t=0 to the real recording start.
@@ -726,7 +733,6 @@ export default function LabOverlay({
     ) {
       consumedBlobRef.current = s.audioBlob;
       durationRef.current = s.durationSec;
-      if (!answer && arcId) writePracticeCheckpoint(userId, arcId, currentSlide);
       setBlob(s.audioBlob);
       dispatch("recording_stopped");
       if (answer) answerRecorded(s.durationSec * 1000);
@@ -782,6 +788,7 @@ export default function LabOverlay({
     // advice and the job's marker share the moment the wait began, so the
     // Lounge's view of this same wait opens on the advice already showing.
     const waitStartedAt = Date.now();
+    const uploadChatId = lastWasUploadRef.current ? pickedUpload?.chatId : undefined;
     const key = uploadKeyFor(blob);
     const releasePreparation = prepareTakeUpload(key);
     const slideClockOffsetMs = measureSlideClockOffset(mic.getAudioStartedAt(), recordStartRef.current);
@@ -819,7 +826,6 @@ export default function LabOverlay({
     // Only a discard throws the answer away; a run that merely lost interest
     // (the ✕, an unmount) still lands it (`landUnwatched`).
     let discarded = false;
-    let answered = false;
     let projectId = arcId;
     let handedToChat = false;
     let failure: string | undefined;
@@ -834,13 +840,12 @@ export default function LabOverlay({
     const rememberProject = (id: string) => rememberTakeProject(key, id).then(() => {
       if (active) {
         setArcId(id);
-        setExploreEnabled(true);
       }
     });
     handoffProjectTake.current = (keepWait, sessionId) => {
       const handoff = projectTakeCallbacks.current.onProjectRecordingHandoff;
       if (!handoff || !userId || answer || discarded) return false;
-      handedToChat = handoff({ key, ownerId: userId, topic: context.topic, projectId, takeIndex: arcTakeIndex,
+      handedToChat = handoff({ key, ownerId: userId, chatId: uploadChatId, topic: context.topic, projectId, takeIndex: arcTakeIndex,
         startedAt: waitStartedAt, audio: blob, sessionId, error: failure }, keepWait);
       return handedToChat;
     };
@@ -901,13 +906,13 @@ export default function LabOverlay({
         setArcId(null);
         setArcTakeIndex(1);
         recordedTakeRef.current = 1;
-        setExploreEnabled(false);
       }
       // The default deck has no PDF behind it — never claim one.
       const servedRef = recordingDeck.isDefault ? null : context.presentationRef;
       if (!projectId) {
         const created = await createProject({
           displayName: context.topic,
+          ownChatId: uploadChatId,
           presentationRef: servedRef,
           setup: {
             topic: context.topic,
@@ -976,7 +981,6 @@ export default function LabOverlay({
         slideClockOffsetMs,
         feeling: recordedFeelingRef.current ?? undefined,
       }, abort.signal);
-      answered = true;
       // THE WINDOW IS SHUT, whatever the answer was. Clearing this before the
       // guard below means a Discard tap that races the response cannot abort a
       // request the server has already answered.
@@ -1016,7 +1020,6 @@ export default function LabOverlay({
           setArcTakeIndex(carried.nextIdx);
         }
         appendRecordingSummary(result.sessionId, result.arcId, projectId);
-        setReadout(result.readout);
         setLabSessionId(result.sessionId);
         setUploadError(null);
         setUploadStillProcessing(false);
@@ -1215,7 +1218,6 @@ export default function LabOverlay({
       }
       setPollSessionId(null);
       setPollSlow(false);
-      setReadout(r.readout);
       setUploadError(null);
       setProcessingProgress(
         completedTake.arcId
@@ -1231,11 +1233,11 @@ export default function LabOverlay({
   // document (handoff §6.4 S3-in-Lab). The hook probes the served text and
   // clears the marker on evidence; the flip of `pending` re-runs the
   // readout's fetch (its effect depends on it), pulling the fresh document.
-  const documentSettle = useDocumentSettle({
+  useDocumentSettle({
     // Start observing during analysis, not after the readout opens. That
     // captures the pre-assembly document version and lets the first document
     // probe prove the new Ideal Text landed instead of waiting for the cap.
-    enabled: state === "lab_processing" || state === "readout",
+    enabled: state === "lab_processing",
     onSettled: (take) => {
       if (signedIn === false && take.arcId) {
         void appendToThread(idealTextReadyDraft({
@@ -1255,16 +1257,14 @@ export default function LabOverlay({
     },
   });
 
-  // Processing completion is a state transition, not a second decision. The
-  // wait holds until the review (the lens) opens by itself; ✕ on it shows the
-  // chat, and the Ideal Text opens after the summary (lock 2026-10-12,
-  // sections 1 and 4; useReadoutLanding). Its document-settle gate still
-  // prevents stale words from appearing while assembly finishes.
+  // A finished Take lands in its chat, where its feedback and its Ideal Text
+  // are bubbles (backend N691 items 1 and 2): the Lab has no readout.
   useEffect(() => {
-    if (state === "lab_processing" && processingReady && !uploadError) {
-      dispatch("processing_ready");
-    }
-  }, [state, processingReady, uploadError, dispatch]);
+    if (state !== "lab_processing" || !processingReady || uploadError) return;
+    if (labSessionId && signedIn === true) leaveToChatRef.current(true, labSessionId);
+    else onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, processingReady, uploadError]);
 
   // Recording timer (250ms tick; reset whenever not recording).
   useEffect(() => {
@@ -1281,99 +1281,9 @@ export default function LabOverlay({
     return () => clearInterval(id);
   }, [mic.state.status, getPausedMs]);
 
-  // Resume a parked Readout: restore the held payload on (re)entry to the
-  // Readout with nothing loaded (e.g. after reload, via the Lounge's "Resume
-  // Readout"). reportedRef is set so the history entry isn't re-added.
-  useEffect(() => {
-    if (state === "readout" && readout === null) {
-      const parked = readParked();
-      if (parked) {
-        setReadout(parked.readout);
-        setArcId(parked.projectId);
-        setLabSessionId(parked.sessionId);
-        setContext({
-          topic: parked.topic,
-          audience: "",
-          target_length_seconds: null,
-          domain_vocabulary: [],
-          slides: [],
-          presentationRef: null,
-        });
-        reportedRef.current = true;
-      }
-    }
-  }, [state, readout]);
 
-  // Persist a Readout report into the Lounge history once the recording
-  // completes, so the user can scroll back to it (topic now; the §3.3 hero
-  // metrics fill in when seam ③ returns real data).
-  const readoutEnteredRef = useRef(false);
-  useEffect(() => {
-    if (state === "readout" && context && !readoutEnteredRef.current) {
-      readoutEnteredRef.current = true;
-      // The recording bubble was already appended at upload-accept (event
-      // order). Here: pull the BE's ideal-text bubble (inserted at analysis
-      // end), THEN the nudge line, so the thread reads recording → ideal text
-      // → "record the next take". The reload chains after the summary POST —
-      // reload() wholesale-replaces the list, so running it early would wipe
-      // the optimistic bubble (review R-cb2). A parked restore (summary
-      // already persisted, ref null) skips straight to the reload.
-      void (summaryAppendRef.current ?? Promise.resolve()).then(() =>
-        reloadThread(),
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    state,
-    context,
-    appendToThread,
-    readout,
-    labSessionId,
-    arcId,
-    exploreEnabled,
-  ]);
 
-  // Park the held Readout (persist + route to the Lounge's parked chip).
-  function parkReadout() {
-    if (readout && arcId) {
-      writeParked({
-        projectId: arcId,
-        sessionId: labSessionId,
-        topic: context?.topic ?? "",
-        readout,
-      });
-    }
-    dispatch("park");
-  }
 
-  // Unsigned send (§13 Path 2, amended): park + stash the id, then navigate to
-  // /signup — the SIGN-UP (create-account) view. A non-registered guest who
-  // just recorded their first take needs "create account" (Google/LinkedIn/
-  // email), not a sign-in form; /signup leads with account creation and keeps
-  // "already have an account? sign in" as the secondary link.
-  // The global pending sender claims the guest-owned graph on any post-auth
-  // landing, then sends this exact Project Take through the strict endpoint.
-  function startUnsignedSend() {
-    if (readout && labSessionId && arcId) {
-      writeParked({
-        projectId: arcId,
-        sessionId: labSessionId,
-        topic: context?.topic ?? "",
-        readout,
-      });
-      setPendingSend(arcId, labSessionId);
-    }
-    // Suppress useBackDismiss's unmount history.back() BEFORE we close +
-    // navigate. LabOverlay pushes a throwaway history entry while open and
-    // pops it on unmount; without this suppressor that pop fires right after
-    // router.push("/signup") and reverses it, landing the user back on /chat
-    // (the "sign-in goes to chat, not the auth screen" bug). onClose() still
-    // runs so the flow state resets (the overlay won't re-open when they
-    // return).
-    suppressBackOnClose();
-    onClose();
-    router.push("/signup");
-  }
 
   // T8 — the anchor scroller selects the deck page during recording. Any real
   // change (forward or back) is still a "what's on screen now" timeline event.
@@ -1426,7 +1336,6 @@ export default function LabOverlay({
       return;
     }
     lastWasUploadRef.current = false;
-    setExploreEnabled(true);
     setContext(restored);
     setRejectedMsg(null);
     uploadSeqRef.current += 1; // drop any stale upload-duration read
@@ -1436,7 +1345,7 @@ export default function LabOverlay({
     // be bounced into the waiting screen on the previous take's blob.
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /** Later takes skip the emotion check and reuse the project's stored setup.
@@ -1451,14 +1360,13 @@ export default function LabOverlay({
       return;
     }
     lastWasUploadRef.current = false;
-    setExploreEnabled(true);
     setContext(restored);
     setRejectedMsg(null);
     uploadSeqRef.current += 1;
     startPendingRef.current = true;
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /** Throw away the take that is still going up, and land on the mic.
@@ -1546,7 +1454,7 @@ export default function LabOverlay({
     // Same stale-"stopped" hazard as onReRead — reset before entering.
     cancelMic();
     dispatch("take_started");
-    void mic.start();
+    beginCapture();
   }
 
   /* THE WAIT MOVES TO THE LOUNGE AND STAYS ON SCREEN (founder lock
@@ -1588,10 +1496,6 @@ export default function LabOverlay({
   /** Where the ✕ does not ask. Post-recording: closing parks (hold, don't
    *  discard) per §4; anything else closes. */
   function closeWithoutAsking() {
-    if (state === "readout") {
-      parkReadout();
-      return;
-    }
     // The processing screen has already handed the Take to the upload or
     // background worker. Closing is only a view change: do not invoke the mic
     // teardown path here, which must never be mistaken for cancelling the job.
@@ -1607,14 +1511,12 @@ export default function LabOverlay({
   /** The device Back, before it closes anything: true keeps these screens,
    *  and useBackDismiss re-arms its entry so the next Back lands here too.
    *  While "Discard this take?" is open, Back is its safe answer, as Escape
-   *  is: the Take is kept (N560 item 1). The readout first steps its own
-   *  layout back. */
+   *  is: the Take is kept (N560 item 1). */
   function backStaysHere(): boolean {
     if (discardConfirm) {
       setDiscardConfirm(null);
       return true;
     }
-    if (state === "readout") return readoutBackRef.current?.() ?? false;
     return asksBeforeClosing();
   }
 
@@ -1669,12 +1571,17 @@ export default function LabOverlay({
   };
   retryProcessingRef.current = () => void retryProcessing();
 
+  useEffect(() => {
+    if (embedded && state === "lab_processing" && handoffProjectTake.current?.(false)) onClose();
+  }, [embedded, state, blob, onClose]);
+
   const look = answerLook(answer, state, uploadError, context?.target_length_seconds);
   usePracticeChunkEnds(!answer, state, mic.state.status, elapsed, mic.stop, practiceResumeRef.current);
   return (
     // A soft 0.4 s fade into the white screens (Q-B14 A, D-RC-7): the class
     // is paint only; see labFade.tsx.
-    <div className={`${opensFaded ? `${LAB_FADE_IN_CLASS} ` : ""}fixed inset-0 z-30 flex flex-col bg-background${look.hidden}`}>
+    <div data-inline-take-recorder={embedded ? "" : undefined}
+      className={`${embedded ? "min-h-0 flex-1" : `${opensFaded ? LAB_FADE_IN_CLASS : ""} fixed inset-0 z-30`} flex flex-col bg-background${look.hidden}`}>
       {/* Unified X-only header, on every step. The manual "Same as last time"
           re-fill was removed (FE-2): continuing a project still prefills from
           the server, so the button only duplicated that with a worse guess.
@@ -1714,7 +1621,7 @@ export default function LabOverlay({
               to={look.to}
               takeNumber={arcTakeIndex}
               slide={currentSlide}
-              slideCount={recordingSlides.length}
+              slideCount={visibleSlides.length}
             />
             <OverlayCloseButton onClick={handleClose} />
           </div>
@@ -1736,7 +1643,7 @@ export default function LabOverlay({
             mic ready" before a later Take and the mic still opening on the
             recording screen are one wait: one element in one place, so the
             voice mark neither jumps nor restarts its breathing between them. */}
-        {showsMicWait(state, mic.state.status, rejectedMsg) ? (
+        {!recordingArmed && showsMicWait(state, mic.state.status, rejectedMsg) ? (
           <LoadingState
             placement="surface"
             label={recordingText("micReady", uiLocale)}
@@ -1758,7 +1665,8 @@ export default function LabOverlay({
           <LabEntryGate entry={entry}>
               <FeelingsCheckIn
                 ask={signedIn}
-                setupSteps={stepsAfterCheckIn(preloadDeck, stagedUploadRef.current !== null)}
+                setupSteps={stepsAfterCheckIn(preloadDeck, stagedUploadRef.current !== null,
+                  Boolean(stagedUploadRef.current?.setup?.topic))}
                 onCancel={handleClose}
                 onReady={checkInReady}
               />
@@ -1797,6 +1705,7 @@ export default function LabOverlay({
                 // no prior arc bleeds into it.
                 preloadDeck={stagedUploadRef.current ? null : preloadDeck}
                 hideDeck={stagedUploadRef.current !== null}
+                uploadSetup={stagedUploadRef.current?.setup}
                 // Setup drafts — RecordingSetup itself refuses to draft a staged
                 // upload or a take pre-filled from an existing project's deck.
                 draftOwnerId={userId}
@@ -1817,12 +1726,11 @@ export default function LabOverlay({
                     stagedUploadRef.current = null;
                     lastWasUploadRef.current = true;
                     setRejectedMsg(null);
-                    setExploreEnabled(false);
                     setArcId(null);
                     setContext({ ...ctx, slides: [], presentationRef: null });
                     slideAdvancesRef.current = [];
                     durationRef.current = 0; // the BE backfills duration from the file
-                    setBlob(staged);
+                    setBlob(staged.file);
                     dispatch("upload_submitted");
                     return;
                   }
@@ -1830,7 +1738,6 @@ export default function LabOverlay({
                   // The submit click IS the user gesture getUserMedia needs, so the
                   // mic opens right here and every Take, Take 1 included,
                   // records at once (N70: the learning screen is deleted).
-                  setExploreEnabled(explore);
                   setContext(ctx);
                   setRejectedMsg(null);
                   uploadSeqRef.current += 1; // drop any stale upload-duration read
@@ -1845,7 +1752,7 @@ export default function LabOverlay({
                   // this entry and onReRecord did not.
                   cancelMic();
                   dispatch("take_started");
-                  void mic.start();
+                  beginCapture();
                 }}
               />
           </LabEntryGate>
@@ -1854,6 +1761,8 @@ export default function LabOverlay({
         {state === "lab_recording" && (
           <RecordingPhase
             micState={mic.state}
+            embedded={embedded}
+            onStart={recordingArmed ? startArmedCapture : undefined}
             micWaitShownByHost
             elapsed={elapsed}
             targetSec={look.target}
@@ -1883,7 +1792,7 @@ export default function LabOverlay({
               slideAdvancesRef.current = [{ index: first, tMs: 0 }];
               void mic.start();
             }}
-            slides={recordingSlides}
+            slides={visibleSlides}
             presentationRef={
               recordingDeck.isDefault
                 ? null
@@ -1935,68 +1844,6 @@ export default function LabOverlay({
           />
         )}
 
-        {/* SD — the post-recording screen IS the ideal text 1.0: suggestions
-            auto-applied, editable, pending-verification badge; delivery to the
-            coach is automatic (no Approve rows, no Send button). Replaces the
-            per-piece approve walker (ReadoutCard). */}
-        {state === "readout" && (
-          <IdealTextReadout
-            payload={
-              readout ?? {
-                snippets: [],
-                feedbackItems: [],
-                overallMessage: null,
-                presentationRef: null,
-                slides: [],
-                slideTranscripts: [],
-                fullTranscriptChunks: [],
-                instantChunks: [],
-                voiceMetricsAvailable: true,
-                parentAudioRef: null,
-                audience: null,
-                auditPaid: true,
-              }
-            }
-            sessionId={labSessionId}
-            arcId={arcId}
-            signedIn={signedIn}
-            // SPEC-lockin-loop §1 — hold the SD fetch (and the text) behind
-            // the blocking screen until the document settles.
-            analysisPending={documentSettle.pending}
-            processingCycleStartedAt={processingCycleStartedAt}
-            // The ✕ this screen draws in its own head. Same handler the bare
-            // header used, so closing a readout still PARKS it (§4) — it is
-            // the exit that moved, not what it does.
-            onClose={handleClose}
-            onAutoSent={() => {
-              // Mirrors the old SendGate.onSent bookkeeping, minus the screen
-              // change: the user stays on their ideal text.
-              clearParked();
-              if (labSessionId) setReviewPending(labSessionId);
-            }}
-            // Straight to the sign-up page (founder 2026-10-04): the guest has
-            // already been asked over their text, so the "One quick step"
-            // page in between was a second ask with nothing new in it.
-            onSignUp={() => startUnsignedSend()}
-          />
-        )}
-
-
-
-        {(state === "sendgate_unsigned" || state === "sendgate_signed") && (
-          <SendGate
-            sessionId={labSessionId}
-            projectId={arcId}
-            signedIn={signedIn}
-            onSent={() => {
-              clearParked();
-              setReviewPending(labSessionId);
-              dispatch("sent");
-            }}
-            onPark={parkReadout}
-            onSignIn={() => startUnsignedSend()}
-          />
-        )}
       </div>
       {discardConfirm ? (
         <DiscardTakeDialog
@@ -2016,12 +1863,14 @@ export default function LabOverlay({
  *  used to go unchecked. */
 export function RecordingPhase({
   micState,
+  embedded = false,
   micWaitShownByHost = false,
   elapsed,
   targetSec,
   rejectedMsg,
   uploadRetry,
   onStop,
+  onStart,
   onDiscard,
   onRecordAgain,
   slides,
@@ -2034,6 +1883,7 @@ export function RecordingPhase({
   practiceSelection = null,
 }: {
   micState: ReturnType<typeof useDualCaptureMic>["state"];
+  embedded?: boolean;
   /** The host draws "Getting your mic ready" itself, as one element across
    *  the whole later-Take wait (LabOverlay); the /dev mirror leaves it here. */
   micWaitShownByHost?: boolean;
@@ -2049,6 +1899,7 @@ export function RecordingPhase({
    *  instead of forcing a live re-record. null for live-recorded rejections. */
   uploadRetry: ((file: File) => boolean) | null;
   onStop: () => void;
+  onStart?: () => void;
   onDiscard?: () => void;
   onRecordAgain: () => void;
   slides: PresentationSlide[];
@@ -2073,7 +1924,7 @@ export function RecordingPhase({
   // mic.start()). Show a brief connecting state so it never reads "Recording"
   // before the mic is actually live. Every Take, Take 1 included, starts by
   // itself once the mic is open (N70: the learning screen is deleted).
-  if (micState.status === "idle") {
+  if (micState.status === "idle" && !onStart) {
     if (micWaitShownByHost) return null;
     return <LoadingState placement="surface" label={recordingText("micReady", uiLocale)} labelVisible />;
   }
@@ -2100,21 +1951,23 @@ export function RecordingPhase({
   const hasDeck = slides.length > 0;
   const stopLabel = recordingText("finishTake", uiLocale);
   const composer = (
-    <ChatComposer above={savedWording ? <SavedCoachWording wording={savedWording} /> : null} recording={{
+    <ChatComposer above={savedWording ? <SavedCoachWording wording={savedWording} /> : null}
+      mic={onStart ? { start: onStart, ready: true } : undefined} voiceRequired={Boolean(onStart)}
+      recording={onStart ? undefined : {
       elapsedMs: elapsed * 1000,
       targetSeconds: targetSec,
-      stop: currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
+      stop: embedded || currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
       attrs: { "data-finish-take": "" },
     }} />
   );
   if (!hasDeck) {
-    return <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-end">{composer}</div>;
+    return <div className={`mx-auto flex w-full flex-1 flex-col justify-end ${embedded ? "max-w-2xl" : "max-w-md"}`}>{composer}</div>;
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
+    <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-xl"}`}>
       <RecordingRoadmap
         practiceSelection={practiceSelection}
         slides={slides}
@@ -2185,15 +2038,15 @@ export function ContinuedTakeAutoStart({
 
 /** The screens that draw their own top bar, so the overlay's header (and
  *  its ✕) is not drawn over them: the set-up and "How do you feel?" draw
- *  the set-up's dots and ✕ (backend N272), the readout its own. */
+ *  the set-up's dots and ✕ (backend N272). */
 function drawsOwnTopBar(state: WillabState): boolean {
-  return state === "lab_session_context" || state === "lab_feelings" || state === "readout";
+  return state === "lab_session_context" || state === "lab_feelings";
 }
 
 /** The set-up's steps that follow "How do you feel?": none when the
  *  project's setup is restored, else the setup's own count. */
-function stepsAfterCheckIn(preloadDeck: ExploreArcDeck | null, staged: boolean): number {
-  return restoredSetupFor(preloadDeck, staged) ? 0 : setupSteps(staged).length;
+function stepsAfterCheckIn(preloadDeck: ExploreArcDeck | null, staged: boolean, hasTopic: boolean): number {
+  return restoredSetupFor(preloadDeck, staged) ? 0 : setupSteps(staged, hasTopic).length;
 }
 
 /** On the way into recording: the read of a later Take's helper words runs
@@ -2242,7 +2095,7 @@ export function labColumnClass(
   const recording = state === "lab_recording" && micStatus === "recording";
   const gaps = recording ? "pt-0 pb-5" : `pt-6 ${SCREEN_BOTTOM_GAP}`;
   const scroll =
-    state === "readout" || state === "lab_recording"
+    state === "lab_recording"
       ? "min-h-0 overflow-hidden"
       : "overflow-y-auto";
   return `scrollbar-none ${WILLAB_CONTENT_RAIL} flex flex-1 flex-col px-4 ${gaps} ${scroll}`;

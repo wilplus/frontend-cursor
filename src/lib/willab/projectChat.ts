@@ -1,5 +1,6 @@
+import type { TrainingTake } from "@/services/api/trainings";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
-import type { ChatHistoryEntry } from "@/services/api/chatQuery";
+import type { ChatHistoryEntry, ChatQueryResponse } from "@/services/api/chatQuery";
 import { afterTakeOrder } from "@/components/willab/afterTake";
 
 export const TYPED_PROJECT_TURN = "typed_project_turn";
@@ -11,14 +12,28 @@ export const CHAT_FAILURE_BODY =
 
 const comparableBody = (body: string) => body.trim().replace(/\s+/g, " ");
 
+export type RecordingOffer = {
+  suggested_action?: unknown;
+  suggested_actions?: unknown;
+};
+
+export function offersNextTake(offer?: RecordingOffer | null): boolean {
+  return offer?.suggested_action === "record_again" ||
+    (Array.isArray(offer?.suggested_actions) && offer.suggested_actions.includes("record_again"));
+}
+
 /** A terminal after-Take line is product state, not a contextual reply. */
 export function isReplayedTerminalReply(
   body: string,
-  messages: readonly Pick<LoungeMessage, "body" | "metadata">[],
+  messages: readonly Pick<LoungeMessage, "client_id" | "body" | "metadata">[],
+  response: ChatQueryResponse,
 ): boolean {
   const reply = comparableBody(body);
+  const offered = response.persisted === true && response.persisted_client_id &&
+    (offersNextTake(response) || offersNextTake(response.row_metadata));
   return reply.length > 0 && messages.some(
-    (message) => message.metadata?.next_take === true && comparableBody(message.body) === reply,
+    (message) => message.metadata?.next_take === true && comparableBody(message.body) === reply &&
+      (!offered || message.client_id === response.persisted_client_id),
   );
 }
 
@@ -27,7 +42,9 @@ export function isPersistedTerminalReplay(
   message: Pick<LoungeMessage, "client_id" | "role" | "body" | "metadata">,
   messages: readonly Pick<LoungeMessage, "client_id" | "role" | "body" | "metadata">[],
 ): boolean {
-  if (message.role !== "bot" || message.metadata?.next_take === true) return false;
+  const meta = message.metadata;
+  if (message.role !== "bot" || meta?.next_take === true ||
+      (offersNextTake(meta) && typeof meta?.reply_to_client_id === "string")) return false;
   return messages.some(
     (candidate) => candidate.client_id !== message.client_id &&
       candidate.role === "bot" &&
@@ -122,8 +139,12 @@ export function typedProjectErrorMetadata({
   };
 }
 
-export function messagesForProject(messages: readonly LoungeMessage[], arcId: string): LoungeMessage[] {
-  return messages.filter((message) => projectIdOf(message) === arcId && !isSpeakingCoachFeature(message));
+export function messagesForProject(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
+  return messages.filter((message) => {
+    const project = projectIdOf(message);
+    const fromSetupChat = !project && ownChatId && message.metadata?.chat_id === ownChatId && message.kind === "text";
+    return Boolean(project === arcId || fromSetupChat) && !isSpeakingCoachFeature(message);
+  });
 }
 
 /** The model reads the project conversation in the same order as the person.
@@ -148,9 +169,9 @@ export function projectConversationHistory(
  * a plain timestamp render would put "Good job" before the question it closes.
  * Keep the shared after-Take rules, then place each released closing after the
  * final row from the same Take. */
-export function orderedProjectMessages(messages: readonly LoungeMessage[], arcId: string): LoungeMessage[] {
+export function orderedProjectMessages(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
   const ordered = afterTakeOrder(
-    messagesForProject(messages, arcId).map((message) => ({ message })),
+    messagesForProject(messages, arcId, ownChatId).map((message) => ({ message })),
   ).map(({ message }) => message);
   const closings = ordered.filter((message) => message.metadata?.next_take === true);
   const conversation = ordered.filter((message) => message.metadata?.next_take !== true);
@@ -167,6 +188,37 @@ export function orderedProjectMessages(messages: readonly LoungeMessage[], arcId
     conversation.splice(lastForTake < 0 ? conversation.length : lastForTake + 1, 0, closing);
   }
   return conversation;
+}
+
+/** Recordings and their recaps occupy one place in the chat, next to the
+ * ordinary turns that happened before and after them. */
+export function projectTimeline(
+  takes: readonly TrainingTake[],
+  ordinary: readonly LoungeMessage[],
+  messages: readonly LoungeMessage[],
+) {
+  const recordedAt = new Map<string, string>();
+  for (const row of messages) {
+    const take = row.metadata?.take_session_id ?? row.metadata?.session_id;
+    if (row.kind === "recording_summary" && typeof take === "string" && !recordedAt.has(take)) {
+      recordedAt.set(take, row.client_created_at);
+    }
+  }
+  const starts = takes.map((take) => {
+    const at = Date.parse(take.createdAt ?? "");
+    return Number.isFinite(at) ? at : Date.parse(recordedAt.get(take.sessionId) ?? "");
+  });
+  const timeline: ({ kind: "take"; take: TrainingTake } | { kind: "message"; message: LoungeMessage })[] = [];
+  let next = 0;
+  for (const message of ordinary) {
+    const at = Date.parse(message.client_created_at);
+    while (next < takes.length && (!Number.isFinite(starts[next]) || starts[next] <= at)) {
+      timeline.push({ kind: "take", take: takes[next++] });
+    }
+    timeline.push({ kind: "message", message });
+  }
+  for (const take of takes.slice(next)) timeline.push({ kind: "take", take });
+  return timeline;
 }
 
 export function openProjectQuestion(messages: readonly LoungeMessage[]): LoungeMessage | null {

@@ -1,17 +1,5 @@
 "use client";
 
-/* -------------------------------------------------------------------------- */
-/*  Personal answers in your plan, in Data & consent (founder 2026-10-27,     */
-/*  "approved as drawn", backend N211; rules: docs/flows/the-plan.md D).      */
-/*                                                                            */
-/*  The plan's personal questions are asked only after the speaker's yes.     */
-/*  This card is where that yes is turned on or off later: between Help       */
-/*  improve WillpowerLab and WhatsApp. Off asks first, in the shape of the    */
-/*  training card's turn-off question, and deletes the personal answers; its  */
-/*  outcome line says so only when the backend has deleted them. Not shown    */
-/*  for anyone the backend answers enabled false (the switch, the ring).      */
-/* -------------------------------------------------------------------------- */
-
 import { useEffect, useState } from "react";
 import { readPlanConsent, setPlanConsent, type PlanConsent } from "@/services/api/planConsent";
 import { DATA_CONSENT_COPY as COPY } from "@/lib/legal/dataConsentCopy";
@@ -37,28 +25,27 @@ export default function PlanConsentCard() {
     return () => { alive = false; };
   }, []);
 
-  if (!card?.enabled) return null;
+  if (!deleted && (!card?.enabled || card.state !== "granted")) return null;
 
-  const change = async (on: boolean) => {
+  const withdraw = async () => {
     setBusy(true);
     setFailed(false);
-    const result = await setPlanConsent(on);
+    const result = await setPlanConsent(false);
     setBusy(false);
-    if (!result.ok || (result.data.state === "granted") !== on) {
+    if (!result.ok || result.data.state === "granted") {
       setFailed(true);
       return;
     }
     setCard(result.data);
-    setDeleted(!on);
+    setDeleted(true);
   };
 
-  const on = card.state === "granted";
   return (
     <section className="mt-6 rounded-2xl border border-border p-5" aria-label={COPY.planTitle}>
       <h2 className="text-base font-semibold">{COPY.planTitle}</h2>
       <div className="mt-2 flex flex-col gap-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">{on ? COPY.planOn : COPY.planOff}</p>
-        {deleted && !on ? (
+        {!deleted && <p className="text-sm leading-relaxed text-muted-foreground">{COPY.planOn}</p>}
+        {deleted ? (
           <p role="status" className="text-sm">{COPY.planOffDone}</p>
         ) : null}
         {confirming ? (
@@ -71,7 +58,7 @@ export default function PlanConsentCard() {
                 className={PRIMARY}
                 onClick={() => {
                   setConfirming(false);
-                  void change(false);
+                  void withdraw();
                 }}
               >
                 {COPY.turnOff}
@@ -81,20 +68,20 @@ export default function PlanConsentCard() {
               </button>
             </div>
           </div>
-        ) : (
+        ) : !deleted ? (
           <div>
             <button
               type="button"
               role="switch"
-              aria-checked={on}
+              aria-checked={true}
               className={BUTTON}
               disabled={busy}
-              onClick={() => (on ? setConfirming(true) : void change(true))}
+              onClick={() => setConfirming(true)}
             >
-              {on ? COPY.turnOff : COPY.turnOn}
+              {COPY.turnOff}
             </button>
           </div>
-        )}
+        ) : null}
         <Failed show={failed} />
       </div>
     </section>

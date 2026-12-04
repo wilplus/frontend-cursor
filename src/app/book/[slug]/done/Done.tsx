@@ -1,6 +1,5 @@
 import Logo from "@/components/Logo";
 import { city, fmtDay, fmtTime, money } from "@/lib/booking/time";
-import { Shell, type PageInfo } from "../BookingPage";
 
 export interface Confirmation {
   status: "held" | "confirmed" | "cancelled";
@@ -17,23 +16,20 @@ export interface Confirmation {
   due_cents?: number;
 }
 
-export default function Done({ info, booking, paidTokens = 0 }: {
-  info: PageInfo; booking: Confirmation | null; paidTokens?: number;
+export default function Done({ booking, paidTokens = 0 }: {
+  booking: Confirmation | null; paidTokens?: number;
 }) {
   if (!booking || booking.status !== "confirmed") {
     return (
-      <Shell>
+      <main className="mx-auto max-w-[1020px] px-4 pb-12 pt-5 md:pt-10">
         <div className="mx-auto grid max-w-[520px] gap-3.5">
           <h1 className="text-2xl font-semibold tracking-tight">We couldn&apos;t find this booking</h1>
           <p className="text-muted-foreground">
             If you paid, the confirmation email is on its way. If it doesn&apos;t arrive in a few minutes,
             write to artur@willonski.com.
           </p>
-          <a href={`/book/${info.slug}`} className="justify-self-start rounded-[10px] border border-border px-[18px] py-3 font-semibold">
-            Back to booking
-          </a>
         </div>
-      </Shell>
+      </main>
     );
   }
   const tz = booking.guest_timezone || "UTC";
@@ -41,7 +37,7 @@ export default function Done({ info, booking, paidTokens = 0 }: {
   const end = Date.parse(booking.end_at);
   const row = "grid grid-cols-[90px_1fr] gap-2.5 border-b border-border py-2.5 text-sm";
   return (
-    <Shell>
+    <main className="mx-auto max-w-[1020px] px-4 pb-12 pt-5 md:pt-10">
       <div className="mx-auto grid max-w-[520px] gap-3.5">
         <a href="/" className="mb-4 no-underline" aria-label="WillpowerLab home"><Logo /></a>
         <div className="grid h-10 w-10 place-items-center rounded-full bg-[hsl(var(--success))] text-white">
@@ -52,7 +48,7 @@ export default function Done({ info, booking, paidTokens = 0 }: {
         <h1 className="text-2xl font-semibold tracking-tight">You&apos;re booked</h1>
         <p className="text-muted-foreground">A calendar invite is on its way to {booking.guest_email}.</p>
         <dl className="grid border-t border-border">
-          <div className={row}><dt className="text-muted-foreground">What</dt><dd>{booking.title} with {info.host_name}</dd></div>
+          <div className={row}><dt className="text-muted-foreground">What</dt><dd>{booking.title}</dd></div>
           <div className={row}>
             <dt className="text-muted-foreground">When</dt>
             <dd>{fmtDay(start, tz)}, {fmtTime(start, tz, true)} – {fmtTime(end, tz, true)} ({city(tz)})</dd>
@@ -94,6 +90,6 @@ export default function Done({ info, booking, paidTokens = 0 }: {
         </dl>
         <p className="text-sm text-muted-foreground">Need to cancel or move it? Reply to the confirmation email.</p>
       </div>
-    </Shell>
+    </main>
   );
 }

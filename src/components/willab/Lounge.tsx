@@ -1,13 +1,14 @@
 "use client";
 
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
-import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
+import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
+import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./chats/ChatComposer";
 import { ChatArtifactScope } from "./chats/ChatArtifact";
 import { useComposerVoice } from "./chats/useComposerVoice";
+import { ChatPracticeContext, useSpeakingPractice } from "./chats/ChatPractice";
 import LoungeTakeConversation, { type TakeCitation } from "./LoungeTakeConversation";
-import { takeSessionOf } from "@/lib/willab/takeExchange";
-import type { PlanLounge } from "./plan/usePlanLounge";
-import RecordNextTakeLink, { offersNextTake } from "./chats/RecordNextTakeLink";
+import { isChatPracticeTurn, takeSessionOf } from "@/lib/willab/takeExchange";
+import RecordNextTakeLink from "./chats/RecordNextTakeLink";
 import { fetchTrainings } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
 import { keepNextTakeShare, readPrivateTakeShare } from "@/lib/willab/nextTakeShare";
@@ -16,10 +17,11 @@ import { PLAN_COPY } from "@/lib/willab/planCopy";
 import { Button } from "@/components/ui/button";
 import Linkified from "./Linkified";
 import dynamic from "next/dynamic";
+import { Mic } from "lucide-react";
 import SnippetWavePlayer from "./SnippetWavePlayer";
 import LoungeAiVoiceBubble, { aiVoiceOfMeta } from "./LoungeAiVoiceBubble";
-import CoachMoment from "./CoachMoment";
-import CoachWordingCard, { linkedSavedWordings } from "./CoachWordingCard";
+import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
+import { linkedSavedWordings } from "./CoachWordingCard";
 import { coachWording } from "@/services/api/coachWording";
 import { CHUNK_SHEET_COPY, WALK_COPY } from "./idealEditCopy";
 import {
@@ -28,11 +30,15 @@ import {
   type ChatQueryResponse,
 } from "@/services/api/chatQuery";
 import { warmIdealTextOpen } from "@/services/api/idealText";
-import { coachMomentFromMetadata } from "@/services/api/coachMoment";
+import { coachMomentFromMetadata, type CoachMomentReference } from "@/services/api/coachMoment";
 import { chatArtifactContent } from "@/lib/willab/chatArtifact";
-import { refreshNewCoachFeedback, type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loungeMessages";
+import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loungeMessages";
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
-import { useWorkspaceSidebar } from "./chats/ChatWorkspace";
+import { conversationBubbleClass } from "./chats/TakeConversation";
+import { chatActionClass } from "./chats/chatAction";
+import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
+import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
+import type { MemberChatContent } from "./chats/ChatThread";
 import {
   isRetiredLoungeMessage,
   loungeToHistory,
@@ -68,7 +74,6 @@ import { stageLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
 import ReportCard, {
   reportDateLabel,
-  refreshLiveIdealDoc,
   type FeedbackBubbleTarget,
   type IdealTextRetryTarget,
 } from "./ReportCard";
@@ -83,8 +88,6 @@ import LoadingState from "./LoadingState";
 import type { IdealTextLaunchMode } from "./IdealTextOverlay";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { resolvePastIdealText, type IdealTextPast } from "@/lib/willab/pastIdealText";
-import type { IdealTextRevision } from "@/services/api/blockVariants";
-import { lensAddress } from "@/lib/willab/lensScreen";
 import { startOpenTrace } from "@/lib/willab/openTrace";
 import { chatDrawsStep, chatWalks, doorOf, feedbackWalkDoor, inPairs, latestShareLine, shareLineDraft, shareLines, walkAnswerRow, walkPairs, type ChatWalk, type ShareLineChange } from "@/lib/willab/walkThread";
 import type { WalkStepTarget } from "@/lib/willab/feedbackWalkModel";
@@ -93,12 +96,8 @@ import {
   readExploreArc,
   writeExploreArc,
 } from "@/lib/willab/exploreArc";
-import { clearInsightsReady, setPendingSend } from "./sendStatus";
-import { readParked } from "./willabParked";
-import { COACH_BUBBLE_ATTR, useCoachBubbleFocus } from "./useCoachBubbleFocus";
-import { guestNeedsAccount } from "./GuestSignUpDialog";
-import ReadySignUpScreen from "./ReadySignUpScreen";
-import { useWallMoment } from "./wallMoment";
+import { clearInsightsReady } from "./sendStatus";
+import { COACH_BUBBLE_ATTR, showCoachBubble, useCoachBubbleFocus } from "./useCoachBubbleFocus";
 import { isLabOverlay, type WillabEvent, type WillabState } from "./useWillabFlow";
 import { useUserProfile } from "./useUserProfile";
 import { TopUpBubble, TopUpSlot, useTopUpOffer } from "./LoungeTopUpCard";
@@ -107,9 +106,12 @@ import {
   WhatsAppOfferActions,
   type WhatsAppOffer,
 } from "./WillabWhatsAppPrompt";
-import { useRouter } from "next/navigation";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+import { uiText } from "@/lib/uiLocale";
 import { offersUpdateSlides, SlidesAskSlot, useSlidesAsk } from "./UpdateSlides";
+import PresentationInput from "./PresentationInput";
+import { beginSetupDraftWithTopic, deleteSetupDraft, readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
+import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
 import NoticeBar from "./NoticeBar";
 import {
@@ -124,7 +126,6 @@ import { NotebookIntro, PrivacyLine, isNotebookAsk, isPrivacyLineRow, isSpotted 
 import {
   offerDraft,
   readOfferType,
-  hasOffer,
   newestAsk,
   type OfferType,
 } from "./loungeOffers";
@@ -164,12 +165,14 @@ import {
   useStrengths,
 } from "./LoungeStrengths";
 import { answerSundayNote, type SalesStep } from "@/services/api/voiceNotebook";
-import { postWillQuestion, transcribeChatAnswer } from "@/services/api/willQuestion";
+import { postWillQuestion, transcribeChatAnswer, type SpokenChatAnswer } from "@/services/api/willQuestion";
+import { keepChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
   CHAT_FAILURE_BODY,
   isPersistedTerminalReplay,
   isProjectMessage,
   isReplayedTerminalReply,
+  offersNextTake,
   openProjectQuestion,
   projectIdOf,
   projectConversationHistory,
@@ -189,13 +192,10 @@ import WillQuestionBubble, {
   type WillQuestionTarget,
 } from "./WillQuestion";
 import { isWillVoice, useKeyLineHear, WillVoiceBubble, type KeyLineHear } from "./WillVoiceAnswer";
-import { JoinSetupBubble, joinSetupOf, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
+import { JoinSetupBubble, joinSetupOf, joinSetupWaiting, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
 import BundleQueue from "./chats/BundleQueue";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
-import { ChatSetupBubble, chatSetupCanBegin, chatSetupOf, useAssistantInWill, useChatSetup, willSetupWaiting, type ChatSetup } from "./chats/ChatSetup";
-import { sayToWill } from "./chats/hostsetup/hostSetupDoor";
-import OwnChatLinks from "./chats/OwnChatLinks";
-import { PlaceOnly, PlaceOpening, askForChatThread, emptyHelloIn, ownChatLinksIn, placeholderIn, rememberPlace, setOpenPlace, shownIn, speakingFirst, typedHint, useOpenChat, useOpenChatName, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
+import { PlaceOnly, PlaceOpening, emptyHelloIn, placeholderIn, rememberPlace, shownIn, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
 import { requestOpenSpeaker } from "@/lib/willab/openSpeaker";
 import type { RecordingProgress } from "@/services/api/recordingProgress";
 import {
@@ -207,16 +207,13 @@ import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { useWaitScreen } from "./useWaitScreen";
 import { useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
 import { clearerPieces, type ClearerPiece } from "@/lib/willab/clearerPieces";
-import { usePlanLounge, type PlanStart } from "./plan/usePlanLounge";
 import { isFirstTakeArc } from "@/lib/willab/firstTake";
-import { planRowFor, type PlanRowCtx } from "./plan/PlanRows";
-import { WayInTop } from "./plan/WayIn";
-import { firstTakeArcOf } from "@/lib/willab/wayIn";
 import { DayLine, dayLinesFor } from "./plan/dayLines";
-import { hostRowsAround, useHostMessages } from "./chats/hostChatMessages";
-import TypingDots, { CHUNK_DELAY_MS, TypingGlyph } from "./TypingDots";
+import { hostRowsAround } from "./chats/hostChatMessages";
+import TypingDots, { ChatRecordingStatus, CHUNK_DELAY_MS, TypingGlyph } from "./TypingDots";
 import { afterChatBoot } from "@/lib/chatBoot";
-import { isNativeApp } from "@/lib/auth/nativeSignIn";
+import { CHAT_LENS_DOCK, CHAT_LENS_THREAD } from "./chats/ChatLens";
+import type { TakeInProject } from "@/lib/willab/takeInProject";
 import { CLOSE, NOT_NOW } from "@/lib/willab/leaveWords";
 import { useTakeResend } from "./useTakeResend";
 import {
@@ -227,51 +224,20 @@ import {
 
 // Opened on a tap, never on first paint: loaded then, off the boot bundle.
 const CoachWalkEntry = dynamic(() => import("./coachwalk/CoachWalkEntry"), { ssr: false });
-const FeedbackOverlay = dynamic(() => import("./FeedbackOverlay"), { ssr: false });
 // What needs you, for the chat builder's ring (backend N629): off the boot bundle.
-const WillBuild = dynamic(() => import("./chats/WillBuild"), { ssr: false, loading: () => null });
-// A host's chat's own messages, among its Takes (N648 item 8): off the boot bundle.
-const HostChatRow = dynamic(() => import("./chats/HostChatRow"), { ssr: false, loading: () => null });
 const ConfidencePracticeOverlay = dynamic(() => import("./ConfidencePracticeOverlay"), { ssr: false });
-// Off the boot bundle, warmed after the thread paints (founder 2026-10-16: the
-// Feedback walk and Ideal Text code may load after the thread paints as long
-// as opening still feels instant): the Ideal Text page, the walk's frame for
-// an older Take, and the Life panel's chat card. `warmOverlays` below fetches
-// their chunks once the thread is in, so a tap finds them ready.
-const IdealTextOverlay = dynamic(() => import("./IdealTextOverlay"), { ssr: false });
-const WalkOverlay = dynamic(() => import("./walk/WalkOverlay"), { ssr: false });
-// An older Take's card (N375); a press on one warms it (pastIdealText).
-const IdealTextPastVersion = dynamic(() => import("./IdealTextPastVersion"), { ssr: false });
+// Off the boot bundle, warmed after the thread paints (founder 2026-10-16):
+// the Life panel's chat card. `warmOverlays` below fetches its chunk once the
+// thread is in, so a tap finds it ready.
 
-const LOUNGE_THREAD_CLASS = "scrollbar-none -mb-1 flex flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain";
+/** The cards that brought results on their own (N691 item 4). */
+const RESULT_CARD_KINDS: ReadonlySet<string> = new Set(["insight", "feedback", "best_presentation_ready"]);
 
-function loungeThreadClass(loading: boolean): string {
-  if (loading) return LOUNGE_THREAD_CLASS;
-  return `${LOUNGE_THREAD_CLASS} [&>:first-child]:mt-auto`;
-}
-
-/** The page a card opened: an older Take's own version, or (none) the live
- *  page given as children (backend N375). */
-function IdealTextPastOr({
-  shown,
-  onClose,
-  onLatest,
-  children,
-}: {
-  shown: { revision: IdealTextRevision; past: IdealTextPast; latestTake: number | null } | null;
-  onClose: () => void;
-  onLatest: () => void;
-  children: ReactNode;
-}) {
-  return shown ? <IdealTextPastVersion {...shown} onClose={onClose} onLatest={onLatest} /> : <>{children}</>;
-}
 const LifeChatCard = dynamic(
   () => import("@/components/life/LifeChatLayer").then((m) => m.LifeChatCard),
   { ssr: false },
 );
 function warmOverlays(): void {
-  void import("./IdealTextOverlay");
-  void import("./walk/WalkOverlay");
   void import("@/components/life/LifeChatLayer");
 }
 
@@ -373,13 +339,6 @@ function takeAnalysing(
     resume?.status === "analyzing" &&
     (resume.serverState === "processing" || resume.phase === "document")
   ) || settling;
-}
-
-/** The in-flight wait covers only its own project's text (founder
- *  2026-10-20): another project, such as the one the coach's link opens,
- *  is never held behind it. */
-function blocksText(takeInFlight: boolean, inFlightArcId: string | null, openArcId: string): boolean {
-  return takeInFlight && inFlightArcId === openArcId;
 }
 
 /** The composer waits for a Take still landing, and for the history's
@@ -488,47 +447,25 @@ function chatReplyMetadata(response: ChatQueryResponse): Record<string, unknown>
   };
 }
 
-/** SIGN UP BEFORE THE TEXT (founder 2026-10-16): a signed-out reader whose
- *  Take is processed is asked for an account; a Take still in flight shows
- *  its wait as before. */
-function guestAsksFirst(signedIn: boolean, takeInFlight: boolean): boolean {
-  return guestNeedsAccount(signedIn) && !takeInFlight;
-}
 
-/** The Ideal Text, or -- for a guest, once the Take is processed -- the ask
- *  in its place (ReadySignUpScreen). */
-function IdealTextForReader({
-  arcId,
-  askFirst,
-  onSignUp,
-  onNotNow,
-  children,
-}: {
-  arcId: string;
-  askFirst: boolean;
-  onSignUp: () => void;
-  onNotNow: () => void;
-  children: ReactNode;
-}) {
-  // The wall's one moment (backend N273 item 5): the Take's most confident.
-  const moment = useWallMoment(arcId, askFirst);
-  return askFirst ? (
-    <ReadySignUpScreen onSignUp={onSignUp} onNotNow={onNotNow} moment={moment} />
-  ) : (
-    <>{children}</>
-  );
-}
+type PreparedVoice = { scope: string; answer: SpokenChatAnswer };
+export type LoungeDrafts = Map<string, { value: string; voice?: PreparedVoice }>;
 
-/** What "Record your answer" in the composer records: the plan's spoken
- *  question first, else Will's key line (backend N483 item 2, N544). */
-function useLoungeDraft(scope: string) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+function useLoungeDraft(scope: string, shared?: LoungeDrafts) {
+  const [local] = useState<LoungeDrafts>(() => new Map());
+  const [, redraw] = useState(0);
+  const drafts = shared ?? local;
   const setDraft = useCallback((update: SetStateAction<string>) => {
-    setDrafts((current) => ({
-      ...current,
-      [scope]: typeof update === "function" ? update(current[scope] ?? "") : update,
-    }));
-  }, [scope]);
+    const current = drafts.get(scope);
+    const next = typeof update === "function" ? update(current?.value ?? "") : update;
+    if (next) drafts.set(scope, { value: next, voice: next.trim() ? current?.voice : undefined });
+    else drafts.delete(scope);
+    redraw((version) => version + 1);
+  }, [drafts, scope]);
+  function prepare(voice: PreparedVoice) {
+    drafts.set(scope, { value: voice.answer.text, voice });
+    redraw((version) => version + 1);
+  }
   const field = useRef<HTMLTextAreaElement | null>(null);
   const focus = () => {
     const input = field.current;
@@ -537,33 +474,162 @@ function useLoungeDraft(scope: string) {
     input.setSelectionRange(input.value.length, input.value.length);
     input.scrollIntoView?.({ block: "nearest" });
   };
-  return { value: drafts[scope] ?? "", setDraft, field, focus };
+  const current = drafts.get(scope);
+  return { value: current?.value ?? "", voice: current?.voice, setDraft, prepare, field, focus };
+}
+
+function LoungeComposerStatus({ uploadError, voice }: { uploadError: string | null; voice?: ReturnType<typeof useComposerVoice> }) {
+  if (!uploadError && !voice?.error) return null;
+  return <p role="alert" className="pb-1 text-sm text-destructive">
+    {uploadError || voice?.error}
+    {!uploadError && voice?.retry ? <button type="button" onClick={() => void voice.retry?.()} className={`${chatActionClass} ml-1`}>Try again</button> : null}
+  </p>;
+}
+
+function composerFileActions({
+  speaking, projectsVisible, onProjects, onUpload, onSlides, onStartTake, onError, startLabel,
+}: {
+  speaking: boolean;
+  projectsVisible: boolean;
+  onProjects: () => void;
+  onUpload: (file: File) => void;
+  onSlides?: () => void;
+  onStartTake?: () => void;
+  onError: (error: string | null) => void;
+  startLabel: string;
+}): ComposerFileAction[] {
+  const files: ComposerFileAction[] = [];
+  if (speaking) files.push({
+    label: "Upload a recording", accept: "audio/*", sendFile: (file) => {
+      const error = validateAudioUpload(file);
+      onError(error);
+      if (error) return false;
+      onUpload(file);
+      return true;
+    },
+  });
+  if (projectsVisible) {
+    files.push({ label: "Your projects", open: onProjects });
+    if (onSlides) files.push({ label: "Update slides", open: onSlides });
+  }
+  if (onStartTake) files.push({ label: startLabel, open: onStartTake });
+  return files;
+}
+
+function ReviewCitation({ citation, showTake, onClear }: {
+  citation?: TakeCitation | null; showTake: boolean; onClear?: () => void;
+}) {
+  if (!citation || (!showTake && !citation.quote)) return null;
+  const label = citation.quote ?? (citation.takeIndex ? `Take ${citation.takeIndex}` : "Feedback");
+  return <div className="flex items-center gap-2 border-l-2 border-border pl-3 text-xs text-muted-foreground">
+    <p className="min-w-0 flex-1 truncate">{label}</p>
+    <button type="button" aria-label="Clear review context" className="size-11 shrink-0" onClick={onClear}>×</button>
+  </div>;
+}
+
+function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof useSpeakingPractice>, cleared: boolean) {
+  const signed = !wordsAlways(place);
+  if (cleared) return { signed, prepareOnStop: signed };
+  return { signed, prepareOnStop: signed, ready: practice.ready, recordReady: practice.recordReady,
+    practiceReplyId: practice.replyId, onStream: practice.listen };
+}
+
+function recordAnswerLabel(locale: "en" | "pl") {
+  return locale === "pl" ? "Nagraj odpowiedź" : "Record your answer";
+}
+
+function legacyFirstTakeWelcome(message: LoungeMessage) {
+  return Boolean(message.metadata?.plan) && (
+    message.body.includes("We'd like to learn what you know and what you could teach others.")
+    || message.body.startsWith("Your first Take is a short introduction:")
+    || message.body.startsWith("Wozniak built the computer;")
+    || message.body.startsWith("Record somewhere quiet, where you'd usually take a call")
+  );
+}
+
+function savedTalkDetails(messages: readonly LoungeMessage[], chatId: string): TalkDraftDetails | undefined {
+  const setup = messages.findLast(({ role, metadata }) =>
+    role === "bot" && metadata?.speaking_setup_chat === chatId
+    && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  if (!setup) return undefined;
+  const field = (key: string) => typeof setup[key] === "string" ? setup[key] : "";
+  return { topic: field("topic"), audience: field("audience"), desiredCallToAction: field("goal") };
+}
+
+const SENT_CHIP_ACTIONS = new Set<ChipAction>([
+  "general_speaking_advice", "include_archived_chats", "focus_this_chat", "use_found_recording",
+  "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
+]);
+
+function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean; loading: boolean; onClick: () => void }) {
+  const locale = useUiLocale();
+  const label = locale === "pl" ? "Wczytaj wcześniejsze wiadomości" : "Load earlier messages";
+  return <IPhoneChatActionButton actionStyle={iphone ? "history" : undefined} type="button" data-load-older
+    onClick={onClick} disabled={loading} className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50">
+    {loading ? `${uiText(locale, "loading")}…` : label}
+  </IPhoneChatActionButton>;
+}
+
+function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown, iphone,
+  locale, voice, keyLine, notebook }: {
+  ownChat: string | null;
+  iphone?: boolean;
+  member?: MemberChatContent;
+  projectChatActive: boolean;
+  onStagePresentation?: (deck: DraftPresentation) => void;
+  shown: readonly ThreadItem[];
+  locale: "en" | "pl";
+  voice: ReturnType<typeof useComposerVoice>;
+  keyLine: KeyLineHear;
+  notebook: VoiceNotebook;
+}) {
+  if (!ownChat || member || projectChatActive || !onStagePresentation
+      || shown.some(({ message }) => !legacyFirstTakeWelcome(message))) return null;
+  const mic = voice.mic;
+  const held = Boolean(keyLine.hear || keyLine.recording
+    || notebook.recording || notebook.fixing || voice.sending);
+  return (
+    <div key={ownChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
+      <p>{locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?" : "What’s your next speaking challenge?"}</p>
+      <div className="flex flex-wrap items-start justify-center gap-2">
+        <PresentationInput compact nativeChat={iphone} locale={locale} slides={[]} presentationRef={null}
+          onChange={(slides, presentationRef) => onStagePresentation({ slides, presentationRef })} />
+        {mic ? <IPhoneChatActionButton actionStyle={iphone ? "intro" : undefined} type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={voice.startTalkIntro}>
+          <Mic className="size-5 text-muted-foreground" aria-hidden />
+          {locale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
+        </IPhoneChatActionButton> : null}
+      </div>
+    </div>
+  );
 }
 
 function LoungeComposer({
-  place, openChat, draft, plan, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides,
-  citation, clearCitation, voice,
+  place, openChat, draft, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
+  citation, clearCitation, voice, memberComposer, clipContext,
 }: {
   place: LoungePlace | null;
   openChat: string | null;
   draft: ReturnType<typeof useLoungeDraft>;
-  plan: PlanLounge;
   keyLine: KeyLineHear;
   notebook: VoiceNotebook;
   held: boolean;
   busy: boolean;
   onSend: () => Promise<boolean>;
   onProjects: () => void;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
   onSlides?: () => void;
+  onStartTake?: () => void;
   citation?: TakeCitation | null;
   clearCitation?: () => void;
   voice?: ReturnType<typeof useComposerVoice>;
+  memberComposer?: ChatComposerProps;
+  clipContext?: React.ReactNode;
 }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const locale = useUiLocale();
   const speaking = !openChat && !wordsAlways(place);
-  const hear = speaking && !citation?.focus ? plan.hear ?? keyLine.hear : null;
-  const guidedRecording = speaking ? plan.recording ?? keyLine.recording : undefined;
+  const hear = speaking && !citation?.focus ? keyLine.hear : null;
+  const guidedRecording = speaking ? keyLine.recording : undefined;
   const notebookRecording = notebook.recording ? {
     elapsedMs: notebook.note.elapsedMs,
     discard: notebook.note.cancel,
@@ -571,46 +637,28 @@ function LoungeComposer({
     attrs: { "data-voice-note-stop": "" },
   } : undefined;
   const mic = hear ? { label: PLAN_COPY.recordAnswer, start: hear.onTap, attrs: { "data-will-hear": "" } } : voice?.mic;
-  const files: ComposerFileAction[] = [];
-  if (speaking) {
-    files.push({
-      label: "Upload a recording", accept: "audio/*", sendFile: (file) => {
-        const error = validateAudioUpload(file);
-        setUploadError(error);
-        if (error) return false;
-        stageLabUpload(file);
-        onUpload();
-        return true;
-      },
-    });
-    if (!held && !hear && !guidedRecording) {
-      files.push({ label: "Your projects", open: onProjects });
-      if (onSlides) files.push({ label: "Update slides", open: onSlides });
-    }
-  }
-  if (notebook.fixing) return <VoiceNoteFixBar notebook={notebook} />;
-  return (
-    <ChatComposer
-      className="-mx-2"
-      inputRef={draft.field}
-      inputLabel="Message Will"
-      placeholder={placeholderIn(place)}
-      value={draft.value}
-      onValue={draft.setDraft}
-      onSend={onSend}
-      busy={busy}
-      voiceRequired={!citation?.focus && Boolean(hear || keyLine.sending && speaking)}
-      mic={mic}
-      recording={voice?.recording ?? guidedRecording ?? notebookRecording}
-      voiceDraft={voice?.voiceDraft}
-      above={citation?.quote ? <div className="flex items-center gap-2 border-l-2 border-border pl-3 text-xs text-muted-foreground">
-        <p className="min-w-0 flex-1 truncate">{citation.quote}</p>
-        <button type="button" aria-label="Clear review context" className="size-11 shrink-0" onClick={clearCitation}>×</button>
-      </div> : undefined}
-      files={files}
-      status={uploadError || voice?.error ? <p role="alert" className="pb-1 text-sm text-destructive">{uploadError || voice?.error}</p> : null}
-    />
-  );
+  const capture = voice?.recording ?? guidedRecording ?? notebookRecording;
+  const files = composerFileActions({
+    speaking: speaking, projectsVisible: speaking && !held && !hear && !guidedRecording,
+    onProjects, onUpload, onSlides, onStartTake, onError: setUploadError,
+    startLabel: uiText(locale, "startNewProject"),
+  });
+  if (notebook.fixing && !openChat) return <VoiceNoteFixBar notebook={notebook} />;
+  const composer: ChatComposerProps = memberComposer ?? {
+    inputLabel: "Message Will",
+    placeholder: placeholderIn(place, locale),
+    onSend,
+    busy: busy || voice?.sending,
+    voiceRequired: !citation?.focus && Boolean(hear || (speaking && keyLine.sending)),
+    mic,
+    recording: capture,
+    voiceDraft: voice?.voiceDraft,
+    above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
+  };
+  return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files]}
+    transcribing={voice?.sending && !busy}
+    status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
+    className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
 }
 
 /** The slides' line once they are ready: about the project's deck, so the
@@ -619,60 +667,120 @@ function slidesReadyDraft(line: string, arcId: string | null | undefined) {
   return { role: "bot" as const, kind: "text" as const, body: line, ...(arcId ? { metadata: { arc_id: arcId } } : {}) };
 }
 
+function memberInput(member: MemberChatContent | undefined, reviewing: boolean, draft: ReturnType<typeof useLoungeDraft>) {
+  if (!member || reviewing) return undefined;
+  const { onSend, ...props } = member.composer;
+  return { ...props, onSend: onSend ? async (value: string) => {
+    if (await onSend(value) === false) return false;
+    draft.setDraft((current) => current === value ? "" : current);
+    return true;
+  } : undefined };
+}
+
+function memberConversationState(
+  member: MemberChatContent | undefined, citation: TakeCitation | null, scope: string, onStart?: () => void,
+) {
+  const available = member && !member.blocked && !member.composer.busy;
+  const review = available ? citation : null;
+  return {
+    reviewing: Boolean(review),
+    onStart: available && !member.answering && !review ? onStart : undefined,
+    useTakeComposer: !member || Boolean(review),
+    draftScope: review ? JSON.stringify([scope, review.takeId]) : scope,
+  };
+}
+
+function loungeTurnScope(question: LoungeMessage | null, citation: TakeCitation | null, practice: CoachMomentReference | null) {
+  if (practice) return {
+    scopedQuestion: null, arcId: practice.arc_id, takeId: practice.take_session_id,
+    reviewFocus: { step: "practise" as const, snippet_id: practice.snippet_id },
+  };
+  const questionProject = projectQuestionTurn(question);
+  const scopedQuestion = !citation || (!citation.focus && questionProject?.takeSessionId === citation.takeId) ? question : null;
+  return {
+    scopedQuestion,
+    arcId: citation?.arcId ?? questionProject?.arcId,
+    takeId: citation?.takeId ?? questionProject?.takeSessionId,
+    reviewFocus: citation && !scopedQuestion ? citation.focus ?? { step: "feedback" as const } : undefined,
+  };
+}
+
+function MemberConversationFrame({ member, children }: { member?: MemberChatContent; children: ReactNode }) {
+  return <>{member?.header}{children}{member?.overlays}</>;
+}
+
+function LoungeMessageRows({
+  member, waiting, place, empty, hidesEmpty, emptyActions, rows, hostRowsAfter,
+}: {
+  member?: MemberChatContent;
+  waiting: boolean;
+  place: LoungePlace | null;
+  empty: boolean;
+  hidesEmpty: boolean;
+  emptyActions?: ReactNode;
+  rows: () => ReactNode;
+  hostRowsAfter: () => ReactNode;
+}) {
+  return <>
+    <PlaceOpening place={place} />
+    {waiting || member?.messages === null ? <LoadingState placement="surface" /> :
+      !member && empty && emptyActions ? emptyActions :
+        !member && emptyHelloIn(place, empty) ? <LoungeEmptyState hidden={hidesEmpty} /> : rows()}
+    {hostRowsAfter()}
+    {member && !member.blocked ? member.followUps : null}
+  </>;
+}
+
 export default function Lounge({
   state,
   onStart,
   onStartNewProject,
   onStartInProject,
   onOpenProject,
+  onOpenTakeInProject,
   projectChatActive = false,
+  speakingCoach = false,
   onProjectTakeReady,
-  onStartPlanRecording,
+  onContinueLegacyFirstTake,
   dispatch,
-  initialBestPresentationArcId = null,
-  initialIdealTextArcId = null,
-  initialIdealTextMode = null,
-  initialIdealTextTake,
+  coachLink = false,
+  linkTake = null,
   recordingProgress = null,
   waitHandedOver,
   onWaitHandedOverShown,
   onRecordAnswer,
+  member,
+  chatDrafts,
 }: {
   state: WillabState;
+  member?: MemberChatContent;
+  chatDrafts?: LoungeDrafts;
   /** "Record one answer" in the queue of bundles (backend N584), handed to
    *  the recording screens as a chat's "Record your answer" is. */
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: () => void;
+  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
   onStartInProject?: () => void;
   /** Open one project conversation from a durable project card/deep link. */
   onOpenProject?: (arcId: string | null) => void;
+  /** A Take's Ideal Text, or its feedback, in its project chat (backend N691
+   *  item 2): the Ideal Text has no screen of its own. */
+  onOpenTakeInProject?: (arcId: string, pick: TakeInProject) => void;
   projectChatActive?: boolean;
+  speakingCoach?: boolean;
   onProjectTakeReady?: (arcId: string, sessionId: string, scoped: boolean) => void;
-  /** The plan's "Start your first recording" (the-plan.md E5): the set-up
-   *  with the topic filled in from the voice message, no feelings check; or,
-   *  on a first-Take plan, the five questions at once (backend N401), and
-   *  after that Take the real talk's set-up (`afterFirstTake`). */
-  onStartPlanRecording?: (topic: string | null, start?: PlanStart) => void;
+  onContinueLegacyFirstTake?: () => boolean;
   /** What happened; useWillabFlow's table decides the state. */
   dispatch: (event: WillabEvent) => void;
-  /** C — when set (from /chat?arc=<arc_id>), open the BestPresentationOverlay
-   *  for that arc once on mount. */
-  initialBestPresentationArcId?: string | null;
-  /** When set (from /chat?idealArc=<arc_id>), open the IdealTextOverlay for
-   *  that arc once on mount — the coach-feedback email's CTA. */
-  initialIdealTextArcId?: string | null;
-  /** With `&feedback=1` or `?lens=`, open that notebook on the coach's
-   *  feedback; with `?lens=&mode=review`, on the review. */
-  initialIdealTextMode?: "feedback" | "review" | null;
-  /** With `&take=<session_id>` (founder 2026-10-21, backend N77): the Take
-   *  the coach's link names; the coach-only walk opens on that Take's word.
-   *  For that open only: closing the notebook forgets it. */
-  initialIdealTextTake?: string | null;
+  /** `/chat?take=` or a coach's older link (backend N691 item 3): once the
+   *  thread has painted, the chat shows the coach's bubble for `linkTake`,
+   *  else the newest one. */
+  coachLink?: boolean;
+  linkTake?: string | null;
   /** Seed from the upload response; reserved for future per-take state. */
   recordingProgress?: RecordingProgress | null;
   /** The Take the Lab just handed over: its wait stays on screen here
@@ -684,24 +792,30 @@ export default function Lounge({
   const userId = useUserId();
   const thread = useLoungeThreadCtx();
   const place = useOpenPlace();
+  // The speaker's own chat open now (backend N700): the thread draws its rows.
+  const ownChat = useOpenOwnChat();
+  const setupDeckKey = userId && ownChat ? `${userId}:${ownChat}` : null;
   const sidebar = useWorkspaceSidebar();
-  const openChat = useOpenChat();
+  const openChat = member?.id ?? null;
   const showTakeArtifacts = Boolean(openChat) || place !== "speaking" || onProjectTakeReady === undefined;
   const viewScope = useContext(ChatArtifactScope);
-  const composerScope = JSON.stringify(["lounge", userId, place, openChat, viewScope]);
-  const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat]));
+  const composerScope = JSON.stringify(["lounge", userId, place, openChat, ownChat, viewScope]);
+  const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat, ownChat]));
   const { messages } = outbox;
   const savedWordings = useMemo(() => linkedSavedWordings(messages), [messages]);
   const { reload } = thread;
-  const draft = useLoungeDraft(composerScope);
+  const [citation, setCitation] = useState<TakeCitation | null>(null);
+  const [readyHostedTake, setReadyHostedTake] = useState<string | null>(null);
+  const memberState = memberConversationState(member, citation, composerScope, onStartNewProject);
+  const { draftScope } = memberState;
+  const draft = useLoungeDraft(draftScope, chatDrafts);
   const [recordingDock, setRecordingDock] = useState<HTMLDivElement | null>(null);
   const { value: draftText, setDraft: setDraftText, focus: focusComposer } = draft;
-  const [citation, setCitation] = useState<TakeCitation | null>(null);
   const currentCitation = useRef(citation);
-  const currentComposerScope = useRef(composerScope);
+  const currentComposerScope = useRef(draftScope);
   const recordRequestPending = useRef(false);
   currentCitation.current = citation;
-  currentComposerScope.current = composerScope;
+  currentComposerScope.current = draftScope;
   useEffect(() => { setCitation(null); }, [composerScope]);
   // FE-5 — the Life Panel's # layer. `enabled` is false for every user who has
   // not consented AND completed setup, which is everyone until they opt in, so
@@ -712,19 +826,7 @@ export default function Lounge({
   useEffect(() => afterChatBoot(warmOverlays), []);
   const [thinkingHere, setBotThinking] = useState(false);
   const botThinking = outbox.busy(thinkingHere);
-  const reviewVoice = useComposerVoice({
-    enabled: thread.signedIn,
-    held: botThinking || !outbox.ready,
-    maxSeconds: 120,
-    label: "Record your answer",
-    scope: JSON.stringify([composerScope, citation?.takeId, citation?.focus]),
-    onSend: async (audio, duration) => {
-      if (!outbox.isCurrent()) return false;
-      const spoken = await transcribeChatAnswer(audio, duration, citation ?? undefined);
-      if (!spoken || currentCitation.current !== citation || currentComposerScope.current !== composerScope || !outbox.isCurrent()) return false;
-      return handleSend(spoken);
-    },
-  });
+
   // F2/F7 — the offer (one of Will's asks) whose action pair is open in
   // the footer (replacing the record button). null → the record button shows.
   // The offers themselves persist as thread bubbles (loungeOffers); this only
@@ -760,12 +862,7 @@ export default function Lounge({
   // take-review overlay and the arc-level delivery that once hung off this
   // hub are gone (founder 2026-09-30, B3 to B6; P2-19).
 
-  // Which of the three chats the Lounge is drawn as, for the chat builder's
-  // ring (N635, N636 items 1 to 5); null for everyone else: as it was.
-  // A host's chat that takes Takes: the speaking chat's rows for it (N648 item 8).
-  const openChatName = useOpenChatName();
-  // Its own messages, drawn among its Takes by time (N648 item 8).
-  const hostMessages = useHostMessages(openChat);
+  const hostMessages = useMemo(() => member?.messages ?? [], [member?.messages]);
   const threadItems = useMemo<ThreadItem[]>(() => {
     // #10 — dedupe by client_id: the BE thread is the source of truth and its
     // idempotent client_ids are the identity. A double-insert (retry, optimistic
@@ -821,18 +918,63 @@ export default function Lounge({
     return threadItems.filter(
       (item) => !hidden.has(item.message.client_id) && chatShows(item.message, walkAt, closing) && shownIn(item.message, place, openChat),
     );
-  }, [threadItems, walkAt, place, openChat]);
+  }, [threadItems, walkAt, place, openChat, ownChat]);
   // Each Take's Ideal Text card right under its Feedback walk, one pair
   // (founder 2026-10-26, N202); a walk that still runs has no card yet.
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);
   const shownItems = useMemo(() => inPairs(drawnItems, (item) => item.message.client_id, pairs), [drawnItems, pairs]);
+  const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
+  const clipReply = useClipReplyContext(shownMessages, composerScope);
+  const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
+  const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus, clipReply.cleared]);
+  const currentVoiceScope = useRef(voiceScope);
+  currentVoiceScope.current = voiceScope;
+  const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
+  const voiceInput = loungeVoiceInput(place, chatPractice, clipReply.cleared);
+  function hostedPractice(replyId?: string) {
+    return openChat && replyId ? coachMomentFromMetadata(
+      messages.find((row) => row.client_id === replyId)?.metadata?.coach_moment,
+    ) : null;
+  }
+  const reviewVoice = useComposerVoice({
+    enabled: thread.signedIn && memberState.useTakeComposer,
+    held: botThinking || !outbox.ready,
+    maxSeconds: 120,
+    ...voiceInput,
+    label: recordAnswerLabel(uiLocale),
+    scope: voiceScope,
+    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro, direct) => {
+      if (!outbox.isCurrent()) return false;
+      const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
+      const practice = hostedPractice(practiceReplyId);
+      const target = practice ? { arcId: practice.arc_id, takeId: practice.take_session_id }
+        : citation ?? (linked ? { arcId: linked.arcId, takeId: linked.takeSessionId } : undefined);
+      const spoken = await transcribeChatAnswer(audio, duration, target, voiceInput.signed ? {
+        turnId, projectId: target?.arcId, snippetId: practice?.snippet_id ?? citation?.focus?.snippet_id,
+        ...(practiceReplyId ? { practiceReplyId } : {}),
+      } : undefined);
+      if (!spoken || currentCitation.current !== citation || currentVoiceScope.current !== voiceScope || !outbox.isCurrent()) return false;
+      if (voiceInput.prepareOnStop) {
+        if (!turnId) return false;
+        const answer = { ...spoken, turnId, audio };
+        if (practiceReplyId || invited) {
+          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
+        }
+        if (direct) return handleSend(answer);
+        draft.prepare({ scope: voiceScope, answer });
+        return true;
+      }
+      return handleSend({ ...spoken, turnId });
+    },
+  });
   const takeConversations = useMemo(() => {
     const groups = new Map<string, { arcId: string; takeId: string; rows: LoungeMessage[]; anchor?: string }>();
     if (!openChat) return groups;
     for (const { message } of threadItems) {
       const takeId = takeSessionOf(message);
       const arcId = projectIdOf(message);
-      if (!takeId || !arcId || message.metadata?.take_exchange === false || !shownIn(message, place, openChat)) continue;
+      if (!takeId || !arcId || message.metadata?.take_exchange === false ||
+          isChatPracticeTurn(message) || !shownIn(message, place, openChat)) continue;
       const group = groups.get(takeId) ?? { arcId, takeId, rows: [] };
       if (group.arcId !== arcId) continue;
       group.rows.push(message);
@@ -889,11 +1031,9 @@ export default function Lounge({
       .map((item) => item.message)
       .filter((m) => takeIdOf(m) === walk.take && m.kind === "walk_step" && !chatDrawsStep(m) && stepWaits(m));
   // Helper words a later pick replaced: an older Take's review leaves them out.
-  const replacedWords = useMemo(() => replacedWordIds(threadItems), [threadItems]);
   const olderNewWords = useMemo(() => clearerNewWordsOf(threadItems), [threadItems]);
   // An older Take's review, reopened from one of its bubbles: its steps as
   // they were, read only.
-  const [olderReview, setOlderReview] = useState<{ take: number; session: string } | null>(null);
 
   // U6 — opening the in-thread insight card is the single "mark read" path now
   // that the top banner is gone: open the overlay, and if we were in the unread
@@ -906,7 +1046,39 @@ export default function Lounge({
   // (but a signed-out visitor's first one, start_first_recording):
   // the bot points at the permanent record button in words. (arc_checkout, the
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
-  function onChip(action: ChipAction): void {
+  function stageTalkPresentation(deck: DraftPresentation) {
+    if (!setupDeckKey || !outbox.isCurrent()) return;
+    const existing = readActiveSetupDraft(setupDeckKey);
+    if (existing) deleteSetupDraft(setupDeckKey, existing.id);
+    beginSetupDraftWithTopic(setupDeckKey, null, deck);
+    if (!outbox.ready || sendingRef.current || botThinking) return;
+    const ask = uiLocale === "pl" ? "Ustaw moje wystąpienie" : "Set up my talk";
+    void sendTypedTurn(beginTypedTurn(ask, null, ask, undefined, deck));
+  }
+
+  function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
+    const setup = ownChat ? savedTalkDetails(messages, ownChat) : undefined;
+    if (setup && onStartNewProject) {
+      const staged = setupDeckKey ? readActiveSetupDraft(setupDeckKey) : null;
+      onStartNewProject(staged?.draft ?? undefined, setup);
+      if (staged && setupDeckKey) deleteSetupDraft(setupDeckKey, staged.id);
+      return;
+    }
+    if (project) (sidebar?.show ?? onStart)();
+    else (onStartNewProject ?? onStart)();
+  }
+
+  function onChip(action: ChipAction, value?: string): void {
+    if (action === "record_short_clip") {
+      reviewVoice.startInvited();
+      return;
+    }
+    if (SENT_CHIP_ACTIONS.has(action)) {
+      if (botThinking || sendingRef.current || !outbox.ready) return;
+      const ask = value ?? chipLabel(action, uiLocale);
+      void sendTypedTurn(beginTypedTurn(ask, null, ask));
+      return;
+    }
     const project = readExploreArc(userId);
     if (action === "create_new_project") {
       postAnswerBubble(chipLabel(action, uiLocale));
@@ -934,8 +1106,7 @@ export default function Lounge({
       return;
     }
     if (action === "start_first_recording") {
-      if (project) (sidebar?.show ?? onStart)();
-      else (onStartNewProject ?? onStart)();
+      startRecordingFromChat(project);
       return;
     }
     if (action === "feedback_skip") {
@@ -948,78 +1119,43 @@ export default function Lounge({
     else onStart();
   }
 
-  /** An older Ideal Text card: its own version, read only (founder
-   *  2026-11-03, backend N375). The newest version opens the live page. */
+  /** An older Ideal Text card opens the Take it was made from, in the
+   *  project chat, with that Take's text (backend N375, N691 item 2). */
   function openPastIdealText(arcId: string, past: IdealTextPast): void {
-    // Which page opens is known before either is drawn: one screen per tap.
     void resolvePastIdealText(arcId, past).then((opened) => {
-      if (opened.kind === "past") {
-        setIdealTextPast({ revision: opened.revision, past, latestTake: opened.latestTake });
-        setIdealTextArcId(arcId);
-        return;
-      }
-      openIdealText(arcId);
-      // Its words were not kept: the page says so (N380).
-      setIdealTextNotice(opened.notice);
+      const takeIndex = opened.kind === "past" ? opened.revision.takeIndex : past.by === "take" ? past.n : null;
+      onOpenTakeInProject?.(arcId, { takeIndex, step: "ideal" });
     });
   }
 
+  /** The Ideal Text ("notebook") or the Take's feedback ("review") opens in
+   *  the project chat (backend N691 items 1 and 2), on the Take a step names,
+   *  else the newest. */
   function openIdealText(
     arcId: string,
     mode: IdealTextLaunchMode = "notebook",
     at: WalkStepTarget | null = null,
   ): void {
-    setIdealTextPast(null);
-    setIdealTextNotice(null);
     startOpenTrace(at?.step ? `${mode}, step ${at.step}` : mode);
-    setIdealTextReviewAt(at);
     openedNewCoachFeedback(arcId);
     if (state === "insights_ready") {
       clearInsightsReady();
       dispatch("insights_opened");
     }
-    setIdealTextLaunchMode(mode);
-    // Only the coach's link names a Take; every other open is the Take on screen's.
-    setIdealTextCoachTake(null);
-    setIdealTextArcId(arcId);
+    onOpenTakeInProject?.(arcId, { sessionId: at?.take ?? null, step: mode === "review" ? "feedback" : "ideal" });
   }
 
-  // D3 — user results email deep-link (/chat?insight=<id>): open the insights
-  // overlay for that session once on mount. Not coach-gated (InsightsOverlay
-  // fetches the owner-auth readout); fire-once so closing it doesn't reopen.
-
-  // C — the old best-presentation deep-link (/chat?arc=<arc_id>). Best
-  // Presentation is retired (L1; second plan, 2026-10-05): the link opens the
-  // arc's Ideal Text instead, once on mount, so closing it doesn't reopen.
-  const bestPresLinkOpenedRef = useRef(false);
+  // The one link (backend N691 item 3): the chat opens on the coach's
+  // bubble for the Take the link names, else the newest, once the thread has
+  // painted. No screen opens; the bubble is the way in.
+  const coachLinkShownRef = useRef(false);
   useEffect(() => {
-    if (bestPresLinkOpenedRef.current || !initialBestPresentationArcId) return;
-    bestPresLinkOpenedRef.current = true;
-    openIdealText(initialBestPresentationArcId);
-    // openIdealText is a plain function of this render; the link fires once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialBestPresentationArcId]);
-
-  // THE COACH-FEEDBACK EMAIL LANDS ON THE TEXT ITSELF (founder 2026-08-15:
-  // "does the link from the email lead to this particular ideal text that
-  // holds these reviews? if not make it a deep link").
-  //
-  // It did not — the CTA opened bare /chat, so the one email that is entirely
-  // about ONE talk handed the student a thread to search. Same fire-once shape
-  // as the best-presentation link above: closing the notebook must not reopen
-  // it, or the student cannot get back to the chat the link landed them in.
-  const idealLinkOpenedRef = useRef(false);
-  useEffect(() => {
-    if (idealLinkOpenedRef.current || !initialIdealTextArcId) return;
-    idealLinkOpenedRef.current = true;
-    if (initialIdealTextMode) setIdealTextLaunchMode(initialIdealTextMode);
-    // The Take the link names (backend N77): its word, not the latest's.
-    setIdealTextCoachTake(initialIdealTextTake ?? null);
-    // The link's lens comes off the entry under the overlay, which sets it
-    // on its own: closing it never lands back on the lens.
-    lensAddress(null);
-    setIdealTextArcId(initialIdealTextArcId);
-  }, [initialIdealTextArcId, initialIdealTextMode, initialIdealTextTake]);
+    if (coachLinkShownRef.current || !coachLink) return;
+    return afterChatBoot(() => {
+      coachLinkShownRef.current = true;
+      showCoachBubble(linkTake ?? null);
+    });
+  }, [coachLink, linkTake]);
 
   // Wave-3 — no standing / every-visit offer. The proactive strong-sides nudge
   // fires once at the post-send moment (A-4 / B-2); otherwise the bot stays
@@ -1067,18 +1203,14 @@ export default function Lounge({
   // Bug 1 — a picked file that fails the audio/size guard shows inline under
   // the button instead of silently opening the Lab with a doomed upload.
 
-  // Delivery layer — the tapped feedback bubble (per-take page) and the purple
-  // ideal-text bubble's notebook.
-  const [feedbackTarget, setFeedbackTarget] =
-    useState<FeedbackBubbleTarget | null>(null);
-  const [idealTextArcId, setIdealTextArcId] = useState<string | null>(null);
-  const router = useRouter();
-  const [idealTextReviewAt, setIdealTextReviewAt] = useState<WalkStepTarget | null>(null);
-  const [idealTextLaunchMode, setIdealTextLaunchMode] =
-    useState<IdealTextLaunchMode>("notebook");
-  const [idealTextPast, setIdealTextPast] = useState<{ revision: IdealTextRevision; past: IdealTextPast; latestTake: number | null } | null>(null);
-  const [idealTextNotice, setIdealTextNotice] = useState<string | null>(null);
-  const [idealTextCoachTake, setIdealTextCoachTake] = useState<string | null>(null);
+  /** A Take's feedback, from its recording bubble or its Ideal Text card,
+   *  opens in its project chat (backend N691 item 1): no screen of its own. */
+  const openFeedback = (target: FeedbackBubbleTarget) =>
+    onOpenTakeInProject?.(target.arcId, {
+      sessionId: target.takeSessionId,
+      takeIndex: target.takeIndex,
+      step: "feedback",
+    });
   const [confidencePracticeId, setConfidencePracticeId] = useState<
     string | null
   >(null);
@@ -1099,12 +1231,6 @@ export default function Lounge({
     string | null
   >(null);
   const processingTriggerRef = useRef<HTMLButtonElement | null>(null);
-  // The Take being processed is the speaking way in's Take 1 (backend N453,
-  // N592), from the plan as last read: its wait is the thin row on top of
-  // the chat, and its walk waits for the speaker's tap. `wayInReadyArc`: its
-  // project, once its feedback is ready.
-  const wayInTakeRef = useRef(false);
-  const [wayInReadyArc, setWayInReadyArc] = useState<string | null>(null);
   // The one wait on screen, from the Lab's hand-off to the walk (founder
   // 2026-10-21: "make it stay"; "it still loads the walk").
   const waitScreen = useWaitScreen({
@@ -1117,9 +1243,7 @@ export default function Lounge({
     openedSessionId: openedProcessingSessionId,
     show: (view) => {
       setProcessingResume(view);
-      // The way in's Take 1 (backend N453 item 1): the thin row on top of
-      // the chat stands in for the full wait.
-      if (!wayInTakeRef.current) setOpenedProcessingSessionId(view.sessionId);
+      setOpenedProcessingSessionId(view.sessionId);
     },
   });
   const [retryingProcessing, setRetryingProcessing] = useState(false);
@@ -1459,11 +1583,16 @@ export default function Lounge({
     enabled: !isLabOverlay(state),
     onSettled: (take) => {
       setProcessingResume((prev) => (prev?.status === "failed" ? prev : null));
+      if (openChat) {
+        setReadyHostedTake(take.sessionId);
+        void reload().catch(() => undefined);
+        return;
+      }
       if (projectChatActive) {
         void reload().catch(() => undefined);
         return;
       }
-      if (place === "speaking" && take.arcId && onProjectTakeReady && (take.projectChat || !wayInTakeRef.current)) {
+      if (place === "speaking" && take.arcId && onProjectTakeReady) {
         onProjectTakeReady(take.arcId, take.sessionId, take.projectChat === true);
         void reload().catch(() => undefined);
         return;
@@ -1489,10 +1618,7 @@ export default function Lounge({
       // FROM THE TAKE STRAIGHT INTO THE WALK (founder 2026-11-01, N319 item
       // 10): the walk opens at once, its wait over it from this Take's own
       // marker, and the chat fills in underneath; it is never shown between.
-      // The way in's Take 1 (N453 item 7, N592 item 1): the row on top turns
-      // orange and the speaker opens the walk when done.
-      if (take.arcId && wayInTakeRef.current) setWayInReadyArc(take.arcId);
-      else if (take.arcId) {
+      if (take.arcId) {
         waitScreen.coverWalk(take);
         openIdealText(take.arcId, "review");
       }
@@ -1545,34 +1671,9 @@ export default function Lounge({
   const resending = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
   const takeInFlight = [analysing, resending].some(Boolean);
 
-  // One's own chat (backend N582, the chat builder's ring): Will's offer,
-  // the builder's way in, and whether "Set up my chat ›" can begin it.
-  const assistant = useAssistantInWill(thread.signedIn, reload);
-  // The plan in the Lounge (docs/flows/the-plan.md): its rows, its answers
-  // in the thread with the Lounge's bar under them (N319 item 1), its sheets.
-  // Off unless the ring row reaches.
-  const plan = usePlanLounge({
-    signedIn: thread.signedIn,
-    thread,
-    setThinking: setBotThinking,
-    onStartRecording: onStartPlanRecording,
-    recordHeld: takeInFlight,
-    onOpenFeedback: () => openFirstTakeFeedback(),
-    onJoinQuestions: () => void joinSetup.again().then(followAnswer),
-    // In the ring's speaking chat these two go to Will's chat (N636 item 3).
-    ownChatLinks: ownChatLinksIn(place),
-    onSetUpChat: assistant.builder ? () => void chatSetup.begin().then(followAnswer) : undefined,
-    onWords: focusComposer,
-  });
-  wayInTakeRef.current = plan.firstTakeWayIn;
   const showLoungeProcessing = showsLoungeProcessing(projectChatActive, Boolean(readProcessingTake(userId)?.projectChat),
-    place === "speaking" && Boolean(processingResume?.arcId), plan.firstTakeWayIn);
+    place === "speaking" && Boolean(processingResume?.arcId), false);
   const loungeResume = showLoungeProcessing ? processingResume : null;
-  /** "Open your feedback ›", or the orange row on top: Take 1's walk. */
-  function openFirstTakeFeedback(): void {
-    const arc = wayInReadyArc ?? firstTakeArcOf(messages);
-    if (arc) openIdealText(arc, "review");
-  }
   const closeProcessingOverlay = useCallback(() => {
     setOpenedProcessingSessionId(null);
     requestAnimationFrame(() =>
@@ -1778,19 +1879,6 @@ export default function Lounge({
     [messages],
   );
 
-  /* SIGN UP BEFORE THE TEXT (founder 2026-10-16): a guest's "Create an
-     account" from the ready screen hands the Take over the way the Lab's
-     does (startUnsignedSend) -- the pending send names the Take, the claim
-     after sign-up owns the project -- and goes to /signup. */
-  function signUpForIdealText(arcId: string): void {
-    const parked = readParked();
-    const sessionId =
-      parked?.projectId === arcId ? parked.sessionId : latestArcSessionId(arcId) ?? null;
-    if (sessionId) setPendingSend(arcId, sessionId);
-    setIdealTextArcId(null);
-    router.push("/signup");
-  }
-
   // The settle stamp: a recording_summary minted AFTER the thread settled is
   // the "just recorded this session" signal. The joke onboarding and the
   // install offer that used to arm here are deleted (SD/FE-4, N391).
@@ -1845,7 +1933,7 @@ export default function Lounge({
     signedIn: thread.signedIn,
     userId,
     threadLoading,
-    held: plan.holdsPrinciples,
+    held: false,
     drawn,
     openOffer,
     reload,
@@ -1874,6 +1962,10 @@ export default function Lounge({
   // The newest message, not the count: older messages put above the thread
   // are not a new bubble (usePinThreadBottom).
   const ends = threadEnds(messages);
+  const newestMessage = useMemo(
+    () => hostMessages.length ? JSON.stringify([ends.newest, hostMessages.at(-1)?.id]) : ends.newest,
+    [ends.newest, hostMessages],
+  );
   useEffect(() => {
     // Stick to bottom only if the user hasn't scrolled up. Scroll the container
     // itself (not a sentinel) so the page/viewport never moves. A form opening
@@ -1881,13 +1973,13 @@ export default function Lounge({
     if (!atBottomRef.current) return;
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [ends.newest, botThinking, thread.writing, activeOffer]);
+  }, [newestMessage, botThinking, thread.writing, activeOffer]);
 
   // A NEW BUBBLE IS ALWAYS SHOWN (founder 2026-09-28), even when the thread
   // was scrolled up, and See next steps lands on the newest one. Only a new
   // message moves the thread; reading history otherwise stays where it is:
   // "Load earlier messages" puts them above the bubble being read.
-  const pinBottom = usePinThreadBottom(scrollRef, ends.newest, thread.loading, didInitScrollRef);
+  const pinBottom = usePinThreadBottom(scrollRef, newestMessage, thread.loading, didInitScrollRef);
   const keepPlace = useKeepPlaceAbove(scrollRef, ends.oldest);
   // THE CHAT FOLLOWS THE NEWEST BUBBLE AFTER AN ANSWER (founder 2026-11-01,
   // N319 item 9): a tap, a typed message, a voice answer or the continue tap
@@ -1907,18 +1999,25 @@ export default function Lounge({
   function openProcessing(resume: { sessionId: string; status: string } | null): void {
     if (resume?.status === "analyzing") setOpenedProcessingSessionId(resume.sessionId);
   }
-  const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
+  function selectClip(reference: CoachMomentReference, quote: string) {
+    clipReply.select();
+    setCitation({ arcId: reference.arc_id, takeId: reference.take_session_id, takeIndex: null,
+      focus: { step: "feedback", snippet_id: reference.snippet_id }, quote });
+    focusComposer();
+  }
+  function startInConversation(file: File) {
+    const origin = thread.signedIn && ownChat && !member && !projectChatActive
+      ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
+      : undefined;
+    stageLabUpload(file, origin);
+    (onStartInProject ?? onStart)();
+  }
   // The box only when Will asks for words (N483 item 2): "Something else",
   // his follow-up with no answers to tap, or "What was missing?".
   // Will's setup question that waits (backend N503): typed words answer it,
   // and "What should change?" keeps the box open.
-  // Will's other setup, one's own chat (backend N582, the chat builder's
-  // ring): the same box, the same taps.
   const joinSetup = useJoinSetup(reload, setBotThinking, thread.own);
-  const chatSetup = useChatSetup(reload, setBotThinking, thread.own);
-  // For whoever has the new setup, Will's chat asks none of the earlier
-  // builder's questions (backend N632 item 1).
-  const setupWaits = willSetupWaiting(shownMessages, joinSetup, chatSetup, assistant.retired);
+  const setupWaits = joinSetupWaiting(shownMessages);
   // Will's key line asks to be said (backend N544): "Record your answer" in
   // the mic captures it in the shared composer.
   const keyLine = useKeyLineHear({
@@ -1970,10 +2069,7 @@ export default function Lounge({
       if (!takeIndex) return;
       if (project.archived && !await unarchiveProject(arcId)) return;
       if (!stillHere()) return;
-      if (isFirstTakeArc(userId, arcId, takeIndex) && onStartPlanRecording) {
-        onStartPlanRecording(plan.topic, { afterFirstTake: true });
-        return;
-      }
+      if (isFirstTakeArc(userId, arcId, takeIndex) && onContinueLegacyFirstTake?.()) return;
       const share = await readPrivateTakeShare();
       if (!stillHere()) return;
       keepNextTakeShare(null);
@@ -1994,45 +2090,49 @@ export default function Lounge({
     return target ? <RecordNextTakeLink offer={message.metadata} onRecord={() => { void recordNext(target); }} /> : null;
   }
 
-  async function handleSend(spoken?: { text: string; durationMs: number }): Promise<boolean> {
+  async function handleSend(spoken?: SpokenChatAnswer): Promise<boolean> {
     const submittedDraft = spoken?.text ?? draftText;
     const q = submittedDraft.trim();
     if (!q || botThinking || sendingRef.current || !outbox.ready) return false;
+    if (spoken?.audio && spoken.turnId && userId) {
+      sendingRef.current = true;
+      try {
+        await keepChatReplyAudio(spoken, userId);
+      } finally {
+        sendingRef.current = false;
+      }
+      if (!outbox.isCurrent()) return false;
+      const question = spoken.practiceReplyId ? null : openProjectQuestion(shownMessages);
+      setDraftText("");
+      await sendTypedTurn(beginTypedTurn(q, question, submittedDraft, spoken));
+      return true;
+    }
     if (!spoken) setDraftText("");
     // Free words under a Take's open Will question are a real chat turn. The
     // tap endpoint accepts only its fixed choices and otherwise answers with
     // a generic acknowledgement; typed words need the contextual model path.
     const typedQuestion = openProjectQuestion(shownMessages);
     if (citation) {
-      await sendTypedTurn(beginTypedTurn(q, typedQuestion, submittedDraft, spoken?.durationMs));
+      await sendTypedTurn(beginTypedTurn(q, typedQuestion, submittedDraft, spoken));
       return true;
     }
-    const retry = outbox.turns.findLast((turn) =>
-      turn.request.question === q && turn.question?.client_id === typedQuestion?.client_id);
+    const retry = spoken ? undefined : outbox.turns.findLast((turn) =>
+      !turn.user.metadata?.will_voice && turn.request.question === q && turn.question?.client_id === typedQuestion?.client_id &&
+      turn.request.presentationContext?.clip_reference === (clipReply.cleared ? "cleared" : undefined));
     if (retry) {
       await sendTypedTurn(retry);
       return true;
     }
-    // The way in waits for these words: "Something else", or Will's last
-    // question after the walk (backend N573, N592 item 2).
-    if (!typedQuestion && plan.say(q)) {
-      followAnswer();
-      return true;
-    }
     if (!typedQuestion && setupWaits) {
-      // Refused or not sent: the words go back into the box, never lost.
-      if ((await setupWaits.say(q)) === false) setDraftText(q);
+      await joinSetup.say(setupWaits.to, q);
       followAnswer();
       return true;
     }
-    // A host who set up their chat asks to change it: its parts open again
-    // (backend N618 item 8). No call for anyone without a set-up chat.
-    if (!typedQuestion && await sayToWill(q)) return true;
     if (sendingRef.current) {
       if (!spoken) setDraftText(submittedDraft);
       return false;
     }
-    await sendTypedTurn(beginTypedTurn(q, typedQuestion, submittedDraft, spoken?.durationMs));
+    await sendTypedTurn(beginTypedTurn(q, typedQuestion, submittedDraft, spoken));
     return true;
   }
 
@@ -2187,31 +2287,39 @@ export default function Lounge({
     }
   }
 
-  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, durationMs?: number) {
-    const questionProject = projectQuestionTurn(question);
-    const arcId = citation?.arcId ?? questionProject?.arcId;
-    const takeId = citation?.takeId ?? questionProject?.takeSessionId;
-    const scopedQuestion = !citation || (!citation.focus && questionProject?.takeSessionId === citation.takeId) ? question : null;
-    const reviewFocus = citation && !scopedQuestion ? citation.focus ?? { step: "feedback" as const } : undefined;
-    const hint = typedHint(openChat && citation ? null : place, arcId, openChat);
+  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, deck?: DraftPresentation) {
+    const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, citation, hostedPractice(spoken?.practiceReplyId));
+    const turnPlace = openChat ? null : place;
+    const hint = typedHint(turnPlace, arcId, openChat);
     const scope = arcId && takeId ? {
       ...typedProjectTurnMetadata({
         arcId, takeSessionId: takeId,
-        questionClientId: scopedQuestion?.client_id ?? "", role: "answer", place: openChat && citation ? null : place,
+        questionClientId: scopedQuestion?.client_id ?? "", role: "answer", place: turnPlace,
       }),
       ...(reviewFocus ? { review_focus: reviewFocus } : {}),
       ...(citation ? { take_exchange: true } : {}),
     } : null;
-    const metadata = { ...hint, ...scope, ...(durationMs === undefined ? {} : { will_voice: true, duration_ms: durationMs }) };
+    const metadata = { ...hint, ...scope, ...(citation?.focus?.snippet_id ? { clip_reference_explicit: true } : {}), ...(spoken ? {
+      will_voice: true, duration_ms: spoken.durationMs, ...(spoken.audio && spoken.receipt ? { voice_clip: true } : {}),
+      ...(spoken.practiceReplyId ? { chat_practice_reply_id: spoken.practiceReplyId } : {}),
+    } : {}) };
     const pendingIds = new Set(outbox.turns.map((t) => t.user.client_id));
     const screen = shownMessages.filter((m) => !pendingIds.has(m.client_id));
     const history = arcId
       ? projectConversationHistory(messages.filter((m) => !pendingIds.has(m.client_id)), arcId)
       : regularScreenHistory(screen);
-    const turn = outbox.begin(draft, { role: "user", kind: "text", body: q, metadata }, scopedQuestion, {
+    const turn = outbox.begin(draft, { role: "user", kind: "text", body: q, clientId: spoken?.turnId, metadata }, scopedQuestion, {
       question: q, history, historySource: thread.signedIn ? "screen" : undefined,
-      projectId: arcId, sessionId: takeId, place, persist: thread.signedIn,
-      presentationContext: { ...currentPresentationContext(), ...(reviewFocus ? { review_focus: reviewFocus } : {}) },
+      projectId: arcId, sessionId: takeId, place: turnPlace, persist: thread.signedIn,
+      voiceReceipt: spoken?.receipt,
+      presentationContext: {
+        ...currentPresentationContext(),
+        ...(reviewFocus ? { review_focus: reviewFocus } : {}),
+        ...(citation?.focus?.snippet_id ? { clip_reference: "selected" as const }
+          : clipReply.cleared && !spoken?.practiceReplyId ? { clip_reference: "cleared" as const } : {}),
+        ...(deck ? { speaking_setup_slides: deck.slides.slice(0, 8).map(({ title, body }) => `${title} ${body}`.trim().slice(0, 360)) } : {}),
+        ...(spoken?.talkIntro ? { speaking_setup_intro: true } : {}),
+      },
     });
     rememberPlace(turn.user.client_id, place);
     return turn;
@@ -2230,14 +2338,15 @@ export default function Lounge({
     try {
       const result = await outbox.deliver(turn, (response) => {
         const body = chatReplyBody(response, project ? null : "I know nothing about that, at least yet 😏");
-        if (!body || isReplayedTerminalReply(body, messages)) throw new Error("Missing contextual reply");
+        if (!body || isReplayedTerminalReply(body, messages, response)) throw new Error("Missing contextual reply");
         const projectMeta = project ? typedProjectTurnMetadata({
           arcId: project.arcId, takeSessionId: project.takeSessionId,
           questionClientId: turn.question?.client_id ?? "", role: "reply", place: openChat && reviewFocus ? null : place,
         }) : null;
         return {
           role: "bot", kind: "text", body,
-          metadata: { ...typedHint(openChat && reviewFocus ? null : place, project?.arcId, openChat), ...chatReplyMetadata(response),
+          metadata: { ...typedHint(openChat && reviewFocus ? null : place, project?.arcId, openChat),
+            ...(ownChat ? { chat_id: ownChat } : {}), ...chatReplyMetadata(response),
             ...projectMeta, ...response.row_metadata, ...(reviewFocus ? { review_focus: reviewFocus } : {}) },
         };
       });
@@ -2256,7 +2365,7 @@ export default function Lounge({
         await thread.append(withHint(failure, typedHint(place, null, openChat)));
         outbox.forget(turn);
       } else {
-        setDraftText((draft) => draft || turn.draft);
+        if (!turn.user.metadata?.voice_clip) setDraftText((draft) => draft || turn.draft);
       }
     } finally {
       sendingRef.current = false;
@@ -2279,17 +2388,6 @@ export default function Lounge({
       onWords={focusComposer}
     />
   );
-  const drawChatSetup = (item: ThreadItem, i: number, setup: ChatSetup) => (
-    <ChatSetupBubble
-      key={item.reactKey}
-      message={item.message}
-      setup={setup}
-      open={i === shownItems.length - 1}
-      onTap={(picked) => chatSetup.tap(item.message.client_id, picked).then(followAnswer)}
-      builder={assistant.builder}
-      onBegin={chatSetupCanBegin(shownMessages) ? () => void chatSetup.begin().then(followAnswer) : undefined}
-    />
-  );
   const drawItem = (item: ThreadItem, i: number) => {
     const failed = outbox.turns.find((turn) => turn.user.client_id === item.message.client_id && !outbox.isSending(turn));
     if (failed) return (
@@ -2300,50 +2398,32 @@ export default function Lounge({
     );
     const setup = joinSetupOf(item.message);
     if (setup) return drawSetup(item, i, setup);
-    // The earlier builder's rows, once the new setup took over, are Will's
-    // plain lines: no taps, no way in (N632 item 1).
-    const own = chatSetupOf(item.message, assistant.retired);
-    return own ? drawChatSetup(item, i, own) : drawThreadItem(item, i);
+    return drawThreadItem(item, i);
   };
 
   // One shown row: a Take's Feedback walk with its card as one pair (N202),
   // else the row as drawn.
   /** A host's chat's own messages newer than its newest row (N648 item 8). */
-  const hostRowsAfter = () =>
-    openChat ? hostRows.after.map((m) => <HostChatRow key={`host:${m.id}`} chatId={openChat} name={openChatName} message={m} all={hostMessages} onOpen={askForChatThread} />) : null;
-  /** A host's chat's own messages that came before row i, drawn right
-   *  before it (N648 item 8); the row alone everywhere else. */
-  const withHostRows = (i: number, node: ReactNode) => {
-    const before = openChat ? hostRows.before[i] : undefined;
-    if (!before?.length) return node;
-    return (
-      <Fragment key={`host-before:${shownItems[i].reactKey}`}>
-        {before.map((m) => <HostChatRow key={`host:${m.id}`} chatId={openChat as string} name={openChatName} message={m} all={hostMessages} onOpen={askForChatThread} />)}
-        {node}
-      </Fragment>
-    );
-  };
+  const hostRowsAfter = () => member ? hostRows.after.map(member.row) : null;
+
   const drawShown = (item: ThreadItem, i: number) => {
     const id = item.message.client_id;
-    const take = item.message.metadata?.take_exchange !== false
+    const take = item.message.metadata?.take_exchange !== false && !isChatPracticeTurn(item.message)
       ? takeConversations.get(takeSessionOf(item.message) ?? "") : undefined;
     if (take) {
       if (take.anchor !== id) return null;
       return <LoungeTakeConversation key={composerScope + ":" + take.takeId} arcId={take.arcId} takeId={take.takeId}
-        rows={take.rows} chat={openChat ?? undefined} recordingDock={recordingDock}
+        rows={take.rows} chat={openChat ?? undefined} openOnArrival={readyHostedTake === take.takeId}
+        recordingDock={recordingDock} savedWordings={savedWordings}
         onCitation={(next) => {
+          if (next) setReadyHostedTake((current) => current === next.takeId ? null : current);
           setCitation((current) => next ?? (current?.takeId === take.takeId ? null : current));
-          if (next?.quote) focusComposer();
+          if (next?.quote) { clipReply.select(); focusComposer(); }
         }} onReload={() => { void reload(); }}
         renderFooter={(message) => {
           const failed = outbox.turns.find((turn) => turn.user.client_id === message.client_id && !outbox.isSending(turn));
           if (failed) return <ChatTurnRetry disabled={botThinking || outbox.readingHistory} onRetry={() => void sendTypedTurn(failed)} />;
-          const offer = recordOffer(message, take.arcId);
-          const wording = message.role === "bot" && message.metadata?.coach_wording ? (
-            <CoachWordingCard message={message} project={take.arcId} recordingDock={recordingDock}
-              savedReply={savedWordings.has(message.client_id)} onSaved={() => { void reload(); }} />
-          ) : null;
-          return offer || wording ? <>{offer}{wording}</> : null;
+          return recordOffer(message, take.arcId);
         }} />;
     }
     const walk = walkAt.get(id);
@@ -2359,7 +2439,6 @@ export default function Lounge({
         waits={walkWaits(walk)}
         live={reviewToContinue}
         paired={card !== null}
-        onOpenOlder={setOlderReview}
         onOpened={(seen) => seen.forEach((m) => setSeenUpdates(keepSeenUpdate(m)))}
         onOpenIdealText={openIdealText}
       />
@@ -2373,6 +2452,8 @@ export default function Lounge({
       bubble
     );
   };
+  const latestSetupPrompt = shownItems.findLast(({ message }) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.message.client_id;
   const drawThreadItem = (item: ThreadItem, i: number) =>
     item.message.kind === "walk_step" ? (
       <WalkStepBubble
@@ -2383,7 +2464,6 @@ export default function Lounge({
         newWords={olderNewWords.get(item.message.client_id)}
         waiting={stepWaits(item.message)}
         lockedTake={olderTake(item.message.metadata)}
-        onOpenOlder={setOlderReview}
         onOpened={() => setSeenUpdates(keepSeenUpdate(item.message))}
         onOpenIdealText={openIdealText}
         onOpenPastIdealText={openPastIdealText}
@@ -2400,6 +2480,7 @@ export default function Lounge({
         message={item.message}
         showTakeArtifacts={showTakeArtifacts}
         recordingDock={recordingDock}
+        onReplyToClip={speakingCoach ? selectClip : undefined}
         shareLine={shares.get(item.message.client_id) ?? null}
         shareChange={shareChange?.recording === item.message.client_id ? shareChange : null}
         onOpenBestPresentation={(arcId) =>
@@ -2410,23 +2491,13 @@ export default function Lounge({
           else if (onOpenProject) onOpenProject(arcId ?? null);
           else onStart();
         }}
-        // A GUEST'S WAY BACK TO THE TEXT (founder live test
-        // 2026-10-05): the coach's feedback page needs an account, and
-        // a guest gets no "your text is ready" bubble, so a guest's
-        // recording bubble opens the Ideal Text it made.
-        onOpenFeedback={
-          thread.signedIn
-            ? setFeedbackTarget
-            : (target) => openIdealText(target.arcId)
-        }
+        onOpenFeedback={openFeedback}
         onOpenIdealText={openIdealText}
         onOpenPastIdealText={openPastIdealText}
-        // A plan row's sheet is the speaking chat's: its tap opens that chat first.
-        planRows={speakingFirst(plan.rows, place)}
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
-        onChip={onChip}
+        onChip={item.message.metadata?.speaking_setup && item.message.client_id !== latestSetupPrompt ? undefined : onChip}
         recordOffer={recordOffer(item.message)}
         activeOffer={activeOffer}
         onOpenOffer={setActiveOffer}
@@ -2446,18 +2517,23 @@ export default function Lounge({
       />
     );
 
+  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, iphone: sidebar?.iphone,
+    onStagePresentation: onStartNewProject ? stageTalkPresentation : undefined,
+    shown: shownItems, locale: uiLocale, voice: reviewVoice, keyLine, notebook });
+
   return (
-    /* Like WhatsApp (founder 2026-10-30): the thread runs down to the
+    <MemberConversationFrame member={member}>
+    {/* Like WhatsApp (founder 2026-10-30): the thread runs down to the
        composer. An empty slot takes no room (hidden; never the thread, which
        is empty while it loads), and the thread's -mb-1 leaves 8px of the
        gap under it: what scrolls stops 8px above the bar, as the bar keeps
        8px from the sides and the bottom (N505). The column is the shared
-       1080px app canvas, aligned with the logo and hamburger. */
-    <div className={`${WILLAB_CONTENT_RAIL} flex flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
-      {/* The lenses open as fixed overlays (WalkStage); closed, each is still
-          an empty <div>. Out of the column's flow, so their four gaps no
-          longer push the thread down (founder 2026-10-30: "Please remove
-          that", the empty strip under the header). */}
+       1080px app canvas, aligned with the logo and hamburger. */}
+    <ChatPracticeContext.Provider value={chatPractice}>
+    <div data-member-take-chat={member?.id}
+      className={`${WILLAB_CONTENT_RAIL} relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
+      {/* The lenses draw into the thread and the composer's slot (ChatLens);
+          where they mount takes no room in the column. */}
       <div className="absolute">
         {lifeGoals.lens}
         {why.lens}
@@ -2474,18 +2550,6 @@ export default function Lounge({
       {/* Notifications: one at a time, in a bar at the top, never in the
           buttons under the chat (founder 2026-11-03, backend N391). */}
       <NoticeBar signedIn={thread.signedIn} whatsapp={whatsapp} />
-      {assistant.sheet}
-      {/* The speaking way in's Take 1 (backend N453 items 1 and 7, N592): a
-          thin row on top of the chat while it is processed, in place of the
-          full wait; orange once its walk is ready. */}
-      <WayInTop
-        on={plan.firstTakeWayIn}
-        resume={loungeResume}
-        readyArc={wayInReadyArc}
-        walkReady={plan.wayInWalkReady}
-        label={PROCESSING_STAGES[0]}
-        onOpen={openFirstTakeFeedback}
-      />
       {/* Founder 2026-07-30 — the status region above the thread is GONE, and
           with it the last top banner. U5 moved the sent confirmation into the
           thread and U6 did the same for insights ready; the parked card was
@@ -2493,61 +2557,27 @@ export default function Lounge({
           directly above the thread's own ideal-text card, which says the same
           thing about the same document and opens it. Two banners for one
           document, one of them outside the conversation the product is. */}
-      <div
-        ref={scrollRef}
-        data-thread
-        data-rhythm
-        onScroll={handleThreadScroll}
-        /* `overflow-x-hidden` is load-bearing: `overflow-y-auto` alone computes
-           overflow-x to auto, so any bubble content wider than the column (a
-           long unbroken token, a wide card) makes the WHOLE thread pan
-           sideways — every bubble slides off the left edge of the screen.
-           `[&>:first-child]:mt-auto`: the chat starts at the bottom, by the
-           bar, as the chats with people do (N321 item 3, N467 item 1).
-           `data-rhythm`: the rows' spacing, close within a side and wider
-           where the side changes (globals.css, N469). */
-        className={loungeThreadClass(thread.loading)}
-      >
-        {thread.hasMore && (
-          <button
-            type="button"
-            data-load-older
-            onClick={() => void thread.loadOlder(keepPlace)}
-            disabled={thread.loadingOlder}
-            className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            {thread.loadingOlder ? "Loading…" : "Load earlier messages"}
-          </button>
-        )}
+      <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
+        className={thread.loading || personalStart ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
+        {member?.introduction}
+        {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
+          onClick={() => void thread.loadOlder(keepPlace)} />}
 
-        {/* Page boot uses the shared centered loader. TypingDots remains for
-            actual in-conversation replies below. */}
-        {/* Principles opens with its own line, above everything (N640). */}
-        <PlaceOpening place={place} />
-        {outbox.waitingForHistory ? (
-          <LoadingState placement="surface" />
-        ) : emptyHelloIn(place, threadItems.length === 0) ? (
-          <LoungeEmptyState hidden={plan.holdsEmpty} />
-        ) : (
-          shownItems.map((item, i) => {
-            const id = item.message.client_id;
-            // A Take's card is drawn under its Feedback walk, as one pair (N202).
-            if (pairedCards.has(id)) return null;
+        <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
+          empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
+          emptyActions={personalStart}
+          rows={() => shownItems.map((item, i) => {
             const line = dayLines.get(i);
-            if (line) {
-              return withHostRows(
-                i,
-                <Fragment key={`day:${item.reactKey}`}>
-                  <DayLine text={line} />
-                  {drawShown(item, i)}
-                </Fragment>,
-              );
-            }
-            return withHostRows(i, drawShown(item, i));
-          })
-        )}
-        {/* A host's chat's own messages after its newest Take (N648 item 8). */}
-        {hostRowsAfter()}
+            // Keep the Take's component mounted when a day label or a host
+            // message is later inserted next to it.
+            return <Fragment key={item.reactKey}>
+              {member ? hostRows.before[i].map(member.row) : null}
+              {line ? <DayLine text={line} /> : null}
+              <span hidden data-search-anchor={item.message.client_id}/>
+              {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) && drawShown(item, i)}
+            </Fragment>;
+          })} />
+
 
         {/* The questions people asked, bundled, for the chat builder's ring
             (backend N584 item 2); nothing without it. */}
@@ -2555,20 +2585,15 @@ export default function Lounge({
 
         {/* What needs you, for the chat builder's ring (backend N629 item 1);
             nothing without it, where the setup's read is 404. */}
-        <PlaceOnly place={place} in={["will"]}>{thread.signedIn ? <WillBuild onBack={() => setOpenPlace("speaking")} /> : null}</PlaceOnly>
-        <OwnChatLinks place={place} messages={messages} onJoinQuestions={() => void joinSetup.again().then(followAnswer)} />
 
-        {/* The plan's answers under Will's question, the after-walk way
-            (N319 item 1): tap answers on the right, or the 1 to 10 scale. */}
         <PlaceOnly place={place} in={["speaking"]}>
-          {plan.asks}
           {keyLine.notNow}
         </PlaceOnly>
 
         {/* While a Take processes (founder lock 2026-10-12, section 1): a
             bubble in the chat with the typing dots (founder 2026-10-20, in
             place of the breathing mark); its tap opens the processing view. */}
-        {bottomProcessing(loungeResume, plan.firstTakeWayIn) ? (
+        {bottomProcessing(loungeResume, false) ? (
           <div className="mr-auto flex max-w-[88%] items-end gap-1.5">
             <button
               ref={processingTriggerRef}
@@ -2592,146 +2617,80 @@ export default function Lounge({
             neither knowing the other exists. */}
         <TopUpBubble offer={topUp} />
 
+        <div className="flex flex-col gap-2 empty:hidden" data-chat-inline-actions="">
+          <NewProjectAskSlot ask={newProjectAsk}>
+          <SlidesAskSlot ask={slidesAsk} onReady={(line) => void thread.append(slidesReadyDraft(line, readExploreArc(userId)?.arcId))}>
+          <TopUpSlot offer={topUp}>
+          {activeOffer ? (
+            <OfferActions
+              type={activeOffer}
+              whatsapp={whatsapp}
+              onFeedbackCheck={(choice) => {
+                const target = feedbackCheckTarget(messages, "ask");
+                if (target) void answerFeedbackCheck(target, choice);
+              }}
+              onNotebook={notebook.answer}
+              onSundayNote={(choice) => {
+                const id = sundayAskOf(messages);
+                if (!id) return;
+                if (choice === "investigate") openSunday(id);
+                else void answerSundayNote(id, "dismiss").then(() => reload());
+              }}
+              onLifeGoals={lifeGoals.answerAsk}
+              onLifeGoalsQuarter={(choice) => lifeGoals.answerQuarter(quarterAskOf(messages), choice)}
+              onLifeGoalsChange={(choice) => lifeGoals.answerChange(changeAskOf(messages), choice)}
+              onSalesStep={(step) => notebook.answerSales(salesAskOf(messages), step)}
+              onYourWhy={why.answerAsk}
+              onStrengths={(choice) => strengths.answerAsk(strengthAskOf(messages), choice)}
+              onResolve={() => {
+                // A Take's ask closed: its message comes under it (the question's
+                // taps let it go on the backend, "No" keeps it waiting).
+                if (activeOffer !== "feedback_check" && waiting) void letGo();
+                setActiveOffer(null);
+              }}
+            />
+          ) : null}
+          </TopUpSlot>
+          </SlidesAskSlot>
+          </NewProjectAskSlot>
+        </div>
         <VoiceNoteThread notebook={notebook} />
-        {plan.pending}
-        <ThreadDots thinking={botThinking} writing={thread.writing} />
-      </div>
+        {/* A lens's bubbles, when one is open (ChatLens, backend N691 item 5). */}
+        <div {...{ [CHAT_LENS_THREAD]: "" }} className="flex flex-col empty:hidden" />
+        {isCoach && <CoachWalkEntry />}
+        <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
+          onRetry={() => void retryPreservedProcessing()} />
+        <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice} />
+      </ChatScroll>
 
-      {/* The coach's one door (founder 2026-09-30, A1): the walk. Coaches can
-          still record, so this sits above the record CTA, not instead of it. */}
-      {isCoach && <CoachWalkEntry />}
-
-      {/* Async analysis (delivery layer): a take left mid-analysis (closed tab /
-          locked phone) keeps finishing server-side — this chip resumes a calm
-          indicator from the persisted marker and clears itself when done. */}
-      <OlderTakeReview
-        older={olderReview}
-        items={threadItems}
-        replaced={replacedWords}
-        newWords={olderNewWords}
-        onClose={() => setOlderReview(null)}
-        onOpenPastIdealText={(arc, past) => {
-          setOlderReview(null);
-          openPastIdealText(arc, past);
-        }}
-      />
-      <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
-        onRetry={() => void retryPreservedProcessing()} />
-
-      {/* The record-button slot. While an offer is "armed" (freshly triggered,
-          or re-opened by tapping its thread bubble) its action pair REPLACES the
-          black record button; resolving it returns the record button (U2). The
-          offer's prompt + outcome live in the thread as durable bubbles. */}
-      <NewProjectAskSlot ask={newProjectAsk}>
-      <SlidesAskSlot ask={slidesAsk} onReady={(line) => void thread.append(slidesReadyDraft(line, readExploreArc(userId)?.arcId))}>
-      <TopUpSlot offer={topUp}>
-      {activeOffer ? (
-        <OfferActions
-          type={activeOffer}
-          whatsapp={whatsapp}
-          onFeedbackCheck={(choice) => {
-            const target = feedbackCheckTarget(messages, "ask");
-            if (target) void answerFeedbackCheck(target, choice);
-          }}
-          onNotebook={notebook.answer}
-          onSundayNote={(choice) => {
-            const id = sundayAskOf(messages);
-            if (!id) return;
-            if (choice === "investigate") openSunday(id);
-            else void answerSundayNote(id, "dismiss").then(() => reload());
-          }}
-          onLifeGoals={lifeGoals.answerAsk}
-          onLifeGoalsQuarter={(choice) => lifeGoals.answerQuarter(quarterAskOf(messages), choice)}
-          onLifeGoalsChange={(choice) => lifeGoals.answerChange(changeAskOf(messages), choice)}
-          onSalesStep={(step) => notebook.answerSales(salesAskOf(messages), step)}
-          onYourWhy={why.answerAsk}
-          onStrengths={(choice) => strengths.answerAsk(strengthAskOf(messages), choice)}
-          onResolve={() => {
-            // A Take's ask closed: its message comes under it (the question's
-            // taps let it go on the backend, "No" keeps it waiting).
-            if (activeOffer !== "feedback_check" && waiting) void letGo();
-            setActiveOffer(null);
-          }}
-        />
-      ) : null}
-      </TopUpSlot>
-      </SlidesAskSlot>
-      </NewProjectAskSlot>
-
-      <PlaceOnly place={place} in={["speaking"]}>
-        {plan.dock}
-        {plan.sheets}
-        {plan.barMiddle}
-      </PlaceOnly>
+      {/* A lens or guided recording can take over the shared composer. */}
+      <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
       <div ref={setRecordingDock} className="peer empty:hidden" />
       <div className="peer-[:not(:empty)]:hidden">
         <LoungeComposer key={composerScope}
-          place={place} openChat={openChat} draft={draft} plan={plan} keyLine={keyLine} notebook={notebook}
-          held={recordBarHeld(takeInFlight, thread, plan.recordWaits)}
+          place={place} openChat={openChat} draft={draft} keyLine={keyLine} notebook={notebook}
+          clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach && !clipReply.cleared}
+            onClear={() => { clipReply.dismiss(); focusComposer(); }} />}
+          held={recordBarHeld(takeInFlight, thread, false)}
           busy={botThinking || !outbox.ready}
-          citation={citation} voice={reviewVoice}
-          clearCitation={() => setCitation((current) => current ? { ...current, focus: undefined, quote: undefined } : null)}
-          onSend={handleSend} onProjects={sidebar?.show ?? onStart}
-          onUpload={onStartInProject ?? onStart} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
+          citation={citation} voice={reviewVoice} memberComposer={memberInput(member, memberState.reviewing, draft)}
+          clearCitation={() => {
+            if (citation?.focus?.snippet_id) {
+              clipReply.dismiss();
+              setCitation(null);
+            } else {
+              setCitation((current) => !member && current ? { ...current, focus: undefined, quote: undefined } : null);
+            }
+            focusComposer();
+          }}
+          onSend={() => stagedVoice && draftText.trim()
+            ? handleSend({ ...stagedVoice.answer, text: draftText.trim() })
+            : handleSend()} onProjects={onStart}
+          onStartTake={memberState.onStart}
+          onUpload={startInConversation} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
         />
       </div>
 
-      {/* Delivery layer — the 4 bubbles' destinations. */}
-      {feedbackTarget && (
-        <FeedbackOverlay
-          arcId={feedbackTarget.arcId}
-          takeSessionId={feedbackTarget.takeSessionId}
-          takeIndex={feedbackTarget.takeIndex}
-          onClose={() => setFeedbackTarget(null)}
-        />
-      )}
-      {/* A GUEST'S WAY BACK LANDS ON THE ASK (founder 2026-10-16): while
-          signed out, every open of an Ideal Text -- the recording bubble,
-          the ready line, the review that opens by itself -- shows the ready
-          screen, never the text. The wait in flight still shows as a wait. */}
-      {idealTextArcId && (
-        <IdealTextForReader
-          arcId={idealTextArcId}
-          askFirst={guestAsksFirst(thread.signedIn, takeInFlight)}
-          onSignUp={() => signUpForIdealText(idealTextArcId)}
-          onNotNow={() => setIdealTextArcId(null)}
-        >
-        <IdealTextPastOr
-          shown={idealTextPast}
-          onClose={() => {
-            setIdealTextPast(null);
-            setIdealTextArcId(null);
-          }}
-          onLatest={() => openIdealText(idealTextArcId)}
-        >
-        <IdealTextOverlay
-          arcId={idealTextArcId}
-          initialMode={idealTextLaunchMode}
-          notice={idealTextNotice}
-          coachTake={idealTextCoachTake}
-          reviewAt={idealTextReviewAt}
-          // W4/W5 — while a take is in flight (EITHER phase: analysing, or
-          // the document still assembling) the overlay shows its blocking
-          // state instead of last take's words; when this flips false (the
-          // settle hook resolves) the overlay refetches, so a completion
-          // that lands while the student is READING arrives in place too.
-          // Only on the in-flight Take's own project (founder 2026-10-20).
-          analysisPending={blocksText(takeInFlight, documentSettle.arcId, idealTextArcId)}
-          onClose={() => {
-            // The dot follows what was opened (Q40 B, Q42 A).
-            refreshLiveIdealDoc(idealTextArcId);
-            // So does the "new" outline: read again once the walk's shows
-            // have landed (D-FW-19).
-            if (thread.signedIn) void refreshNewCoachFeedback();
-            setIdealTextArcId(null);
-            setIdealTextLaunchMode("notebook");
-            setIdealTextCoachTake(null);
-            setIdealTextNotice(null);
-          }}
-        />
-        </IdealTextPastOr>
-        </IdealTextForReader>
-      )}
       {confidencePracticeId && (
         <ConfidencePracticeOverlay
           practiceId={confidencePracticeId}
@@ -2753,6 +2712,8 @@ export default function Lounge({
         />
       ) : null}
     </div>
+    </ChatPracticeContext.Provider>
+    </MemberConversationFrame>
   );
 }
 
@@ -2927,7 +2888,7 @@ function BotWays({
   onOpenConfidencePractice,
 }: {
   metadata: LoungeMessage["metadata"];
-  onChip?: (action: ChipAction) => void;
+  onChip?: (action: ChipAction, value?: string) => void;
   onOpenFeedback?: (target: FeedbackBubbleTarget) => void;
   onOpenConfidencePractice?: (practiceId: string) => void;
 }) {
@@ -2979,7 +2940,10 @@ function BotWays({
         {goalCardSpeaker ? (
           <ChatLink label="Open speaker" onClick={() => requestOpenSpeaker(goalCardSpeaker)} />
         ) : null}
-        {ways.map((action) => (
+        {ways.map((action) => action === "pick_talk_deadline" ? (
+          <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
+            onSave={(value) => onChip?.(action, value)} />
+        ) : (
           <ChatLink key={action} label={chipLabel(action, uiLocale)} onClick={() => onChip!(action)} />
         ))}
       </ChatLinks>
@@ -3030,7 +2994,7 @@ function SequentialBotBubbles({
         <div
           key={`${i}-${part.slice(0, 12)}`}
           data-bubble=""
-          className="whitespace-pre-wrap break-words rounded-2xl bg-muted px-3 py-2 text-[15px] text-foreground"
+          className={conversationBubbleClass(false)}
         >
           {/* FE-13 — Will's replies carry booking links; they were dead text. */}
           <Linkified text={part} />
@@ -3056,7 +3020,6 @@ function askBubble(
     onOpenWhy,
     onOpenStrength,
     sundayWaiting,
-    planRows,
   }: {
     activeOffer?: OfferType | null;
     onOpenOffer?: (type: OfferType) => void;
@@ -3068,11 +3031,8 @@ function askBubble(
     onOpenWhy?: (line: WhyLine) => void;
     onOpenStrength?: (strengthId: string) => void;
     sundayWaiting?: (noteId: string) => boolean;
-    planRows?: PlanRowCtx;
   },
 ) {
-  const planned = planRowFor(message, planRows);
-  if (planned) return <>{planned}</>;
   if (isWillVoice(message)) return <WillVoiceBubble message={message} />;
   const head = sundayHeadOf(message.metadata);
   if (head) {
@@ -3159,14 +3119,15 @@ function BubbleBody({
   onOpenWhy,
   onOpenStrength,
   sundayWaiting,
-  planRows,
   animate = false,
   latestForArc = false,
   shareLine = null,
   shareChange = null,
   onOpenPastIdealText,
+  onReplyToClip,
 }: {
   message: LoungeMessage;
+  onReplyToClip?: (reference: CoachMomentReference, quote: string) => void;
   recordingDock?: HTMLDivElement | null;
   showTakeArtifacts?: boolean;
   /** An older Ideal Text card opens its own version, read only (backend N375). */
@@ -3191,7 +3152,7 @@ function BubbleBody({
   ) => boolean | Promise<boolean>;
   /** Coach-shared exercise opens independently of the three-take journey. */
   onOpenConfidencePractice?: (practiceId: string) => void;
-  onChip?: (action: ChipAction) => void;
+  onChip?: (action: ChipAction, value?: string) => void;
   recordOffer?: ReactNode;
   /** F1/F2/F7 — which offer's action pair is currently armed (for the ring). */
   activeOffer?: OfferType | null;
@@ -3211,21 +3172,20 @@ function BubbleBody({
   /** "We spotted a strength!": its › opens the lens again (backend N241 N2). */
   onOpenStrength?: (strengthId: string) => void;
   sundayWaiting?: (noteId: string) => boolean;
-  /** The plan's rows (docs/flows/the-plan.md): drawn by their metadata. */
-  planRows?: PlanRowCtx;
   /** U3 — true only for a freshly-arrived last message → sequential reveal. */
   animate?: boolean;
 }) {
   const ask = askBubble(message, {
-    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenLifeGoal, onOpenSunday, onOpenWhy, onOpenStrength, sundayWaiting, planRows,
+    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenLifeGoal, onOpenSunday, onOpenWhy, onOpenStrength, sundayWaiting,
   });
   if (ask) return ask;
+  // Insights come only when asked (backend N691 item 4): the cards that
+  // brought a Take's results on their own ("Feedback on …", "Feedback ·
+  // Take N", the retired best presentation) are no longer drawn.
+  if (RESULT_CARD_KINDS.has(message.kind)) return null;
   if (
     message.kind === "recording_summary" ||
-    message.kind === "insight" ||
-    message.kind === "best_presentation_ready" ||
     message.kind === "transcript_ready" ||
-    message.kind === "feedback" ||
     message.kind === "ideal_text"
   ) {
     if (!showTakeArtifacts) return null;
@@ -3246,8 +3206,9 @@ function BubbleBody({
     );
   }
   if (message.role === "user") {
+    if (hasTakeReplyContent(message)) return <TakeConversationMessage message={message} standalone />;
     return (
-      <div data-row="me" data-bubble="" className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-primary px-3 py-2 text-[15px] text-primary-foreground">
+      <div data-row="me" data-bubble="" className={`ml-auto max-w-[86%] ${conversationBubbleClass(true)}`}>
         {/* FE-13 — both sides of the thread, so a link the user pasted works
             the same as one Will sent. */}
         <Linkified text={message.body} />
@@ -3255,17 +3216,16 @@ function BubbleBody({
     );
   }
   if (message.role === "bot") {
+    const reference = coachMomentFromMetadata(message.metadata?.coach_moment);
     return (
       <>
-        {/* U3 (bubble-split): multi-paragraph answers reveal sequentially. */}
-        <SequentialBotBubbles
+        {hasTakeReplyContent(message, showTakeArtifacts) ? (
+          <TakeConversationMessage message={message} recordingDock={recordingDock} standalone
+            onRefer={reference && onReplyToClip ? (_, quote) => onReplyToClip(reference, quote) : undefined} />
+        ) : <SequentialBotBubbles
           chunks={splitBotMessage(showTakeArtifacts ? withoutCoachTranscriptFooter(message.body) : speakingCoachReplyText(message))}
           animate={animate}
-        />
-        {showTakeArtifacts ? <>
-          <CoachMoment raw={message.metadata?.coach_moment} artifact={message.metadata?.chat_artifact} recordingDock={recordingDock} />
-          <CoachWordingCard message={message} recordingDock={recordingDock} />
-        </> : null}
+        />}
         <BotWays
           metadata={message.metadata}
           onChip={onChip}
@@ -3306,13 +3266,11 @@ function LoungeEmptyState({ hidden }: { hidden: boolean }) {
   // WILL SAYS HELLO FIRST (founder 2026-10-29, N273 item 2, on its
   // prototype). The empty Lounge opens with N270's signed hello and one quiet
   // line on how long the first Take takes; "Start your first recording" is
-  // the shared composer's mic (N667). With the plan
-  // (the-plan.md B1) its questions come first, so all of it waits while the
-  // plan is read and stays away while it asks.
+  // the shared composer's mic (N667).
   if (hidden) return null;
   return (
     <div className="flex flex-1 flex-col justify-end gap-3.5">
-      <div className="mr-auto max-w-[88%] whitespace-pre-wrap break-words rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground">
+      <div data-chat-greeting="" className="mr-auto max-w-[88%] whitespace-pre-wrap break-words rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground">
         {FLOW_COPY.firstTakeHello}
       </div>
       <p className="mx-auto max-w-[18rem] text-center text-[13px] leading-normal text-muted-foreground">
@@ -3499,7 +3457,10 @@ export function useCoachUpdates(messages: readonly LoungeMessage[]): {
 
 /** The Lounge's one wait under the thread (B8): a reply being written, or
  *  the walk's summary and the chain after it. */
-function ThreadDots({ thinking, writing }: { thinking: boolean; writing: boolean }) {
+function ThreadDots({ thinking, writing, processingVoice }: {
+  thinking: boolean; writing: boolean; processingVoice: boolean;
+}) {
+  if (processingVoice) return <ChatRecordingStatus />;
   return thinking || writing ? <TypingDots /> : null;
 }
 
@@ -3564,7 +3525,6 @@ function FeedbackWalkBubble({
   waits,
   live,
   paired,
-  onOpenOlder,
   onOpened,
   onOpenIdealText,
 }: {
@@ -3577,7 +3537,6 @@ function FeedbackWalkBubble({
   live: string | null;
   /** The Take's Ideal Text card is drawn right under it (N202). */
   paired: boolean;
-  onOpenOlder: (older: { take: number; session: string }) => void;
   onOpened: (seen: LoungeMessage[]) => void;
   onOpenIdealText: (arcId: string, mode?: IdealTextLaunchMode, at?: WalkStepTarget | null) => void;
 }) {
@@ -3586,11 +3545,11 @@ function FeedbackWalkBubble({
   const date = reportDateLabel(walk.date);
   const open = () => {
     onOpened(waits);
+    if (!walk.arcId) return;
     if (older !== null) {
-      onOpenOlder({ take: older, session: walk.take });
+      onOpenIdealText(walk.arcId, "review", { take: walk.take });
       return;
     }
-    if (!walk.arcId) return;
     onOpenIdealText(walk.arcId, "review", feedbackWalkDoor(walk, waits, live));
   };
   return (
@@ -3633,7 +3592,6 @@ export function WalkStepBubble({
   newWords,
   waiting = false,
   lockedTake = null,
-  onOpenOlder,
   onOpened,
   onOpenIdealText,
   onOpenPastIdealText,
@@ -3655,7 +3613,6 @@ export function WalkStepBubble({
   /** An older Take's step, its number: history, with no ›. */
   lockedTake?: number | null;
   /** An older Take's bubble tapped: that Take's review, read only. */
-  onOpenOlder?: (older: { take: number; session: string }) => void;
   onOpened?: () => void;
   onOpenIdealText?: (arcId: string, mode?: IdealTextLaunchMode, at?: WalkStepTarget | null) => void;
 }) {
@@ -3671,7 +3628,7 @@ export function WalkStepBubble({
   const mine = message.role === "user";
   // One mechanism (N89): a coach bubble opens the walk at the coach's place
   // like any other bubble opens its step.
-  const open = bubbleTap(meta, lockedTake, onOpenIdealText, onOpened, onOpenOlder);
+  const open = bubbleTap(meta, lockedTake, onOpenIdealText, onOpened);
   // A press starts the Ideal Text's read before the tap lands.
   const warm = open ? () => warmIdealTextOpen(arc) : undefined;
   const hint = helpersHint(meta, lockedTake);
@@ -3748,69 +3705,20 @@ function WalkEndCard({
  *  answered or not. An older Take's steps are history, with no ›
  *  (prototype v31); an old judging bubble opens Other speakers afresh
  *  (founder 2026-10-13). Sharing opens the sharing step. */
-/** What a tap on a step's bubble does: its step in the lens, or for an
- *  older Take, that Take's review read only. None without a way to open. */
+/** What a tap on a step's bubble does: its step, or for an older Take,
+ *  that Take's feedback in its project chat (backend N691 item 1). None
+ *  without a way to open. */
 function bubbleTap(
   meta: Record<string, unknown>,
   lockedTake: number | null,
   onOpenIdealText?: (arcId: string, mode?: IdealTextLaunchMode, at?: WalkStepTarget | null) => void,
   onOpened?: () => void,
-  onOpenOlder?: (older: { take: number; session: string }) => void,
 ): (() => void) | undefined {
   const arc = typeof meta.arc_id === "string" ? meta.arc_id : null;
   if (!arc || !onOpenIdealText) return undefined;
   const session = typeof meta.take_session_id === "string" ? meta.take_session_id : null;
-  const older = lockedTake !== null && session && onOpenOlder ? () => onOpenOlder({ take: lockedTake, session }) : undefined;
+  const older = lockedTake !== null && session ? () => onOpenIdealText(arc, "review", { take: session }) : undefined;
   return stepTap(meta, arc, lockedTake, onOpenIdealText, onOpened) ?? older;
-}
-
-/** An older Take's review, reopened from one of its bubbles: its steps as
- *  they were in the chat, read only, in the walk's frame. */
-function OlderTakeReview({
-  older,
-  items,
-  replaced,
-  newWords,
-  onClose,
-  onOpenPastIdealText,
-}: {
-  older: { take: number; session: string } | null;
-  items: readonly ThreadItem[];
-  replaced: ReadonlySet<string>;
-  newWords: ReadonlyMap<string, ClearerPiece[]>;
-  onClose: () => void;
-  /** The review ends on that Take's Ideal Text card (B10, backend N375). */
-  onOpenPastIdealText: (arcId: string, past: IdealTextPast) => void;
-}) {
-  if (!older) return null;
-  // Helper words picked again show once, their latest, marked Edited (B13,
-  // N192; until then the old pick stayed, struck through).
-  const own = items.filter(
-    (item) => item.message.kind === "walk_step" && item.message.metadata?.take_session_id === older.session,
-  );
-  const repicked = new Set(
-    own.filter((item) => replaced.has(item.message.client_id)).map((item) => String(item.message.metadata?.words_of)),
-  );
-  const steps = own.filter((item) => !replaced.has(item.message.client_id));
-  return (
-    <div data-walk-column className="fixed inset-0 z-[90] flex flex-col bg-background">
-      <WalkOverlay testId="older-take-review" caption={`${CHUNK_SHEET_COPY.historyTake} ${older.take}`} onClose={onClose}>
-        <div className="flex flex-col gap-2">
-          {steps.map((item) => (
-            <WalkStepBubble
-              key={item.reactKey}
-              message={item.message}
-              card={reviewCardOf(item.message, items)}
-              onOpenPastIdealText={onOpenPastIdealText}
-              edited={typeof item.message.metadata?.words_of === "string" && repicked.has(item.message.metadata.words_of)}
-              newWords={newWords.get(item.message.client_id)}
-              lockedTake={older.take}
-            />
-          ))}
-        </div>
-      </WalkOverlay>
-    </div>
-  );
 }
 
 function stepTap(
@@ -4044,21 +3952,6 @@ export function clearerNewWordsOf(items: readonly ThreadItem[]): Map<string, Cle
     if (after) out.set(item.message.client_id, after);
   }
   return out;
-}
-
-/** The helper words a later pick for the same paragraph of the same Take
- *  replaced: an older Take's review shows only the latest (N192). */
-export function replacedWordIds(items: readonly ThreadItem[]): Set<string> {
-  const latest = new Map<string, string>();
-  const all: [string, string][] = [];
-  for (const item of items) {
-    const m = item.message.metadata ?? {};
-    if (item.message.kind !== "walk_step" || typeof m.words_of !== "string") continue;
-    const key = `${String(m.take_session_id)}|${m.words_of}`;
-    latest.set(key, item.message.client_id);
-    all.push([key, item.message.client_id]);
-  }
-  return new Set(all.filter(([key, id]) => latest.get(key) !== id).map(([, id]) => id));
 }
 
 /** The words on a review's Ideal Text card: the project's name (as its

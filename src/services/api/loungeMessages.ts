@@ -160,6 +160,7 @@ async function authHeaders(): Promise<Record<string, string> | null> {
  * `failed`, so a read again keeps what is on screen.
  */
 export async function fetchLoungeHistory(opts?: {
+  passive?: boolean;
   limit?: number;
   before?: string;
   /** No answer within this long counts as no answer (`failed`). */
@@ -188,7 +189,7 @@ export async function fetchLoungeHistory(opts?: {
   // The newest page carries the Ideal Text bubble's "new", one yes/no per
   // project (D-FW-19; backend 0439). Absent or unreadable: what is known
   // stays, never a guess.
-  if (!opts?.before && !opts?.chat) {
+  if (!opts?.before && !opts?.chat && !opts?.passive) {
     const fresh = readNewCoachFeedback(data.new_coach_feedback);
     if (fresh) setNewCoachFeedback(fresh);
   }

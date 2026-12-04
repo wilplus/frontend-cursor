@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chats/chatAction";
 import { Children, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
@@ -95,19 +96,7 @@ export default function WillQuestionBubble({
   );
 }
 
-/** Suggested answers, one rule for the whole app (backend N371): above the
- *  bar on the right, where the speaker's own messages go; each at least 44px
- *  high, 15px, the whole answer readable. The LAST label is the most likely
- *  and sits nearest the thumb, bottom right, filled orange; the others are
- *  outlined, above it or to its left. Two sit side by side (the one that goes
- *  on on the right, N334 item 3); three or four stack, one per line; more
- *  than four show the last three and "Show more" above them. Saying no is a
- *  grey word, never a pill and never the filled one (backend N467 rule 3):
- *  "Not now", "Skip", "Cancel" and "Close", wherever they are offered. Used
- *  by Will's tap answers, his offers, "I want to continue my practice" (N294
- *  item 6), the plan's answers (N319 item 1) and the asks in the chat (N467
- *  item 7). `even` fills none: answers that are all as likely, the sale's
- *  four steps (N417). */
+/** Suggested answers keep their reading order and use the common chat action style. */
 export const SHOW_MORE = "Show more";
 /** The bar's middle while Will's question waits, and the box it opens
  *  (backend N371, signed). */
@@ -142,13 +131,7 @@ export function TapRow({
       onClick={() => onTap(label)}
       data-quiet={leaves(label) ? "" : undefined}
       data-goes={label === goes ? "" : undefined}
-      className={`min-h-[44px] max-w-full text-left text-[15px] leading-snug disabled:opacity-60 ${
-        leaves(label)
-          ? "px-2.5 font-medium text-muted-foreground"
-          : `rounded-[22px] border-[1.5px] border-primary px-4 py-[9px] font-semibold ${
-              label === goes ? "bg-primary text-primary-foreground" : "bg-background text-primary"
-            }`
-      }`}
+      className={chatActionClass}
     >
       {label}
     </button>
@@ -163,7 +146,7 @@ export function TapRow({
           type="button"
           data-show-more=""
           onClick={() => setAll(true)}
-          className="min-h-[44px] rounded-[22px] border-[1.5px] border-dashed border-primary bg-background px-4 py-2.5 text-[15px] font-semibold text-primary"
+          className={chatActionClass}
         >
           {SHOW_MORE}
         </button>
@@ -197,9 +180,7 @@ export function PickRow({
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(label)}
-            className={`min-h-[44px] max-w-full rounded-[22px] border-[1.5px] border-primary px-4 py-2.5 text-left text-[15px] font-semibold leading-snug ${
-              on ? "bg-primary text-primary-foreground" : "bg-background text-primary"
-            }`}
+            className={chatActionClass}
           >
             {label}
           </button>
@@ -209,10 +190,7 @@ export function PickRow({
   );
 }
 
-/** An ask's two answers as N371's suggested answers (backend N415 item 2):
- *  the close on the left, a grey word when it leaves ("Not now", "Cancel",
- *  N467 rule 3), else outlined; the one that goes on on the right, filled.
- *  Replaces the equal grey and black pills in every chat (N467 item 7). */
+/** Keep the close option first in the action pair. */
 export function AnswerPair({
   closeLabel,
   onClose,
@@ -233,8 +211,7 @@ export function AnswerPair({
   );
 }
 
-/** A way to go (backend N467 rule 4): a line of text with ›, on Will's
- *  side, with no card around it. A button, or a link when it has `href`. */
+/** A conversational action. Use a link when it navigates to an address. */
 export function ChatLink({
   label,
   onClick,
@@ -246,7 +223,6 @@ export function ChatLink({
   href?: string;
   onPointerDown?: () => void;
 }) {
-  const look = "flex min-h-[40px] items-center gap-1.5 px-0.5 text-left text-[15px] font-medium leading-snug text-foreground";
   const body = (
     <>
       {label}
@@ -256,11 +232,11 @@ export function ChatLink({
     </>
   );
   return href ? (
-    <Link href={href} onClick={onClick} onPointerDown={onPointerDown} className={look}>
+    <Link href={href} onClick={onClick} onPointerDown={onPointerDown} className={chatActionClass}>
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} onPointerDown={onPointerDown} className={look}>
+    <button type="button" onClick={onClick} onPointerDown={onPointerDown} className={chatActionClass}>
       {body}
     </button>
   );

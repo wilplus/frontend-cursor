@@ -22,6 +22,7 @@
  */
 
 import { getAuthToken } from "@/lib/api/auth-client";
+import { openOwnChatNow } from "@/components/willab/chats/loungePlace";
 import { guestOwnerHeaders } from "./projects";
 
 export interface ChatHistoryEntry {
@@ -33,6 +34,7 @@ export interface ChatHistoryEntry {
 
 export interface ChatQueryArgs {
   question: string;
+  voiceReceipt?: string;
   /** Which of the ring's three chats the turn was typed in (backend #1933):
    *  both rows of the turn are stamped with it. Absent: as before. */
   place?: string | null;
@@ -69,9 +71,12 @@ export interface ChatQueryArgs {
     has_current_project: boolean;
     completed_takes: number;
     has_pdf: boolean;
+    speaking_setup_slides?: string[];
+    speaking_setup_intro?: boolean;
     /** Where a project chat turn should appear after it has been saved. */
     take_exchange?: boolean;
     live_take_feedback?: boolean;
+    clip_reference?: "selected" | "cleared";
     review_focus?: {
       step: "feedback" | "practise" | "ideal";
       slide_index?: number;
@@ -238,12 +243,15 @@ export async function postChatQuery(
         headers: { "Content-Type": "application/json", ...asker },
         body: JSON.stringify({
           question: args.question,
+          voice_receipt: args.voiceReceipt,
           history: args.history,
           history_source: args.historySource,
           session_id: args.sessionId,
           arc_id: args.projectId,
           presentation_context: args.presentationContext,
           place: args.place || undefined,
+          // The speaker's own chat the turn is typed in (backend N700).
+          own_chat: openOwnChatNow() ?? undefined,
           // #2 — server-owned persistence (signed-in only). The BE dedups the
           // user turn on client_id; absent → BE does not persist this turn.
           persist: args.persist ? true : undefined,

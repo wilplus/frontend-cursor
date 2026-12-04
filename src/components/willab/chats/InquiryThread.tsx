@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { chatActionClass } from "./chatAction";
+
 import { useEffect, useState } from "react";
 import { VoicePlayer } from "@/components/willab/plan/VoicePlayer";
 import { TapRow } from "@/components/willab/WillQuestion";
@@ -9,6 +12,7 @@ import type { Chat } from "@/services/api/chats";
 import { acceptInquiry, declineInquiry, getInquiry, inquiryAudioSrc, type Inquiry, type InquiryTake } from "@/services/api/takeMatches";
 import { OPEN_TAKE } from "./ChatList";
 import ChatComposer from "./ChatComposer";
+import { ChatScroll } from "./ChatWorkspace";
 import { RECORD_YOUR_ANSWER } from "./ChatBar";
 import { askingForWhatYouKnow, itsAbout } from "./joinCopy";
 import { BackIsThisChats, ChatTopBar, FileBubble, JoinedLine, SendingPill, TakeTile, VoiceWords } from "./ChatThread";
@@ -103,7 +107,7 @@ export default function InquiryThread({
     <div data-chat-screen data-inquiry={shown.id} className="relative flex min-h-0 flex-1 flex-col">
       {open ? <BackIsThisChats onBack={onBack} /> : null}
       <ChatTopBar chat={top} onBack={onBack} onOpen={() => undefined} />
-      <div data-chat-thread className="scrollbar-none flex flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-3 pt-4">
+      <ChatScroll data-chat-thread className="px-4 pb-3 pt-4">
         <div data-rhythm className="mt-auto flex flex-col gap-2">
           {accepted ? null : <JoinedLine text={askingForWhatYouKnow(shown.pseudonym)} />}
           {shown.about ? (
@@ -119,14 +123,14 @@ export default function InquiryThread({
                 <TakeTile meta={{ project_title: shown.about, duration_ms: take.durationMs }} first={take.slideTitles[0] ?? null} />
                 <span data-chat-take-open="" className="flex flex-col px-1 pt-1">
                   <VoicePlayer src={inquiryAudioSrc(shown.id)} tone="grey" durationMs={take.durationMs} />
-                  {take.words ? <VoiceWords words={take.words} mine={false} /> : null}
+                  {take.words ? <VoiceWords words={take.words} /> : null}
                 </span>
               </FileBubble>
             </div>
           ) : null}
           {pending ? null : <TapRow labels={[NOT_NOW]} onTap={() => void decline()} dataAttr={{ "data-chat-not-now": "" }} />}
         </div>
-      </div>
+      </ChatScroll>
       {accepted || pending ? (
         <ChatComposer
           voiceRequired
@@ -140,7 +144,7 @@ export default function InquiryThread({
           type="button"
           data-inquiry-open-take=""
           onClick={() => void accept()}
-          className="mx-4 mb-2 h-12 shrink-0 rounded-full bg-foreground text-[15px] font-medium text-background"
+          className={cn(chatActionClass, "mx-4 mb-2 w-auto shrink-0")}
         >
           {OPEN_TAKE}
         </button>
