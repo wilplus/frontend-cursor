@@ -15,7 +15,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams?: Rec
 
   const { tab, take, review, audit } = searchParams ?? {};
   let initialView: AiView = { tab: "waiting" };
-  if (tab === "chat" || tab === "library" || tab === "waiting" || tab === "evals") {
+  if (tab === "chat" || tab === "library" || tab === "waiting" || tab === "evals" || tab === "experiments") {
     const reference = typeof take === "string" && typeof review === "string" && uuid.test(take) && uuid.test(review)
       ? { takeId: take, reviewId: review } : undefined;
     initialView = { tab, reference, audit: tab === "library" && audit === "katie" };
