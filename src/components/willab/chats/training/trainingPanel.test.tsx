@@ -243,6 +243,13 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   vi.mocked(bffFetch).mockImplementation(async (input, request) => {
     const url = String(input);
     let body: object = { clip, messages: [], can_ask: true, take_approval_version: approved ? 1 : null };
+    if (url.endsWith("/founder-chat/training")) {
+      expect(approved).toBe(true);
+      expect(request?.json).toMatchObject({ action: "preview", take_id: take.id, review_id: "r" });
+      body = { approval_version: 1, split: "train", fingerprint: "preview-id",
+        rows: [{ component: "moment_picker", target: { decision: "coach", observation: observation.description } }],
+        missing: ["intervention_picker", "mistral_coaching_writer"] };
+    }
     if (url.startsWith(path + "?")) body = { items: [{ take }], next_offset: null };
     if (url === path + "/real-take") {
       const json = request?.json as { action?: string } | undefined;
@@ -280,11 +287,16 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   await press("Save observation");
   await press("Discuss in Chat");
   expect(new URL(window.location.href).searchParams.get("review")).toBe("r");
+  expect(host.textContent).not.toContain("Preview training data");
   await press("Edit review");
   await press("Accept in Library");
   expect(approved).toBe(true);
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
   expect(host.textContent).toContain("Accepted in Library · Version 1");
+  await press("Preview training data");
+  expect(host.querySelector("pre")?.textContent).toContain(observation.description);
+  expect(host.textContent).toContain("Waiting for a usable judgment · Intervention Picker, Mistral");
+  expect([...host.querySelectorAll("button")].find((item) => item.textContent === "Download JSONL")?.disabled).toBe(false);
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {

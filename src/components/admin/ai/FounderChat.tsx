@@ -9,6 +9,7 @@ import { Bubble, choiceBubble } from "@/components/willab/chats/training/ui";
 import { useComposerVoice } from "@/components/willab/chats/useComposerVoice";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { ComparePause, founderChatPath as PATH, PauseResult, SaveComparison, type PauseComparison, type SavedWork } from "./FounderWork";
+import TrainingDataPreview from "./TrainingDataPreview";
 
 const button = (primary = false) => `${choiceBubble(primary)} self-start`;
 
@@ -110,6 +111,16 @@ export function AuditLibraryExample({ pl, onBack, onChat }: { pl: boolean; onBac
   </section>;
 }
 
+function LibraryReceipt({ pl, reference, version, disabled }: {
+  pl: boolean; reference?: ReviewedRealTake; version: number; disabled: boolean;
+}) {
+  const language = copy(pl);
+  return <>
+    <p role="status" className="m-0 text-sm">{language.saved} · {language.version} {version}</p>
+    {reference && <TrainingDataPreview key={version} pl={pl} reference={reference} disabled={disabled} />}
+  </>;
+}
+
 export default function FounderChat({ pl, reference, onReview, onBrowseTakes }: {
   pl: boolean; reference?: ReviewedRealTake; onReview: () => void; onBrowseTakes: () => void;
 }) {
@@ -206,7 +217,7 @@ export default function FounderChat({ pl, reference, onReview, onBrowseTakes }: 
         </label>
         <button type="submit" disabled={held || !delivery.trim() || sameApproval} className={button(true)}>{language.accept}</button>
       </form> : null}
-      {approvedVersion ? <p role="status" className="m-0 text-sm">{language.saved} · {language.version} {approvedVersion}</p> : null}
+      {approvedVersion ? <LibraryReceipt pl={pl} version={approvedVersion} reference={reference} disabled={held} /> : null}
     </div>
     <ChatComposer inputLabel={language.ask} placeholder={language.ask} maxLength={1200}
       mic={voice.mic} recording={voice.recording} transcribing={voice.sending} busy={busy}
