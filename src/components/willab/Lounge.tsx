@@ -3268,7 +3268,7 @@ function LoungeEmptyState({ hidden }: { hidden: boolean }) {
   if (hidden) return null;
   return (
     <div className="flex flex-1 flex-col justify-end gap-3.5">
-      <div className="mr-auto max-w-[88%] whitespace-pre-wrap break-words rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground">
+      <div data-chat-greeting="" className="mr-auto max-w-[88%] whitespace-pre-wrap break-words rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground">
         {FLOW_COPY.firstTakeHello}
       </div>
       <p className="mx-auto max-w-[18rem] text-center text-[13px] leading-normal text-muted-foreground">

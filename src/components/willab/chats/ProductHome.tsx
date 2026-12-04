@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import { Archive, Pencil, Plus } from "lucide-react";
+import { Archive, Pencil, LoaderCircle, Plus } from "lucide-react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
 import type { TrainingArc } from "@/services/api/trainings";
@@ -146,10 +146,11 @@ export default function ProductHome({
     onOpenSpeaking();
   };
 
-  const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded}
+  const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded} aria-busy={creating || undefined}
     className={phone ? "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background disabled:opacity-50" :
       "flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"}>
-    <Plus size={phone ? 19 : 16} aria-hidden />{uiText(locale, "newChat")}
+    {phone && creating ? <LoaderCircle size={19} className="motion-safe:animate-spin" aria-hidden /> : <Plus size={phone ? 19 : 16} aria-hidden />}
+    {uiText(locale, "newChat")}
   </button>;
   const failure = createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null;
 
@@ -172,7 +173,7 @@ export default function ProductHome({
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           {!phone && <>{addChat}{failure}</>}
       </nav>
-      {phone && <div className="px-[22px] py-3">{failure}{addChat}</div>}
+      {phone && <div className="iphone-new-chat">{failure}{addChat}</div>}
     </div>
   );
 }

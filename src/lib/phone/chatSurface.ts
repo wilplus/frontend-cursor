@@ -34,6 +34,29 @@ function exposed(element: HTMLElement, box: NativeBox, decorative: boolean) {
   });
 }
 
+// Capacitor broadcasts an action to every JS listener. Share one bridge
+// subscription and deliver each tap, keystroke or scroll only to its control.
+const actions = new Map<string, (event: ChatAction) => void>();
+let actionSubscription: Promise<PluginListenerHandle> | undefined;
+function listenToChat(id: string, handler: (event: ChatAction) => void) {
+  actions.set(id, handler);
+  if (!actionSubscription) {
+    const started: Promise<PluginListenerHandle> = plugin.addListener("action", event => {
+      if (actionSubscription === started) actions.get(event.id)?.(event);
+    });
+    actionSubscription = started;
+    void started.catch(() => { if (actionSubscription === started) actionSubscription = undefined; });
+  }
+  const ready = actionSubscription;
+  return { ready, dispose() {
+    if (actions.get(id) === handler) actions.delete(id);
+    if (!actions.size && actionSubscription === ready) {
+      actionSubscription = undefined;
+      void ready.then(handle => handle.remove()).catch(() => undefined);
+    }
+  } };
+}
+
 const updates = new Set<() => void>();
 let frame = 0;
 let release: (() => void) | undefined;
@@ -75,12 +98,15 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     if (!enabled || !element || !hasIPhoneChat()) return;
     let active = true;
     let last = "";
-    let listener: PluginListenerHandle | undefined;
+    let presented = false;
     let stop: (() => void) | undefined;
     const originalAria = element.getAttribute("aria-hidden");
     const remove = () => {
-      if (kind === "editor") latest.current.onAction?.({ id, action: "keyboard", value: "" });
-      if (hasIPhoneChat()) void plugin.remove({ id }).catch(() => undefined);
+      if (presented) {
+        presented = false;
+        if (kind === "editor") latest.current.onAction?.({ id, action: "keyboard", value: "" });
+        if (hasIPhoneChat()) void plugin.remove({ id }).catch(() => undefined);
+      }
       if (element.hasAttribute("data-native-present")) {
         element.removeAttribute("data-native-present");
         if (originalAria === null) element.removeAttribute("aria-hidden"); else element.setAttribute("aria-hidden", originalAria);
@@ -94,6 +120,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       const next = JSON.stringify([box, data]);
       if (next === last) return;
       last = next;
+      presented = true;
       void plugin.present({ id, kind, box, model: data }).then(() => {
         if (active && last === next && !element.hasAttribute("data-native-present")) {
           element.setAttribute("data-native-present", "");
@@ -101,17 +128,17 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
         }
       }).catch(() => { if (active && last === next) { last = ""; remove(); } });
     };
-    void plugin.addListener("action", (event) => {
-      if (active && event.id === id) latest.current.onAction?.(event);
-    }).then(handle => {
-      if (!active) { if (hasIPhoneChat()) void handle.remove(); return; }
-      listener = handle; stop = watch(update, element);
-    }).catch(() => undefined);
+    const subscription = kind === "mark" ? undefined : listenToChat(id, event => {
+      if (presented && element.isConnected && !element.closest("[hidden]")) latest.current.onAction?.(event);
+    });
+    const start = () => { if (active) stop = watch(update, element); };
+    if (subscription) void subscription.ready.then(start).catch(() => undefined);
+    else start();
     const leave = () => { last = ""; remove(); };
     window.addEventListener("pagehide", leave);
     window.addEventListener("pageshow", refreshChatSurfaces);
     return () => {
-      active = false; stop?.(); if (hasIPhoneChat()) void listener?.remove(); remove();
+      active = false; stop?.(); subscription?.dispose(); remove();
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", refreshChatSurfaces);
     };

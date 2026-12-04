@@ -127,6 +127,7 @@ private final class ChatRowsView: UITableView, UITableViewDataSource, UITableVie
         dataSource = self
         delegate = self
         rowHeight = 64
+        delaysContentTouches = false
         estimatedRowHeight = 0
         separatorStyle = .none
         contentInsetAdjustmentBehavior = .never
@@ -219,80 +220,118 @@ private final class ChatRowsView: UITableView, UITableViewDataSource, UITableVie
     }
 }
 
-private final class ChatNavigationBar: UINavigationBar {
+private final class ChatNavigationBar: UIView {
     private let action: ChatSurfaceAction
-    private let page = UINavigationItem()
-    private var allowsDump = false
+    private let brand = UIStackView()
+    private let back = UIButton(type: .system)
+    private let title = UIButton(type: .system)
+    private let profile = UIButton(type: .system)
+    private let pull = UIPanGestureRecognizer()
+
     init(action: @escaping ChatSurfaceAction) {
         self.action = action
         super.init(frame: .zero)
-        let appearance = UINavigationBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = .systemBackground
-        appearance.shadowColor = .clear
-        standardAppearance = appearance
-        scrollEdgeAppearance = appearance
-        compactAppearance = appearance
+        backgroundColor = .systemBackground
         tintColor = .label
-        setItems([page], animated: false)
-        addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(pulled(_:))))
+        insetsLayoutMarginsFromSafeArea = false
+
+        brand.alignment = .center
+        brand.spacing = 2
+        for diameter: CGFloat in [4.5, 6.5, 4.5] {
+            let dot = UIView()
+            dot.backgroundColor = .label
+            dot.layer.cornerRadius = diameter / 2
+            brand.addArrangedSubview(dot)
+            NSLayoutConstraint.activate([dot.widthAnchor.constraint(equalToConstant: diameter),
+                                         dot.heightAnchor.constraint(equalToConstant: diameter)])
+        }
+        if let last = brand.arrangedSubviews.last { brand.setCustomSpacing(7, after: last) }
+        let name = UILabel()
+        name.font = .systemFont(ofSize: 17, weight: .semibold)
+        name.text = "WillpowerLab"
+        brand.addArrangedSubview(name)
+        brand.isAccessibilityElement = true
+        brand.accessibilityLabel = name.text
+        brand.accessibilityTraits = .staticText
+
+        var backStyle = UIButton.Configuration.plain()
+        backStyle.image = UIImage(systemName: "chevron.backward")
+        backStyle.imagePadding = 3
+        backStyle.contentInsets = .zero
+        back.configuration = backStyle
+        back.contentHorizontalAlignment = .leading
+        back.addTarget(self, action: #selector(goBack), for: .touchUpInside)
+        title.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        title.titleLabel?.lineBreakMode = .byTruncatingTail
+        title.addTarget(self, action: #selector(openTitle), for: .touchUpInside)
+        profile.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
+        profile.backgroundColor = .secondarySystemBackground
+        profile.layer.cornerRadius = 22
+        profile.addTarget(self, action: #selector(openProfile), for: .touchUpInside)
+
+        let leading = UIStackView(arrangedSubviews: [brand, back])
+        let trailing = UIStackView(arrangedSubviews: [profile])
+        for item in [leading, title, trailing] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(item)
+            item.centerYAnchor.constraint(equalTo: centerYAnchor).isActive = true
+        }
+        // Keep short titles centered. A long title can yield space to Back and the avatar.
+        let center = title.centerXAnchor.constraint(equalTo: centerXAnchor)
+        center.priority = .defaultHigh
+        let profileWidth = profile.widthAnchor.constraint(equalToConstant: 44)
+        profileWidth.priority = UILayoutPriority(999)
+        let backWidth = back.widthAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        backWidth.priority = UILayoutPriority(999)
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        NSLayoutConstraint.activate([
+            leading.leadingAnchor.constraint(equalTo: layoutMarginsGuide.leadingAnchor),
+            trailing.trailingAnchor.constraint(equalTo: layoutMarginsGuide.trailingAnchor),
+            title.leadingAnchor.constraint(greaterThanOrEqualTo: leading.trailingAnchor, constant: 4),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailing.leadingAnchor, constant: -4),
+            center, profileWidth, backWidth,
+            back.heightAnchor.constraint(equalToConstant: 44), profile.heightAnchor.constraint(equalToConstant: 44),
+            title.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        pull.addTarget(self, action: #selector(pulled(_:)))
+        pull.delaysTouchesEnded = false
+        addGestureRecognizer(pull)
     }
     required init?(coder: NSCoder) { nil }
+
+    @objc private func goBack() { action("back", [:]) }
+    @objc private func openTitle() { action("title", [:]) }
+    @objc private func openProfile() { action("profile", [:]) }
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard gesture === pull else { return super.gestureRecognizerShouldBegin(gesture) }
+        let v = pull.velocity(in: self)
+        return v.y > abs(v.x)
+    }
     @objc private func pulled(_ gesture: UIPanGestureRecognizer) {
         let delta = gesture.translation(in: self)
-        if allowsDump && gesture.state == .ended && delta.y >= 90 && delta.y > abs(delta.x) { action("dump", [:]) }
+        if gesture.state == .ended && delta.y >= 90 && delta.y > abs(delta.x) { action("dump", [:]) }
     }
+
     func apply(_ data: [String: Any]) {
-        allowsDump = data["dump"] as? Bool == true
-        page.leftBarButtonItem = nil
-        if data["branded"] as? Bool == true {
-            let brand = UIStackView()
-            brand.alignment = .center
-            brand.spacing = 2
-            for diameter: CGFloat in [4.5, 6.5, 4.5] {
-                let dot = UIView(frame: .zero)
-                dot.backgroundColor = .label
-                dot.layer.cornerRadius = diameter / 2
-                brand.addArrangedSubview(dot)
-                NSLayoutConstraint.activate([dot.widthAnchor.constraint(equalToConstant: diameter), dot.heightAnchor.constraint(equalToConstant: diameter)])
-            }
-            if let last = brand.arrangedSubviews.last { brand.setCustomSpacing(7, after: last) }
-            let name = UILabel()
-            name.font = .systemFont(ofSize: 17, weight: .semibold)
-            name.text = "WillpowerLab"
-            brand.addArrangedSubview(name)
-            page.leftBarButtonItem = UIBarButtonItem(customView: brand)
-        } else if let back = data["back"] as? String, !back.isEmpty {
-            var config = UIButton.Configuration.plain()
-            config.title = back
-            config.image = UIImage(systemName: "chevron.backward")
-            config.imagePadding = 3
-            config.contentInsets = .zero
-            let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.action("back", [:]) })
-            page.leftBarButtonItem = UIBarButtonItem(customView: button)
-        }
-        page.titleView = nil
-        page.title = data["title"] as? String
-        if data["edits"] as? Bool == true {
-            let title = UIButton(type: .system)
-            title.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
-            title.titleLabel?.lineBreakMode = .byTruncatingTail
-            title.setTitle(page.title, for: .normal)
-            title.addAction(UIAction { [weak self] _ in self?.action("title", [:]) }, for: .touchUpInside)
-            page.titleView = title
-        }
-        page.rightBarButtonItem = nil
-        if let label = data["profile"] as? String, !label.isEmpty {
-            let avatar = UIButton(type: .system)
-            avatar.setTitle(data["initial"] as? String, for: .normal)
-            avatar.titleLabel?.font = .systemFont(ofSize: 16, weight: .semibold)
-            avatar.backgroundColor = .secondarySystemBackground
-            avatar.layer.cornerRadius = 20
-            avatar.accessibilityLabel = label
-            NSLayoutConstraint.activate([avatar.widthAnchor.constraint(equalToConstant: 40), avatar.heightAnchor.constraint(equalToConstant: 40)])
-            avatar.addAction(UIAction { [weak self] _ in self?.action("profile", [:]) }, for: .touchUpInside)
-            page.rightBarButtonItem = UIBarButtonItem(customView: avatar)
-        }
+        let branded = data["branded"] as? Bool == true
+        let backLabel = data["back"] as? String ?? ""
+        let profileLabel = data["profile"] as? String ?? ""
+        let heading = data["title"] as? String ?? ""
+        // Older web payloads already inset the Search and Settings panels.
+        let defaultInset: CGFloat = branded || !profileLabel.isEmpty ? 22 : 0
+        directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: (data["leading"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? defaultInset,
+            bottom: 0, trailing: (data["trailing"] as? NSNumber).map { CGFloat($0.doubleValue) } ?? defaultInset)
+        brand.isHidden = !branded
+        back.isHidden = branded || backLabel.isEmpty
+        back.configuration?.title = backLabel
+        title.isHidden = heading.isEmpty
+        title.setTitle(heading, for: .normal)
+        title.isUserInteractionEnabled = data["edits"] as? Bool == true
+        title.accessibilityTraits = title.isUserInteractionEnabled ? .button : .staticText
+        profile.isHidden = profileLabel.isEmpty
+        profile.setTitle(data["initial"] as? String, for: .normal)
+        profile.accessibilityLabel = profileLabel
+        pull.isEnabled = data["dump"] as? Bool == true
     }
 }
 
