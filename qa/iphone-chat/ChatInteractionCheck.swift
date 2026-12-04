@@ -66,7 +66,7 @@ final class ChatInteractionCheck: XCTestCase {
     func testTakeReviewAndClipRange() {
         let app = conversationControls("Take review")
         app.buttons["Take one"].tap()
-        let play = app.buttons["Play practice excerpt"]
+        let play = app.switches["Play practice excerpt"]
         XCTAssertTrue(play.waitForExistence(timeout: 6), app.debugDescription)
         play.tap()
         XCTAssertTrue(app.staticTexts["Clip started at its selected moment"].waitForExistence(timeout: 10), app.debugDescription)
@@ -114,10 +114,17 @@ final class ChatInteractionCheck: XCTestCase {
             item?.tap()
         }
         XCTAssertTrue(file.waitForExistence(timeout: 8), app.debugDescription)
-        file.tap()
-        let confirm = app.buttons["Open"].firstMatch
-        if confirm.exists && confirm.isHittable { confirm.tap() }
-        XCTAssertTrue(app.buttons["Remove attachment"].waitForExistence(timeout: 8), app.debugDescription)
+        // In the Files icon layout, the cell's midpoint is its filename. Activate
+        // the PDF thumbnail, the same target a person taps to choose the document.
+        let thumbnail = file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24))
+        thumbnail.tap()
+        let staged = app.buttons["Remove attachment"]
+        if !staged.waitForExistence(timeout: 4) && browser.exists {
+            let confirm = app.navigationBars.buttons["Open"].firstMatch
+            if confirm.exists && confirm.isHittable { confirm.tap() }
+            else if file.exists && file.isHittable { thumbnail.doubleTap() }
+        }
+        XCTAssertTrue(staged.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Chat-check.pdf"].exists)
         XCTAssertTrue(app.staticTexts["No files sent"].exists)
         let send = app.buttons["Send"].firstMatch
@@ -154,6 +161,24 @@ final class ChatInteractionCheck: XCTestCase {
         guard let cancel = systemControl(["Cancel", "Anuluj", "Close", "Dismiss"], in: app) else { XCTFail("The document picker did not appear"); return }
         cancel.tap()
         XCTAssertTrue(app.textViews["Fixture message"].waitForExistence(timeout: 6), app.debugDescription)
+    }
+
+    @MainActor
+    func testImageAttachmentOffersPhotos() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 60), app.debugDescription)
+        app.buttons["Open media conversation"].tap()
+        XCTAssertTrue(app.staticTexts["Media conversation active"].waitForExistence(timeout: 8), app.debugDescription)
+        let add = app.buttons["Add files"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 8), app.debugDescription)
+        add.tap()
+        let photo = app.buttons["Add a photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 8), app.debugDescription)
+        photo.tap()
+        let library = systemControl(["Photo Library", "Photos", "Choose Photo", "Select Photos"], in: app)
+        XCTAssertNotNil(library, app.debugDescription)
     }
 
     @MainActor

@@ -110,6 +110,14 @@ function attachmentOption(action: ComposerFileAction) {
   return { id, title: action.label, symbol };
 }
 
+function nativeAttachmentOptions(actions: readonly ComposerFileAction[]) {
+  // An unrestricted, photo or video input also offers Photos and Camera on iOS.
+  // Give those choices their original WebKit tap so the full system menu opens.
+  const documentsOnly = actions.every(action => !("sendFile" in action) || Boolean(action.accept &&
+    action.accept.split(",").every(part => /^(?:audio\/[\w*.+-]+|application\/pdf|\.pdf)$/i.test(part.trim()))));
+  return documentsOnly ? actions.map(attachmentOption) : [];
+}
+
 function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerFileAction[]) {
   if (!staged) return null;
   return actions.find((action): action is PickAttachment =>
@@ -168,7 +176,7 @@ export default function ChatComposer({
   const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing,
     mic?.attrs?.["data-take-mic"] !== undefined],
     text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
-    fileOptions: () => files.map(attachmentOption), selectFile: id => selectAttachment.current?.(id),
+    fileOptions: () => nativeAttachmentOptions(files), selectFile: id => selectAttachment.current?.(id),
     setText: updateText, submit: send });
 
   function setField(node: HTMLTextAreaElement | null) {
@@ -437,13 +445,13 @@ function FilesSlot({ files, onPick, disabled, selection }: {
         <div className="absolute bottom-full left-0 z-20 mb-2 grid min-w-44 rounded-xl border border-border bg-background p-1 text-sm text-foreground shadow-lg">
           {fileRetry && <p role="alert" className="px-2.5 py-1 text-sm text-destructive">{copy.fileRetry}</p>}
           {files.map((action) => (
-            <button key={action.label} type="button" onClick={() => select(action)}
+            <IPhoneInlineButton key={action.label} type="button" appearance="menu" symbol={attachmentOption(action).symbol} onClick={() => select(action)}
               className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
               {"icon" in action && action.icon ? action.icon
                 : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
                 : <File className="size-4" aria-hidden />}
               {action.label}
-            </button>
+            </IPhoneInlineButton>
           ))}
         </div>
       ) : null}

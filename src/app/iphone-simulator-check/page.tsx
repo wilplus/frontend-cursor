@@ -9,6 +9,7 @@ import ConversationControls from "./ConversationControls";
 
 export default function SimulatorCheck() {
   const [showControls, setShowControls] = useState(false);
+  const [photos, setPhotos] = useState(false);
   const [picked, setPicked] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [reviews, setReviews] = useState(0);
@@ -26,7 +27,7 @@ export default function SimulatorCheck() {
   }, []);
   if (showControls) return <ConversationControls />;
   return <UiLocaleProvider initialLocale="en">
-    <WorkspaceSidebar.Provider value={{ iphone: true, scope: "simulator", needsSpace: false, show: () => {} }}>
+    <WorkspaceSidebar.Provider value={{ iphone: true, scope: photos ? "simulator-media" : "simulator", needsSpace: false, show: () => {} }}>
       <main data-iphone-chat className="flex h-[100dvh] flex-col p-4">
         <h1>Local chat check</h1>
         <p>{native.editor ? "Native editor ready" : "Opening editor"}</p>
@@ -37,8 +38,13 @@ export default function SimulatorCheck() {
         <p>{picked ? "Attachment action selected" : "Attachment idle"}</p>
         <p>{uploads === 0 ? "No files sent" : uploads === 1 ? "One file reached the conversation" : "Repeated delivery"}</p>
         <button type="button" className="self-start py-2 underline" onClick={() => setShowControls(true)}>Open conversation controls</button>
+        <button type="button" className="self-start py-2" onClick={() => setPhotos(true)}>Open media conversation</button>
+        {photos && <p>Media conversation active</p>}
         <div className="flex-1" />
-        <ChatComposer phoneChat inputLabel="Fixture message" onSend={() => false} files={[
+        <ChatComposer key={String(photos)} phoneChat inputLabel="Fixture message" onSend={() => false} files={photos ? [
+          { label: "Add a photo", scope: "simulator-media", accept: "image/*", sendFile: () => false },
+          { label: "Send any file", scope: "simulator-media", sendFile: () => false },
+        ] : [
           { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: file => {
             if (file.name !== "Chat-check.pdf" || file.size === 0) return false;
             setUploads(n => n + 1);

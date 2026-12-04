@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
 import { SpeakingIntroChoices } from "@/components/willab/SpeakingIntroChoices";
 import { SpeakingDeadlineAction } from "@/components/willab/SpeakingDeadlineAction";
@@ -23,6 +23,7 @@ export default function ConversationControls() {
   const [slide, setSlide] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [clipStarted, setClipStarted] = useState(false);
+  const lastClipTime = useRef(0);
   const [clipEnded, setClipEnded] = useState(false);
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -48,10 +49,15 @@ export default function ConversationControls() {
       </> : null}
       {scene === "Take review" ? <>
         <TakeConversation title="Take one" expanded={expanded} onExpandedChange={setExpanded}>
-          <div onPlayCapture={event => {
+          <div onPlayingCapture={event => {
             const audio = event.target;
-            if (audio instanceof HTMLAudioElement && audio.currentTime >= 0.9) setClipStarted(true);
-          }} onPauseCapture={() => setClipEnded(true)}>
+            if (audio instanceof HTMLAudioElement && audio.currentTime >= 0.9 && audio.currentTime < 1.45) setClipStarted(true);
+          }} onTimeUpdateCapture={event => {
+            const audio = event.target;
+            if (audio instanceof HTMLAudioElement) lastClipTime.current = Math.max(lastClipTime.current, audio.currentTime);
+          }} onPauseCapture={() => {
+            if (lastClipTime.current >= 2.45) setClipEnded(true);
+          }}>
             <SnippetWavePlayer seed="licensed-in-product-example" label="practice excerpt" src="/examples/founder-take-said.mp3"
               startOffsetMs={1000} durationMs={1500} />
           </div>

@@ -107,7 +107,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d5a18540d48d2e01a934183211f65fc9074bd3df
+          ref: ee86701e4e6f55423ef500ffb3e9b9b20d631236
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
