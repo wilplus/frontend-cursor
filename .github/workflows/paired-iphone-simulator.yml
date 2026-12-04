@@ -8,6 +8,9 @@ jobs:
   simulator:
     runs-on: macos-26
     timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,7 +48,10 @@ jobs:
             if curl -fsS http://localhost:3127/iphone-simulator-check -o /dev/null; then break; fi
             sleep 2
           done
-          curl -fsS http://localhost:3127/iphone-simulator-check -o /dev/null
+          if ! curl -fsS http://localhost:3127/iphone-simulator-check -o /dev/null; then
+            tail -40 "$RUNNER_TEMP/fixture-server.log"
+            exit 1
+          fi
           xcrun simctl list devices available --json > "$RUNNER_TEMP/simulators.json"
           udid=$(python3 - "$RUNNER_TEMP/simulators.json" <<'PY'
           import json, sys
@@ -53,6 +59,7 @@ jobs:
           for runtime, devices in sorted(groups.items(), reverse=True):
               for device in devices:
                   if ".iOS-" in runtime and device["name"].startswith("iPhone") and device.get("isAvailable"):
+                      print(f"Testing {device['name']} on {runtime}", file=sys.stderr)
                       print(device["udid"])
                       sys.exit(0)
           sys.exit("No iPhone simulator runtime is installed")
