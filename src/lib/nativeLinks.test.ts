@@ -31,6 +31,8 @@ it("the association file names the app and its paths, and is absent without the 
 
 it("a willpowerlab.com link opens its page in the app; another site's does not", () => {
   expect(appPathOf("https://www.willpowerlab.com/chat?lens=arc-1")).toBe("/chat?lens=arc-1");
+  const rehearsal = "/chat?calendar15=30f96422-4774-4a12-a183-4271db125cdb";
+  expect(appPathOf(`https://www.willpowerlab.com${rehearsal}`)).toBe(rehearsal);
   expect(appPathOf("https://willpowerlab.com/c/q3V8kR2mZ")).toBe("/c/q3V8kR2mZ");
   expect(appPathOf("https://evil.example/chat")).toBeNull();
   expect(appPathOf("http://www.willpowerlab.com/chat")).toBeNull();

@@ -377,7 +377,7 @@ function refusedForGood(result: Extract<LabUploadResult, { kind: "error" }>): bo
 /** What an answer means for the copy (N556 item 1). The server has it: any
  *  answer naming a session (201, 202, 200 duplicate, 200
  *  failed_ideal_text_unconfirmed, a 504 with a session). Gone: discarded, or
- *  refused for good (422 or the no-speech guard, 400, 404, 409
+ *  refused for good (no speech, 400, 404, 409
  *  PROJECT_DELETION_PENDING, 413). Kept: everything else. */
 export function takeOutcome(result: LabUploadResult): "server_has_it" | "gone" | "kept" {
   if (result.kind === "ok" || result.kind === "processing" || result.kind === "ideal_text_unconfirmed") {

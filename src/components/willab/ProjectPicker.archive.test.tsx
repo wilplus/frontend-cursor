@@ -1,47 +1,33 @@
 // @vitest-environment jsdom
 /*
- * STORY    As a speaker, I want to archive a project from the picker, never
- *          delete it there, with pending deletions locked, so that I tidy
- *          my list without risk.
- * OUTCOME
- *   O1  Every project row's ⋯ offers Archive and never Delete.
- *   O2  Archive runs at once (that project only) and the row leaves.
- *   O3  A failed archive says so and keeps the row.
- *   O4  A project with an open deletion request is locked, with no menu.
- * PROVES   O1 -> "offers Archive and never Delete"
- *          O2 -> "archives at once and the row leaves the list"
- *          O3 -> "a failed archive says so and keeps the row"
- *          O4 -> "is locked and has no menu"
- * WHY      Founder 2026-09-26 (N14): deleting moved to Data & consent.
- */
-import { act, createElement } from "react";
+STORY    As a speaker, I can archive a project from its chat row.
+OUTCOME
+  O1  The chat menu offers Archive and keeps deletion in Chat data.
+  O2  Archiving removes just that project from the active list.
+  O3  A failed archive keeps the row and shows the error.
+  O4  A project with a deletion request is locked and has no menu.
+PROVES   O1, O2 -> "archives just the selected project from the chat menu"
+         O3 -> "keeps the chat and shows an error when archiving fails"
+         O4 -> "locks a project with an open deletion request"
+WHY      SET-06 follows archiving from the retired project picker to the unified chat list.
+*/
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const api = vi.hoisted(() => ({
-  fetchTrainings: vi.fn(),
-  archiveProject: vi.fn(),
-  requestProjectDeletion: vi.fn(),
-}));
-
-vi.mock("@/services/api/trainings", () => ({ fetchTrainings: api.fetchTrainings }));
-vi.mock("@/services/api/projectArchive", () => ({
-  archiveProject: api.archiveProject,
-}));
-vi.mock("@/services/api/projectDeletion", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/api/projectDeletion")>();
-  return { ...actual, requestProjectDeletion: api.requestProjectDeletion };
-});
-vi.mock("@/lib/willab/setupDraft", () => ({
-  listSetupDrafts: () => [],
-  deleteSetupDraft: () => undefined,
-}));
-
-import ProjectPicker from "./ProjectPicker";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TrainingArc } from "@/services/api/trainings";
-import { PROJECT_ARCHIVE_COPY } from "@/lib/willab/projectArchiveCopy";
+import ProductHome from "./chats/ProductHome";
 
-function arc(over: Partial<TrainingArc> = {}): TrainingArc {
+const api = vi.hoisted(() => ({ archiveProject: vi.fn(), archiveOwnChat: vi.fn() }));
+vi.mock("@/services/api/projectArchive", () => ({ archiveProject: api.archiveProject }));
+vi.mock("@/services/api/ownChats", () => ({
+  listOwnChats: async () => [],
+  archiveOwnChat: api.archiveOwnChat,
+  createOwnChat: vi.fn(),
+  renameOwnChat: vi.fn(),
+}));
+vi.mock("./pdfSlides", () => ({ PdfPage: () => null }));
+
+function project(over: Partial<TrainingArc> = {}): TrainingArc {
   return {
     arcId: "arc-1",
     topic: "Board pitch",
@@ -62,80 +48,55 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.archiveProject.mockReset();
+  api.archiveOwnChat.mockReset();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  api.fetchTrainings.mockReset();
-  api.archiveProject.mockReset();
-  api.requestProjectDeletion.mockReset();
-  localStorage.clear();
-  document.documentElement.lang = "en";
 });
 
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  document.documentElement.lang = "";
+  vi.unstubAllGlobals();
 });
 
-const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
-const button = (label: string, scope: ParentNode = document.body) =>
-  Array.from(scope.querySelectorAll<HTMLButtonElement>("button"))
-    .find((b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label);
+const row = (id: string) => container.querySelector(`[data-home-row="${id}"]`);
+const item = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')]
+  .find((button) => button.textContent?.trim() === label);
+const menu = () => container.querySelector<HTMLButtonElement>('button[aria-label="More options for Board pitch"]');
 
-async function renderWith(arcs: TrainingArc[]) {
-  api.fetchTrainings.mockResolvedValue(arcs);
-  act(() => root.render(createElement(ProjectPicker, {
-    ownerId: "owner-1",
-    onNewTopic: vi.fn(),
-    onResumeDraft: vi.fn(),
-    onContinue: vi.fn(),
-    onSkip: vi.fn(),
-    onClose: vi.fn(),
-  })));
-  await flush();
+async function renderWith(knownProjects: TrainingArc[]) {
+  await act(async () => root.render(<ProductHome knownProjects={knownProjects}
+    onOpenSpeaking={vi.fn()} onOpenProject={vi.fn()} />));
 }
 
-describe("⋯ → Archive", () => {
-  it("offers Archive and never Delete", async () => {
-    await renderWith([arc()]);
-    await act(async () => button("More options for Board pitch")?.click());
-    expect(button("Archive")).toBeDefined();
-    expect(button("Delete")).toBeUndefined();
-  });
-
-  it("archives at once and the row leaves the list", async () => {
-    api.archiveProject.mockResolvedValue(true);
-    await renderWith([arc(), arc({ arcId: "arc-2", topic: "Team update" })]);
-    await act(async () => button("More options for Board pitch")?.click());
-    await act(async () => button(PROJECT_ARCHIVE_COPY.archive)?.click());
-    await flush();
-    expect(api.archiveProject).toHaveBeenCalledTimes(1);
-    expect(api.archiveProject).toHaveBeenCalledWith("arc-1");
-    expect(api.requestProjectDeletion).not.toHaveBeenCalled();
-    expect(button("Board pitch")).toBeUndefined();
-    expect(button("Team update")).toBeDefined();
-  });
-
-  it("a failed archive says so and keeps the row", async () => {
-    api.archiveProject.mockResolvedValue(false);
-    await renderWith([arc()]);
-    await act(async () => button("More options for Board pitch")?.click());
-    await act(async () => button(PROJECT_ARCHIVE_COPY.archive)?.click());
-    await flush();
-    expect(api.archiveProject).toHaveBeenCalledWith("arc-1");
-    expect(document.body.textContent).toContain(PROJECT_ARCHIVE_COPY.archiveFailed);
-    expect(button("Board pitch")).toBeDefined();
-  });
+it("archives just the selected project from the chat menu", async () => {
+  api.archiveProject.mockResolvedValue(true);
+  await renderWith([project(), project({ arcId: "arc-2", topic: "Team update" })]);
+  await act(async () => menu()?.click());
+  expect(item("Delete")).toBeUndefined();
+  expect(item("Chat data")).toBeDefined();
+  await act(async () => item("Archive")!.click());
+  expect(api.archiveProject).toHaveBeenCalledExactlyOnceWith("arc-1");
+  expect(api.archiveOwnChat).not.toHaveBeenCalled();
+  expect(row("arc-1")).toBeNull();
+  expect(row("arc-2")?.textContent).toContain("Team update");
 });
 
-describe("a project with an open deletion request", () => {
-  it("is locked and has no menu", async () => {
-    await renderWith([
-      arc({ deletion: { state: "pending", dueAt: null, cancellable: true } }),
-    ]);
-    expect(container.textContent).toContain("Deletion pending");
-    expect(button("Board pitch")).toBeUndefined();
-    expect(button("More options for Board pitch")).toBeUndefined();
-  });
+it("keeps the chat and shows an error when archiving fails", async () => {
+  api.archiveProject.mockResolvedValue(false);
+  await renderWith([project()]);
+  await act(async () => menu()?.click());
+  await act(async () => item("Archive")!.click());
+  expect(row("arc-1")?.textContent).toContain("Board pitch");
+  expect(row("arc-1")?.textContent).toContain("Couldn't archive. Try again.");
+});
+
+it("locks a project with an open deletion request", async () => {
+  await renderWith([project({ deletion: { state: "pending", dueAt: null, cancellable: true } })]);
+  expect(row("arc-1")?.textContent).toContain("Deletion pending");
+  expect(row("arc-1")?.querySelector("button")?.disabled).toBe(true);
+  expect(menu()).toBeNull();
 });

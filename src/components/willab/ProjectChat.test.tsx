@@ -60,6 +60,7 @@ const state = vi.hoisted(() => ({
   willQuestion: vi.fn(),
   transcribeChatAnswer: vi.fn(),
   attachChatVoice: vi.fn(),
+  fetchChatVoice: vi.fn(),
   startVoice: vi.fn(),
 }));
 const wordingApi = vi.hoisted(() => ({ save: vi.fn() }));
@@ -121,6 +122,7 @@ vi.mock("@/services/api/chatQuery", () => ({
 vi.mock("@/services/api/willQuestion", async (load) => ({
   ...await load<typeof import("@/services/api/willQuestion")>(),
   attachChatVoice: (...args: unknown[]) => state.attachChatVoice(...args),
+  fetchChatVoice: (...args: unknown[]) => state.fetchChatVoice(...args),
   postWillQuestion: (...args: unknown[]) => state.willQuestion(...args),
   transcribeChatAnswer: (...args: unknown[]) => state.transcribeChatAnswer(...args),
 }));
@@ -227,7 +229,7 @@ const project: TrainingArc = {
 
 let root: Root;
 let host: HTMLDivElement;
-let onRecord = vi.fn<(arcId: string) => void>();
+let onRecord = vi.fn<(project: TrainingArc, file?: File) => void>();
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -237,6 +239,7 @@ beforeEach(() => {
   state.willQuestion.mockReset().mockResolvedValue(true);
   state.transcribeChatAnswer.mockReset().mockResolvedValue({ text: "That was my intention.", durationMs: 1800, receipt: "voice-receipt" });
   state.attachChatVoice.mockReset().mockResolvedValue(true);
+  state.fetchChatVoice.mockReset().mockResolvedValue(null);
   state.startVoice.mockClear();
   state.appendRecoverable.mockReset().mockImplementation((draft: LoungeMessageDraft) => {
     const stamped = stampLoungeMessage(draft, newestStamp(state.messages));
@@ -253,7 +256,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  onRecord = vi.fn<(arcId: string) => void>();
+  onRecord = vi.fn<(project: TrainingArc, file?: File) => void>();
   localStorage.clear();
   sessionStorage.clear();
   trainingApi.fetchTrainings.mockReset().mockResolvedValue(null);
@@ -274,6 +277,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  setOpenOwnChat(null);
   host.remove();
 });
 
@@ -380,6 +384,7 @@ describe("project conversation", () => {
     expect(host.querySelector("textarea")?.value).toBe("");
     expect(state.attachChatVoice).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Analyzing audio");
+    expect(host.querySelector<HTMLButtonElement>('[data-chat-voice] button')?.disabled).toBe(false);
     expect(state.chatQuery).not.toHaveBeenCalled();
     finishAttachment(true);
     await flush();
@@ -394,8 +399,26 @@ describe("project conversation", () => {
     expect(onRecord).not.toHaveBeenCalled();
   });
 
-  it("shows the sent text and plays the recording in this app session with a transcription-only response", async () => {
-    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:playable-voice-draft");
+  it("replays the saved voice reply when its browser media request fails after reload", async () => {
+    const turn = "a477554a-26cf-4e16-bc83-4f2dc6215141";
+    state.messages = [message(turn, "The project team.", "user", {
+      voice_clip: true, take_exchange: false,
+    })];
+    state.fetchChatVoice.mockResolvedValueOnce(new Blob(["recorded audio"], { type: "audio/webm" }));
+    const makeUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:saved-voice-reply");
+    render();
+    await flush();
+    const player = () => host.querySelector<HTMLAudioElement>(`[data-project-message="${turn}"] audio`);
+    expect(player()?.getAttribute("src")).toBe(`/api/v2/chat/voice/${turn}`);
+    await act(async () => player()?.dispatchEvent(new Event("error")));
+    await flush();
+    expect(state.fetchChatVoice).toHaveBeenCalledExactlyOnceWith(turn, expect.any(AbortSignal));
+    expect(player()?.getAttribute("src")).toBe("blob:saved-voice-reply");
+    expect(state.chatQuery).not.toHaveBeenCalled();
+    makeUrl.mockRestore();
+  });
+
+  it("keeps a recording available to retry if transcription returns no attachment receipt", async () => {
     state.transcribeChatAnswer.mockResolvedValueOnce({ text: "A line from the recording.", durationMs: 1800 });
     render({ ...project, takeCount: 0, takes: [] });
     await flush();
@@ -403,16 +426,16 @@ describe("project conversation", () => {
     await flush();
 
     expect(host.querySelector("textarea")?.value).toBe("");
-    expect(state.chatQuery.mock.calls[0]?.[0].question).toBe("A line from the recording.");
+    expect(state.chatQuery).not.toHaveBeenCalled();
     expect(state.attachChatVoice).not.toHaveBeenCalled();
-    const sent = host.querySelector('[data-project-message="d166833f-8b09-400c-8188-5a1306430011"]');
-    expect(sent?.textContent).toContain("A line from the recording.");
-    expect(sent?.querySelector("audio")?.src).toBe("blob:playable-voice-draft");
-    createObjectURL.mockRestore();
-    enterAnswer("Another question.");
-    submitAnswer();
+    expect(host.textContent).not.toContain("A line from the recording.");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Couldn’t send the recording");
+    const retry = host.querySelector<HTMLButtonElement>('[role="alert"] button');
+    expect(retry).toBeTruthy();
+    act(() => retry?.click());
     await flush();
-    expect(state.chatQuery.mock.calls[1]?.[0].clientId).not.toBe(state.chatQuery.mock.calls[0]?.[0].clientId);
+    expect(state.attachChatVoice).toHaveBeenCalledOnce();
+    expect(host.querySelector('[data-chat-voice] audio')).toBeTruthy();
   });
 
   it("retries the same recording and cited passage without transcribing again", async () => {
@@ -813,23 +836,25 @@ describe("project conversation", () => {
   });
 
   it("starts another Take only from the served chat action", async () => {
+    setOpenOwnChat("owner-chat", project.arcId);
     state.messages = [
-      message("closing", "Record the next take in your own time.", "bot", { next_take: true, take_exchange: false }),
+      message("closing", "Which moment do you want to go back to?", "bot", { next_take: true, take_exchange: false }),
     ];
     state.chatQuery.mockResolvedValueOnce({
-      answer: "Go ahead.", suggested_action: "record_again", persisted: true, persisted_client_id: "record-offer",
+      answer: "You can practise the whole Take here.", suggested_action: "record_again",
+      persisted: true, persisted_client_id: "record-offer",
     });
     render();
     await flush();
     expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Record the next take"))).toBe(false);
-    enterAnswer("Yes, I’m ready.");
+    enterAnswer("I want to practice this whole Take again");
     submitAnswer();
     await flush();
     expect(onRecord).not.toHaveBeenCalled();
     const offer = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Record the next take"));
     expect(offer).toBeDefined();
     await act(async () => offer!.click());
-    expect(onRecord).toHaveBeenCalledExactlyOnceWith("arc-a");
+    expect(onRecord).toHaveBeenCalledExactlyOnceWith(project, undefined, "owner-chat");
   });
 
   it("shows live feedback as messages and unfolds the document when the coach offers it", async () => {
@@ -905,7 +930,7 @@ describe("project conversation", () => {
     const record = [...actions.querySelectorAll("button")].find((button) => button.textContent?.includes("Record the next take"));
     expect(record).toBeDefined();
     await act(async () => record!.click());
-    expect(onRecord).toHaveBeenCalledExactlyOnceWith("arc-a");
+    expect(onRecord).toHaveBeenCalledExactlyOnceWith(project, undefined, undefined);
   });
 
   it("shows the coach's cited fragment and keeps the next turn in the active Take", async () => {

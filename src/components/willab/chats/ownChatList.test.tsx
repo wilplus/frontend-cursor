@@ -22,6 +22,7 @@ PROVES   O1, O2 -> "opens an ordinary conversation and a project from the same l
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { OWN_CHAT_TITLED_EVENT } from "@/lib/funnel/loungeLocalThread";
 import { publishProjectTrainings, removeProjectTraining } from "@/lib/willab/projectTrainings";
 import type { TrainingArc } from "@/services/api/trainings";
 
@@ -96,6 +97,10 @@ it("makes a new chat and opens it", async () => {
   expect(api.create).toHaveBeenCalled();
   expect(openOwnChatNow()).toBe("c-new");
   expect(onOpenSpeaking).toHaveBeenCalled();
+  api.list.mockResolvedValue([{ id: "c-new", title: "Weekend library opening hours" }, ...chats]);
+  await act(async () => window.dispatchEvent(new Event(OWN_CHAT_TITLED_EVENT)));
+  expect(row("Weekend library opening hours")).toBeTruthy();
+  expect(openOwnChatNow()).toBe("c-new");
 });
 
 it("removes the archived project chat immediately, even while its chat identity is still returned", async () => {

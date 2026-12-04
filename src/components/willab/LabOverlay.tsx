@@ -76,7 +76,7 @@ import {
   updateProcessingTakeProgress,
 } from "@/lib/willab/processingTake";
 import { type PresentationSlide } from "./presentation";
-import { deckForRecording } from "@/lib/willab/defaultDeck";
+import { deckForRecording, isDefaultDeckText } from "@/lib/willab/defaultDeck";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { restoredSetupFor } from "./restoredSetup";
 import { deckNewsOf, laterTakePresentation, type DeckNews } from "./presentationInPlay";
@@ -169,8 +169,25 @@ function continuedSetupReady(fresh: boolean, arriving: boolean, details?: TalkDr
   return fresh && (Boolean(details) || !arriving);
 }
 
-function recordingStage(embedded: boolean, deckless: boolean, slides: PresentationSlide[], topic?: string) {
-  return embedded && deckless ? { slides: [], prompt: topic } : { slides };
+export type RecordingSource = {
+  chatId?: string;
+  details?: TalkDraftDetails;
+  deck?: DraftPresentation;
+  file?: File;
+  project?: ExploreArc;
+  topic?: string;
+};
+
+function continuedRecordingDeck(source: RecordingSource | undefined, saved: ExploreArcDeck | null): ExploreArcDeck | null {
+  if (source?.chatId && !source.project) {
+    return {
+      topic: source.details?.topic.trim() || source.topic || "",
+      audience: source.details?.audience,
+      slides: source.deck?.slides ?? [],
+      presentationRef: source.deck?.presentationRef ?? null,
+    };
+  }
+  return saved ?? (source?.topic ? { topic: source.topic, slides: [], presentationRef: null } : null);
 }
 
 export default function LabOverlay({
@@ -187,7 +204,7 @@ export default function LabOverlay({
   onRecordingProgress,
 }: {
   embedRecording?: boolean;
-  recordingSource?: { chatId: string; details?: TalkDraftDetails; deck?: DraftPresentation };
+  recordingSource?: RecordingSource;
   state: WillabState;
   sessionId: string | null;
   /** What happened in the Lab; useWillabFlow's table decides the state. */
@@ -231,7 +248,7 @@ export default function LabOverlay({
   const embedded = captureInPane(embedRecording, state);
 
   function beginCapture() {
-    if (embedRecording && !recordingSource?.details) setRecordingArmed(true);
+    if (embedRecording && !recordingSource?.chatId && !recordingSource?.details && !recordingSource?.project) setRecordingArmed(true);
     else void mic.start();
   }
 
@@ -282,8 +299,7 @@ export default function LabOverlay({
       })),
     [recordingDeck],
   );
-  const stage = recordingStage(embedded, recordingDeck.isDefault, recordingSlides, context?.topic);
-  const visibleSlides = stage.slides;
+  const wideSlides = embedded && state === "lab_recording";
   const { append: appendToThread, reload: reloadThread } = useLoungeThreadCtx();
   const publishIdealTextUnconfirmed = async (target: {
     sessionId: string;
@@ -349,6 +365,7 @@ export default function LabOverlay({
     sessionId: string | null,
     takeArcId: string | null | undefined = null,
     uploadArcId: string | null = null,
+    topic?: string,
   ) => {
     // The share chosen before this Take was recorded (lock 2026-10-12, §5);
     // never an answer's (N363 item 4).
@@ -357,7 +374,7 @@ export default function LabOverlay({
     reportedRef.current = true;
     summaryAppendRef.current = appendToThread(
       readoutSummaryDraft({
-        topic: context.topic,
+        topic: topic ?? context.topic,
         recordingId: sessionId ?? undefined,
         sessionId: sessionId ?? undefined,
         arcId: takeArcId ?? uploadArcId ?? arcId ?? undefined,
@@ -395,7 +412,7 @@ export default function LabOverlay({
     const sessionId = result.sessionId;
     const takeArc = result.arcId ?? run.projectId;
     if (!sessionId || !takeArc) return;
-    appendRecordingSummary(sessionId, result.arcId, run.projectId);
+    appendRecordingSummary(sessionId, result.arcId, run.projectId, result.topic);
     if (run.projectChat) projectTakeCallbacks.current.onProjectRecordingAccepted?.(run.key, sessionId);
     const takeIndex = result.takeIndex ?? recordedTakeRef.current ?? arcTakeIndex;
     const base = { sessionId, arcId: takeArc, takeIndex, startedAt: run.waitStartedAt, phaseStartedAt: Date.now() };
@@ -471,7 +488,7 @@ export default function LabOverlay({
 
   useEffect(() => {
     if (signedIn === null || (signedIn && !userId)) return;
-    const cached = readExploreArc(userId);
+    const cached = recordingSource ? recordingSource.project ?? null : readExploreArc(userId);
     const resume = readPracticeResume(userId, cached?.arcId);
     practiceResumeRef.current = resume;
     setInitArc(cached);
@@ -492,11 +509,13 @@ export default function LabOverlay({
     const start = continuedTakeDeck(cached, signedIn);
     revalidateSetupRef.current = start.revalidate;
     setPreloadDeck(start.deck);
-    // Nothing more to wait for unless the arc setup read below will run.
-    if (start.deck || !cached?.arcId || signedIn !== true) {
+    // Let an existing chat start with its current saved presentation, even
+    // when this device cached a different deck before it was updated.
+    const waitForChatDeck = recordingSource?.chatId && recordingSource.project;
+    if ((start.deck && !waitForChatDeck) || !cached?.arcId || signedIn !== true) {
       setSetupArriving(false);
     }
-  }, [signedIn, userId]);
+  }, [recordingSource, signedIn, userId]);
 
   // Take 1 intentionally has no roadmap; a later Take reads the project's
   // locked helper words once per entry, from the setup through the mic wait
@@ -703,7 +722,9 @@ export default function LabOverlay({
   // A file the user picked from the Lounge footer ("Upload a recording"),
   // consumed once on mount. When present, the context form collects the topic
   // then submits this file straight through (deckless) instead of live-record.
-  const [pickedUpload] = useState(takeLabUpload);
+  const [pickedUpload] = useState(() => recordingSource?.file
+    ? { file: recordingSource.file, chatId: recordingSource.chatId, setup: recordingSource.details }
+    : takeLabUpload());
   const stagedUploadRef = useRef(pickedUpload);
 
   // Drive flow transitions off the mic state machine.
@@ -1031,7 +1052,7 @@ export default function LabOverlay({
           setArcId(carried.returnedArcId);
           setArcTakeIndex(carried.nextIdx);
         }
-        appendRecordingSummary(result.sessionId, result.arcId, projectId);
+        appendRecordingSummary(result.sessionId, result.arcId, projectId, result.topic);
         setLabSessionId(result.sessionId);
         setUploadError(null);
         setUploadStillProcessing(false);
@@ -1068,7 +1089,7 @@ export default function LabOverlay({
         // Synchronous execution reached the same locked Take 1 boundary as
         // queue/daemon mode. The take and feedback stay addressable; return to
         // the Lounge only after its idempotent terminal card is present.
-        appendRecordingSummary(result.sessionId, result.arcId, projectId);
+        appendRecordingSummary(result.sessionId, result.arcId, projectId, result.topic);
         setLabSessionId(result.sessionId);
         await publishIdealTextUnconfirmed({
           sessionId: result.sessionId,
@@ -1087,7 +1108,7 @@ export default function LabOverlay({
         pendingCarryRef.current = carried
           ? { ...carried, sessionId: result.sessionId }
           : null;
-        appendRecordingSummary(result.sessionId, result.arcId, projectId);
+        appendRecordingSummary(result.sessionId, result.arcId, projectId, result.topic);
         setLabSessionId(result.sessionId);
         setUploadError(null);
         setUploadStillProcessing(false);
@@ -1363,21 +1384,35 @@ export default function LabOverlay({
    *  screen, founder 2026-10-07); Recording Mode opens and begins capture
    *  immediately. The mic was already allowed on Take 1; a refused start
    *  lands on the mic-error screen, whose "Try again" is a tap. */
+  function submitPickedAudio(file: File, setup: LabSessionContext) {
+    stagedUploadRef.current = null;
+    lastWasUploadRef.current = true;
+    setRejectedMsg(null);
+    if (!recordingSource?.project) {
+      setArcId(null);
+      setArcTakeIndex(1);
+    }
+    setContext(recordingSource?.project ? setup : { ...setup, slides: [], presentationRef: null });
+    slideAdvancesRef.current = [];
+    durationRef.current = 0;
+    setBlob(file);
+    dispatch("upload_submitted");
+  }
+
   function startContinuedTake() {
-    const restored = restoredSetupFor(recordingSource?.details ? {
-      ...recordingSource.deck,
-      topic: recordingSource.details.topic,
-      audience: recordingSource.details.audience,
-      slides: recordingSource.deck?.slides ?? [],
-      presentationRef: recordingSource.deck?.presentationRef ?? null,
-    } : preloadDeck, false);
+    const restored = restoredSetupFor(continuedRecordingDeck(recordingSource, preloadDeck), false);
     if (!restored) {
       dispatch("setup_needed");
       return;
     }
-    lastWasUploadRef.current = false;
     const goal = recordingSource?.details?.desiredCallToAction.trim();
-    setContext({ ...restored, strategicContext: goal ? `Desired call to action: ${goal}` : undefined });
+    const setup = { ...restored, strategicContext: goal ? `Desired call to action: ${goal}` : undefined };
+    if (recordingSource?.file && stagedUploadRef.current) {
+      submitPickedAudio(stagedUploadRef.current.file, setup);
+      return;
+    }
+    lastWasUploadRef.current = false;
+    setContext(setup);
     setRejectedMsg(null);
     uploadSeqRef.current += 1;
     startPendingRef.current = true;
@@ -1639,7 +1674,7 @@ export default function LabOverlay({
               to={look.to}
               takeNumber={arcTakeIndex}
               slide={currentSlide}
-              slideCount={visibleSlides.length}
+              slideCount={recordingSlides.length}
             />
             <OverlayCloseButton onClick={handleClose} />
           </div>
@@ -1656,7 +1691,7 @@ export default function LabOverlay({
           slide + roots move together. `min-h-0` is what lets either surface
           shrink to the available phone height. Every other state still
           scrolls: they are ordinary content. */}
-      <div className={`${labColumnClass(state, mic.state.status)} ${recordingEntryFade}`}>
+      <div className={`${labColumnClass(state, mic.state.status, wideSlides)} ${recordingEntryFade}`}>
         {/* ONE LOADER FOR THE WHOLE WAIT (build plan D-RC-1). "Getting your
             mic ready" before a later Take and the mic still opening on the
             recording screen are one wait: one element in one place, so the
@@ -1734,22 +1769,7 @@ export default function LabOverlay({
                 onSubmit={(ctx, explore) => {
                   const staged = stagedUploadRef.current;
                   if (staged) {
-                    // Footer-picked upload: topic now set → submit the file straight
-                    // through, forced deckless AND standalone, bypassing live-record.
-                    // Detaching from the arc (exploreEnabled=false, arcId=null) both
-                    // stops it being filed as a take of a prior/decked arc and makes
-                    // the success handler skip writeExploreArc, so that arc's cached
-                    // deck is preserved. The BE gates min content (too-short → 422 →
-                    // the lab_recording rejected screen, which offers a re-upload).
-                    stagedUploadRef.current = null;
-                    lastWasUploadRef.current = true;
-                    setRejectedMsg(null);
-                    setArcId(null);
-                    setContext({ ...ctx, slides: [], presentationRef: null });
-                    slideAdvancesRef.current = [];
-                    durationRef.current = 0; // the BE backfills duration from the file
-                    setBlob(staged.file);
-                    dispatch("upload_submitted");
+                    submitPickedAudio(staged.file, ctx);
                     return;
                   }
                   lastWasUploadRef.current = false;
@@ -1811,8 +1831,7 @@ export default function LabOverlay({
               slideAdvancesRef.current = [{ index: first, tMs: 0 }];
               void mic.start();
             }}
-            slides={visibleSlides}
-            prompt={stage.prompt}
+            slides={recordingSlides}
             presentationRef={
               recordingDeck.isDefault
                 ? null
@@ -1894,7 +1913,6 @@ export function RecordingPhase({
   onDiscard,
   onRecordAgain,
   slides,
-  prompt,
   presentationRef,
   currentSlide,
   roots,
@@ -1924,7 +1942,6 @@ export function RecordingPhase({
   onDiscard?: () => void;
   onRecordAgain: () => void;
   slides: PresentationSlide[];
-  prompt?: string;
   presentationRef: string | null;
   currentSlide: number;
   /** Static roadmap for every slide; never synchronized to audio. */
@@ -1971,6 +1988,9 @@ export function RecordingPhase({
   }
 
   const hasDeck = slides.length > 0;
+  // The built-in cues can guide a whole chat Take without making page turns a requirement.
+  const optionalSlides = embedded && !presentationRef && isDefaultDeckText(slides) && practiceSelection?.scope !== "fragment";
+  const canFinish = optionalSlides || currentSlide >= practiceSlideRange(practiceSelection, slides.length).last;
   const stopLabel = recordingText("finishTake", uiLocale);
   const composer = (
     <ChatComposer above={savedWording ? <SavedCoachWording wording={savedWording} /> : null}
@@ -1978,7 +1998,7 @@ export function RecordingPhase({
       recording={onStart ? undefined : {
       elapsedMs: elapsed * 1000,
       targetSeconds: targetSec,
-      stop: currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
+      stop: canFinish ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
       showStopLabel: embedded,
@@ -1987,18 +2007,15 @@ export function RecordingPhase({
   );
   if (!hasDeck) {
     return <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-md"}`}>
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-5 text-center sm:p-8">
-        {prompt ? <p data-take-speaking-prompt className="w-full max-w-2xl break-words rounded-2xl border border-border bg-card px-6 py-10 text-xl font-semibold sm:px-10 sm:text-2xl">
-          {prompt}
-        </p> : null}
-      </div>
+      <div className="min-h-0 flex-1" />
       {composer}
     </div>;
   }
 
   return (
-    <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-xl"}`}>
+    <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "" : "max-w-xl"}`}>
       <RecordingRoadmap
+        fillPane={embedded}
         practiceSelection={practiceSelection}
         slides={slides}
         asks={asks}
@@ -2121,6 +2138,7 @@ export function showsMicWait(
 export function labColumnClass(
   state: WillabState,
   micStatus: ReturnType<typeof useDualCaptureMic>["state"]["status"],
+  wideSlides = false,
 ): string {
   const recording = state === "lab_recording" && micStatus === "recording";
   const gaps = recording ? "pt-0 pb-5" : `pt-6 ${SCREEN_BOTTOM_GAP}`;
@@ -2128,7 +2146,7 @@ export function labColumnClass(
     state === "lab_recording"
       ? "min-h-0 overflow-hidden"
       : "overflow-y-auto";
-  return `scrollbar-none ${WILLAB_CONTENT_RAIL} flex flex-1 flex-col px-4 ${gaps} ${scroll}`;
+  return `scrollbar-none ${wideSlides ? "w-full" : WILLAB_CONTENT_RAIL} flex flex-1 flex-col px-4 ${gaps} ${scroll}`;
 }
 
 /** Where you are while recording: "Take 2 · Slide 3 of 6" on the left of

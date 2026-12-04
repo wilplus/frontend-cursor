@@ -28,7 +28,6 @@ export type WillabState =
   /** Context-aware setup (founder 2026-07-22) — recording from the dashboard
    *  asks first whether this is a new topic or another take of an existing
    *  project. Not a Lab-overlay state: it precedes the Lab entirely. */
-  | "lab_project_pick"
   | "lab_feelings"
   | "lab_session_context"
   | "lab_prerecord"
@@ -100,7 +99,7 @@ export const TRANSITIONS: Readonly<
     to: "lab_recording",
     from: ["lab_feelings", "lab_prerecord", "lab_session_context", "lab_recording", "lab_processing"],
   },
-  upload_submitted: { to: "lab_processing", from: ["lab_session_context", "lab_recording"] },
+  upload_submitted: { to: "lab_processing", from: ["lab_prerecord", "lab_session_context", "lab_recording"] },
   recording_stopped: { to: "lab_processing", from: ["lab_recording"] },
   upload_rejected: { to: "lab_recording", from: ["lab_processing"] },
 };
@@ -250,9 +249,7 @@ export function useWillabFlow(): UseWillabFlowReturn {
   }, []);
   const startRecording = useCallback(() => {
     clearReviewPending();
-    // Context-aware setup — the dashboard asks WHICH project first. Picking a
-    // title (or starting a new topic) hands off to the feelings check-in.
-    setState("lab_project_pick");
+    setState("lab_feelings");
   }, []);
   /** Past the picker, a known project resumes its stored setup. */
   const startRecordingSetup = useCallback((setupInChat?: boolean) => {

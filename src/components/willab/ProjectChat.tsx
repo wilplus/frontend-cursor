@@ -1,7 +1,7 @@
 "use client";
 
 import { chatActionClass } from "./chats/chatAction";
-import { chipLabel, coerceSuggestedActions, setupVisibleActions } from "./loungePrompts";
+import { chipLabel, coerceSuggestedActions, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
@@ -56,7 +56,7 @@ import { keepNextTakeShare } from "@/lib/willab/nextTakeShare";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { usePinThreadBottom } from "./usePinThreadBottom";
 import TakeReview, { InlineTakeIdealText, REVIEW_STEPS, type ReviewExit, type ReviewFocus, type TakeReviewTarget } from "./TakeReview";
-import { conversationBubbleClass, TakeConversation } from "./chats/TakeConversation";
+import { ConversationBubble, conversationBubbleClass, TakeConversation } from "./chats/TakeConversation";
 import { useComposerVoice } from "./chats/useComposerVoice";
 import { ChatPracticeContext, useChatPractice } from "./chats/ChatPractice";
 import type { CoachMomentReference } from "@/services/api/coachMoment";
@@ -68,12 +68,12 @@ import { useHumanCoachReviewRows } from "./chats/useHumanCoachReviewRows";
 import { readReviewRuns, type ReviewRuns } from "@/services/api/takeReview";
 import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
 import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
-import { stageLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
 import { useUpdateSlides } from "./UpdateSlides";
 import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
+import { SpeakingIntroChoices } from "./SpeakingIntroChoices";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
-import { PROJECT_SPEAKER_BUBBLE, scrollWithinProject } from "./walk/InlineWalkHost";
+import { scrollWithinProject } from "./walk/InlineWalkHost";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
 import CoachWordingCard, { linkedSavedWordings } from "./CoachWordingCard";
 import { isRetiredCoachScheduling, withoutCoachTranscriptFooter } from "./willabHelpers";
@@ -384,7 +384,7 @@ function typedQuestionTarget(project: TrainingArc, active: LoungeMessage | null,
 }
 
 function practiceForComposer(practice: ReturnType<typeof useChatPractice>, cleared: boolean) {
-  return cleared ? {} : {
+  return cleared ? { recordReady: practice.recordReady } : {
     ready: practice.ready, recordReady: practice.recordReady,
     practiceReplyId: practice.replyId, onStream: practice.listen,
   };
@@ -504,7 +504,6 @@ export default function ProjectChat({
   onDraftChange,
   onBack,
   onRecord,
-  onProjects,
   onRecordingSettled,
 }: {
   project: TrainingArc;
@@ -519,10 +518,7 @@ export default function ProjectChat({
   initialDraft?: string;
   onDraftChange?: (draft: string) => void;
   onBack: () => void;
-  onRecord: (arcId: string) => void;
-  /** "Your projects": the project picker, where another project or a new
-   *  one starts its Take. */
-  onProjects?: () => void;
+  onRecord: (project: TrainingArc, file?: File, chatId?: string) => void;
   onRecordingSettled?: () => void;
 }) {
   const workspace = useWorkspaceSidebar();
@@ -593,8 +589,10 @@ export default function ProjectChat({
     ),
     [outbox.messages, thread.messages, activeProject.arcId, ownChatId],
   );
-  const latestSetupPrompt = messages.findLast((message) =>
-    message.role === "bot" && message.metadata?.speaking_setup)?.client_id;
+  const latestSetupMessage = messages.findLast((message) =>
+    message.role === "bot" && message.metadata?.speaking_setup);
+  const latestSetupPrompt = latestSetupMessage?.client_id;
+  const latestSetup = latestSetupMessage?.metadata?.speaking_setup as Record<string, unknown> | undefined;
   const linkedWording = linkedSavedWordings(messages);
   const chatPractice = useChatPractice(messages, activeProject.arcId);
   const visibleMessages = messages.filter(
@@ -617,7 +615,7 @@ export default function ProjectChat({
     prepareOnStop: true,
     ...practiceForComposer(chatPractice, clipReply.cleared),
     scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited) => {
+    onSend: async (audio, duration, turnId, practiceReplyId) => {
       if (!outbox.isCurrent()) return false;
       const source = practiceReplyId
         ? coachMomentFromMetadata(messages.find((row) => row.client_id === practiceReplyId)?.metadata?.coach_moment)
@@ -628,12 +626,8 @@ export default function ProjectChat({
         turnId, projectId: activeProject.arcId, snippetId: captured.focus?.snippet_id,
         ...(practiceReplyId ? { practiceReplyId } : {}),
       });
-      if (!spoken || !turnId || !outbox.isCurrent() || currentVoiceScope.current !== voiceScope) return false;
-      const answer = { ...spoken, turnId, audio };
-      if (practiceReplyId || invited) {
-        return Boolean(spoken.receipt) && await answerText(undefined, { ...answer, practiceReplyId }, captured);
-      }
-      return answerText(undefined, answer, captured);
+      if (!spoken?.receipt || !turnId || !userId || !outbox.isCurrent() || currentVoiceScope.current !== voiceScope) return false;
+      return answerText(undefined, { ...spoken, turnId, audio, practiceReplyId }, captured);
     },
   });
   const typingAnswer = activeQuestion !== null && typingQuestion === activeQuestion.client_id;
@@ -884,19 +878,19 @@ export default function ProjectChat({
     })}>{title}</button>;
   }
 
-  function recordNext() {
+  function recordNext(file?: File) {
     if (recordingActive) return;
     leavingReview(() => {
       keepNextTakeShare(null);
       clearPracticeResume(userId, activeProject.arcId);
       startRecording();
-      onRecord(activeProject.arcId);
+      onRecord(activeProject, file, ownChatId ?? undefined);
     });
   }
 
   function recordOffer(message: LoungeMessage) {
     return message.role === "bot" && offersNextTake(message.metadata)
-      ? <RecordNextTakeLink offer={message.metadata} onRecord={recordNext} /> : null;
+      ? <RecordNextTakeLink offer={message.metadata} onRecord={() => recordNext()} /> : null;
   }
 
   function replyActions(message: LoungeMessage, inReview = false) {
@@ -905,19 +899,22 @@ export default function ProjectChat({
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
     const actions = setupVisibleActions(coerceSuggestedActions(message.metadata?.suggested_actions), message.metadata?.speaking_setup)
-      .filter((action) => action === "record_short_clip" || action === "general_speaking_advice"
-        || action === "pick_talk_deadline" || action === "edit_talk_setup" || action === "continue_to_practice");
-    if (!destination && !offer && !actions.length) return null;
-    return <>{destination}{offer}{actions.map((action) => action === "pick_talk_deadline" ? (
-      <SpeakingDeadlineAction key={action} setup={message.metadata?.speaking_setup} disabled={sending}
-        onSave={(value) => void answerText(undefined, undefined, turnTarget(), value)} />
-    ) : (
-      <button key={action} type="button" className={chatActionClass} disabled={sending}
+      .filter((action) => action === "record_short_clip"
+        || action === "pick_talk_deadline" || action === "edit_talk_setup" || action === "continue_to_practice"
+        || action === "calendar15_rehearsal");
+    const send = (value: string) => void answerText(undefined, undefined, turnTarget(), value);
+    const choices = message.metadata?.speaking_choices;
+    if (!destination && !offer && !actions.length && !choices) return null;
+    return <>{destination}{offer}<SpeakingIntroChoices setup={latestSetup} options={choices}
+      disabled={sending} onAnswer={send} />{actions.map((action) => {
+      if (action === "pick_talk_deadline") return <SpeakingDeadlineAction key={action} setup={message.metadata?.speaking_setup}
+        disabled={sending} onSave={send} />;
+      return <button key={action} type="button" className={chatActionClass} disabled={sending}
         onClick={() => action === "record_short_clip" ? voice.startInvited()
-          : void answerText(undefined, undefined, turnTarget(), chipLabel(action, locale))}>
+          : send(chipLabel(action, locale))}>
         {chipLabel(action, locale)}
-      </button>
-    ))}</>;
+      </button>;
+    })}</>;
   }
 
 
@@ -926,17 +923,16 @@ export default function ProjectChat({
     const forTake = messages.filter((message) => message.metadata?.take_session_id === take.sessionId);
     const preview = takePreview(forTake);
     return <div key={take.sessionId} data-project-take={take.sessionId} className="flex flex-col gap-2">
-      <div className={WILLAB_CONTENT_RAIL}>
-        <div data-project-recording={take.sessionId}
-          className={PROJECT_SPEAKER_BUBBLE + " ml-auto w-fit max-w-[86%] rounded-[18px] px-4 py-3"}>
-          <p className="text-[15px] font-semibold">Your recording · Take {take.takeIndex}</p>
+      <ConversationBubble speaker>
+        <div data-project-recording={take.sessionId}>
+          <p className="text-[15px] font-semibold">{locale === "pl" ? "Twoje nagranie" : "Your recording"} · Take {take.takeIndex}</p>
           <TakeRecordingPlayer sessionId={take.sessionId} />
           <button type="button" onClick={() => setOpenedTranscript({ sessionId: take.sessionId, takeIndex: take.takeIndex })}
             className="mt-1 text-left text-[13px] underline underline-offset-2">
             {locale === "pl" ? "Zobacz transkrypcję" : "Open transcript"}
           </button>
         </div>
-      </div>
+      </ConversationBubble>
       {selected || readyForReview(take) ? <TakeConversation title={`Take ${take.takeIndex} · Feedback walk`}
         preview={preview} expanded={Boolean(selected)} showPreview={Boolean(selected?.replay)}
         onExpandedChange={(open) => {
@@ -1030,14 +1026,12 @@ export default function ProjectChat({
         const error = validateAudioUpload(file);
         setUploadError(error);
         if (error) return false;
-        stageLabUpload(file);
-        onRecord(activeProject.arcId);
+        recordNext(file);
         return true;
       },
     }];
     files.push({ label: recordNextTakeLabel(locale),
-      open: () => onRecord(activeProject.arcId) });
-    if (onProjects) files.push({ label: "Your projects", open: onProjects });
+      open: () => recordNext() });
     if (slides.item) files.push({ label: slides.item.label, open: slides.item.onOpen });
     return files;
   }
@@ -1056,6 +1050,33 @@ export default function ProjectChat({
     }
     return <ProjectProcessingStatus active={recordingActive} failed={failed} marker={processingMarker}
       retrying={retrying} onRetry={() => void retryProcessing()} />;
+  }
+
+  function renderComposer() {
+    const canFinishPractice = ownChatId && latestSetup?.coaching_started === true && latestSetup.step === "practice"
+      && !Object.hasOwn(latestSetup, "readiness_after") && activeProject.takeCount > 0;
+    return (
+      <div className="peer-[:not(:empty)]:hidden">
+      {canFinishPractice && !sending && !voice.recording && !recordingActive ? (
+        <button type="button" className="mb-1 px-2 text-sm text-muted-foreground underline"
+          onClick={() => void answerText(undefined, undefined, turnTarget(), chipLabel("finish_practice", locale))}>
+          {chipLabel("finish_practice", locale)}
+        </button>
+      ) : null}
+      <ChatComposer phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
+        inputRef={composerRef}
+        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={clearReplyContext} />
+          : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}
+        formAttrs={{ "data-project-question-composer": "" }} placeholder={uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
+        inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
+        onValue={setDraft} onSend={() => answerText()}
+        autoFocus={typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed"} busy={sending || voice.sending}
+        files={composerFiles()}
+        mic={takeInvitationMic(voice.mic, ownChatId &&
+          takeMicIsReady(messages, recordingTakes.at(-1)?.createdAt) ? recordNext : undefined, locale, recordingActive)}
+        recording={voice.recording} status={composerStatus()} />
+      </div>
+    );
   }
 
   return (
@@ -1080,19 +1101,7 @@ export default function ProjectChat({
       </ChatScroll>
 
       <div ref={setRecordingDock} data-project-walk-capture className={WILLAB_CONTENT_RAIL + " peer empty:hidden"} />
-      <div className="peer-[:not(:empty)]:hidden">
-      <ChatComposer phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
-        inputRef={composerRef}
-        above={askTarget ? <ProjectReviewContext target={askTarget} onClear={clearReplyContext} />
-          : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}
-        formAttrs={{ "data-project-question-composer": "" }} placeholder={uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
-        inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
-        onValue={setDraft} onSend={() => answerText()}
-        autoFocus={typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed"} busy={sending || voice.sending}
-        files={composerFiles()}
-        mic={voice.mic}
-        recording={voice.recording} status={composerStatus()} />
-      </div>
+      {renderComposer()}
       {slides.layer}
       {openedTranscript ? (
         <TakeTranscriptSheet

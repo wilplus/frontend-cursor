@@ -76,6 +76,7 @@ export interface LabUploadInput {
 export type LabUploadResult =
   | {
       kind: "ok";
+      topic?: string;
       sessionId: string | null;
       state: string | null;
       readout: ReadoutPayload;
@@ -89,6 +90,7 @@ export type LabUploadResult =
    *  `ready`/`failed`. Survives a closed tab / locked phone. */
   | {
       kind: "processing";
+      topic?: string;
       sessionId: string;
       arcId: string | null;
       takeIndex: number | null;
@@ -96,6 +98,7 @@ export type LabUploadResult =
     }
   | {
       kind: "ideal_text_unconfirmed";
+      topic?: string;
       sessionId: string;
       arcId: string;
       takeIndex: 1;
@@ -427,8 +430,10 @@ function processingResult(
   body: Record<string, unknown>,
   takeCount: number | null,
 ): LabUploadResult {
+  const topic = stringOrNull(body.topic);
   return {
     kind: "processing",
+    ...(topic ? { topic } : {}),
     sessionId: body.session_id as string,
     arcId: stringOrNull(body.arc_id),
     takeIndex: numberOrNull(body.take_index),
@@ -493,7 +498,8 @@ function mapLabFailure(
   context: LabResponseContext,
 ): LabUploadResult | null {
   const { code, error } = context;
-  if (response.status === 422) {
+  // A metadata validation error can be repaired while keeping the recorded audio.
+  if (response.status === 422 && code !== "INVALID_INPUT") {
     return {
       kind: "rejected",
       message: error ?? NO_CLEAR_SPEECH,
@@ -551,6 +557,8 @@ function mapSuccessfulLabUpload(
 ): LabUploadResult {
   const identityError = projectIdentityFailure(input, body);
   if (identityError) return identityError;
+  const topic = stringOrNull(body.topic);
+  const savedTopic = topic ? { topic } : {};
 
   if (
     body.state === "failed_ideal_text_unconfirmed" &&
@@ -560,6 +568,7 @@ function mapSuccessfulLabUpload(
   ) {
     return {
       kind: "ideal_text_unconfirmed",
+      ...savedTopic,
       sessionId: body.session_id as string,
       arcId: body.arc_id,
       takeIndex: 1,
@@ -580,6 +589,7 @@ function mapSuccessfulLabUpload(
 
   return {
     kind: "ok",
+    ...savedTopic,
     sessionId: stringOrNull(body.session_id),
     state: readoutState(body.state),
     readout: mapReadoutPayload(readoutObject(body)),

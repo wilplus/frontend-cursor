@@ -519,3 +519,5 @@ One line each, newest first: `date · N · what changed · PR`.
 - 2026-10-26 · docs audit · the pointer to CLAUDE.md's "Design lock" section names its history copy; no rule changed · —
 - 2026-10-21 · N111 · the policy update prompt and every Lounge ask, unified (both version 2), join §1 and §5, out of §3; the page also guards the consent files it missed (§4) · BE, FE
 - 2026-10-21 · N107 · this page replaces backend `FOUNDER-LOCK-consent-screens-2026-10-07.md` as the place the rules live; the lock stays as history · BE #1241, FE #928
+
+- 2026-12-04 · N757 · Open each chat’s data controls and the archive from the chat sidebar. Introduction and Take recording use the existing consent gate.
