@@ -8,12 +8,14 @@ OUTCOME
   O4  The attachment menu stages a file only in its original chat. Sending uses the existing upload handler once.
   O5  Inline controls keep their original accessible button and action. The date picker sends the chosen local day.
   O6  A cancelled, late or incomplete native file selection never reaches another conversation.
+  O7  Photo and unrestricted inputs keep the iPhone’s source choices.
 PROVES   O1 -> shows one composer and returns the draft to the attachment menu and web fallback
          O2 -> routes a native thread button to its enabled web action
          O3 -> opens the presentation picker from its original tap and keeps it available after cancellation
          O4 -> stages a native attachment in its originating chat and sends it once
          O5 -> keeps the original accessibility and activation for inline controls; submits the chosen iPhone calendar day once
          O6 -> drops a cancelled or late selection and releases a partial file before retry
+         O7 -> leaves Photos, Camera and unrestricted Files choices on a real iPhone tap
 */
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
@@ -212,6 +214,27 @@ it("drops a cancelled or late selection and releases a partial file before retry
   expect(bridge.releaseAttachment).toHaveBeenCalledTimes(2);
   expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/choose it again/i);
   expect(receive).not.toHaveBeenCalled();
+});
+
+it("leaves Photos, Camera and unrestricted Files choices on a real iPhone tap", async () => {
+  await draw(<WorkspaceSidebar.Provider value={{ iphone: true, scope: "photo", needsSpace: false, show: () => {} }}>
+    <ChatComposer phoneChat onSend={vi.fn()} files={[
+      { label: "Add a photo", accept: "image/*", scope: "photo", sendFile: vi.fn() },
+      { label: "Send a file", scope: "photo", sendFile: vi.fn() },
+    ]} />
+  </WorkspaceSidebar.Provider>);
+  await paint();
+  const dock = bridge.present.mock.calls.at(-1)![0];
+  expect(dock.model.fileOptions).toEqual([]);
+  await act(async () => deliver({ id: dock.id, action: "files" }));
+  await paint();
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const picker = vi.spyOn(input, "click");
+  const photo = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(button => button.textContent === "Add a photo")!;
+  await act(async () => photo.click());
+  expect(input.accept).toBe("image/*");
+  expect(picker).toHaveBeenCalledOnce();
+  expect(bridge.pickAttachment).not.toHaveBeenCalled();
 });
 
 it("keeps the original accessibility and activation for inline controls", async () => {
