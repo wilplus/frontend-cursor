@@ -4,6 +4,8 @@ import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
 import { useIPhoneComposer } from "./useIPhoneComposer";
+import { useWorkspaceSidebar } from "./ChatWorkspace";
+import { pickIPhoneChatFile } from "@/lib/phone/chatSurface";
 import { cn } from "@/lib/utils";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { coerceTargetSeconds, formatRecordingClock } from "../willabHelpers";
@@ -80,14 +82,14 @@ export type ChatComposerProps = {
 
 const COMPOSER_COPY = {
   en: {
-    message: "Message", send: "Send", files: "Add files", remove: "Remove attachment",
+    message: "Message", send: "Send", files: "Add files", fileRetry: "Couldn’t open that file. Choose it again.", remove: "Remove attachment",
     start: "Start recording", stop: "Stop", recording: "Recording",
     listening: "Listening…", transcribing: "Transcribing your recording…",
     answer: "Record your answer", ready: "Recording ready", queued: "For next message",
     discard: "Discard recording", trash: "Throw it away", failed: "Could not send. Try again.",
   },
   pl: {
-    message: "Wiadomość", send: "Wyślij", files: "Dodaj pliki", remove: "Usuń załącznik",
+    message: "Wiadomość", send: "Wyślij", files: "Dodaj pliki", fileRetry: "Nie udało się otworzyć pliku. Wybierz go ponownie.", remove: "Usuń załącznik",
     start: "Zacznij nagrywać", stop: "Zatrzymaj", recording: "Nagrywanie",
     listening: "Słucham…", transcribing: "Spisuję nagranie…",
     answer: "Nagraj odpowiedź", ready: "Nagranie gotowe", queued: "Do następnej wiadomości",
@@ -358,6 +360,11 @@ function FilesSlot({ files, onPick, disabled, selection }: {
 }) {
   const copy = COMPOSER_COPY[useUiLocale()];
   const [open, setOpen] = useState(false);
+  const [fileRetry, setFileRetry] = useState(false);
+  const scope = useWorkspaceSidebar()?.scope;
+  const destination = useRef({ files, disabled, scope });
+  destination.current = { files, disabled, scope };
+  const picking = useRef(false);
   const slot = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -373,10 +380,36 @@ function FilesSlot({ files, onPick, disabled, selection }: {
 
   useImperativeHandle(selection, () => (id: string) => {
     const chosen = files.find(item => attachmentOption(item).id === id);
-    if (!disabled && chosen) select(chosen);
+    if (disabled || !chosen) return;
+    if ("open" in chosen) select(chosen);
+    else void selectNativeFile(chosen);
   });
 
+  async function selectNativeFile(action: PickAttachment) {
+    if (picking.current) return;
+    picking.current = true;
+    const id = attachmentOption(action).id;
+    let selected: File | null | undefined;
+    let failed = false;
+    try {
+      selected = await pickIPhoneChatFile(action.accept);
+    } catch {
+      failed = true;
+    } finally {
+      picking.current = false;
+    }
+    const current = destination.current;
+    if (!slot.current?.isConnected || slot.current.closest("[hidden], [inert]") || current.disabled || current.scope !== scope) return;
+    const owner = current.files.find((item): item is PickAttachment => "sendFile" in item && attachmentOption(item).id === id);
+    if (!owner) return;
+    if (selected === undefined) {
+      setFileRetry(failed);
+      setOpen(true);
+    } else if (selected) onPick({ file: selected, choice: owner });
+  }
+
   function select(action: ComposerFileAction) {
+    setFileRetry(false);
     setOpen(false);
     trigger.current?.focus();
     if ("open" in action) {
@@ -402,6 +435,7 @@ function FilesSlot({ files, onPick, disabled, selection }: {
       </button>
       {open ? (
         <div className="absolute bottom-full left-0 z-20 mb-2 grid min-w-44 rounded-xl border border-border bg-background p-1 text-sm text-foreground shadow-lg">
+          {fileRetry && <p role="alert" className="px-2.5 py-1 text-sm text-destructive">{copy.fileRetry}</p>}
           {files.map((action) => (
             <button key={action.label} type="button" onClick={() => select(action)}
               className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">

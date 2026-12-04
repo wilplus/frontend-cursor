@@ -7,11 +7,13 @@ OUTCOME
   O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.
   O4  The attachment menu stages a file only in its original chat. Sending uses the existing upload handler once.
   O5  Inline controls keep their original accessible button and action. The date picker sends the chosen local day.
+  O6  A cancelled, late or incomplete native file selection never reaches another conversation.
 PROVES   O1 -> shows one composer and returns the draft to the attachment menu and web fallback
          O2 -> routes a native thread button to its enabled web action
-         O3 -> opens the presentation picker from the native action and keeps it available after cancellation
+         O3 -> opens the presentation picker from its original tap and keeps it available after cancellation
          O4 -> stages a native attachment in its originating chat and sends it once
          O5 -> keeps the original accessibility and activation for inline controls; submits the chosen iPhone calendar day once
+         O6 -> drops a cancelled or late selection and releases a partial file before retry
 */
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
@@ -25,10 +27,14 @@ import IPhoneChatActionButton from "./IPhoneChatActionButton";
 import IPhoneInlineButton from "./IPhoneInlineButton";
 import { SpeakingDeadlineAction } from "../SpeakingDeadlineAction";
 
+type PickResult = { cancelled: true } | { path: string; name: string; bytes: number; mimeType: string; lastModified: number };
 const bridge = vi.hoisted(() => ({
   present: vi.fn<(options: { id: string; kind: string; model: { text?: string; fileOptions?: { id: string; title: string }[] } }) => Promise<void>>(),
   remove: vi.fn().mockResolvedValue(undefined),
-  capabilities: vi.fn().mockResolvedValue({ buttons: true, inlineControls: true }),
+  capabilities: vi.fn().mockResolvedValue({ buttons: true, inlineControls: true, documentPicker: true }),
+  pickAttachment: vi.fn<(options: { accept: string }) => Promise<PickResult>>(),
+  readAttachment: vi.fn<(range: { path: string; offset: number; length: number }) => Promise<{ data: string }>>(),
+  releaseAttachment: vi.fn().mockResolvedValue(undefined),
   addListener: vi.fn<(name: string, handler: (event: ChatAction) => void) => Promise<{ remove(): void }>>(),
 }));
 vi.mock("@capacitor/core", () => ({
@@ -49,6 +55,8 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", (update: FrameRequestCallback) => { frame = update; return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => { frame = undefined; });
   bridge.present.mockReset().mockResolvedValue(undefined);
+  bridge.pickAttachment.mockReset().mockResolvedValue({ cancelled: true });
+  bridge.readAttachment.mockReset();
   bridge.addListener.mockImplementation(async (_, handler) => { deliver = handler; return { remove() {} }; });
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -127,55 +135,83 @@ it("routes a native thread button to its enabled web action", async () => {
   expect(page).toHaveBeenCalledOnce();
 });
 
-it("opens the presentation picker from the native action and keeps it available after cancellation", async () => {
+it("opens the presentation picker from its original tap and keeps it available after cancellation", async () => {
   const receive = vi.fn();
   await draw(<PresentationInput compact nativeChat locale="pl" slides={[]} presentationRef={null} onChange={receive} />);
   await paint();
-  const native = bridge.present.mock.calls[0][0];
-  expect(native.model).toMatchObject({ style: "upload", title: "Prześlij prezentację", disabled: false });
+  expect(bridge.present.mock.calls.at(-1)![0]).toMatchObject({ kind: "inline", model: { title: "Prześlij prezentację" } });
   const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const button = host.querySelector<HTMLButtonElement>("button[data-iphone-control]")!;
   const open = vi.spyOn(input, "click");
-  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  await act(async () => button.click());
   expect(open).toHaveBeenCalledOnce();
   await act(async () => { input.dispatchEvent(new Event("cancel", { bubbles: true })); });
   expect(receive).not.toHaveBeenCalled();
-  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  await act(async () => button.click());
   expect(open).toHaveBeenCalledTimes(2);
 });
 
+const picked: PickResult = { path: "selection", name: "talk.pdf", bytes: 6, mimeType: "application/pdf", lastModified: 10 };
+function chatWithUpload(scope: string, receive: (file: File) => void, send = vi.fn()) {
+  return <WorkspaceSidebar.Provider value={{ iphone: true, scope, needsSpace: false, show: () => {} }}>
+    <ChatComposer key={scope} phoneChat onSend={send} files={[{ label: "Presentation", scope, accept: "application/pdf", sendFile: receive }]} />
+  </WorkspaceSidebar.Provider>;
+}
+function pickFromDock() {
+  const dock = bridge.present.mock.calls.at(-1)![0];
+  deliver({ id: dock.id, action: "attachment", value: dock.model.fileOptions![0].id });
+}
 
 it("stages a native attachment in its originating chat and sends it once", async () => {
   const receive = vi.fn().mockResolvedValue(true);
   const send = vi.fn();
-  const chat = (scope: string) => <WorkspaceSidebar.Provider value={{ iphone: true, scope, needsSpace: false, show: () => {} }}>
-    <ChatComposer key={scope} phoneChat onSend={send} files={[{ label: "Presentation", scope, accept: "application/pdf", sendFile: receive }]} />
-  </WorkspaceSidebar.Provider>;
-  await draw(chat("first"));
+  await draw(chatWithUpload("first", receive, send));
   await paint();
   const first = bridge.present.mock.calls.at(-1)![0];
-  const oldChoice = first.model.fileOptions![0];
-  await draw(chat("second"));
+  await draw(chatWithUpload("second", receive, send));
   await paint();
   const current = bridge.present.mock.calls.at(-1)![0];
-  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const open = vi.spyOn(input, "click");
   await act(async () => {
-    deliver({ id: first.id, action: "attachment", value: oldChoice.id });
-    deliver({ id: current.id, action: "attachment", value: oldChoice.id });
+    deliver({ id: first.id, action: "attachment", value: first.model.fileOptions![0].id });
+    deliver({ id: current.id, action: "attachment", value: first.model.fileOptions![0].id });
   });
-  expect(open).not.toHaveBeenCalled();
-  await act(async () => deliver({ id: current.id, action: "attachment", value: current.model.fileOptions![0].id }));
-  expect(open).toHaveBeenCalledOnce();
-  expect(input.accept).toBe("application/pdf");
-  const deck = new File(["slides"], "talk.pdf", { type: "application/pdf" });
-  Object.defineProperty(input, "files", { configurable: true, value: [deck] });
-  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(bridge.pickAttachment).not.toHaveBeenCalled();
+  bridge.pickAttachment.mockResolvedValueOnce(picked);
+  bridge.readAttachment.mockResolvedValueOnce({ data: btoa("slides") });
+  await act(async () => pickFromDock());
   await paint();
+  expect(bridge.pickAttachment.mock.calls).toEqual([[{ accept: "application/pdf" }]]);
+  expect(bridge.releaseAttachment).toHaveBeenCalledWith({ path: "selection" });
   expect(host.textContent).toContain("talk.pdf");
   expect(receive).not.toHaveBeenCalled();
   await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-send]")!.click());
-  expect(receive.mock.calls).toEqual([[deck]]);
+  expect(receive).toHaveBeenCalledOnce();
+  expect(receive.mock.calls[0][0]).toMatchObject({ name: "talk.pdf", size: 6, type: "application/pdf", lastModified: 10 });
   expect(send).not.toHaveBeenCalled();
+});
+
+it("drops a cancelled or late selection and releases a partial file before retry", async () => {
+  const receive = vi.fn();
+  await draw(chatWithUpload("first", receive));
+  await paint();
+  await act(async () => pickFromDock());
+  expect(bridge.readAttachment).not.toHaveBeenCalled();
+  let finish!: (file: PickResult) => void;
+  bridge.pickAttachment.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => pickFromDock());
+  await draw(chatWithUpload("second", receive));
+  await paint();
+  bridge.readAttachment.mockResolvedValueOnce({ data: btoa("slides") });
+  await act(async () => finish(picked));
+  expect(bridge.releaseAttachment).toHaveBeenCalledOnce();
+  expect(host.textContent).not.toContain("talk.pdf");
+  bridge.pickAttachment.mockResolvedValueOnce(picked);
+  bridge.readAttachment.mockResolvedValueOnce({ data: btoa("s") });
+  await act(async () => pickFromDock());
+  await paint();
+  expect(bridge.releaseAttachment).toHaveBeenCalledTimes(2);
+  expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/choose it again/i);
+  expect(receive).not.toHaveBeenCalled();
 });
 
 it("keeps the original accessibility and activation for inline controls", async () => {

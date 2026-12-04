@@ -1,6 +1,6 @@
 # The Feedback walk and the chat
 
-- 2026-12-04 · N759 · On iPhone, the chat list omits the Archived chats footer. The attachment menu uses the active composer’s current choices. Introduction, Take review and clip practice keep their existing handlers and accessible controls when UIKit draws them. The deadline field uses the system date and time pickers. A timed rehearsal follows the shared chat’s availability.
+- 2026-12-04 · N759 · On iPhone, the chat list omits the Archived chats footer. The native attachment sheet uses the active composer’s current choices. Files opens directly on the first tap. A chosen file stays in the originating chat’s draft until Send. Cancelling leaves the draft in place. Introduction, Take review and clip practice keep their existing handlers and accessible controls when UIKit draws them. The deadline field uses the system date and time pickers. A timed rehearsal follows the shared chat’s availability.
 
 - 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
 - 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.

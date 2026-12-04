@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Upload } from "lucide-react";
 import { uiText, type UiLocale } from "@/lib/uiLocale";
 import { extractPresentation } from "@/services/api/presentationExtract";
-import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
+import IPhoneInlineButton from "./chats/IPhoneInlineButton";
 import { chatActionClass } from "./chats/chatAction";
 import {
   ACCEPTED_DECK_ACCEPT,
@@ -87,8 +87,9 @@ export default function PresentationInput({
         className="hidden"
       />
       {/* THE DROPZONE — the whole upload space is the target. */}
-      <IPhoneChatActionButton
-        actionStyle={nativeChat ? "upload" : undefined}
+      <IPhoneInlineButton
+        appearance={nativeChat ? "tinted" : undefined}
+        symbol={presentationRef ? "checkmark.circle" : "doc.badge.plus"}
         type="button"
         onClick={() => fileRef.current?.click()}
         disabled={uploadState === "uploading"}
@@ -125,7 +126,7 @@ export default function PresentationInput({
               ? uiText(locale, "setupDeckAttached")
               : compact ? (locale === "pl" ? "Prześlij prezentację" : "Upload presentation") : uiText(locale, "setupDeckUpload")}
         </span>
-      </IPhoneChatActionButton>
+      </IPhoneInlineButton>
 
       {presentationRef ? (
         // The box says "Deck attached"; the one move under it is replacing
