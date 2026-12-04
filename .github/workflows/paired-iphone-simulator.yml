@@ -85,10 +85,11 @@ jobs:
             xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/paired-app" build
           fi
           xcrun simctl install "$udid" "$RUNNER_TEMP/paired-app/Build/Products/Debug-iphonesimulator/App.app"
-          documents="$(xcrun simctl get_app_container "$udid" com.willpowerlab.app data)/Documents"
-          mkdir -p "$documents"
-          cp public/papers/EBCP.pdf "$documents/Chat-check.pdf"
-          xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test
+          bash qa/iphone-chat/install-file-source.sh "$udid"
+          if ! xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test; then
+            xcrun simctl spawn "$udid" log show --last 14m --style compact --predicate '(subsystem BEGINSWITH "com.apple.FileProvider" OR subsystem BEGINSWITH "com.apple.DocumentManager") AND (eventMessage CONTAINS[c] "Chat-check" OR eventMessage CONTAINS[c] "willpowerlab" OR eventMessage CONTAINS[c] "not permitted")' | tail -65 || true
+            exit 1
+          fi
       - name: Retain the verified-source simulator app for a test-only rerun
         if: always() && steps.restore_app.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

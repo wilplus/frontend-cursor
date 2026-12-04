@@ -30,8 +30,13 @@ final class ChatInteractionCheck: XCTestCase {
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 60), app.debugDescription)
         let controls = app.buttons["Open conversation controls"]
         XCTAssertTrue(controls.waitForExistence(timeout: 45), app.debugDescription)
-        controls.tap()
-        XCTAssertTrue(app.staticTexts["Conversation controls ready"].waitForExistence(timeout: 45), app.debugDescription)
+        let ready = app.staticTexts["Conversation controls ready"]
+        for _ in 0..<3 {
+            if ready.exists { break }
+            if controls.exists && controls.isHittable { controls.tap() }
+            if ready.waitForExistence(timeout: 10) { break }
+        }
+        XCTAssertTrue(ready.waitForExistence(timeout: 20), app.debugDescription)
         if let scene {
             app.buttons[scene].tap()
             XCTAssertTrue(app.staticTexts["Scene " + scene].waitForExistence(timeout: 8), app.debugDescription)
@@ -106,12 +111,17 @@ final class ChatInteractionCheck: XCTestCase {
         let browser = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "DOC.browsingRoot")).firstMatch
         XCTAssertTrue(browser.waitForExistence(timeout: 20), app.debugDescription)
 
-        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Chat-check")).firstMatch
-        for location in ["Browse", "On My iPhone", "WillpowerLab"] {
-            if file.exists && file.isHittable { break }
-            let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", location))
-                .allElementsBoundByIndex.first { $0.isHittable }
-            item?.tap()
+        let file = app.cells.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Chat-check")).firstMatch
+        if !file.exists {
+            let browse = app.tabBars.buttons["Browse"]
+            if browse.exists && browse.isHittable { browse.tap() }
+            for location in ["On My iPhone", "Chat Fixtures"] {
+                if file.exists && file.isHittable { break }
+                let predicate = NSPredicate(format: "label == %@ OR label BEGINSWITH[c] %@", location, location + ",")
+                let options = app.descendants(matching: .any).matching(predicate)
+                if options.firstMatch.waitForExistence(timeout: 5),
+                   let option = options.allElementsBoundByIndex.first(where: { $0.isHittable }) { option.tap() }
+            }
         }
         XCTAssertTrue(file.waitForExistence(timeout: 8), app.debugDescription)
         // In the Files icon layout, the cell's midpoint is its filename. Activate
