@@ -3,7 +3,7 @@ STORY    As a speaker, I want no top-up offer while the Lab is on screen, so
          that payment never gets in the way of a Take.
 OUTCOME
   O1  Never 3 (the loop is never blocked): the top-up card may not mount in
-      any Lab or readout state, nor in project pick, nor while the thread loads.
+      any Lab or readout state, nor while the thread loads.
   O2  In the Lounge, once the thread has loaded, it may mount.
 PROVES   O1 -> "never mounts while the Lab owns the screen"
          O2 -> "mounts in the Lounge once the thread has loaded"
@@ -14,7 +14,6 @@ import { canMountTopUpCard } from "./topUpCardGate";
 import type { WillabState } from "./useWillabFlow";
 
 const LAB_STATES: WillabState[] = [
-  "lab_project_pick",
   "lab_feelings",
   "lab_session_context",
   "lab_prerecord",

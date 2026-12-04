@@ -38,10 +38,11 @@ export default function TypingDots({ label = "Librarian is typing", showLabel = 
 }
 
 const RECORDING_STATUS = {
-  en: "Checking how your recording sounds…",
-  pl: "Sprawdzam, jak brzmi Twoje nagranie…",
+  en: { transcribing: "Transcribing…", analyzing: "Analyzing audio…" },
+  pl: { transcribing: "Spisuję nagranie…", analyzing: "Analizuję nagranie…" },
 };
 
-export function ChatRecordingStatus() {
-  return <TypingDots label={RECORDING_STATUS[useUiLocale()]} showLabel />;
+export function ChatRecordingStatus({ transcribing = false }: { transcribing?: boolean }) {
+  const copy = RECORDING_STATUS[useUiLocale()];
+  return <TypingDots label={transcribing ? copy.transcribing : copy.analyzing} showLabel />;
 }

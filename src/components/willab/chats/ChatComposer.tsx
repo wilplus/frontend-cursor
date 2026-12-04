@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
 import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ type PickAttachment = {
 
 export type ComposerFileAction = PickAttachment | {
   label: string;
+  icon?: ReactNode;
   open: () => void;
 };
 
@@ -37,6 +39,7 @@ export type ComposerRecording = {
   finishAndSend?: () => void;
   discard?: () => void;
   stopLabel?: string;
+  showStopLabel?: boolean;
   center?: ReactNode;
   attrs?: Partial<Record<`data-${string}`, string>>;
 };
@@ -97,6 +100,14 @@ const NO_FILES: readonly ComposerFileAction[] = [];
 
 type StagedFile = { file: File; choice: PickAttachment };
 
+function attachmentOption(action: ComposerFileAction) {
+  const file = "sendFile" in action;
+  const id = JSON.stringify([action.label, file ? action.scope ?? "" : null, file ? action.accept ?? "" : null]);
+  const symbol = !file ? "ellipsis.circle" : action.accept?.startsWith("audio/") ? "waveform"
+    : action.accept?.startsWith("image/") ? "photo" : "doc";
+  return { id, title: action.label, symbol };
+}
+
 function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerFileAction[]) {
   if (!staged) return null;
   return actions.find((action): action is PickAttachment =>
@@ -137,6 +148,7 @@ export default function ChatComposer({
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const submitted = useRef(false);
+  const selectAttachment = useRef<((id: string) => void) | null>(null);
   const text = value ?? localDraft;
   const latestText = useRef(text);
   latestText.current = text;
@@ -151,8 +163,10 @@ export default function ChatComposer({
   const ready = !inputHeld && Boolean(sendable);
   const canSubmit = ready && !busy && !submitting;
 
-  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing],
+  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing,
+    mic?.attrs?.["data-take-mic"] !== undefined],
     text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
+    fileOptions: () => files.map(attachmentOption), selectFile: id => selectAttachment.current?.(id),
     setText: updateText, submit: send });
 
   function setField(node: HTMLTextAreaElement | null) {
@@ -217,7 +231,7 @@ export default function ChatComposer({
       <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />
+        <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} selection={selectAttachment} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
         <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
@@ -336,7 +350,8 @@ function ComposerDrafts({ stagedFile, voiceDraft, queued, locked, onRemoveFile }
   );
 }
 
-function FilesSlot({ files, onPick, disabled }: {
+function FilesSlot({ files, onPick, disabled, selection }: {
+  selection: Ref<(id: string) => void>;
   files: readonly ComposerFileAction[];
   onPick: (file: StagedFile) => void;
   disabled: boolean;
@@ -355,6 +370,11 @@ function FilesSlot({ files, onPick, disabled }: {
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
+
+  useImperativeHandle(selection, () => (id: string) => {
+    const chosen = files.find(item => attachmentOption(item).id === id);
+    if (!disabled && chosen) select(chosen);
+  });
 
   function select(action: ComposerFileAction) {
     setOpen(false);
@@ -385,7 +405,9 @@ function FilesSlot({ files, onPick, disabled }: {
           {files.map((action) => (
             <button key={action.label} type="button" onClick={() => select(action)}
               className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
-              {"accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden /> : <File className="size-4" aria-hidden />}
+              {"icon" in action && action.icon ? action.icon
+                : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
+                : <File className="size-4" aria-hidden />}
               {action.label}
             </button>
           ))}
@@ -412,15 +434,16 @@ function MicSlot({ mic, recording, required, submitting }: {
   const disabled = recording ? !recording.stop : !mic || mic.disabled || submitting;
   const ready = !recording && mic?.ready && !disabled;
   return (
-    <button {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
+    <IPhoneInlineButton appearance={recording?.showStopLabel ? "tinted" : undefined} symbol="stop.fill" nativeTitle={label} {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
       data-recording={recording ? "" : undefined} disabled={disabled}
       data-practice-ready={ready ? "" : undefined}
       onClick={recording ? recording.stop : mic?.start}
-      className={cn(CONTROL, recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
+      className={cn(CONTROL, recording?.showStopLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold", recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
         required && mic ? "bg-foreground text-background hover:bg-foreground/90 disabled:bg-muted" :
           ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined)}>
       {recording ? <Square className="size-4 fill-current" aria-hidden /> : <Mic className="size-5" aria-hidden />}
-    </button>
+      {recording?.showStopLabel && recording.stop ? label : null}
+    </IPhoneInlineButton>
   );
 }
 

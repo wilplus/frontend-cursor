@@ -48,6 +48,7 @@ vi.mock("../pdfSlides", () => ({
 }));
 
 import ProductHome from "./ProductHome";
+import { WorkspaceSidebar } from "./ChatWorkspace";
 import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 
 const arc = (
@@ -154,6 +155,20 @@ describe("Personal chat list", () => {
     expect(host.textContent).not.toContain("Tset");
     const hosted = host.querySelector('[data-home-row="person-4"]');
     expect(hosted?.nextElementSibling).toBe(host.querySelector("[data-new-chat]"));
+  });
+
+  it("removes the archive footer on iPhone while keeping the New chat action", async () => {
+    api.fetchTrainings.mockResolvedValue([]);
+    await act(async () => root.render(createElement(WorkspaceSidebar.Provider, {
+      value: { iphone: true, needsSpace: false, show: () => {} },
+    }, createElement(ProductHome, { onOpenProject: vi.fn(), onOpenSpeaking: vi.fn() }))));
+    await flush();
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
+    expect(button("Archived chats")).toBeUndefined();
+    expect(api.archiveOwnChat).not.toHaveBeenCalled();
+    expect(api.requestProjectDeletion).not.toHaveBeenCalled();
+    await renderHome([]);
+    expect(button("Archived chats")).toBeDefined();
   });
 
   it("archives the former coach history and keeps the archive out of the sidebar", async () => {
@@ -345,11 +360,11 @@ describe("Personal chat list", () => {
     expect(document.body.textContent).toContain("Couldn't archive. Try again.");
   });
 
-  it("limits the project menu to edit and red archive", async () => {
+  it("offers edit, red archive and scoped data actions in the chat menu", async () => {
     await renderHome([arc("a", "Board pitch")]);
     await act(async () => button("More options for Board pitch")?.click());
     const menu = document.querySelector<HTMLElement>('[role="menu"]');
-    expect([...menu!.querySelectorAll("button")].map((item) => item.textContent?.trim())).toEqual(["Edit", "Archive"]);
+    expect([...menu!.querySelectorAll("button")].map((item) => item.textContent?.trim())).toEqual(["Edit", "Archive", "Chat data"]);
     expect(button("Archive")?.classList.contains("text-record")).toBe(true);
     expect(api.requestProjectDeletion).not.toHaveBeenCalled();
   });

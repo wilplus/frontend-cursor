@@ -150,19 +150,17 @@ export async function dropNote(key: string): Promise<boolean> {
   return (await run("readwrite", (store) => store.delete(key))) !== null;
 }
 
-/** Prepare a sent chat clip. A transcription-only server leaves playback in this page. */
+/** Keep a playable copy on this page even after the outbox hands it to the server. */
 export async function keepChatReplyAudio(
   spoken: { turnId?: string; audio?: Blob; receipt?: string; durationMs: number } | undefined,
   owner: string | null,
 ): Promise<boolean> {
   if (!spoken?.turnId || !spoken.audio || !owner) return false;
   const { turnId, audio } = spoken;
-  if (!spoken.receipt) {
-    pageReplies.set(turnId, { audio, owner });
-    const oldest = pageReplies.keys().next().value;
-    if (oldest && pageReplies.size > PAGE_REPLY_LIMIT) pageReplies.delete(oldest);
-    return false;
-  }
+  pageReplies.set(turnId, { audio, owner });
+  const oldest = pageReplies.keys().next().value;
+  if (oldest && pageReplies.size > PAGE_REPLY_LIMIT) pageReplies.delete(oldest);
+  if (!spoken.receipt) return false;
   await keepNote({
     key: turnId, audio, durationMs: spoken.durationMs,
     words: "", open: false, at: Date.now(), owner, purpose: "chat-reply",

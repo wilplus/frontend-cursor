@@ -1,0 +1,70 @@
+name: Paired iPhone simulator check
+on:
+  pull_request:
+    branches: [codex/iphone-native-chat-five]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build the paired web adapter
+        run: npm run build
+      - run: npx cap sync ios
+      - name: Run real iOS controls against a local test conversation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, plistlib
+          path = pathlib.Path("ios/App/App/capacitor.config.json")
+          config = json.loads(path.read_text())
+          config["server"] = {"url": "http://localhost:3127", "appStartPath": "iphone-simulator-check", "cleartext": True}
+          path.write_text(json.dumps(config))
+          page = pathlib.Path("ios/App/App/public/iphone-simulator-check/index.html")
+          page.parent.mkdir(parents=True, exist_ok=True)
+          page.write_text("<title>Local test conversation</title>")
+          path = pathlib.Path("ios/App/App/Info.plist")
+          with path.open("rb") as source:
+              info = plistlib.load(source)
+          info.setdefault("NSAppTransportSecurity", {})["NSAllowsLocalNetworking"] = True
+          with path.open("wb") as target:
+              plistlib.dump(info, target)
+          PY
+          npm run start -- --hostname localhost --port 3127 > "$RUNNER_TEMP/fixture-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS http://localhost:3127/iphone-simulator-check -o /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:3127/iphone-simulator-check -o /dev/null
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/simulators.json"
+          udid=$(python3 - "$RUNNER_TEMP/simulators.json" <<'PY'
+          import json, sys
+          groups = json.load(open(sys.argv[1]))["devices"]
+          for runtime, devices in sorted(groups.items(), reverse=True):
+              for device in devices:
+                  if ".iOS-" in runtime and device["name"].startswith("iPhone") and device.get("isAvailable"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No iPhone simulator runtime is installed")
+          PY
+          )
+          xcrun simctl bootstatus "$udid" -b
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/paired-app" build
+          xcrun simctl install "$udid" "$RUNNER_TEMP/paired-app/Build/Products/Debug-iphonesimulator/App.app"
+          xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iPhone-simulator-result
+          path: ${{ runner.temp }}/ChatCheck.xcresult
+          retention-days: 2

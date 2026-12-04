@@ -53,6 +53,7 @@ export interface KeptTake {
   savedAt: number;
   /** null until the first try (or a send again) made the project. */
   projectId: string | null;
+  ownChatId?: string;
   /** Recorded on the default deck: its project is made "deckless". */
   deckless: boolean;
   upload: KeptUpload;
@@ -222,6 +223,7 @@ export interface FinishedTake {
   answer: unknown;
   /** A picked file, not a recording: not kept. */
   picked: boolean;
+  ownChatId?: string;
   context: LabSessionContext;
   slides: PresentationSlide[];
   deckless: boolean;
@@ -257,6 +259,7 @@ function keptTakeOf(take: FinishedTake, ownerId: string): KeptTake {
     ownerId,
     savedAt: Date.now(),
     projectId: take.projectId,
+    ownChatId: take.ownChatId,
     deckless: take.deckless,
     upload: {
       durationSec: take.durationSec,
@@ -374,7 +377,7 @@ function refusedForGood(result: Extract<LabUploadResult, { kind: "error" }>): bo
 /** What an answer means for the copy (N556 item 1). The server has it: any
  *  answer naming a session (201, 202, 200 duplicate, 200
  *  failed_ideal_text_unconfirmed, a 504 with a session). Gone: discarded, or
- *  refused for good (422 or the no-speech guard, 400, 404, 409
+ *  refused for good (no speech, 400, 404, 409
  *  PROJECT_DELETION_PENDING, 413). Kept: everything else. */
 export function takeOutcome(result: LabUploadResult): "server_has_it" | "gone" | "kept" {
   if (result.kind === "ok" || result.kind === "processing" || result.kind === "ideal_text_unconfirmed") {

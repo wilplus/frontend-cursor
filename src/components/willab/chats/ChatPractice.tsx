@@ -45,6 +45,7 @@ function latestReply(rows: readonly LoungeMessage[], scope: PracticeScope | unde
   for (let index = rows.length - 1; index >= 0; index--) {
     const row = rows[index];
     if (row.role !== "bot" || row.kind !== "text" || !replyInScope(row, scope)) continue;
+    if (row.metadata?.chat_recording_ready === "take") return undefined;
     const resolution = row.metadata?.chat_practice_resolution as { keep_offer?: unknown } | undefined;
     if (chatPractice(row)) return row;
     if (row.metadata?.chat_practice_completed || resolution?.keep_offer === false) return undefined;
@@ -55,7 +56,8 @@ function latestReply(rows: readonly LoungeMessage[], scope: PracticeScope | unde
 export function recordingIsReady(rows: readonly LoungeMessage[], scope?: PracticeScope): boolean {
   if (scope === false) return false;
   const relevant = rows.findLast((row) => replyInScope(row, scope)
-    && (row.metadata?.chat_recording_ready === true || row.metadata?.will_voice === true));
+    && (row.metadata?.chat_recording_ready === true || row.metadata?.chat_recording_ready === "take"
+      || row.metadata?.will_voice === true));
   return relevant?.role === "bot" && relevant.metadata?.chat_recording_ready === true;
 }
 
@@ -149,7 +151,7 @@ export function ChatPracticeReply({ plan, reference, replyId, project }: {
           activity={listening && capture ? capture.activity : () => null} />
       ) : plan.tool === "ai_audio" ? <>
         {playable && plan.guidance ? <p>{plan.guidance}</p> : null}
-        <RequestedAiAudio reference={reference} existing={null} chatRetryId={plan.retryId}
+        <RequestedAiAudio reference={reference} chatRetryId={plan.retryId}
           replyId={replyId} onPlayable={onPlayable} />
       </> : null}
       <p data-practice-words className="whitespace-pre-wrap">{plan.words}</p>

@@ -28,7 +28,6 @@ export type WillabState =
   /** Context-aware setup (founder 2026-07-22) — recording from the dashboard
    *  asks first whether this is a new topic or another take of an existing
    *  project. Not a Lab-overlay state: it precedes the Lab entirely. */
-  | "lab_project_pick"
   | "lab_feelings"
   | "lab_session_context"
   | "lab_prerecord"
@@ -100,7 +99,7 @@ export const TRANSITIONS: Readonly<
     to: "lab_recording",
     from: ["lab_feelings", "lab_prerecord", "lab_session_context", "lab_recording", "lab_processing"],
   },
-  upload_submitted: { to: "lab_processing", from: ["lab_session_context", "lab_recording"] },
+  upload_submitted: { to: "lab_processing", from: ["lab_prerecord", "lab_session_context", "lab_recording"] },
   recording_stopped: { to: "lab_processing", from: ["lab_recording"] },
   upload_rejected: { to: "lab_recording", from: ["lab_processing"] },
 };
@@ -182,7 +181,7 @@ export interface UseWillabFlowReturn {
   startRecording: () => void;
   /** Continue a known project. The one emotion check already happened before
    *  Take 1, so later takes do not repeat it. */
-  startRecordingSetup: () => void;
+  startRecordingSetup: (setupInChat?: boolean) => void;
   /** An answer in a chat: straight to its recording, no feelings check. */
   startAnswerSetup: () => void;
   /** Enter the Lab for a brand-new project through the one pre-Take-1 check. */
@@ -250,17 +249,15 @@ export function useWillabFlow(): UseWillabFlowReturn {
   }, []);
   const startRecording = useCallback(() => {
     clearReviewPending();
-    // Context-aware setup — the dashboard asks WHICH project first. Picking a
-    // title (or starting a new topic) hands off to the feelings check-in.
-    setState("lab_project_pick");
+    setState("lab_feelings");
   }, []);
   /** Past the picker, a known project resumes its stored setup. */
-  const startRecordingSetup = useCallback(() => {
+  const startRecordingSetup = useCallback((setupInChat?: boolean) => {
     clearReviewPending();
     // With a plan, every Take but its first gets "How do you feel?", with a
     // Skip (docs/flows/the-plan.md D4); the check then goes on to the
     // project's stored setup as before.
-    setState(feelingsDue() ? "lab_feelings" : "lab_prerecord");
+    setState(!setupInChat && feelingsDue() ? "lab_feelings" : "lab_prerecord");
   }, []);
   /** "Record an answer" in a chat (backend N363 item 2): someone is waiting,
    *  so no "How do you feel?"; the answer's one slide is already set up. */

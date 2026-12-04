@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { chatActionClass } from "./chats/chatAction";
 import { Children, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
@@ -214,6 +215,7 @@ export function AnswerPair({
 /** A conversational action. Use a link when it navigates to an address. */
 export function ChatLink({
   label,
+  nativeSymbol,
   onClick,
   href,
   onPointerDown,
@@ -221,6 +223,7 @@ export function ChatLink({
   label: string;
   onClick?: () => void;
   href?: string;
+  nativeSymbol?: string;
   onPointerDown?: () => void;
 }) {
   const body = (
@@ -236,9 +239,9 @@ export function ChatLink({
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} onPointerDown={onPointerDown} className={chatActionClass}>
+    <IPhoneInlineButton appearance={nativeSymbol ? "tinted" : undefined} symbol={nativeSymbol} nativeTitle={label} type="button" onClick={onClick} onPointerDown={onPointerDown} className={chatActionClass}>
       {body}
-    </button>
+    </IPhoneInlineButton>
   );
 }
 

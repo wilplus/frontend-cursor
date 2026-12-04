@@ -18,7 +18,9 @@ const TOOLS = {
 export type Exercise = {
   tool: keyof typeof TOOLS; direction: string; line: string; instruction: string; goal: string; pause_after: number | null;
 };
-export type Example = { audio: string; content_type: string; receipt?: string };
+export type Example = {
+  audio: string; content_type: string; receipt?: string; source?: "voxtral_fragment"; source_claim_id?: string;
+};
 export type Intervention = {
   exercise: Exercise; decision: "approve" | "reject"; reason: string; has_example?: boolean;
 };
@@ -27,6 +29,35 @@ export const audioKey = (plan: Exercise) =>
 
 const voiceTool = (tool: Exercise["tool"]): tool is VoiceTool => tool !== "none" && tool !== "rehearse";
 const button = (primary = false) => `${choiceBubble(primary)} self-start`;
+
+function ExampleActions({ original, corrected, guided, valid, locked, saved, mic, disabled, say, load }: {
+  original: boolean; corrected: boolean; guided: boolean; valid: boolean; locked: boolean; saved: boolean;
+  mic: ReturnType<typeof useRecorder>; disabled: boolean; say: (en: string, pl: string) => string;
+  load: (recording?: Blob, read?: boolean, render?: "original" | "corrected") => Promise<void>;
+}) {
+  return <div className="flex flex-wrap gap-2">
+    {original ? <button className={button()} type="button" disabled={locked}
+      onClick={() => void load(undefined, false, "original")}>{say("Hear an AI example", "Posłuchaj przykładu AI")}</button> : null}
+    {guided ? <button className={button()} type="button" disabled={locked || !valid}
+      onClick={() => void load(undefined, false, corrected ? "corrected" : undefined)}>
+      {say("Generate audio preview", "Wygeneruj podgląd audio")}</button> : null}
+    {saved ? <button className={button()} type="button" disabled={locked}
+      onClick={() => void load(undefined, true)}>{say("Load saved example", "Wczytaj zapisany przykład")}</button> : null}
+    <button className={button()} type="button" disabled={disabled || mic.requesting || !valid}
+      onClick={() => {
+        if (mic.recording) { mic.stop(); return; }
+        void mic.start();
+      }}>
+      {mic.recording ? `${say("Finish recording", "Zakończ nagranie")} · ${Math.floor(mic.elapsedMs / 1000)} s`
+        : say("Record a coach example", "Nagraj przykład trenera")}
+    </button>
+  </div>;
+}
+
+function canUseVoxtral(exercise: Exercise) {
+  return exercise.tool === "rehearse" || exercise.tool === "sniper" ||
+    (exercise.tool === "pause" && exercise.direction === "add");
+}
 
 export function ExamplePlayer({ example, title }: { example: Example; title: string }) {
   return <audio aria-label={title} className="w-full" controls preload="metadata"
@@ -43,10 +74,11 @@ async function encodeRecording(blob: Blob): Promise<Example> {
 }
 
 export default function InterventionExercise({ locale, path, reviewId, words, exercise, onChange,
-  onPreview, existingVersion, targets, disabled, onBusy }: {
+  onPreview, existingVersion, targets, disabled, onBusy, voxtral = false }: {
   locale: string; path: string; reviewId: string; words: string[]; exercise: Exercise;
   onChange: (exercise: Exercise) => void; onPreview: (example: Example | null) => void;
   existingVersion?: number; targets?: FeedbackTargets; disabled: boolean; onBusy: (busy: boolean) => void;
+  voxtral?: boolean;
 }) {
   const [example, setExample] = useState<{ key: string; media: Example }>();
   const [loading, setLoading] = useState(false);
@@ -57,21 +89,23 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
   const wordsRequired = exercise.tool !== "none";
   const guidedLine = exercise.line.trim() === words.join(" ");
   const canLoad = voiceTool(exercise.tool) && guidedLine;
+  const canRenderVoxtral = voxtral && canUseVoxtral(exercise);
   const title = say("Feedforward example", "Przykład do powtórzenia");
   const change = (patch: Partial<Exercise>) => {
     const next = { ...exercise, ...patch };
     if (audioKey(next) !== key) { onPreview(null); setExample(undefined); setFailure(false); }
     onChange(next);
   };
-  async function load(recording?: Blob, read?: boolean) {
+  async function load(recording?: Blob, read?: boolean, render?: "original" | "corrected") {
     setLoading(true); onBusy(true); setFailure(false);
     try {
       const media = await patternRequest<Example>(path, "POST", read
         ? { action: "read_example", review_id: reviewId, version: existingVersion }
         : { action: "preview_example", review_id: reviewId, exercise,
+          ...(render ? { voxtral: render } : {}),
           ...(recording ? { example: await encodeRecording(recording) } : {}) }, 90_000);
       setExample({ key, media });
-      if (!read) onPreview(media);
+      if (!read && render !== "original") onPreview(media);
     } catch { setFailure(true); }
     finally { setLoading(false); onBusy(false); }
   }
@@ -119,21 +153,9 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
         <textarea className={patternInput} value={exercise[field]} maxLength={limit} disabled={locked}
           onChange={(event) => change({ [field]: event.target.value })} />
       </label>)}
-      <div className="flex flex-wrap gap-2">
-        {canLoad ? <button className={button()} type="button" disabled={locked || !valid}
-          onClick={() => void load()}>{say("Generate audio preview", "Wygeneruj podgląd audio")}</button> : null}
-        {existingVersion && !example ? <button className={button()} type="button" disabled={locked}
-          onClick={() => void load(undefined, true)}>{say("Load saved example", "Wczytaj zapisany przykład")}</button> : null}
-        <button className={button()} type="button"
-          disabled={disabled || loading || mic.requesting || !valid}
-          onClick={() => {
-            if (mic.recording) { mic.stop(); return; }
-            void mic.start();
-          }}>
-          {mic.recording ? `${say("Finish recording", "Zakończ nagranie")} · ${Math.floor(mic.elapsedMs / 1000)} s`
-            : say("Record a coach example", "Nagraj przykład trenera")}
-        </button>
-      </div>
+      <ExampleActions original={voxtral} corrected={canRenderVoxtral} guided={canLoad || canRenderVoxtral}
+        valid={Boolean(valid)} locked={locked} saved={Boolean(existingVersion && !example)}
+        mic={mic} disabled={disabled || loading} say={say} load={load} />
       {mic.denied ? <p role="status" className="m-0 text-sm">{say("The microphone is unavailable.", "Mikrofon jest niedostępny.")}</p> : null}
       {loading ? <p role="status" className="m-0 text-sm">{say("Preparing the example…", "Przygotowuję przykład…")}</p> : null}
       {failure ? <p role="alert" className="m-0 text-sm">

@@ -34,6 +34,16 @@ export function prepareCoachMomentAudio({ arc_id, take_session_id, snippet_id }:
   );
 }
 
+export async function prepareVoxtralMoment({ arc_id, take_session_id, snippet_id }: CoachMomentReference) {
+  const [arc, take, snippet] = [arc_id, take_session_id, snippet_id].map(encodeURIComponent);
+  const path = `/api/v2/user/lounge/moment/${snippet}/voxtral/${arc}/${take}`;
+  const response = await bffFetch(path, { method: "POST", cache: "no-store" });
+  if (response.kind !== "response" || !response.ok || !response.body) return { state: "unavailable" } as const;
+  const { state } = response.body as { state?: string };
+  if (state === "ready") return { state, src: path + "/audio" } as const;
+  return { state: state === "pending" ? state : "unavailable" } as const;
+}
+
 export async function fetchCoachMoment(moment: CoachMomentReference) {
   const take = encodeURIComponent(moment.take_session_id);
   const snippet = encodeURIComponent(moment.snippet_id);

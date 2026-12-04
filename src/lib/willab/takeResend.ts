@@ -106,6 +106,7 @@ async function makeProject(take: KeptTake): Promise<string | null> {
   const u = take.upload;
   const created = await createProject({
     displayName: u.topic,
+    ownChatId: take.ownChatId,
     presentationRef: u.presentationRef,
     setup: {
       topic: u.topic,
@@ -177,13 +178,13 @@ function markerOf(result: LabUploadResult, projectId: string, take: KeptTake): M
 }
 
 /** As any accepted Take: its share, its line, then the processing view. */
-function showAsProcessing(take: KeptTake, marker: Marker, deps: ResendDeps): void {
+function showAsProcessing(take: KeptTake, marker: Marker, deps: ResendDeps, topic: string): void {
   applyNextTakeShare(marker.sessionId);
   if (!hasRecordingLine(deps.messages(), marker.sessionId)) {
     void deps
       .append(
         readoutSummaryDraft({
-          topic: take.upload.topic,
+          topic,
           recordingId: marker.sessionId,
           sessionId: marker.sessionId,
           arcId: marker.arcId ?? undefined,
@@ -194,13 +195,13 @@ function showAsProcessing(take: KeptTake, marker: Marker, deps: ResendDeps): voi
       .catch(() => undefined);
   }
   const now = Date.now();
-  writeProcessingTake(take.ownerId, { ...marker, startedAt: now, phaseStartedAt: now });
+  writeProcessingTake(take.ownerId, { ...marker, ...(take.ownChatId ? { projectChat: true } : {}), startedAt: now, phaseStartedAt: now });
 }
 
 function afterAnswer(take: KeptTake, projectId: string, result: LabUploadResult, deps: ResendDeps): Step {
   const marker = markerOf(result, projectId, take);
   if (marker) {
-    showAsProcessing(take, marker, deps);
+    showAsProcessing(take, marker, deps, ("topic" in result && result.topic) || take.upload.topic);
     return "sent";
   }
   if (takeOutcome(result) !== "kept") return "next";

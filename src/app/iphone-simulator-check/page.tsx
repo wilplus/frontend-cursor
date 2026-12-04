@@ -1,0 +1,42 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
+import ChatComposer from "@/components/willab/chats/ChatComposer";
+import { WorkspaceSidebar } from "@/components/willab/chats/ChatWorkspace";
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
+
+export default function SimulatorCheck() {
+  const [picked, setPicked] = useState(false);
+  const [reviews, setReviews] = useState(0);
+  const [native, setNative] = useState({ editor: false, inline: false });
+  useEffect(() => {
+    const read = () => {
+      const editor = Boolean(document.querySelector('[data-native-present="editor"]'));
+      const inline = Boolean(document.querySelector('[data-native-present="inline"]'));
+      setNative(prev => prev.editor === editor && prev.inline === inline ? prev : { editor, inline });
+    };
+    const observer = new MutationObserver(read);
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-native-present"] });
+    read();
+    return () => observer.disconnect();
+  }, []);
+  return <UiLocaleProvider initialLocale="en">
+    <WorkspaceSidebar.Provider value={{ iphone: true, scope: "simulator", needsSpace: false, show: () => {} }}>
+      <main data-iphone-chat className="flex h-[100dvh] flex-col p-4">
+        <h1>Local chat check</h1>
+        <p>{native.editor ? "Native editor ready" : "Opening editor"}</p>
+        <p>{native.inline ? "Native review ready" : "Opening review"}</p>
+        <IPhoneInlineButton type="button" className="my-4 h-14 w-52" appearance="tinted" symbol="text.bubble"
+          onClick={() => setReviews(n => n + 1)}>Open test review</IPhoneInlineButton>
+        <p>{reviews === 1 ? "Review opened once" : "Review idle"}</p>
+        <p>{picked ? "Attachment action selected" : "Attachment idle"}</p>
+        <div className="flex-1" />
+        <ChatComposer phoneChat inputLabel="Fixture message" onSend={() => false} files={[
+          { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: () => false },
+          { label: "Open attachment action", open: () => setPicked(true) },
+        ]} />
+      </main>
+    </WorkspaceSidebar.Provider>
+  </UiLocaleProvider>;
+}

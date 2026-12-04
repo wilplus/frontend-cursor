@@ -8,7 +8,7 @@ import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import ChatComposer from "../ChatComposer";
 import { useComposerVoice } from "../useComposerVoice";
 import { fileName } from "./ShapeFix";
-import { RealTakeList, RealTakeReview, type OpenRealTake } from "./RealTakeDesk";
+import { RealTakeList, RealTakeReview, type OpenRealTake, type ReviewedRealTake } from "./RealTakeDesk";
 import { Bubble, choiceBubble } from "./ui";
 import { patternInput, patternRequest, speakingPatternPath } from "./speakingPatterns";
 
@@ -109,8 +109,10 @@ function keepLatest(desk: Desk | null, row: Row): Desk {
     .filter((item) => item.session_id !== row.session_id)] };
 }
 
-export default function MomentDesk({ room, navigation, onWaiting, showRealTakes = true }: {
+export default function MomentDesk({ room, navigation, onWaiting, showRealTakes = true, onChat, onApproved, libraryExtra }: {
   room: DeskRoom; navigation: ReactNode; onWaiting: () => void; showRealTakes?: boolean;
+  onChat?: (reference: ReviewedRealTake) => void; onApproved?: (reference: ReviewedRealTake) => void;
+  libraryExtra?: ReactNode;
 }) {
   const locale = useUiLocale();
   const [desk, setDesk] = useState<Desk | null>(null);
@@ -167,7 +169,7 @@ export default function MomentDesk({ room, navigation, onWaiting, showRealTakes 
     setScreen("record");
   };
 
-  if (real) return <RealTakeReview locale={locale} reference={real} onBack={() => setReal(null)} />;
+  if (real) return <RealTakeReview locale={locale} reference={real} onBack={() => setReal(null)} onChat={onChat} onApproved={onApproved} />;
 
   return <div data-moment-desk="" className="flex flex-col gap-4">
     {screen === "list" ? <>
@@ -191,12 +193,13 @@ export default function MomentDesk({ room, navigation, onWaiting, showRealTakes 
         </div>
       </div>
       {showRealTakes ? <RealTakeList key={room} locale={locale} room={room} onOpen={setReal} /> : null}
+      {libraryExtra}
       {!desk && !notice ? <p role="status" className="m-0 py-6 text-sm text-muted-foreground">{say(locale, "loading")}</p> : null}
       {desk && (shown.length ? <div className="divide-y divide-border border-y border-border">
         {shown.map((row) => <MomentRow key={row.session_id} locale={locale} row={row} library={room === "library"}
           onOpen={() => { setOpenId(row.session_id); setScreen("moment"); }}
           onMeasured={refresh} onRemoved={refresh} />)}
-      </div> : <p className="m-0 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+      </div> : !libraryExtra && <p className="m-0 rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
         {say(locale, room === "waiting" ? "empty" : "emptyLib")}
       </p>)}
     </> : null}

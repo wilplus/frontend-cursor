@@ -65,7 +65,7 @@ vi.mock("@/services/api/projectDeletion", async (importOriginal) => {
   };
 });
 
-import ProjectsCard from "./ProjectsCard";
+import ProjectsCard, { type ChatDataSelection } from "./ProjectsCard";
 import { PROJECT_ARCHIVE_COPY as ARCHIVE } from "@/lib/willab/projectArchiveCopy";
 import { PROJECT_DELETION_COPY as COPY } from "@/lib/willab/projectDeletionCopy";
 import type { TrainingArc } from "@/services/api/trainings";
@@ -113,12 +113,9 @@ const button = (label: string, scope: ParentNode = document.body) =>
   Array.from(scope.querySelectorAll<HTMLButtonElement>("button"))
     .find((b) => b.textContent?.trim() === label);
 
-async function openWith(projects: TrainingArc[]) {
+async function openWith(projects: TrainingArc[], selection: ChatDataSelection = "archived") {
   api.fetchTrainings.mockResolvedValue(projects);
-  act(() => root.render(createElement(ProjectsCard)));
-  const opener = button("Your projects");
-  expect(opener).toBeDefined();
-  await act(async () => opener?.click());
+  await act(async () => root.render(createElement(ProjectsCard, { selection })));
   await flush();
   expect(api.fetchTrainings).toHaveBeenCalledWith({ includeArchived: true });
 }
@@ -159,9 +156,8 @@ it("requests deletion for a text-only archive and can cancel the saved request a
   expect(container.textContent).toContain("Deletion requested");
   expect(button(ARCHIVE.unarchive)).toBeUndefined();
 
-  await act(async () => root.render(createElement(ProjectsCard, { key: "reload" })));
   api.listOwnChats.mockResolvedValue([{ ...chat, deletionRequested: true }]);
-  await act(async () => button("Your projects")?.click());
+  await act(async () => root.render(createElement(ProjectsCard, { key: "reload", selection: "archived" })));
   expect(container.textContent).toContain("Deletion requested");
   await act(async () => button(COPY.cancel)?.click());
   expect(api.setOwnChatDeletionRequested).toHaveBeenLastCalledWith(chat.id, false);
@@ -193,7 +189,7 @@ describe("deletion disabled", () => {
       project(),
       project({ arcId: "arc-2", topic: "Town hall", deletion: { state: "pending", dueAt: null, cancellable: true } }),
     ]);
-    expect(container.textContent).toContain("Board pitch");
+    expect(container.textContent).not.toContain("Board pitch");
     expect(container.textContent).toContain("Town hall");
     expect(button("Delete")).toBeUndefined();
     expect(button(COPY.cancel)).toBeUndefined();
@@ -218,14 +214,14 @@ describe("archived projects", () => {
     await flush();
     expect(api.unarchiveProject).toHaveBeenLastCalledWith("arc-1");
     expect(api.unarchiveProject).toHaveBeenCalledTimes(2);
-    expect(row().textContent).not.toContain(ARCHIVE.archived);
+    expect(row()).toBeNull();
     expect(button(ARCHIVE.unarchive)).toBeUndefined();
   });
 });
 
 describe("Delete, once switched on", () => {
   it("asks first with the signed words, and sends nothing until confirmed", async () => {
-    await openWith([project()]);
+    await openWith([project()], { chatId: "chat-project", arcId: "arc-1" });
     await act(async () => button("Delete")?.click());
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     expect(dialog.textContent).toContain('Delete "Board pitch"?');
@@ -250,7 +246,7 @@ describe("a pending deletion, once switched on", () => {
   it("offers Cancel deletion, which puts the row back", async () => {
     await openWith([
       project({ deletion: { state: "pending", dueAt: null, cancellable: true } }),
-    ]);
+    ], { chatId: "chat-project", arcId: "arc-1" });
     expect(container.textContent).toContain("Deletion pending");
     api.cancelProjectDeletion.mockResolvedValue({ ok: true, deletion: null });
     await act(async () => button(COPY.cancel)?.click());

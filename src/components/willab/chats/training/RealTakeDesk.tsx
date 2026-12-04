@@ -74,6 +74,7 @@ type Playback = { url: string; duration_ms: number };
 type Coaching = { rewrite: string; delivery: string; appraisal: string };
 type Review = Window & {
   id: string;
+  voxtral_example?: boolean;
   observation: { description: string; kind: PatternKind; words: string };
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
@@ -90,6 +91,11 @@ type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind
 type Page = { items: Item[]; next_offset: number | null };
 type Progress = { takes_reviewed: number; takes_to_review: number; reviewed_fragments: number; first_picker_target: number };
 export type OpenRealTake = { takeId: string; reviewId?: string };
+export type ReviewedRealTake = Required<OpenRealTake>;
+type ReviewActions = {
+  onChat?: (reference: ReviewedRealTake) => void;
+  onApproved?: (reference: ReviewedRealTake) => void;
+};
 
 const say = (locale: Locale, key: keyof typeof COPY) => COPY[key][locale === "pl" ? 1 : 0];
 const action = (primary = false) => `${choiceBubble(primary)} self-start`;
@@ -149,9 +155,12 @@ function ReviewCounts({ locale }: { locale: Locale }) {
   </section>;
 }
 
-export function RealTakeQueue({ locale, navigation }: { locale: Locale; navigation: ReactNode }) {
-  const [reference, setReference] = useState<OpenRealTake | null>(null);
-  if (reference) return <RealTakeReview locale={locale} reference={reference} onBack={() => setReference(null)} />;
+export function RealTakeQueue({ locale, navigation, initialReference, onChat, onApproved }: ReviewActions & {
+  locale: Locale; navigation: ReactNode; initialReference?: OpenRealTake;
+}) {
+  const [reference, setReference] = useState<OpenRealTake | null>(initialReference ?? null);
+  if (reference) return <RealTakeReview locale={locale} reference={reference} onBack={() => setReference(null)}
+    onChat={onChat} onApproved={onApproved} />;
   return <>
     {navigation}
     <ReviewCounts locale={locale} />
@@ -207,7 +216,7 @@ export function RealTakeList({ locale, room, onOpen }: {
   </section>;
 }
 
-export function RealTakeReview({ locale, reference, onBack }: {
+export function RealTakeReview({ locale, reference, onBack, onChat, onApproved }: ReviewActions & {
   locale: Locale; reference: OpenRealTake; onBack: () => void;
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -234,6 +243,10 @@ export function RealTakeReview({ locale, reference, onBack }: {
       });
       const fresh = await load();
       setDetail(fresh); setOpen(response.review_id); command.current = null;
+      const saved = fresh.reviews.find((item) => item.id === response.review_id)?.versions.at(-1);
+      if (values.action === "approve" && saved?.version === response.version && saved.approved.intervention?.decision !== "reject") {
+        onApproved?.({ takeId: reference.takeId, reviewId: response.review_id });
+      }
     } catch {
       setError(true);
     } finally { setBusy(false); }
@@ -256,6 +269,8 @@ export function RealTakeReview({ locale, reference, onBack }: {
           {detail.reviews.map((r) => <option key={r.id} value={r.id}>{r.observation.words}</option>)}
         </select>
       </label> : null}
+      {review && onChat ? <button type="button" className={action()} disabled={busy || previewing}
+        onClick={() => onChat({ takeId: reference.takeId, reviewId: review.id })}>Chat</button> : null}
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
@@ -457,6 +472,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
     </label>)}
     {exercise ? <>
       <InterventionExercise locale={locale} path={path} reviewId={review.id} words={words.map((word) => word.text)}
+        voxtral={review.voxtral_example}
         exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion} targets={targets}
         onBusy={onBusy} disabled={busy} />
       <label className="flex flex-col gap-1">{say(locale, "reason")}

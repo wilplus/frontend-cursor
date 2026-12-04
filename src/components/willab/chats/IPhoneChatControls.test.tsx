@@ -4,22 +4,31 @@ STORY    A speaker sees one working control when iPhone chat switches between UI
 OUTCOME
   O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
   O2  A native thread button runs its existing action once and honours its disabled state.
+  O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.
+  O4  The attachment menu stages a file only in its original chat. Sending uses the existing upload handler once.
+  O5  Inline controls keep their original accessible button and action. The date picker sends the chosen local day.
 PROVES   O1 -> shows one composer and returns the draft to the attachment menu and web fallback
          O2 -> routes a native thread button to its enabled web action
+         O3 -> opens the presentation picker from the native action and keeps it available after cancellation
+         O4 -> stages a native attachment in its originating chat and sends it once
+         O5 -> keeps the original accessibility and activation for inline controls; submits the chosen iPhone calendar day once
 */
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatAction } from "@/lib/phone/chatSurface";
+import PresentationInput from "../PresentationInput";
 import ChatComposer from "./ChatComposer";
 import { WorkspaceSidebar } from "./ChatWorkspace";
 import IPhoneChatActionButton from "./IPhoneChatActionButton";
+import IPhoneInlineButton from "./IPhoneInlineButton";
+import { SpeakingDeadlineAction } from "../SpeakingDeadlineAction";
 
 const bridge = vi.hoisted(() => ({
-  present: vi.fn<(options: { id: string; kind: string; model: { text?: string } }) => Promise<void>>(),
+  present: vi.fn<(options: { id: string; kind: string; model: { text?: string; fileOptions?: { id: string; title: string }[] } }) => Promise<void>>(),
   remove: vi.fn().mockResolvedValue(undefined),
-  capabilities: vi.fn().mockResolvedValue({ buttons: true }),
+  capabilities: vi.fn().mockResolvedValue({ buttons: true, inlineControls: true }),
   addListener: vi.fn<(name: string, handler: (event: ChatAction) => void) => Promise<{ remove(): void }>>(),
 }));
 vi.mock("@capacitor/core", () => ({
@@ -49,7 +58,7 @@ beforeEach(() => {
   root = createRoot(host);
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 50, 180, 52));
   Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () =>
-    host.querySelector("[data-chat-composer], [data-iphone-chat-action]") });
+    host.querySelector("[data-chat-composer], [data-iphone-chat-action], [data-iphone-control]") });
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -116,4 +125,86 @@ it("routes a native thread button to its enabled web action", async () => {
   await paint();
   await act(async () => { deliver({ id, action: "press" }); });
   expect(page).toHaveBeenCalledOnce();
+});
+
+it("opens the presentation picker from the native action and keeps it available after cancellation", async () => {
+  const receive = vi.fn();
+  await draw(<PresentationInput compact nativeChat locale="pl" slides={[]} presentationRef={null} onChange={receive} />);
+  await paint();
+  const native = bridge.present.mock.calls[0][0];
+  expect(native.model).toMatchObject({ style: "upload", title: "Prześlij prezentację", disabled: false });
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const open = vi.spyOn(input, "click");
+  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  expect(open).toHaveBeenCalledOnce();
+  await act(async () => { input.dispatchEvent(new Event("cancel", { bubbles: true })); });
+  expect(receive).not.toHaveBeenCalled();
+  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  expect(open).toHaveBeenCalledTimes(2);
+});
+
+
+it("stages a native attachment in its originating chat and sends it once", async () => {
+  const receive = vi.fn().mockResolvedValue(true);
+  const send = vi.fn();
+  const chat = (scope: string) => <WorkspaceSidebar.Provider value={{ iphone: true, scope, needsSpace: false, show: () => {} }}>
+    <ChatComposer key={scope} phoneChat onSend={send} files={[{ label: "Presentation", scope, accept: "application/pdf", sendFile: receive }]} />
+  </WorkspaceSidebar.Provider>;
+  await draw(chat("first"));
+  await paint();
+  const first = bridge.present.mock.calls.at(-1)![0];
+  const oldChoice = first.model.fileOptions![0];
+  await draw(chat("second"));
+  await paint();
+  const current = bridge.present.mock.calls.at(-1)![0];
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const open = vi.spyOn(input, "click");
+  await act(async () => {
+    deliver({ id: first.id, action: "attachment", value: oldChoice.id });
+    deliver({ id: current.id, action: "attachment", value: oldChoice.id });
+  });
+  expect(open).not.toHaveBeenCalled();
+  await act(async () => deliver({ id: current.id, action: "attachment", value: current.model.fileOptions![0].id }));
+  expect(open).toHaveBeenCalledOnce();
+  expect(input.accept).toBe("application/pdf");
+  const deck = new File(["slides"], "talk.pdf", { type: "application/pdf" });
+  Object.defineProperty(input, "files", { configurable: true, value: [deck] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await paint();
+  expect(host.textContent).toContain("talk.pdf");
+  expect(receive).not.toHaveBeenCalled();
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-send]")!.click());
+  expect(receive.mock.calls).toEqual([[deck]]);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("keeps the original accessibility and activation for inline controls", async () => {
+  const play = vi.fn();
+  await draw(<IPhoneInlineButton appearance="icon" symbol="play.fill" aria-label="Play original moment" onClick={play} />);
+  await paint();
+  const button = host.querySelector("button")!;
+  expect(bridge.present.mock.calls.at(-1)![0]).toMatchObject({ kind: "inline", model: { symbol: "play.fill" } });
+  expect(button.getAttribute("data-native-present")).toBe("inline");
+  expect(button.getAttribute("aria-label")).toBe("Play original moment");
+  expect(button.hasAttribute("aria-hidden")).toBe(false);
+  await act(async () => button.click());
+  expect(play).toHaveBeenCalledOnce();
+  await draw(<IPhoneInlineButton appearance="icon" symbol="play.fill" aria-label="Play original moment" onClick={play} disabled />);
+  await act(async () => button.click());
+  expect(play).toHaveBeenCalledOnce();
+});
+
+it("submits the chosen iPhone calendar day once", async () => {
+  const save = vi.fn();
+  await draw(<SpeakingDeadlineAction onSave={save} setup={{ open_deadline: true }} />);
+  const day = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+  const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  expect(submit.disabled).toBe(true);
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    set.call(day, "2099-03-28");
+    day.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => submit.click());
+  expect(save.mock.calls).toEqual([["2099-03-28"]]);
 });

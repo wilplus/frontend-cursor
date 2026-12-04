@@ -11,6 +11,8 @@
 
 import { SKIP } from "@/lib/willab/leaveWords";
 import { uiText, type UiLocale } from "@/lib/uiLocale";
+import type { LoungeMessage } from "@/services/api/loungeMessages";
+import type { ComposerMic } from "./chats/ChatComposer";
 
 export type ChipAction =
   | "trainings"
@@ -24,13 +26,15 @@ export type ChipAction =
   | "include_archived_chats"
   | "focus_this_chat"
   | "use_found_recording"
-  | "general_speaking_advice"
   | "continue_to_practice"
   | "pick_talk_deadline"
+  | "calendar15_rehearsal"
+  | "finish_practice"
+  | "answer_introduction"
   | "edit_talk_setup";
 
 export const CHIP_LABEL: Record<ChipAction, string> = {
-  trainings: "Your projects",
+  trainings: "Open chats",
   audit: "Open audit",
   create_new_project: "Create new project",
   replace_pdf: "Replace PDF",
@@ -44,25 +48,34 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
   include_archived_chats: "Include archived chats",
   focus_this_chat: "Focus on this chat",
   use_found_recording: "Use this recording",
-  general_speaking_advice: "General advice",
   continue_to_practice: "Continue to Practice",
   pick_talk_deadline: "Choose date",
+  calendar15_rehearsal: "Quick rehearsal",
+  finish_practice: "Finish practice",
+  answer_introduction: "Answer",
   edit_talk_setup: "Change speaking date",
 };
 
+const POLISH_CHIP_LABELS: Partial<Record<ChipAction, string>> = {
+  record_short_clip: "Nagraj krótką próbkę",
+  include_archived_chats: "Uwzględnij zarchiwizowane czaty",
+  focus_this_chat: "Skup się na tym czacie",
+  use_found_recording: "Użyj tego nagrania",
+  continue_to_practice: "Przejdź do ćwiczeń",
+  pick_talk_deadline: "Wybierz datę",
+  calendar15_rehearsal: "Krótka próba",
+  finish_practice: "Zakończ trening",
+  answer_introduction: "Odpowiedz",
+  edit_talk_setup: "Zmień termin wystąpienia",
+};
+
 /** Fixed quick-action copy. Conversation text remains exactly as received. */
-export function chipLabel(action: ChipAction, locale: UiLocale): string {
+export function chipLabel(action: ChipAction, locale: UiLocale, setup = false, introduction = false): string {
+  if (introduction && action === "continue_to_practice") return locale === "pl" ? "Przejdź do treningu" : "Continue to Coaching";
+  if (setup && action === "start_first_recording") return locale === "pl" ? "Rozpocznij nagranie" : "Start Take";
   if (action === "create_new_project") return uiText(locale, "createNewProject");
   if (action === "start_first_recording") return uiText(locale, "startFirstRecording");
-  if (locale === "pl" && action === "record_short_clip") return "Nagraj krótką próbkę";
-  if (locale === "pl" && action === "general_speaking_advice") return "Ogólna wskazówka";
-  if (locale === "pl" && action === "include_archived_chats") return "Uwzględnij zarchiwizowane czaty";
-  if (locale === "pl" && action === "focus_this_chat") return "Skup się na tym czacie";
-  if (locale === "pl" && action === "use_found_recording") return "Użyj tego nagrania";
-  if (locale === "pl" && action === "continue_to_practice") return "Przejdź do ćwiczeń";
-  if (locale === "pl" && action === "pick_talk_deadline") return "Wybierz datę";
-  if (locale === "pl" && action === "edit_talk_setup") return "Zmień termin wystąpienia";
-  return CHIP_LABEL[action];
+  return (locale === "pl" ? POLISH_CHIP_LABELS[action] : undefined) ?? CHIP_LABEL[action];
 }
 
 // `record_again` is intentionally NOT a chip: the bot points at the permanent
@@ -76,8 +89,7 @@ export function chipLabel(action: ChipAction, locale: UiLocale): string {
 // with N257 (founder 2026-10-29): a new deck stays in the same project, and
 // Will's `update_slides` is never a chip; the upload card takes the message
 // box's place (UpdateSlides.tsx). An old row that still carries them shows
-// no button. A no-recording reply may offer the conversational mic and
-// general advice.
+// no button. A no-recording reply can offer the conversational mic.
 const VALID_ACTIONS: readonly ChipAction[] = [
   "trainings",
   "audit",
@@ -90,9 +102,9 @@ const VALID_ACTIONS: readonly ChipAction[] = [
   "include_archived_chats",
   "focus_this_chat",
   "use_found_recording",
-  "general_speaking_advice",
   "continue_to_practice",
   "pick_talk_deadline",
+  "calendar15_rehearsal",
   "edit_talk_setup",
 ];
 
@@ -118,4 +130,46 @@ export function coerceSuggestedActions(raw: unknown): ChipAction[] {
     .map(coerceSuggestedAction)
     .filter((value): value is ChipAction => value !== null)
     .filter((value, index, all) => all.indexOf(value) === index);
+}
+
+/** Old Setup replies can still have multiple actions in stored chat history. */
+export function setupVisibleActions(actions: readonly ChipAction[], setup: unknown): readonly ChipAction[] {
+  if (!setup || typeof setup !== "object" || !("step" in setup)) return actions;
+  if (actions.includes("calendar15_rehearsal")) return ["calendar15_rehearsal"];
+  switch (setup.step) {
+    case "topic":
+    case "audience":
+    case "setting":
+    case "goal":
+    case "feeling":
+      return [];
+    case "deadline":
+      return actions.filter((action) => action === "pick_talk_deadline");
+    case "ready":
+      return actions.filter((action) => action === "continue_to_practice");
+    case "practice":
+      return actions.includes("start_first_recording") ? [] : actions.filter((action) => action === "edit_talk_setup");
+    default:
+      return actions;
+  }
+}
+
+export function takeMicIsReady(messages: readonly LoungeMessage[], newestTakeAt?: string | null): boolean {
+  const last = messages.findLast(({ kind, role, metadata }) =>
+    kind === "recording_summary" || metadata?.will_voice === true || (kind === "text" && role === "bot"));
+  if (!last || last.kind !== "text" || last.role !== "bot") return false;
+  if (newestTakeAt && Date.parse(newestTakeAt) >= Date.parse(last.client_created_at)) return false;
+  const meta = last.metadata;
+  if (meta?.chat_recording_ready === "take") return true;
+  // A Practice reply already saved by an older backend still opens a Take.
+  const setup = meta?.speaking_setup as { step?: unknown } | undefined;
+  return setup?.step === "practice" && coerceSuggestedActions(meta?.suggested_actions).includes("start_first_recording");
+}
+
+export function takeInvitationMic(mic: ComposerMic | undefined, start: (() => void) | undefined, locale: UiLocale,
+  awaitingTake = false) {
+  if (!mic || !start) return mic;
+  return { ...mic, start: () => start(), label: chipLabel("start_first_recording", locale, true),
+    ready: true, disabled: mic.disabled || awaitingTake,
+    attrs: { ...mic.attrs, "data-take-mic": "" } } satisfies ComposerMic;
 }

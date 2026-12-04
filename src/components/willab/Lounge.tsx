@@ -1,6 +1,8 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
+import { Mic } from "lucide-react";
 import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
 import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./chats/ChatComposer";
 import { ChatArtifactScope } from "./chats/ChatArtifact";
@@ -9,7 +11,7 @@ import { ChatPracticeContext, useSpeakingPractice } from "./chats/ChatPractice";
 import LoungeTakeConversation, { type TakeCitation } from "./LoungeTakeConversation";
 import { isChatPracticeTurn, takeSessionOf } from "@/lib/willab/takeExchange";
 import RecordNextTakeLink from "./chats/RecordNextTakeLink";
-import { fetchTrainings } from "@/services/api/trainings";
+import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
 import { keepNextTakeShare, readPrivateTakeShare } from "@/lib/willab/nextTakeShare";
 import { clearPracticeResume } from "@/lib/willab/practiceResume";
@@ -17,7 +19,6 @@ import { PLAN_COPY } from "@/lib/willab/planCopy";
 import { Button } from "@/components/ui/button";
 import Linkified from "./Linkified";
 import dynamic from "next/dynamic";
-import { Mic } from "lucide-react";
 import SnippetWavePlayer from "./SnippetWavePlayer";
 import LoungeAiVoiceBubble, { aiVoiceOfMeta } from "./LoungeAiVoiceBubble";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
@@ -34,7 +35,7 @@ import { coachMomentFromMetadata, type CoachMomentReference } from "@/services/a
 import { chatArtifactContent } from "@/lib/willab/chatArtifact";
 import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loungeMessages";
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
-import { conversationBubbleClass } from "./chats/TakeConversation";
+import { ConversationBubble, conversationBubbleClass } from "./chats/TakeConversation";
 import { chatActionClass } from "./chats/chatAction";
 import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
@@ -109,9 +110,13 @@ import {
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import { offersUpdateSlides, SlidesAskSlot, useSlidesAsk } from "./UpdateSlides";
+import { ACCEPTED_DECK_ACCEPT } from "./presentation";
 import PresentationInput from "./PresentationInput";
+import { extractPresentation } from "@/services/api/presentationExtract";
+import { SlideRender } from "./pdfSlides";
 import { beginSetupDraftWithTopic, deleteSetupDraft, readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
 import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
+import { SpeakingIntroChoices } from "./SpeakingIntroChoices";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
 import NoticeBar from "./NoticeBar";
 import {
@@ -134,6 +139,9 @@ import {
   chipLabel,
   coerceSuggestedAction,
   coerceSuggestedActions,
+  setupVisibleActions,
+  takeMicIsReady,
+  takeInvitationMic,
   type ChipAction,
 } from "./loungePrompts";
 import {
@@ -191,7 +199,7 @@ import WillQuestionBubble, {
   willQuestionOf,
   type WillQuestionTarget,
 } from "./WillQuestion";
-import { isWillVoice, useKeyLineHear, WillVoiceBubble, type KeyLineHear } from "./WillVoiceAnswer";
+import { useKeyLineHear, type KeyLineHear } from "./WillVoiceAnswer";
 import { JoinSetupBubble, joinSetupOf, joinSetupWaiting, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
 import BundleQueue from "./chats/BundleQueue";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
@@ -215,6 +223,8 @@ import { afterChatBoot } from "@/lib/chatBoot";
 import { CHAT_LENS_DOCK, CHAT_LENS_THREAD } from "./chats/ChatLens";
 import type { TakeInProject } from "@/lib/willab/takeInProject";
 import { CLOSE, NOT_NOW } from "@/lib/willab/leaveWords";
+import { PendingRecordingBubbles } from "./ProjectRecordingBubbles";
+import type { PendingProjectTake } from "./usePendingProjectTakes";
 import { useTakeResend } from "./useTakeResend";
 import {
   isActiveProcessingState,
@@ -487,30 +497,34 @@ function LoungeComposerStatus({ uploadError, voice }: { uploadError: string | nu
 }
 
 function composerFileActions({
-  speaking, projectsVisible, onProjects, onUpload, onSlides, onStartTake, onError, startLabel,
+  speaking, scope, onUpload, onPresentation, deck, onSlides, onStartTake, onError, startLabel, locale,
 }: {
   speaking: boolean;
-  projectsVisible: boolean;
-  onProjects: () => void;
-  onUpload: (file: File) => void;
+  scope: string | null;
+  onUpload: (file: File) => boolean | Promise<boolean>;
+  onPresentation?: (file: File) => Promise<boolean>;
+  deck?: boolean;
   onSlides?: () => void;
   onStartTake?: () => void;
   onError: (error: string | null) => void;
   startLabel: string;
+  locale: "en" | "pl";
 }): ComposerFileAction[] {
   const files: ComposerFileAction[] = [];
   if (speaking) files.push({
-    label: "Upload a recording", accept: "audio/*", sendFile: (file) => {
+    label: locale === "pl" ? "Dodaj nagranie" : "Upload a recording", accept: "audio/*", scope: scope ?? undefined, sendFile: (file) => {
       const error = validateAudioUpload(file);
       onError(error);
       if (error) return false;
-      onUpload(file);
-      return true;
+      return onUpload(file);
     },
   });
-  if (projectsVisible) {
-    files.push({ label: "Your projects", open: onProjects });
-    if (onSlides) files.push({ label: "Update slides", open: onSlides });
+  if (onPresentation) {
+    const label = deck ? (locale === "pl" ? "Zastąp prezentację" : "Replace presentation")
+      : (locale === "pl" ? "Dodaj prezentację" : "Upload presentation");
+    files.push({ label, scope: scope ?? undefined, accept: ACCEPTED_DECK_ACCEPT, sendFile: onPresentation });
+  } else if (speaking && onSlides) {
+    files.push({ label: "Update slides", open: onSlides });
   }
   if (onStartTake) files.push({ label: startLabel, open: onStartTake });
   return files;
@@ -529,7 +543,7 @@ function ReviewCitation({ citation, showTake, onClear }: {
 
 function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof useSpeakingPractice>, cleared: boolean) {
   const signed = !wordsAlways(place);
-  if (cleared) return { signed, prepareOnStop: signed };
+  if (cleared) return { signed, prepareOnStop: signed, recordReady: practice.recordReady };
   return { signed, prepareOnStop: signed, ready: practice.ready, recordReady: practice.recordReady,
     practiceReplyId: practice.replyId, onStream: practice.listen };
 }
@@ -548,18 +562,88 @@ function legacyFirstTakeWelcome(message: LoungeMessage) {
 }
 
 function savedTalkDetails(messages: readonly LoungeMessage[], chatId: string): TalkDraftDetails | undefined {
-  const setup = messages.findLast(({ role, metadata }) =>
-    role === "bot" && metadata?.speaking_setup_chat === chatId
-    && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  const setup = savedTalkIntroduction(messages, chatId);
   if (!setup) return undefined;
   const field = (key: string) => typeof setup[key] === "string" ? setup[key] : "";
-  return { topic: field("topic"), audience: field("audience"), desiredCallToAction: field("goal") };
+  return { topic: field("topic_label") || field("topic"), audience: field("audience"), desiredCallToAction: field("goal") };
+}
+
+function savedTalkIntroduction(messages: readonly LoungeMessage[], chatId: string) {
+  return messages.findLast(({ role, metadata }) =>
+    role === "bot" && metadata?.speaking_setup_chat === chatId
+    && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+}
+
+function personalIntroduction(shownMessages: readonly LoungeMessage[], personalChat: string | null, ready: boolean,
+  setupDeckKey: string | null) {
+  const introduction = personalChat ? savedTalkIntroduction(shownMessages, personalChat) : undefined;
+  const emptyPersonalChat = Boolean(personalChat && ready &&
+    shownMessages.every(legacyFirstTakeWelcome));
+  const introductoryOpeningOnly = Boolean(personalChat && ready &&
+    shownMessages.every((message) => legacyFirstTakeWelcome(message) ||
+      (message.metadata?.speaking_setup_chat === personalChat && isSavedIntroductionOpening(message))));
+  const inIntroduction = emptyPersonalChat || introduction?.introduction === true && introduction.coaching_started !== true;
+  const hasSavedTake = shownMessages.some((message) => message.kind === "recording_summary");
+  const canFinishPractice = introduction?.coaching_started === true && introduction.step === "practice"
+    && !Object.hasOwn(introduction, "readiness_after") && (hasSavedTake || shownMessages.some((message) =>
+      message.role === "bot" && Boolean(message.metadata?.coach_moment || message.metadata?.chat_practice_resolution)));
+  const presentation = setupDeckKey ? readActiveSetupDraft(setupDeckKey)?.draft ?? undefined : undefined;
+  const hasPresentation = Boolean(presentation?.presentationRef || presentation?.slides.length);
+  const introductionWithSlides = introduction?.introduced_with_slides === true || introduction?.step === "topic" && hasPresentation;
+  return { introduction, emptyPersonalChat, introductoryOpeningOnly, inIntroduction, hasSavedTake,
+    canFinishPractice, presentation, hasPresentation, introductionWithSlides };
+}
+
+function introductionTopicQuestion(locale: "en" | "pl", withSlides: boolean) {
+  if (withSlides) return locale === "pl" ? "Na czym chcesz się skupić, gdy będziesz pokazywać te slajdy?"
+    : "What do you want to focus on when you present these slides?";
+  return locale === "pl" ? "O czym będziesz mówić?" : "What are you speaking about?";
+}
+
+function introductionStartQuestion(locale: "en" | "pl") {
+  return locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?"
+    : "What’s your next speaking challenge?";
+}
+
+function isSavedIntroductionOpening(message: LoungeMessage) {
+  const setup = message.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  return message.role === "bot" && message.kind === "text" && setup?.introduction === true && setup.step === "topic"
+    && !setup.topic && message.body === introductionTopicQuestion(setup.language === "pl" ? "pl" : "en", false);
+}
+
+function introductionOpeningMessage(message: LoungeMessage, withSlides: boolean): LoungeMessage {
+  if (!isSavedIntroductionOpening(message)) return message;
+  const setup = message.metadata?.speaking_setup as Record<string, unknown>;
+  const locale = setup.language === "pl" ? "pl" : "en";
+  return { ...message, body: withSlides ? introductionTopicQuestion(locale, true) : introductionStartQuestion(locale) };
 }
 
 const SENT_CHIP_ACTIONS = new Set<ChipAction>([
-  "general_speaking_advice", "include_archived_chats", "focus_this_chat", "use_found_recording",
-  "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
+  "include_archived_chats", "focus_this_chat", "use_found_recording",
+  "continue_to_practice", "edit_talk_setup", "pick_talk_deadline", "calendar15_rehearsal",
+  "finish_practice", "answer_introduction",
 ]);
+
+function setupAllowsActions(message: LoungeMessage, latest?: string, pending?: PendingProjectTake) {
+  if (message.metadata?.speaking_setup) return message.client_id === latest && !pending;
+  return !latest || message.metadata?.suggested_action !== "create_new_project";
+}
+
+function pendingTakeInChat(takes: readonly PendingProjectTake[], ownChat: string | null, projectOpen: boolean) {
+  if (projectOpen || !ownChat) return undefined;
+  return takes.find((take) => take.chatId === ownChat);
+}
+
+function PersonalChatTakeStatus({ take, retry, retrying, onOpen }: {
+  take?: PendingProjectTake;
+  retry: () => void;
+  retrying: boolean;
+  onOpen?: (take: PendingProjectTake) => void;
+}) {
+  if (!take) return null;
+  return <PendingRecordingBubbles take={take} onOpen={() => onOpen?.(take)}
+    onRetry={take.retryable ? retry : undefined} retrying={retrying} />;
+}
 
 function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean; loading: boolean; onClick: () => void }) {
   const locale = useUiLocale();
@@ -570,53 +654,41 @@ function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean;
   </IPhoneChatActionButton>;
 }
 
-function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown, iphone,
-  locale, voice, keyLine, notebook }: {
-  ownChat: string | null;
-  iphone?: boolean;
-  member?: MemberChatContent;
-  projectChatActive: boolean;
-  onStagePresentation?: (deck: DraftPresentation) => void;
-  shown: readonly ThreadItem[];
-  locale: "en" | "pl";
-  voice: ReturnType<typeof useComposerVoice>;
-  keyLine: KeyLineHear;
-  notebook: VoiceNotebook;
-}) {
-  if (!ownChat || member || projectChatActive || !onStagePresentation
-      || shown.some(({ message }) => !legacyFirstTakeWelcome(message))) return null;
-  const mic = voice.mic;
-  const held = Boolean(keyLine.hear || keyLine.recording
-    || notebook.recording || notebook.fixing || voice.sending);
+function IntroductionSlides({ deck, locale }: { deck: DraftPresentation; locale: "en" | "pl" }) {
+  const [index, setIndex] = useState(0);
+  const slide = deck.slides[index];
   return (
-    <div key={ownChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
-      <p>{locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?" : "What’s your next speaking challenge?"}</p>
-      <div className="flex flex-wrap items-start justify-center gap-2">
-        <PresentationInput compact nativeChat={iphone} locale={locale} slides={[]} presentationRef={null}
-          onChange={(slides, presentationRef) => onStagePresentation({ slides, presentationRef })} />
-        {mic ? <IPhoneChatActionButton actionStyle={iphone ? "intro" : undefined} type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={voice.startTalkIntro}>
-          <Mic className="size-5 text-muted-foreground" aria-hidden />
-          {locale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
-        </IPhoneChatActionButton> : null}
-      </div>
+    <div data-introduction-slides className="flex min-h-0 flex-1 flex-col gap-1">
+      <SlideRender presentationRef={deck.presentationRef} pageIndex={index} title={slide?.title ?? ""}
+        body={slide?.body ?? ""} className="min-h-0 w-full flex-1" fit />
+      {deck.slides.length > 1 ? <div className="flex shrink-0 justify-center gap-2">
+        <IPhoneInlineButton appearance="tinted" symbol="chevron.backward" type="button" className={chatActionClass} disabled={!index} onClick={() => setIndex(index - 1)}>
+          {locale === "pl" ? "Poprzedni slajd" : "Previous slide"}
+        </IPhoneInlineButton>
+        <IPhoneInlineButton appearance="tinted" symbol="chevron.forward" type="button" className={chatActionClass} disabled={index >= deck.slides.length - 1} onClick={() => setIndex(index + 1)}>
+          {locale === "pl" ? "Następny slajd" : "Next slide"}
+        </IPhoneInlineButton>
+      </div> : null}
     </div>
   );
 }
 
 function LoungeComposer({
-  place, openChat, draft, keyLine, notebook, held, busy, onSend, onProjects, onUpload, onSlides, onStartTake,
-  citation, clearCitation, voice, memberComposer, clipContext,
+  place, openChat, ownChat, draft, keyLine, notebook, held, busy, onSend, onUpload, onPresentation, deck, onSlides, onStartTake,
+  citation, clearCitation, voice, memberComposer, clipContext, coachingFiles, startOfficialTake,
 }: {
   place: LoungePlace | null;
   openChat: string | null;
+  ownChat: string | null;
   draft: ReturnType<typeof useLoungeDraft>;
   keyLine: KeyLineHear;
   notebook: VoiceNotebook;
   held: boolean;
   busy: boolean;
   onSend: () => Promise<boolean>;
-  onProjects: () => void;
-  onUpload: (file: File) => void;
+  onUpload: (file: File, onError: (message: string | null) => void) => boolean | Promise<boolean>;
+  onPresentation?: (file: File, onError: (message: string | null) => void) => Promise<boolean>;
+  deck?: boolean;
   onSlides?: () => void;
   onStartTake?: () => void;
   citation?: TakeCitation | null;
@@ -624,6 +696,8 @@ function LoungeComposer({
   voice?: ReturnType<typeof useComposerVoice>;
   memberComposer?: ChatComposerProps;
   clipContext?: React.ReactNode;
+  coachingFiles: ComposerFileAction[];
+  startOfficialTake?: { start: () => void; pending: boolean };
 }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const locale = useUiLocale();
@@ -636,12 +710,15 @@ function LoungeComposer({
     stop: notebook.note.send,
     attrs: { "data-voice-note-stop": "" },
   } : undefined;
-  const mic = hear ? { label: PLAN_COPY.recordAnswer, start: hear.onTap, attrs: { "data-will-hear": "" } } : voice?.mic;
+  const mic = hear ? { label: PLAN_COPY.recordAnswer, start: hear.onTap, attrs: { "data-will-hear": "" } }
+    : takeInvitationMic(voice?.mic, startOfficialTake?.start, locale, startOfficialTake?.pending);
   const capture = voice?.recording ?? guidedRecording ?? notebookRecording;
   const files = composerFileActions({
-    speaking: speaking, projectsVisible: speaking && !held && !hear && !guidedRecording,
-    onProjects, onUpload, onSlides, onStartTake, onError: setUploadError,
-    startLabel: uiText(locale, "startNewProject"),
+    speaking: (speaking || Boolean(ownChat)) && !memberComposer, scope: ownChat,
+    onUpload: (file) => onUpload(file, setUploadError),
+    onPresentation: onPresentation && ((file) => onPresentation(file, setUploadError)), deck,
+    onSlides: !held && !hear && !guidedRecording ? onSlides : undefined,
+    onStartTake, onError: setUploadError, startLabel: uiText(locale, "startNewProject"), locale,
   });
   if (notebook.fixing && !openChat) return <VoiceNoteFixBar notebook={notebook} />;
   const composer: ChatComposerProps = memberComposer ?? {
@@ -655,8 +732,8 @@ function LoungeComposer({
     voiceDraft: voice?.voiceDraft,
     above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
   };
-  return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files]}
-    transcribing={voice?.sending && !busy}
+  return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files, ...coachingFiles]}
+    busy={Boolean(composer.busy || voice?.sending)}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
 }
@@ -675,6 +752,15 @@ function memberInput(member: MemberChatContent | undefined, reviewing: boolean, 
     draft.setDraft((current) => current === value ? "" : current);
     return true;
   } : undefined };
+}
+
+function personalChatId(member: MemberChatContent | undefined, projectOpen: boolean, chat: string | null) {
+  return member || projectOpen ? null : chat;
+}
+
+function personalTakeInvitation(rows: readonly LoungeMessage[], chat: string | null, pending: PendingProjectTake | undefined,
+  canStart: boolean, start: () => void, waitingForFirstTake = false) {
+  return chat && canStart && (waitingForFirstTake || takeMicIsReady(rows)) ? { start, pending: Boolean(pending) } : undefined;
 }
 
 function memberConversationState(
@@ -736,9 +822,12 @@ export default function Lounge({
   onStart,
   onStartNewProject,
   onStartInProject,
+  onStartProjectTake,
   onOpenProject,
   onOpenTakeInProject,
   projectChatActive = false,
+  pendingPersonalTakes = [],
+  onOpenPendingRecording,
   speakingCoach = false,
   onProjectTakeReady,
   onContinueLegacyFirstTake,
@@ -760,17 +849,20 @@ export default function Lounge({
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails) => void;
+  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string, file?: File) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
   onStartInProject?: () => void;
+  onStartProjectTake?: (project: TrainingArc, chatId?: string) => void;
   /** Open one project conversation from a durable project card/deep link. */
   onOpenProject?: (arcId: string | null) => void;
   /** A Take's Ideal Text, or its feedback, in its project chat (backend N691
    *  item 2): the Ideal Text has no screen of its own. */
   onOpenTakeInProject?: (arcId: string, pick: TakeInProject) => void;
   projectChatActive?: boolean;
+  pendingPersonalTakes?: readonly PendingProjectTake[];
+  onOpenPendingRecording?: (take: PendingProjectTake) => void;
   speakingCoach?: boolean;
   onProjectTakeReady?: (arcId: string, sessionId: string, scoped: boolean) => void;
   onContinueLegacyFirstTake?: () => boolean;
@@ -794,6 +886,8 @@ export default function Lounge({
   const place = useOpenPlace();
   // The speaker's own chat open now (backend N700): the thread draws its rows.
   const ownChat = useOpenOwnChat();
+  const personalChat = personalChatId(member, projectChatActive, ownChat);
+  const pendingPersonalTake = pendingTakeInChat(pendingPersonalTakes, ownChat, projectChatActive);
   const setupDeckKey = userId && ownChat ? `${userId}:${ownChat}` : null;
   const sidebar = useWorkspaceSidebar();
   const openChat = member?.id ?? null;
@@ -801,6 +895,7 @@ export default function Lounge({
   const viewScope = useContext(ChatArtifactScope);
   const composerScope = JSON.stringify(["lounge", userId, place, openChat, ownChat, viewScope]);
   const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat, ownChat]));
+  const [uploadingVoice, setUploadingVoice] = useState<string | null>(null);
   const { messages } = outbox;
   const savedWordings = useMemo(() => linkedSavedWordings(messages), [messages]);
   const { reload } = thread;
@@ -924,26 +1019,27 @@ export default function Lounge({
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);
   const shownItems = useMemo(() => inPairs(drawnItems, (item) => item.message.client_id, pairs), [drawnItems, pairs]);
   const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
+  const [, presentationChanged] = useState(0);
+  const { introduction, emptyPersonalChat, introductoryOpeningOnly, inIntroduction, hasSavedTake,
+    canFinishPractice, presentation, hasPresentation, introductionWithSlides } =
+    personalIntroduction(shownMessages, personalChat, thread.signedIn && !thread.loading, setupDeckKey);
   const clipReply = useClipReplyContext(shownMessages, composerScope);
   const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
+  const awaitingFirstTake = introduction?.coaching_started === true && introduction.step === "practice"
+    && !hasSavedTake && !thread.hasMore && !Object.hasOwn(introduction, "readiness_after")
+    && !citation && !chatPractice.recordReady && !chatPractice.replyId;
   const voiceScope = JSON.stringify([draftScope, citation?.takeId, citation?.focus, clipReply.cleared]);
   const currentVoiceScope = useRef(voiceScope);
   currentVoiceScope.current = voiceScope;
   const stagedVoice = draft.voice?.scope === voiceScope ? draft.voice : null;
-  const voiceInput = loungeVoiceInput(place, chatPractice, clipReply.cleared);
+  const voiceInput = loungeVoiceInput(personalChat ? "speaking" : place, chatPractice, clipReply.cleared);
   function hostedPractice(replyId?: string) {
     return openChat && replyId ? coachMomentFromMetadata(
       messages.find((row) => row.client_id === replyId)?.metadata?.coach_moment,
     ) : null;
   }
-  const reviewVoice = useComposerVoice({
-    enabled: thread.signedIn && memberState.useTakeComposer,
-    held: botThinking || !outbox.ready,
-    maxSeconds: 120,
-    ...voiceInput,
-    label: recordAnswerLabel(uiLocale),
-    scope: voiceScope,
-    onSend: async (audio, duration, turnId, practiceReplyId, invited, talkIntro, direct) => {
+  async function sendConversationRecording(audio: Blob, duration: number, turnId?: string, practiceReplyId?: string,
+    invited?: boolean, talkIntro?: boolean, direct?: boolean) {
       if (!outbox.isCurrent()) return false;
       const linked = practiceReplyId ? null : projectQuestionTurn(openProjectQuestion(shownMessages));
       const practice = hostedPractice(practiceReplyId);
@@ -957,15 +1053,23 @@ export default function Lounge({
       if (voiceInput.prepareOnStop) {
         if (!turnId) return false;
         const answer = { ...spoken, turnId, audio };
-        if (practiceReplyId || invited) {
-          return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
+        if (personalChat || inIntroduction || practiceReplyId || invited) {
+          return Boolean(spoken.receipt && userId) && await handleSend({ ...answer, practiceReplyId, talkIntro });
         }
-        if (direct) return handleSend(answer);
+        if (ownChat || direct) return handleSend(answer);
         draft.prepare({ scope: voiceScope, answer });
         return true;
       }
       return handleSend({ ...spoken, turnId });
-    },
+  }
+  const reviewVoice = useComposerVoice({
+    enabled: thread.signedIn && memberState.useTakeComposer,
+    held: botThinking || !outbox.ready,
+    maxSeconds: 120,
+    ...voiceInput,
+    label: recordAnswerLabel(uiLocale),
+    scope: voiceScope,
+    onSend: sendConversationRecording,
   });
   const takeConversations = useMemo(() => {
     const groups = new Map<string, { arcId: string; takeId: string; rows: LoungeMessage[]; anchor?: string }>();
@@ -1046,22 +1150,29 @@ export default function Lounge({
   // (but a signed-out visitor's first one, start_first_recording):
   // the bot points at the permanent record button in words. (arc_checkout, the
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
-  function stageTalkPresentation(deck: DraftPresentation) {
-    if (!setupDeckKey || !outbox.isCurrent()) return;
+  async function stageTalkPresentation(file: File, onError: (message: string | null) => void) {
+    if (!setupDeckKey || !outbox.isCurrent()) return false;
+    onError(null);
+    const extracted = await extractPresentation(file, uiLocale, ownChat ?? undefined);
+    if (!outbox.isCurrent()) return false;
+    if (extracted.status === "error") { onError(extracted.message); return false; }
+    return keepTalkPresentation(extracted.deck);
+  }
+
+  function keepTalkPresentation(deck: DraftPresentation) {
+    if (!setupDeckKey || !outbox.isCurrent()) return false;
     const existing = readActiveSetupDraft(setupDeckKey);
     if (existing) deleteSetupDraft(setupDeckKey, existing.id);
     beginSetupDraftWithTopic(setupDeckKey, null, deck);
-    if (!outbox.ready || sendingRef.current || botThinking) return;
-    const ask = uiLocale === "pl" ? "Ustaw moje wystąpienie" : "Set up my talk";
-    void sendTypedTurn(beginTypedTurn(ask, null, ask, undefined, deck));
+    presentationChanged((version) => version + 1);
+    return true;
   }
 
   function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
     const setup = ownChat ? savedTalkDetails(messages, ownChat) : undefined;
-    if (setup && onStartNewProject) {
+    if (ownChat && onStartNewProject) {
       const staged = setupDeckKey ? readActiveSetupDraft(setupDeckKey) : null;
-      onStartNewProject(staged?.draft ?? undefined, setup);
-      if (staged && setupDeckKey) deleteSetupDraft(setupDeckKey, staged.id);
+      onStartNewProject(staged?.draft ?? undefined, setup, ownChat);
       return;
     }
     if (project) (sidebar?.show ?? onStart)();
@@ -1076,7 +1187,8 @@ export default function Lounge({
     if (SENT_CHIP_ACTIONS.has(action)) {
       if (botThinking || sendingRef.current || !outbox.ready) return;
       const ask = value ?? chipLabel(action, uiLocale);
-      void sendTypedTurn(beginTypedTurn(ask, null, ask));
+      const aboutChat = action === "finish_practice" || action === "answer_introduction";
+      void sendTypedTurn(beginTypedTurn(ask, null, ask, undefined, aboutChat));
       return;
     }
     const project = readExploreArc(userId);
@@ -1668,7 +1780,7 @@ export default function Lounge({
   // A Take kept on this device whose upload never finished goes up again
   // (backend N553 item 2, N556): while it does, Record waits with its signed
   // line, as for any Take still landing.
-  const resending = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
+  const { sending: resending, retry: retryKeptTake } = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
   const takeInFlight = [analysing, resending].some(Boolean);
 
   const showLoungeProcessing = showsLoungeProcessing(projectChatActive, Boolean(readProcessingTake(userId)?.projectChat),
@@ -1941,7 +2053,7 @@ export default function Lounge({
   // Life goals (Will learning plan, step 3, N172): the ask's Start, a
   // ladder's ›, or a reply that opens the lens.
   const lifeGoals = useLifeGoals({ signedIn: thread.signedIn, reload });
-  // Your why (N255) and strengths (N241): their asks, the day's rows, lenses.
+  // Your why (N255): its asks, the day's rows, and its lens.
   const why = useYourWhy({ signedIn: thread.signedIn, reload });
   const strengths = useStrengths({ signedIn: thread.signedIn, reload });
   // The Sunday note's lens, opened on one note (N158 L3, L8).
@@ -2005,12 +2117,30 @@ export default function Lounge({
       focus: { step: "feedback", snippet_id: reference.snippet_id }, quote });
     focusComposer();
   }
-  function startInConversation(file: File) {
+  async function startInConversation(file: File, onError: (message: string | null) => void) {
+    if (inIntroduction) {
+      if (file.size > 4 * 1024 * 1024) {
+        onError(uiLocale === "pl" ? "Na wprowadzenie wybierz nagranie do 4 MB. Całe wystąpienie możesz dodać w treningu."
+          : "Choose a recording up to 4 MB for Introduction. You can upload the full recording in Coaching.");
+        return false;
+      }
+      setUploadingVoice(composerScope);
+      try {
+        return await sendConversationRecording(file, 0, crypto.randomUUID(), undefined, false, false, true);
+      } finally {
+        setUploadingVoice((current) => current === composerScope ? null : current);
+      }
+    }
     const origin = thread.signedIn && ownChat && !member && !projectChatActive
       ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
       : undefined;
+    if (origin && onStartNewProject) {
+      onStartNewProject(presentation, origin.setup, origin.chatId, file);
+      return true;
+    }
     stageLabUpload(file, origin);
     (onStartInProject ?? onStart)();
+    return true;
   }
   // The box only when Will asks for words (N483 item 2): "Something else",
   // his follow-up with no answers to tap, or "What was missing?".
@@ -2069,12 +2199,16 @@ export default function Lounge({
       if (!takeIndex) return;
       if (project.archived && !await unarchiveProject(arcId)) return;
       if (!stillHere()) return;
-      if (isFirstTakeArc(userId, arcId, takeIndex) && onContinueLegacyFirstTake?.()) return;
+      if (!ownChat && isFirstTakeArc(userId, arcId, takeIndex) && onContinueLegacyFirstTake?.()) return;
       const share = await readPrivateTakeShare();
       if (!stillHere()) return;
       keepNextTakeShare(null);
       clearPracticeResume(userId, arcId);
       if (share) void thread.append(shareLineDraft(WALK_COPY.shareOnlyMe, share, arcId)).catch(() => undefined);
+      if (onStartProjectTake) {
+        onStartProjectTake(project, member ? undefined : ownChat ?? undefined);
+        return;
+      }
       writeExploreArc(userId, arcId, takeIndex + 1, undefined, latest?.sessionId ?? latestArcSessionId(arcId));
       (onStartInProject ?? onStart)();
     } finally {
@@ -2090,8 +2224,8 @@ export default function Lounge({
     return target ? <RecordNextTakeLink offer={message.metadata} onRecord={() => { void recordNext(target); }} /> : null;
   }
 
-  async function handleSend(spoken?: SpokenChatAnswer): Promise<boolean> {
-    const submittedDraft = spoken?.text ?? draftText;
+  async function handleSend(spoken?: SpokenChatAnswer, actionText?: string): Promise<boolean> {
+    const submittedDraft = spoken?.text ?? actionText ?? draftText;
     const q = submittedDraft.trim();
     if (!q || botThinking || sendingRef.current || !outbox.ready) return false;
     if (spoken?.audio && spoken.turnId && userId) {
@@ -2103,11 +2237,11 @@ export default function Lounge({
       }
       if (!outbox.isCurrent()) return false;
       const question = spoken.practiceReplyId ? null : openProjectQuestion(shownMessages);
-      setDraftText("");
+      if (!ownChat || draftText === submittedDraft) setDraftText("");
       await sendTypedTurn(beginTypedTurn(q, question, submittedDraft, spoken));
       return true;
     }
-    if (!spoken) setDraftText("");
+    if (!spoken && !actionText) setDraftText("");
     // Free words under a Take's open Will question are a real chat turn. The
     // tap endpoint accepts only its fixed choices and otherwise answers with
     // a generic acknowledgement; typed words need the contextual model path.
@@ -2287,9 +2421,25 @@ export default function Lounge({
     }
   }
 
-  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, deck?: DraftPresentation) {
-    const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, citation, hostedPractice(spoken?.practiceReplyId));
-    const turnPlace = openChat ? null : place;
+  function presentationForTurn(reviewFocus: ReturnType<typeof loungeTurnScope>["reviewFocus"],
+    activeCitation: TakeCitation | null, spoken?: SpokenChatAnswer) {
+    return {
+        ...currentPresentationContext(),
+        ...(emptyPersonalChat ? { introduction_start: true, ui_locale: uiLocale } : {}),
+        ...(inIntroduction && spoken ? { introduction_voice: true } : {}),
+        ...(reviewFocus ? { review_focus: reviewFocus } : {}),
+        ...(activeCitation?.focus?.snippet_id ? { clip_reference: "selected" as const }
+          : clipReply.cleared && !spoken?.practiceReplyId ? { clip_reference: "cleared" as const } : {}),
+        ...(personalChat && hasPresentation && presentation ? { speaking_setup_has_slides: true, speaking_setup_slides: presentation.slides.slice(0, 8)
+          .map(({ title, body }) => `${title} ${body}`.trim().slice(0, 360)) } : {}),
+        ...(spoken?.talkIntro ? { speaking_setup_intro: true } : {}),
+    };
+  }
+
+  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, aboutChat = false) {
+    const activeCitation = aboutChat ? null : citation;
+    const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, activeCitation, hostedPractice(spoken?.practiceReplyId));
+    const turnPlace = openChat ? null : spoken && personalChat ? "speaking" : place;
     const hint = typedHint(turnPlace, arcId, openChat);
     const scope = arcId && takeId ? {
       ...typedProjectTurnMetadata({
@@ -2297,9 +2447,9 @@ export default function Lounge({
         questionClientId: scopedQuestion?.client_id ?? "", role: "answer", place: turnPlace,
       }),
       ...(reviewFocus ? { review_focus: reviewFocus } : {}),
-      ...(citation ? { take_exchange: true } : {}),
+      ...(activeCitation ? { take_exchange: true } : {}),
     } : null;
-    const metadata = { ...hint, ...scope, ...(citation?.focus?.snippet_id ? { clip_reference_explicit: true } : {}), ...(spoken ? {
+    const metadata = { ...hint, ...scope, ...(activeCitation?.focus?.snippet_id ? { clip_reference_explicit: true } : {}), ...(spoken ? {
       will_voice: true, duration_ms: spoken.durationMs, ...(spoken.audio && spoken.receipt ? { voice_clip: true } : {}),
       ...(spoken.practiceReplyId ? { chat_practice_reply_id: spoken.practiceReplyId } : {}),
     } : {}) };
@@ -2312,14 +2462,7 @@ export default function Lounge({
       question: q, history, historySource: thread.signedIn ? "screen" : undefined,
       projectId: arcId, sessionId: takeId, place: turnPlace, persist: thread.signedIn,
       voiceReceipt: spoken?.receipt,
-      presentationContext: {
-        ...currentPresentationContext(),
-        ...(reviewFocus ? { review_focus: reviewFocus } : {}),
-        ...(citation?.focus?.snippet_id ? { clip_reference: "selected" as const }
-          : clipReply.cleared && !spoken?.practiceReplyId ? { clip_reference: "cleared" as const } : {}),
-        ...(deck ? { speaking_setup_slides: deck.slides.slice(0, 8).map(({ title, body }) => `${title} ${body}`.trim().slice(0, 360)) } : {}),
-        ...(spoken?.talkIntro ? { speaking_setup_intro: true } : {}),
-      },
+      presentationContext: presentationForTurn(reviewFocus, activeCitation, spoken),
     });
     rememberPlace(turn.user.client_id, place);
     return turn;
@@ -2452,8 +2595,9 @@ export default function Lounge({
       bubble
     );
   };
-  const latestSetupPrompt = shownItems.findLast(({ message }) =>
-    message.role === "bot" && message.metadata?.speaking_setup)?.message.client_id;
+  const latestSetup = shownItems.findLast(({ message }) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.message;
+  const latestSetupPrompt = latestSetup?.client_id;
   const drawThreadItem = (item: ThreadItem, i: number) =>
     item.message.kind === "walk_step" ? (
       <WalkStepBubble
@@ -2477,7 +2621,7 @@ export default function Lounge({
     ) : (
       <Bubble
         key={item.reactKey}
-        message={item.message}
+        message={introductionOpeningMessage(item.message, introductionWithSlides)}
         showTakeArtifacts={showTakeArtifacts}
         recordingDock={recordingDock}
         onReplyToClip={speakingCoach ? selectClip : undefined}
@@ -2497,7 +2641,7 @@ export default function Lounge({
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
-        onChip={item.message.metadata?.speaking_setup && item.message.client_id !== latestSetupPrompt ? undefined : onChip}
+        onChip={setupAllowsActions(item.message, latestSetupPrompt, pendingPersonalTake) ? onChip : undefined}
         recordOffer={recordOffer(item.message)}
         activeOffer={activeOffer}
         onOpenOffer={setActiveOffer}
@@ -2517,158 +2661,23 @@ export default function Lounge({
       />
     );
 
-  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, iphone: sidebar?.iphone,
-    onStagePresentation: onStartNewProject ? stageTalkPresentation : undefined,
-    shown: shownItems, locale: uiLocale, voice: reviewVoice, keyLine, notebook });
-
-  return (
-    <MemberConversationFrame member={member}>
-    {/* Like WhatsApp (founder 2026-10-30): the thread runs down to the
-       composer. An empty slot takes no room (hidden; never the thread, which
-       is empty while it loads), and the thread's -mb-1 leaves 8px of the
-       gap under it: what scrolls stops 8px above the bar, as the bar keeps
-       8px from the sides and the bottom (N505). The column is the shared
-       1080px app canvas, aligned with the logo and hamburger. */}
-    <ChatPracticeContext.Provider value={chatPractice}>
-    <div data-member-take-chat={member?.id}
-      className={`${WILLAB_CONTENT_RAIL} relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
-      {/* The lenses draw into the thread and the composer's slot (ChatLens);
-          where they mount takes no room in the column. */}
-      <div className="absolute">
-        {lifeGoals.lens}
-        {why.lens}
-        {strengths.lens}
-        <SundayLens
-          noteId={sunday?.id ?? null}
-          nonce={sunday?.nonce ?? 0}
-          onClose={() => {
-            setSunday(null);
-            void reload();
-          }}
-        />
-      </div>
-      {/* Notifications: one at a time, in a bar at the top, never in the
-          buttons under the chat (founder 2026-11-03, backend N391). */}
-      <NoticeBar signedIn={thread.signedIn} whatsapp={whatsapp} />
-      {/* Founder 2026-07-30 — the status region above the thread is GONE, and
-          with it the last top banner. U5 moved the sent confirmation into the
-          thread and U6 did the same for insights ready; the parked card was
-          the one left, and it announced "Ideal text N.0 is waiting for you"
-          directly above the thread's own ideal-text card, which says the same
-          thing about the same document and opens it. Two banners for one
-          document, one of them outside the conversation the product is. */}
-      <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
-        className={thread.loading || personalStart ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
-        {member?.introduction}
-        {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
-          onClick={() => void thread.loadOlder(keepPlace)} />}
-
-        <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
-          empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
-          emptyActions={personalStart}
-          rows={() => shownItems.map((item, i) => {
-            const line = dayLines.get(i);
-            // Keep the Take's component mounted when a day label or a host
-            // message is later inserted next to it.
-            return <Fragment key={item.reactKey}>
-              {member ? hostRows.before[i].map(member.row) : null}
-              {line ? <DayLine text={line} /> : null}
-              <span hidden data-search-anchor={item.message.client_id}/>
-              {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) && drawShown(item, i)}
-            </Fragment>;
-          })} />
-
-
-        {/* The questions people asked, bundled, for the chat builder's ring
-            (backend N584 item 2); nothing without it. */}
-        <BundleQueue signedIn={thread.signedIn} onRecord={onRecordAnswer} />
-
-        {/* What needs you, for the chat builder's ring (backend N629 item 1);
-            nothing without it, where the setup's read is 404. */}
-
-        <PlaceOnly place={place} in={["speaking"]}>
-          {keyLine.notNow}
-        </PlaceOnly>
-
-        {/* While a Take processes (founder lock 2026-10-12, section 1): a
-            bubble in the chat with the typing dots (founder 2026-10-20, in
-            place of the breathing mark); its tap opens the processing view. */}
-        {bottomProcessing(loungeResume, false) ? (
-          <div className="mr-auto flex max-w-[88%] items-end gap-1.5">
-            <button
-              ref={processingTriggerRef}
-              type="button"
-              aria-haspopup="dialog"
-              data-processing-bubble=""
-              onClick={() => openProcessing(loungeResume)}
-              className="flex items-center gap-2.5 rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground"
-            >
-              <TypingGlyph />
-              <span>{PROCESSING_STAGES[0]}</span>
-            </button>
-          </div>
-        ) : null}
-
-        {/* Out of tokens — the paid plans as tappable chips, one tap to
-            Stripe. FIRST of the in-thread cards on purpose: being unable to
-            continue outranks an optional profile question. Stacking is
-            allowed and needs no logic (founder ruling) — if someone qualifies
-            for two cards they render as two bubbles, each with its own gate,
-            neither knowing the other exists. */}
-        <TopUpBubble offer={topUp} />
-
-        <div className="flex flex-col gap-2 empty:hidden" data-chat-inline-actions="">
-          <NewProjectAskSlot ask={newProjectAsk}>
-          <SlidesAskSlot ask={slidesAsk} onReady={(line) => void thread.append(slidesReadyDraft(line, readExploreArc(userId)?.arcId))}>
-          <TopUpSlot offer={topUp}>
-          {activeOffer ? (
-            <OfferActions
-              type={activeOffer}
-              whatsapp={whatsapp}
-              onFeedbackCheck={(choice) => {
-                const target = feedbackCheckTarget(messages, "ask");
-                if (target) void answerFeedbackCheck(target, choice);
-              }}
-              onNotebook={notebook.answer}
-              onSundayNote={(choice) => {
-                const id = sundayAskOf(messages);
-                if (!id) return;
-                if (choice === "investigate") openSunday(id);
-                else void answerSundayNote(id, "dismiss").then(() => reload());
-              }}
-              onLifeGoals={lifeGoals.answerAsk}
-              onLifeGoalsQuarter={(choice) => lifeGoals.answerQuarter(quarterAskOf(messages), choice)}
-              onLifeGoalsChange={(choice) => lifeGoals.answerChange(changeAskOf(messages), choice)}
-              onSalesStep={(step) => notebook.answerSales(salesAskOf(messages), step)}
-              onYourWhy={why.answerAsk}
-              onStrengths={(choice) => strengths.answerAsk(strengthAskOf(messages), choice)}
-              onResolve={() => {
-                // A Take's ask closed: its message comes under it (the question's
-                // taps let it go on the backend, "No" keeps it waiting).
-                if (activeOffer !== "feedback_check" && waiting) void letGo();
-                setActiveOffer(null);
-              }}
-            />
-          ) : null}
-          </TopUpSlot>
-          </SlidesAskSlot>
-          </NewProjectAskSlot>
-        </div>
-        <VoiceNoteThread notebook={notebook} />
-        {/* A lens's bubbles, when one is open (ChatLens, backend N691 item 5). */}
-        <div {...{ [CHAT_LENS_THREAD]: "" }} className="flex flex-col empty:hidden" />
-        {isCoach && <CoachWalkEntry />}
-        <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
-          onRetry={() => void retryPreservedProcessing()} />
-        <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice} />
-      </ChatScroll>
-
-      {/* A lens or guided recording can take over the shared composer. */}
-      <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
-      <div ref={setRecordingDock} className="peer empty:hidden" />
+  function renderComposer(recordingWithSlides: DraftPresentation | false | undefined) {
+    return (
       <div className="peer-[:not(:empty)]:hidden">
+        {canFinishPractice && !botThinking && !reviewVoice.recording && !pendingPersonalTake ? (
+          <button type="button" className="mb-1 px-2 text-sm text-muted-foreground underline"
+            onClick={() => onChip("finish_practice")}>{chipLabel("finish_practice", uiLocale)}</button>
+        ) : null}
+        {hasPresentation && !recordingWithSlides ? <p className="px-2 text-xs text-muted-foreground" data-chat-presentation>
+          {uiLocale === "pl" ? "Prezentacja dodana" : "Presentation attached"}
+        </p> : null}
         <LoungeComposer key={composerScope}
-          place={place} openChat={openChat} draft={draft} keyLine={keyLine} notebook={notebook}
+          place={place} openChat={openChat} ownChat={personalChat} draft={draft} keyLine={keyLine} notebook={notebook}
+          coachingFiles={introduction?.introduction === true && introduction.deadline
+            ? [{ label: chipLabel("edit_talk_setup", uiLocale), open: () => onChip("edit_talk_setup") }]
+            : []}
+          startOfficialTake={inIntroduction ? undefined : personalTakeInvitation(shownMessages, personalChat, pendingPersonalTake,
+            Boolean(onStartNewProject), () => startRecordingFromChat(readExploreArc(userId)), awaitingFirstTake)}
           clipContext={<ClipReplyContext messages={shownMessages} enabled={speakingCoach && !clipReply.cleared}
             onClear={() => { clipReply.dismiss(); focusComposer(); }} />}
           held={recordBarHeld(takeInFlight, thread, false)}
@@ -2685,36 +2694,219 @@ export default function Lounge({
           }}
           onSend={() => stagedVoice && draftText.trim()
             ? handleSend({ ...stagedVoice.answer, text: draftText.trim() })
-            : handleSend()} onProjects={onStart}
+            : handleSend()}
           onStartTake={memberState.onStart}
+          onPresentation={personalChat ? stageTalkPresentation : undefined} deck={hasPresentation}
           onUpload={startInConversation} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
         />
       </div>
+    );
+  }
 
-      {confidencePracticeId && (
-        <ConfidencePracticeOverlay
-          practiceId={confidencePracticeId}
-          onClose={() => setConfidencePracticeId(null)}
-        />
-      )}
-      {showLoungeProcessing && waitScreen.view ? (
-        <ProcessingResumeOverlay
-          progress={waitScreen.view.progress}
-          phase={waitScreen.view.phase}
-          cycleStartedAt={waitScreen.view.startedAt}
-          phaseStartedAt={waitScreen.view.phaseStartedAt}
-          onClose={() => {
-            waitScreen.lift();
-            closeProcessingOverlay();
-            // The chat it shows lands on the processing bubble.
-            followAnswer();
-          }}
-        />
-      ) : null}
-    </div>
-    </ChatPracticeContext.Provider>
-    </MemberConversationFrame>
-  );
+  function renderStart(showStartActions: boolean) {
+    return showStartActions ? (
+      <div key={personalChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
+        <p>{hasPresentation ? introductionTopicQuestion(uiLocale, true) : introductionStartQuestion(uiLocale)}</p>
+        <div className="flex flex-wrap items-start justify-center gap-2">
+          {hasPresentation ? null : <PresentationInput compact nativeChat={sidebar?.iphone} locale={uiLocale} slides={[]} presentationRef={null} ownChat={personalChat ?? undefined}
+            onChange={(slides, presentationRef) => keepTalkPresentation({ slides, presentationRef })} />}
+          <IPhoneChatActionButton actionStyle={sidebar?.iphone ? "intro" : undefined} type="button" className={chatActionClass}
+            disabled={!reviewVoice.mic || reviewVoice.mic.disabled}
+            onClick={reviewVoice.startTalkIntro}>
+            <Mic className="size-5 text-muted-foreground" aria-hidden />
+            {uiLocale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
+          </IPhoneChatActionButton>
+        </div>
+      </div>
+    ) : emptyPersonalChat ? <ConversationBubble>
+      {hasPresentation ? introductionTopicQuestion(uiLocale, true) : introductionStartQuestion(uiLocale)}
+    </ConversationBubble> : null;
+  }
+
+  function renderConversation() {
+    const showStartActions = introductoryOpeningOnly && setupDeckKey
+      && !reviewVoice.recording && !reviewVoice.sending && !botThinking;
+    const personalStart = renderStart(Boolean(showStartActions));
+    const recordingWithSlides = inIntroduction && reviewVoice.recording && hasPresentation && presentation;
+
+    return (
+      <MemberConversationFrame member={member}>
+      {/* Like WhatsApp (founder 2026-10-30): the thread runs down to the
+         composer. An empty slot takes no room (hidden; never the thread, which
+         is empty while it loads), and the thread's -mb-1 leaves 8px of the
+         gap under it: what scrolls stops 8px above the bar, as the bar keeps
+         8px from the sides and the bottom (N505). The column is the shared
+         1080px app canvas, aligned with the logo and hamburger. */}
+      <ChatPracticeContext.Provider value={chatPractice}>
+      <div data-member-take-chat={member?.id}
+        className={`${WILLAB_CONTENT_RAIL} relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
+        {/* The lenses draw into the thread and the composer's slot (ChatLens);
+            where they mount takes no room in the column. */}
+        <div className="absolute">
+          {lifeGoals.lens}
+          {why.lens}
+          {strengths.lens}
+          <SundayLens
+            noteId={sunday?.id ?? null}
+            nonce={sunday?.nonce ?? 0}
+            onClose={() => {
+              setSunday(null);
+              void reload();
+            }}
+          />
+        </div>
+        {/* Notifications: one at a time, in a bar at the top, never in the
+            buttons under the chat (founder 2026-11-03, backend N391). */}
+        <NoticeBar signedIn={thread.signedIn} whatsapp={whatsapp} />
+        {/* Founder 2026-07-30 — the status region above the thread is GONE, and
+            with it the last top banner. U5 moved the sent confirmation into the
+            thread and U6 did the same for insights ready; the parked card was
+            the one left, and it announced "Ideal text N.0 is waiting for you"
+            directly above the thread's own ideal-text card, which says the same
+            thing about the same document and opens it. Two banners for one
+            document, one of them outside the conversation the product is. */}
+        {recordingWithSlides ? <IntroductionSlides key={`${ownChat}:${presentation.presentationRef}`} deck={presentation} locale={uiLocale} /> : null}
+        <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
+          className={recordingWithSlides ? "hidden" : thread.loading || showStartActions ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
+          {member?.introduction}
+          {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
+            onClick={() => void thread.loadOlder(keepPlace)} />}
+
+          <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
+            empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
+            emptyActions={personalStart}
+            rows={() => shownItems.map((item, i) => {
+              const line = dayLines.get(i);
+              // Keep the Take's component mounted when a day label or a host
+              // message is later inserted next to it.
+              return <Fragment key={item.reactKey}>
+                {member ? hostRows.before[i].map(member.row) : null}
+                {line ? <DayLine text={line} /> : null}
+                <span hidden data-search-anchor={item.message.client_id}/>
+                {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) && drawShown(item, i)}
+              </Fragment>;
+            })} />
+
+
+          {/* The questions people asked, bundled, for the chat builder's ring
+              (backend N584 item 2); nothing without it. */}
+          <PersonalChatTakeStatus take={pendingPersonalTake} retry={retryKeptTake}
+            retrying={resending} onOpen={onOpenPendingRecording} />
+          <BundleQueue signedIn={thread.signedIn} onRecord={onRecordAnswer} />
+
+          {/* What needs you, for the chat builder's ring (backend N629 item 1);
+              nothing without it, where the setup's read is 404. */}
+
+          <PlaceOnly place={place} in={["speaking"]}>
+            {keyLine.notNow}
+          </PlaceOnly>
+
+          {/* While a Take processes (founder lock 2026-10-12, section 1): a
+              bubble in the chat with the typing dots (founder 2026-10-20, in
+              place of the breathing mark); its tap opens the processing view. */}
+          {bottomProcessing(loungeResume, false) ? (
+            <div className="mr-auto flex max-w-[88%] items-end gap-1.5">
+              <button
+                ref={processingTriggerRef}
+                type="button"
+                aria-haspopup="dialog"
+                data-processing-bubble=""
+                onClick={() => openProcessing(loungeResume)}
+                className="flex items-center gap-2.5 rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground"
+              >
+                <TypingGlyph />
+                <span>{PROCESSING_STAGES[0]}</span>
+              </button>
+            </div>
+          ) : null}
+
+          {/* Out of tokens — the paid plans as tappable chips, one tap to
+              Stripe. FIRST of the in-thread cards on purpose: being unable to
+              continue outranks an optional profile question. Stacking is
+              allowed and needs no logic (founder ruling) — if someone qualifies
+              for two cards they render as two bubbles, each with its own gate,
+              neither knowing the other exists. */}
+          <TopUpBubble offer={topUp} />
+
+          <div className="flex flex-col gap-2 empty:hidden" data-chat-inline-actions="">
+            <NewProjectAskSlot ask={newProjectAsk}>
+            <SlidesAskSlot ask={slidesAsk} onReady={(line) => void thread.append(slidesReadyDraft(line, readExploreArc(userId)?.arcId))}>
+            <TopUpSlot offer={topUp}>
+            {activeOffer ? (
+              <OfferActions
+                type={activeOffer}
+                whatsapp={whatsapp}
+                onFeedbackCheck={(choice) => {
+                  const target = feedbackCheckTarget(messages, "ask");
+                  if (target) void answerFeedbackCheck(target, choice);
+                }}
+                onNotebook={notebook.answer}
+                onSundayNote={(choice) => {
+                  const id = sundayAskOf(messages);
+                  if (!id) return;
+                  if (choice === "investigate") openSunday(id);
+                  else void answerSundayNote(id, "dismiss").then(() => reload());
+                }}
+                onLifeGoals={lifeGoals.answerAsk}
+                onLifeGoalsQuarter={(choice) => lifeGoals.answerQuarter(quarterAskOf(messages), choice)}
+                onLifeGoalsChange={(choice) => lifeGoals.answerChange(changeAskOf(messages), choice)}
+                onSalesStep={(step) => notebook.answerSales(salesAskOf(messages), step)}
+                onYourWhy={why.answerAsk}
+                onStrengths={(choice) => strengths.answerAsk(strengthAskOf(messages), choice)}
+                onResolve={() => {
+                  // A Take's ask closed: its message comes under it (the question's
+                  // taps let it go on the backend, "No" keeps it waiting).
+                  if (activeOffer !== "feedback_check" && waiting) void letGo();
+                  setActiveOffer(null);
+                }}
+              />
+            ) : null}
+            </TopUpSlot>
+            </SlidesAskSlot>
+            </NewProjectAskSlot>
+          </div>
+          <VoiceNoteThread notebook={notebook} />
+          {/* A lens's bubbles, when one is open (ChatLens, backend N691 item 5). */}
+          <div {...{ [CHAT_LENS_THREAD]: "" }} className="flex flex-col empty:hidden" />
+          {isCoach && <CoachWalkEntry />}
+          <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
+            onRetry={() => void retryPreservedProcessing()} />
+          <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice}
+            voiceSending={reviewVoice.sending || uploadingVoice === composerScope} />
+        </ChatScroll>
+
+        {/* A lens or guided recording can take over the shared composer. */}
+        <div {...{ [CHAT_LENS_DOCK]: "" }} className="peer empty:hidden" />
+        <div ref={setRecordingDock} className="peer empty:hidden" />
+        {renderComposer(recordingWithSlides)}
+
+        {confidencePracticeId && (
+          <ConfidencePracticeOverlay
+            practiceId={confidencePracticeId}
+            onClose={() => setConfidencePracticeId(null)}
+          />
+        )}
+        {showLoungeProcessing && waitScreen.view ? (
+          <ProcessingResumeOverlay
+            progress={waitScreen.view.progress}
+            phase={waitScreen.view.phase}
+            cycleStartedAt={waitScreen.view.startedAt}
+            phaseStartedAt={waitScreen.view.phaseStartedAt}
+            onClose={() => {
+              waitScreen.lift();
+              closeProcessingOverlay();
+              // The chat it shows lands on the processing bubble.
+              followAnswer();
+            }}
+          />
+        ) : null}
+      </div>
+      </ChatPracticeContext.Provider>
+      </MemberConversationFrame>
+    );
+  }
+
+  return renderConversation();
 }
 
 
@@ -2893,6 +3085,8 @@ function BotWays({
   onOpenConfidencePractice?: (practiceId: string) => void;
 }) {
   const uiLocale = useUiLocale();
+  const setup = metadata?.speaking_setup as Record<string, unknown> | undefined;
+  const introduction = setup?.introduction === true;
   const productAction = productActionFromMetadata(metadata);
   const productDestination = productAction
     ? productSpec(productAction.product)
@@ -2921,10 +3115,13 @@ function BotWays({
   // B-1 — the persisted actions: the pair if there is one, else the one.
   const many = onChip ? coerceSuggestedActions(metadata?.suggested_actions) : [];
   const one = onChip ? coerceSuggestedAction(metadata?.suggested_action) : null;
-  const actions = many.length > 0 ? many : one ? [one] : [];
-  const ways = actions.filter((action) => action !== "feedback_skip" && !(action === "trainings" && offersNextTake(metadata)));
+  const actions = setupVisibleActions(many.length > 0 ? many : one ? [one] : [], metadata?.speaking_setup);
+  const ways = actions.filter((action) => !["feedback_skip", "trainings", "create_new_project"].includes(action));
   return (
     <>
+      {introduction && setup?.step === "ready" ? <IntroductionOutcome setup={setup} locale={uiLocale} /> : null}
+      {onChip ? <SpeakingIntroChoices setup={setup} options={metadata?.speaking_choices}
+        onAnswer={(choice) => onChip("answer_introduction", choice)} /> : null}
       {/* Ways to go are links on Will's side, one per line; "Skip" is a
           grey word on the right (N467 items 4 and 5). */}
       <ChatLinks>
@@ -2940,18 +3137,53 @@ function BotWays({
         {goalCardSpeaker ? (
           <ChatLink label="Open speaker" onClick={() => requestOpenSpeaker(goalCardSpeaker)} />
         ) : null}
-        {ways.map((action) => action === "pick_talk_deadline" ? (
-          <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
-            onSave={(value) => onChip?.(action, value)} />
-        ) : (
-          <ChatLink key={action} label={chipLabel(action, uiLocale)} onClick={() => onChip!(action)} />
-        ))}
+        {ways.map((action) => {
+          if (action === "pick_talk_deadline") return <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
+            onSave={(value) => onChip?.(action, value)} />;
+          const label = chipLabel(action, uiLocale, Boolean(setup), introduction);
+          return <ChatLink key={action} label={label} nativeSymbol={action === "calendar15_rehearsal" ? "calendar" : setup ? "chevron.forward" : undefined}
+            onClick={() => onChip!(action, introduction ? label : undefined)} />;
+        })}
       </ChatLinks>
       {actions.includes("feedback_skip") ? (
         <TapRow labels={[chipLabel("feedback_skip", uiLocale)]} onTap={() => onChip!("feedback_skip")} dataAttr={{ "data-chip-skip": "" }} />
       ) : null}
     </>
   );
+}
+
+function IntroductionOutcome({ setup, locale }: { setup: Record<string, unknown>; locale: "en" | "pl" }) {
+  const text = (field: string) => typeof setup[field] === "string" ? setup[field] : "";
+  const where: Record<string, string> = locale === "pl"
+    ? { stage: "Na scenie", online: "Online", consultation: "Konsultacja", one_on_one: "Rozmowa w cztery oczy", solo: "Próba w pojedynkę" }
+    : { stage: "On stage", online: "Online", consultation: "Consultation", one_on_one: "One-on-one", solo: "Practising alone" };
+  const date = setup.deadline && typeof setup.deadline === "object" && "day" in setup.deadline ? setup.deadline : null;
+  const when = date ? [date.day, "time" in date ? date.time : null, "zone" in date ? date.zone : null].filter(Boolean).join(" ")
+    : locale === "pl" ? "Do ustalenia" : "To be decided";
+  const duration = setup.duration as { min_seconds?: unknown; max_seconds?: unknown } | null | undefined;
+  const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", maximumFractionDigits: 1 });
+  const time = typeof duration?.min_seconds === "number" && typeof duration.max_seconds === "number"
+    ? duration.min_seconds === duration.max_seconds ? minutes.format(duration.max_seconds / 60)
+      : minutes.formatRange(duration.min_seconds / 60, duration.max_seconds / 60)
+    : setup.no_duration_limit ? (locale === "pl" ? "Bez limitu czasu" : "No fixed time") : "";
+  const setting = text("setting");
+  const audienceAndSetting = setting === "solo" ? where.solo
+    : [text("audience"), where[setting] ?? setting].filter(Boolean).join(" · ");
+  const rows = [
+    [locale === "pl" ? "Temat" : "Topic", text("topic_label") || text("topic")],
+    [locale === "pl" ? "Słuchacze i sytuacja" : "Audience and setting", audienceAndSetting],
+    [locale === "pl" ? "Cel" : "Goal", text("goal")],
+    [locale === "pl" ? "Rodzaj wystąpienia" : "Format", text("format")],
+    [locale === "pl" ? "Czas na wypowiedź" : "Speaking time", time],
+    [locale === "pl" ? "Jak się teraz czujesz" : "How it feels now", text("feeling")],
+    [locale === "pl" ? "Termin" : "Speaking date", when],
+  ];
+  return <dl data-introduction-outcome className="mr-auto grid max-w-[86%] gap-1 px-2 py-1 text-[13px] leading-relaxed">
+    {rows.filter(([, detail]) => Boolean(detail)).map(([label, detail]) => <div key={String(label)} className="flex min-w-0 flex-wrap gap-x-2">
+      <dt className="font-medium"><span aria-hidden="true">✓ </span>{label}</dt>
+      <dd className="min-w-0 break-words text-muted-foreground">{detail}</dd>
+    </div>)}
+  </dl>;
 }
 
 /** U3 — render a bot message's split chunks. A freshly-arrived reply
@@ -3033,7 +3265,6 @@ function askBubble(
     sundayWaiting?: (noteId: string) => boolean;
   },
 ) {
-  if (isWillVoice(message)) return <WillVoiceBubble message={message} />;
   const head = sundayHeadOf(message.metadata);
   if (head) {
     return <SundayHeadBubble body={message.body} waiting={sundayWaiting?.(head) ?? false} onOpen={() => onOpenSunday?.(head)} />;
@@ -3169,7 +3400,6 @@ function BubbleBody({
   onOpenSunday?: (noteId: string) => void;
   /** The day's why: its › opens the line to change it (backend N255 Q6). */
   onOpenWhy?: (line: WhyLine) => void;
-  /** "We spotted a strength!": its › opens the lens again (backend N241 N2). */
   onOpenStrength?: (strengthId: string) => void;
   sundayWaiting?: (noteId: string) => boolean;
   /** U3 — true only for a freshly-arrived last message → sequential reveal. */
@@ -3457,10 +3687,11 @@ export function useCoachUpdates(messages: readonly LoungeMessage[]): {
 
 /** The Lounge's one wait under the thread (B8): a reply being written, or
  *  the walk's summary and the chain after it. */
-function ThreadDots({ thinking, writing, processingVoice }: {
-  thinking: boolean; writing: boolean; processingVoice: boolean;
+function ThreadDots({ thinking, writing, processingVoice, voiceSending }: {
+  thinking: boolean; writing: boolean; processingVoice: boolean; voiceSending: boolean;
 }) {
   if (processingVoice) return <ChatRecordingStatus />;
+  if (voiceSending && !thinking) return <ChatRecordingStatus transcribing />;
   return thinking || writing ? <TypingDots /> : null;
 }
 
