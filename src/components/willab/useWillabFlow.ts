@@ -100,7 +100,7 @@ export const TRANSITIONS: Readonly<
     to: "lab_recording",
     from: ["lab_feelings", "lab_prerecord", "lab_session_context", "lab_recording", "lab_processing"],
   },
-  upload_submitted: { to: "lab_processing", from: ["lab_session_context", "lab_recording"] },
+  upload_submitted: { to: "lab_processing", from: ["lab_prerecord", "lab_session_context", "lab_recording"] },
   recording_stopped: { to: "lab_processing", from: ["lab_recording"] },
   upload_rejected: { to: "lab_recording", from: ["lab_processing"] },
 };

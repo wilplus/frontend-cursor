@@ -187,7 +187,7 @@ export default function LabOverlay({
   onRecordingProgress,
 }: {
   embedRecording?: boolean;
-  recordingSource?: { chatId: string; details?: TalkDraftDetails; deck?: DraftPresentation };
+  recordingSource?: { chatId: string; details?: TalkDraftDetails; deck?: DraftPresentation; file?: File };
   state: WillabState;
   sessionId: string | null;
   /** What happened in the Lab; useWillabFlow's table decides the state. */
@@ -703,7 +703,9 @@ export default function LabOverlay({
   // A file the user picked from the Lounge footer ("Upload a recording"),
   // consumed once on mount. When present, the context form collects the topic
   // then submits this file straight through (deckless) instead of live-record.
-  const [pickedUpload] = useState(takeLabUpload);
+  const [pickedUpload] = useState(() => recordingSource?.file
+    ? { file: recordingSource.file, chatId: recordingSource.chatId, setup: recordingSource.details }
+    : takeLabUpload());
   const stagedUploadRef = useRef(pickedUpload);
 
   // Drive flow transitions off the mic state machine.
@@ -1363,6 +1365,19 @@ export default function LabOverlay({
    *  screen, founder 2026-10-07); Recording Mode opens and begins capture
    *  immediately. The mic was already allowed on Take 1; a refused start
    *  lands on the mic-error screen, whose "Try again" is a tap. */
+  function submitPickedAudio(file: File, setup: LabSessionContext) {
+    stagedUploadRef.current = null;
+    lastWasUploadRef.current = true;
+    setRejectedMsg(null);
+    setArcId(null);
+    setArcTakeIndex(1);
+    setContext({ ...setup, slides: [], presentationRef: null });
+    slideAdvancesRef.current = [];
+    durationRef.current = 0;
+    setBlob(file);
+    dispatch("upload_submitted");
+  }
+
   function startContinuedTake() {
     const restored = restoredSetupFor(recordingSource?.details ? {
       ...recordingSource.deck,
@@ -1375,9 +1390,14 @@ export default function LabOverlay({
       dispatch("setup_needed");
       return;
     }
-    lastWasUploadRef.current = false;
     const goal = recordingSource?.details?.desiredCallToAction.trim();
-    setContext({ ...restored, strategicContext: goal ? `Desired call to action: ${goal}` : undefined });
+    const setup = { ...restored, strategicContext: goal ? `Desired call to action: ${goal}` : undefined };
+    if (recordingSource?.file && stagedUploadRef.current) {
+      submitPickedAudio(stagedUploadRef.current.file, setup);
+      return;
+    }
+    lastWasUploadRef.current = false;
+    setContext(setup);
     setRejectedMsg(null);
     uploadSeqRef.current += 1;
     startPendingRef.current = true;
@@ -1734,22 +1754,7 @@ export default function LabOverlay({
                 onSubmit={(ctx, explore) => {
                   const staged = stagedUploadRef.current;
                   if (staged) {
-                    // Footer-picked upload: topic now set → submit the file straight
-                    // through, forced deckless AND standalone, bypassing live-record.
-                    // Detaching from the arc (exploreEnabled=false, arcId=null) both
-                    // stops it being filed as a take of a prior/decked arc and makes
-                    // the success handler skip writeExploreArc, so that arc's cached
-                    // deck is preserved. The BE gates min content (too-short → 422 →
-                    // the lab_recording rejected screen, which offers a re-upload).
-                    stagedUploadRef.current = null;
-                    lastWasUploadRef.current = true;
-                    setRejectedMsg(null);
-                    setArcId(null);
-                    setContext({ ...ctx, slides: [], presentationRef: null });
-                    slideAdvancesRef.current = [];
-                    durationRef.current = 0; // the BE backfills duration from the file
-                    setBlob(staged.file);
-                    dispatch("upload_submitted");
+                    submitPickedAudio(staged.file, ctx);
                     return;
                   }
                   lastWasUploadRef.current = false;

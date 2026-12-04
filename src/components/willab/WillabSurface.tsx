@@ -152,6 +152,7 @@ export default function WillabSurface({
     chatId: string;
     details?: TalkDraftDetails;
     deck?: DraftPresentation;
+    file?: File;
   }>();
   const [handoffTake, setHandoffTake] = useState<string | null>(null);
   const projectOpenSequence = useRef(0);
@@ -343,15 +344,15 @@ export default function WillabSurface({
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string) => {
+  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string, file?: File) => {
     clearExploreArc(userId);
     if (chatId && details?.topic.trim()) {
-      setRecordingSource({ chatId, details, deck });
+      setRecordingSource({ chatId, details, deck, file });
       clearActiveSetupDraft(userId);
       flow.startRecordingSetup(true);
       return;
     }
-    setRecordingSource(chatId ? { chatId } : undefined);
+    setRecordingSource(chatId ? { chatId, file } : undefined);
     beginSetupDraftWithTopic(userId, details?.topic ?? null, deck, details);
     flow.startNewTopicSetup();
   };
@@ -393,19 +394,19 @@ export default function WillabSurface({
   function handoffProjectRecording(take: PendingProjectTake, keepWait: boolean): boolean {
     if (!chats.enabled || (!take.chatId && !chats.speakingActive && !returnProject)) return false;
     projectTake.remember(take);
+    const marker = readProcessingTake(userId);
+    if (marker && marker.sessionId === take.sessionId) {
+      writeProcessingTake(userId, { ...marker, projectChat: true });
+    }
     if (take.chatId && !returnProject) {
       setOpenOwnChat(take.chatId);
-      projectTake.openWait(keepWait ? take : null);
+      closeWait();
       return true;
     }
     openPendingProject(take);
     setPickedProject(returnProject ?? chats.projects.find((project) => project.arcId === take.projectId) ?? null);
     setReturnProject(null);
     projectTake.openWait(keepWait ? take : null);
-    const marker = readProcessingTake(userId);
-    if (marker && marker.sessionId === take.sessionId) {
-      writeProcessingTake(userId, { ...marker, projectChat: true });
-    }
     return true;
   }
 
