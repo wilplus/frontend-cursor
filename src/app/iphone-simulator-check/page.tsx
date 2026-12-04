@@ -5,8 +5,10 @@ import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
 import ChatComposer from "@/components/willab/chats/ChatComposer";
 import { WorkspaceSidebar } from "@/components/willab/chats/ChatWorkspace";
 import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
+import ConversationControls from "./ConversationControls";
 
 export default function SimulatorCheck() {
+  const [showControls, setShowControls] = useState(false);
   const [picked, setPicked] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [reviews, setReviews] = useState(0);
@@ -22,6 +24,7 @@ export default function SimulatorCheck() {
     read();
     return () => observer.disconnect();
   }, []);
+  if (showControls) return <ConversationControls />;
   return <UiLocaleProvider initialLocale="en">
     <WorkspaceSidebar.Provider value={{ iphone: true, scope: "simulator", needsSpace: false, show: () => {} }}>
       <main data-iphone-chat className="flex h-[100dvh] flex-col p-4">
@@ -33,7 +36,7 @@ export default function SimulatorCheck() {
         <p>{reviews === 1 ? "Review opened once" : "Review idle"}</p>
         <p>{picked ? "Attachment action selected" : "Attachment idle"}</p>
         <p>{uploads === 0 ? "No files sent" : uploads === 1 ? "One file reached the conversation" : "Repeated delivery"}</p>
-        <a className="self-start py-2 underline" href="/iphone-simulator-check/actions">Open conversation controls</a>
+        <button type="button" className="self-start py-2 underline" onClick={() => setShowControls(true)}>Open conversation controls</button>
         <div className="flex-1" />
         <ChatComposer phoneChat inputLabel="Fixture message" onSend={() => false} files={[
           { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: file => {

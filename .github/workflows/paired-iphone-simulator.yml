@@ -17,6 +17,10 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build the paired web adapter
+        run: npm run build
+      - run: npx cap sync ios
       - name: Start the iPhone simulator
         shell: bash
         run: |
@@ -36,10 +40,6 @@ jobs:
           echo "IPHONE_QA_UDID=$udid" >> "$GITHUB_ENV"
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
           xcrun simctl boot "$udid"
-      - run: npm ci --no-audit --no-fund
-      - name: Build the paired web adapter
-        run: npm run build
-      - run: npx cap sync ios
       - name: Restore the simulator app for these exact native sources
         id: restore_app
         uses: actions/cache/restore@v4
@@ -101,3 +101,16 @@ jobs:
           name: iPhone-simulator-result
           path: ${{ runner.temp }}/ChatCheck.xcresult
           retention-days: 2
+
+  web-stories:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d5a18540d48d2e01a934183211f65fc9074bd3df
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: git fetch --no-tags origin +main:refs/remotes/origin/main
+      - run: npm run check:app-model

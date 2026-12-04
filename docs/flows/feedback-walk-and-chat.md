@@ -1,5 +1,7 @@
 # The Feedback walk and the chat
 
+- 2026-12-04 · N759 · On iPhone, the chat list omits the Archived chats footer. The native attachment sheet uses the active composer’s current choices. Files opens directly on the first tap. A chosen file stays in the originating chat’s draft until Send. Cancelling leaves the draft in place. Introduction, Take review and clip practice keep their existing handlers and accessible controls when UIKit draws them. The deadline field uses the system date and time pickers. A timed rehearsal follows the shared chat’s availability.
+
 - 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
 - 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
 - 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.
@@ -240,7 +242,13 @@ When a first Take is uploaded from a personal chat, the upload uses its saved to
 
 Click a coach message with a recording fragment to reply to that exact clip. The composer close button clears a selected or suggested fragment. The next message can name another fragment or ask a general question. If the speaker still asks about an unspecified fragment, ask which one they mean (N750).
 
-The same personal chat can ask for the upcoming talk's topic, audience, goal and date. The speaker can start by typing, uploading slides or tapping the existing mic action to describe the challenge. Questions arrive in ordinary chat bubbles. The date action opens the shared month grid within the conversation. The speaker can add a time and zone, save only the day or choose **Continue to Practice**. The first Take action opens the existing recorder flow with the talk details and any deck staged on this browser. The official composer and footer serve the whole conversation.
+An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. Chat uses the approved Voxtral revision once the coach has corrected and approved the example in the workbench (N751).
+
+Each new personal chat starts in Introduction. Describe the talk by typing, through the composer mic, or by adding slides. The first useful description or slide text supplies an untitled chat’s short name automatically. The name uses up to four words. The existing rename action lets the speaker edit it. Keep the full description and ask one natural follow-up about a missing detail. The shared calendar accepts a date with an optional time and zone. The end of Introduction offers Continue to Coaching, then the shared mic becomes Start Take (N757).
+
+Start Take opens the recorder with the short topic and the attached deck or the Opening, Main points and Summary example slides. Finish Take lands back in the same chat at the playable recording, transcript and feedback. A retry of a kept recording retains the original upload identity, including when an older client sent a long topic (N757).
+
+Stopping a short mic recording sends it. A small bubble shows transcription, then audio analysis. The spoken reply keeps its audio and transcript in one bubble. Typed replies appear as text. Eligible assessed speech feeds the private voice reference. Ask for a clip when the speaker requests delivery feedback and usable audio is missing (N757).
 
 The chat saves these details against the selected conversation and keeps them after reload. A confirmed time makes the talk eligible for Calendar15 in the last fifteen minutes. The rehearsal screen and calendar delivery follow separately.
 

@@ -8,9 +8,9 @@ final class ChatInteractionCheck: XCTestCase {
         let deadline = Date().addingTimeInterval(12)
         repeat {
             for process in processes where process.state != .notRunning {
-                let item = process.descendants(matching: .any)
-                    .matching(NSPredicate(format: "label IN %@", labels)).firstMatch
-                if item.exists && item.isHittable { return item }
+                let predicate = NSPredicate(format: "label IN %@", labels)
+                if let button = process.buttons.matching(predicate).allElementsBoundByIndex.first(where: { $0.isHittable }) { return button }
+                if let item = process.descendants(matching: .any).matching(predicate).allElementsBoundByIndex.first(where: { $0.isHittable }) { return item }
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         } while Date() < deadline
@@ -27,11 +27,15 @@ final class ChatInteractionCheck: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
         app.launch()
-        let controls = app.links["Open conversation controls"]
+        XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 60), app.debugDescription)
+        let controls = app.buttons["Open conversation controls"]
         XCTAssertTrue(controls.waitForExistence(timeout: 45), app.debugDescription)
         controls.tap()
         XCTAssertTrue(app.staticTexts["Conversation controls ready"].waitForExistence(timeout: 45), app.debugDescription)
-        if let scene { app.buttons[scene].tap() }
+        if let scene {
+            app.buttons[scene].tap()
+            XCTAssertTrue(app.staticTexts["Scene " + scene].waitForExistence(timeout: 8), app.debugDescription)
+        }
         return app
     }
 
@@ -74,7 +78,8 @@ final class ChatInteractionCheck: XCTestCase {
     @MainActor
     func testIdealTextClipboardAndEditor() {
         let app = conversationControls("Ideal Text")
-        app.buttons["More"].tap()
+        guard let more = systemControl(["More"], in: app) else { XCTFail("Missing Ideal Text menu"); return }
+        more.tap()
         let copy = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Copy the text")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 6), app.debugDescription)
         copy.tap()
@@ -84,7 +89,7 @@ final class ChatInteractionCheck: XCTestCase {
         edit.tap()
         XCTAssertTrue(app.staticTexts["Edit the text"].waitForExistence(timeout: 6), app.debugDescription)
         app.buttons["Back to ideal text"].tap()
-        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6), app.debugDescription)
+        XCTAssertNotNil(systemControl(["More"], in: app))
     }
 
     @MainActor
@@ -98,10 +103,8 @@ final class ChatInteractionCheck: XCTestCase {
         upload.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
-        guard systemControl(["Browse", "Recents", "On My iPhone", "Locations", "iCloud Drive", "Choose File"], in: app) != nil else {
-            XCTFail("The document browser did not open")
-            return
-        }
+        let browser = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "DOC.browsingRoot")).firstMatch
+        XCTAssertTrue(browser.waitForExistence(timeout: 20), app.debugDescription)
 
         let file = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Chat-check")).firstMatch
         for location in ["Browse", "On My iPhone", "WillpowerLab"] {
@@ -125,7 +128,7 @@ final class ChatInteractionCheck: XCTestCase {
     }
 
     @MainActor
-    func testNativeMenuPickerAndUnsentDraft() {
+    func testNativeAttachmentActionAndPickerCancellation() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
         app.launch()
@@ -146,13 +149,19 @@ final class ChatInteractionCheck: XCTestCase {
         upload.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, "The attachment sheet stayed open")
-        guard systemControl(["Browse", "Recents", "On My iPhone", "Locations", "iCloud Drive", "Choose File"], in: app) != nil else {
-            XCTFail("The iOS Files browser did not open")
-            return
-        }
+        let browser = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "DOC.browsingRoot")).firstMatch
+        XCTAssertTrue(browser.waitForExistence(timeout: 20), app.debugDescription)
         guard let cancel = systemControl(["Cancel", "Anuluj", "Close", "Dismiss"], in: app) else { XCTFail("The document picker did not appear"); return }
         cancel.tap()
+        XCTAssertTrue(app.textViews["Fixture message"].waitForExistence(timeout: 6), app.debugDescription)
+    }
 
+    @MainActor
+    func testNativeKeyboardKeepsOneUnsentDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
         let composer = app.textViews["Fixture message"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 8), app.debugDescription)
         composer.tap()

@@ -31,6 +31,7 @@ export default function ConversationControls() {
   return <UiLocaleProvider initialLocale="en">
     <main data-iphone-chat className="flex h-[100dvh] flex-col gap-3 p-4">
       <p>{ready ? "Conversation controls ready" : "Loading conversation controls"}</p>
+      <p>{"Scene " + scene}</p>
       <nav className="flex flex-wrap gap-3">{scenes.map(item =>
         <button type="button" className="min-h-11" key={item} onClick={() => setScene(item)}>{item}</button>
       )}</nav>

@@ -1,12 +1,16 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { readNativeFile, type NativeFileRange, type NativeFileReference } from "./nativeFile";
 import "./chatSurface.css";
 
 export type NativeBox = { x: number; y: number; width: number; height: number };
 export type ChatAction = { id: string; action: string; value?: string; row?: string; revision?: number };
 type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button" | "inline"; box: NativeBox; model: object };
 type ChatSurfacePlugin = {
-  capabilities(): Promise<{ buttons?: boolean; inlineControls?: boolean }>;
+  capabilities(): Promise<{ buttons?: boolean; inlineControls?: boolean; documentPicker?: boolean }>;
+  pickAttachment(options: { accept: string }): Promise<{ cancelled: true } | (NativeFileReference & { name: string; lastModified: number })>;
+  readAttachment(options: NativeFileRange): Promise<{ data: string }>;
+  releaseAttachment(options: { path: string }): Promise<void>;
   present(options: Options): Promise<void>;
   remove(options: { id: string }): Promise<void>;
   addListener(event: "action", handle: (event: ChatAction) => void): Promise<PluginListenerHandle>;
@@ -21,6 +25,19 @@ export function isIPhoneApp(): boolean {
 }
 export function hasIPhoneChat(): boolean {
   return isIPhoneApp() && Capacitor.isPluginAvailable("ChatSurface");
+}
+/** Undefined lets an older shell show the web choices. Null is a user cancellation. */
+export async function pickIPhoneChatFile(accept = ""): Promise<File | null | undefined> {
+  if (!hasIPhoneChat() || !(await chatCapabilities()).documentPicker) return undefined;
+  const picked = await plugin.pickAttachment({ accept });
+  if ("cancelled" in picked) return null;
+  try {
+    const blob = await readNativeFile(picked, range => plugin.readAttachment(range));
+    if (blob.size !== picked.bytes) throw new Error("Incomplete attachment");
+    return new File([blob], picked.name, { type: picked.mimeType, lastModified: picked.lastModified });
+  } finally {
+    void plugin.releaseAttachment({ path: picked.path }).catch(() => undefined);
+  }
 }
 export function useIPhoneChat() {
   const [available, setAvailable] = useState(false);
