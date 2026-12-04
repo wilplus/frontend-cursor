@@ -1,3 +1,4 @@
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import ChatComposer from "../chats/ChatComposer";
@@ -17,9 +18,9 @@ export type WalkAction = {
   testId?: string;
 };
 
-export function WalkPill({ action, dot = false, outline = false }: { action: WalkAction; dot?: boolean; outline?: boolean }) {
+export function WalkPill({ action, dot = false, outline = false, nativeChat = false }: { action: WalkAction; dot?: boolean; outline?: boolean; nativeChat?: boolean }) {
   return (
-    <button
+    <IPhoneInlineButton appearance={nativeChat ? (outline ? "tinted" : "filled") : undefined}
       type="button"
       data-walk-pill
       data-testid={action.testId}
@@ -32,13 +33,13 @@ export function WalkPill({ action, dot = false, outline = false }: { action: Wal
     >
       {dot ? <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-record" /> : null}
       {action.label}
-    </button>
+    </IPhoneInlineButton>
   );
 }
 
-export function WalkLink({ action }: { action: WalkAction }) {
+export function WalkLink({ action, nativeChat = false }: { action: WalkAction; nativeChat?: boolean }) {
   return (
-    <button
+    <IPhoneInlineButton appearance={nativeChat ? "plain" : undefined}
       type="button"
       data-walk-link
       data-testid={action.testId}
@@ -47,7 +48,7 @@ export function WalkLink({ action }: { action: WalkAction }) {
       className="walk-press flex h-10 w-full items-center justify-center text-[16px] text-muted-foreground"
     >
       {action.label}
-    </button>
+    </IPhoneInlineButton>
   );
 }
 

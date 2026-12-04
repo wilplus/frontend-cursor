@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, MessagesSquare } from "lucide-react";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
@@ -40,7 +41,7 @@ export function TakeConversation({ title, preview, expanded, showPreview = true,
 
   return <section data-take-conversation className="flex w-full min-w-0 flex-col gap-2" aria-label={title}>
     {!open || showPreview ? <div className={WILLAB_CONTENT_RAIL}>
-      <button type="button" data-take-review-message aria-expanded={open} aria-controls={id} onClick={change}
+      <IPhoneInlineButton appearance="menu" nativeTitle={title} nativeSubtitle={preview ?? undefined} symbol={open ? "chevron.down" : "chevron.forward"} type="button" data-take-review-message aria-expanded={open} aria-controls={id} onClick={change}
         className={cn("grid min-h-11 w-fit max-w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5",
           "rounded-xl border border-border px-3 py-2 text-left hover:brightness-[.98] dark:hover:brightness-110", PROJECT_SPEAKER_BUBBLE)}>
         <MessagesSquare className="size-4 text-muted-foreground" aria-hidden />
@@ -49,7 +50,7 @@ export function TakeConversation({ title, preview, expanded, showPreview = true,
           {preview ? <span className="line-clamp-2 break-words text-[13px] leading-snug text-muted-foreground">{preview}</span> : null}
         </span>
         <ChevronRight className={cn("size-4 text-muted-foreground", open && "rotate-90")} aria-hidden />
-      </button>
+      </IPhoneInlineButton>
     </div> : null}
     <div id={id} ref={setBody} hidden={!open} className={open ? "flex min-w-0 flex-col gap-2" : undefined}>
       {open ? children : null}

@@ -8,6 +8,8 @@ type Options = {
   enabled: boolean; fallback: readonly unknown[]; text: string; placeholder?: string; label?: string; sendLabel?: string;
   copy: { send: string; message: string; discard: string }; submitting: boolean; busy?: boolean;
   canType: boolean; maxLength?: number; recording?: ComposerRecording;
+  fileOptions: () => readonly { id: string; title: string; symbol: string }[];
+  selectFile: (id: string) => void;
   setText: (text: string) => void; submit: () => Promise<void>;
 };
 export function useIPhoneComposer(options: Options) {
@@ -34,6 +36,7 @@ export function useIPhoneComposer(options: Options) {
     if (!o.canType && !o.recording?.finishAndSend) return null;
     return { text: o.text, revision: revision.current, placeholder: o.placeholder ?? o.copy.message, label: o.label ?? o.placeholder ?? o.copy.message,
       send: o.sendLabel ?? o.copy.send, discard: o.copy.discard, fileLabel: files?.getAttribute("aria-label"), files: Boolean(files && !files.disabled),
+      fileOptions: o.fileOptions(),
       micLabel: mic?.getAttribute("aria-label"), mic: Boolean(mic && !mic.disabled), busy: Boolean(o.busy || o.submitting),
       maxLength: o.maxLength ?? -1, recording: Boolean(o.recording), elapsed: Math.floor((o.recording?.elapsedMs ?? 0) / 1000) };
   }, e => {
@@ -56,6 +59,7 @@ export function useIPhoneComposer(options: Options) {
     } else if (e.action === "finish") o.recording?.finishAndSend?.();
     else if (e.action === "discard") o.recording?.discard?.();
     else if (e.action === "mic") form.current?.querySelector<HTMLButtonElement>("[data-chat-mic]")?.click();
+    else if (e.action === "attachment" && typeof e.value === "string") o.selectFile(e.value);
     else if (e.action === "files") form.current?.querySelector<HTMLButtonElement>("[data-chat-files]")?.click();
   }, sidebar?.scope);
   return form;

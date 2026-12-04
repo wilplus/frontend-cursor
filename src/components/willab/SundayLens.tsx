@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { WALK_ANSWER_HOLD_MS } from "@/lib/willab/walkMotion";
@@ -40,7 +41,7 @@ function BugDock({ sales, onPick, onAdd }: { sales: boolean; onPick: (key: strin
   return (
     <DockColumn>
       {(sales ? COPY.steps : COPY.bugs).map((bug) => (
-        <button
+        <IPhoneInlineButton appearance="menu" nativeTitle={bug.emoji + " " + bug.label}
           key={bug.key}
           type="button"
           disabled={held !== null}
@@ -58,9 +59,9 @@ function BugDock({ sales, onPick, onAdd }: { sales: boolean; onPick: (key: strin
             {bug.emoji}
           </span>
           {bug.label}
-        </button>
+        </IPhoneInlineButton>
       ))}
-      <button
+      <IPhoneInlineButton appearance="tinted" symbol="plus" nativeTitle={sales ? COPY.addStep : COPY.addBug}
         type="button"
         disabled={held !== null}
         onClick={onAdd}
@@ -70,7 +71,7 @@ function BugDock({ sales, onPick, onAdd }: { sales: boolean; onPick: (key: strin
         <span aria-hidden className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-[1.5px] border-border text-[20px] text-foreground">
           +
         </span>
-      </button>
+      </IPhoneInlineButton>
     </DockColumn>
   );
 }
@@ -81,8 +82,8 @@ function ReflectionDock({ onAnswer }: { onAnswer: (text: string) => void }) {
   return (
     <DockColumn>
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} className={FIELD} />
-      <WalkPill action={{ label: COPY.next, onClick: () => onAnswer(text.trim()), disabled: !text.trim() }} />
-      <WalkLink action={{ label: COPY.skip, onClick: () => onAnswer("") }} />
+      <WalkPill nativeChat action={{ label: COPY.next, onClick: () => onAnswer(text.trim()), disabled: !text.trim() }} />
+      <WalkLink nativeChat action={{ label: COPY.skip, onClick: () => onAnswer("") }} />
     </DockColumn>
   );
 }
@@ -101,8 +102,8 @@ function NameDock({ sales, onAdd, onBack }: { sales: boolean; onAdd: (name: stri
         className={FIELD}
         autoFocus
       />
-      <WalkPill action={{ label: COPY.add, onClick: () => onAdd(text.trim()), disabled: !text.trim() }} />
-      <WalkLink action={{ label: COPY.back, onClick: onBack }} />
+      <WalkPill nativeChat action={{ label: COPY.add, onClick: () => onAdd(text.trim()), disabled: !text.trim() }} />
+      <WalkLink nativeChat action={{ label: COPY.back, onClick: onBack }} />
     </DockColumn>
   );
 }
@@ -120,7 +121,7 @@ async function askBug(s: Script, sales: boolean): Promise<Answer> {
 
 async function askApplied(s: Script, note: SundayNote): Promise<Answer> {
   const options = [...note.likely.map((p) => ({ emoji: "⚜️", label: p.title })), { label: COPY.noneYet }];
-  const index = await s.ask<number>((done) => <TapsDock options={options} onPick={done} />);
+  const index = await s.ask<number>((done) => <TapsDock nativeChat options={options} onPick={done} />);
   return { value: note.likely[index]?.id ?? "none" };
 }
 
@@ -128,14 +129,14 @@ async function askPrinciple(s: Script, note: SundayNote): Promise<Answer> {
   for (;;) {
     const choice = await s.ask<"accept" | "edit" | "not_now">((done) => (
       <DockColumn>
-        <WalkPill action={{ label: COPY.accept, onClick: () => done("accept") }} />
-        <WalkPill outline action={{ label: COPY.edit, onClick: () => done("edit") }} />
-        <WalkLink action={{ label: COPY.notNow, onClick: () => done("not_now") }} />
+        <WalkPill nativeChat action={{ label: COPY.accept, onClick: () => done("accept") }} />
+        <WalkPill nativeChat outline action={{ label: COPY.edit, onClick: () => done("edit") }} />
+        <WalkLink nativeChat action={{ label: COPY.notNow, onClick: () => done("not_now") }} />
       </DockColumn>
     ));
     if (choice !== "edit") return { value: choice };
     const text = await s.askWords<string | null>((done) => (
-      <EditorDock value={note.new_principle ?? ""} label={COPY.addPrinciple} onKeep={done} onBack={() => done(null)} />
+      <EditorDock nativeChat value={note.new_principle ?? ""} label={COPY.addPrinciple} onKeep={done} onBack={() => done(null)} />
     ));
     if (text) return { value: { choice: "edit", text } };
   }
@@ -197,7 +198,7 @@ export default function SundayLens({ noteId, nonce, onClose }: { noteId: string 
     setItems([]);
     setTyping(false);
     setLoading(true);
-    const close = <DockColumn><WalkPill action={{ label: COPY.close, onClick: onClose }} /></DockColumn>;
+    const close = <DockColumn><WalkPill nativeChat action={{ label: COPY.close, onClick: onClose }} /></DockColumn>;
     setDock(close);
     const s = script({
       add: (who, node) => run.current === id && setItems((now) => [...now, { id: ++seq.current, who, node }]),

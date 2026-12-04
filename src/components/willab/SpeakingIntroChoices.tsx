@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 
 type Props = {
@@ -33,10 +34,10 @@ export function SpeakingIntroChoices({ setup, options, onAnswer, disabled }: Pro
     <div role="group" aria-label={label} data-introduction-choices={String(setup.step)}
       className="flex flex-wrap gap-2">
       {choices.map((choice) => (
-        <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
+        <IPhoneInlineButton appearance="tinted" type="button" className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50"
           key={choice} disabled={disabled} onClick={() => onAnswer(choice)}>
           {choice}
-        </button>
+        </IPhoneInlineButton>
       ))}
     </div>
   );

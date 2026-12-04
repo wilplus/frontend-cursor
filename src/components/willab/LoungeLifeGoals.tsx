@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -139,13 +140,13 @@ export type Tap = { emoji?: string; label: string };
 
 /** The judgement's tall full-width answers (C8): the one tapped fills black,
  *  holds a moment, then lands as the speaker's bubble. */
-export function TapsDock({ options, onPick }: { options: readonly Tap[]; onPick: (index: number) => void }) {
+export function TapsDock({ options, onPick, nativeChat = false }: { options: readonly Tap[]; onPick: (index: number) => void; nativeChat?: boolean }) {
   const [held, setHeld] = useState<number | null>(null);
   return (
     // In the Lounge's shell: 8px from the sides and the bottom (N505).
     <div className="-mx-2 flex flex-col gap-2.5">
       {options.map((option, index) => (
-        <button
+        <IPhoneInlineButton appearance={nativeChat ? "menu" : undefined} nativeTitle={[option.emoji, option.label].filter(Boolean).join(" ")}
           key={option.label}
           type="button"
           disabled={held !== null}
@@ -164,7 +165,7 @@ export function TapsDock({ options, onPick }: { options: readonly Tap[]; onPick:
             </span>
           ) : null}
           {option.label}
-        </button>
+        </IPhoneInlineButton>
       ))}
     </div>
   );
@@ -215,6 +216,7 @@ export function WordsDock({ onAnswer }: { onAnswer: (text: string | null) => voi
 /** A field with the words, a black pill to keep them, and Back when there is
  *  somewhere to go back to. */
 export function EditorDock({
+  nativeChat = false,
   value,
   label,
   onKeep,
@@ -222,15 +224,16 @@ export function EditorDock({
 }: {
   value: string;
   label: string;
+  nativeChat?: boolean;
   onKeep: (text: string) => void;
   onBack?: () => void;
 }) {
   const [text, setText] = useState(value);
   return (
     <DockColumn>
-      <ChatComposer value={text} onValue={setText} newlines inputLabel={label} sendLabel={label}
+      <ChatComposer phoneChat={nativeChat} value={text} onValue={setText} newlines inputLabel={label} sendLabel={label}
         onSend={(words) => onKeep(words.trim())}
-        above={onBack ? <WalkLink action={{ label: COPY.back, onClick: onBack }} /> : null} />
+        above={onBack ? <WalkLink nativeChat={nativeChat} action={{ label: COPY.back, onClick: onBack }} /> : null} />
     </DockColumn>
   );
 }
