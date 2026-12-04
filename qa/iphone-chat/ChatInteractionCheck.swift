@@ -2,6 +2,27 @@ import XCTest
 
 final class ChatInteractionCheck: XCTestCase {
     @MainActor
+    private func systemControl(_ labels: [String], in app: XCUIApplication) -> XCUIElement? {
+        let processes = [app, XCUIApplication(bundleIdentifier: "com.apple.springboard"),
+                         XCUIApplication(bundleIdentifier: "com.apple.UIKitSystemApp")]
+        let deadline = Date().addingTimeInterval(12)
+        repeat {
+            for process in processes where process.state != .notRunning {
+                let item = process.descendants(matching: .any)
+                    .matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+                if item.exists && item.isHittable { return item }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "System UI after selecting " + labels.joined(separator: " or ")
+        shot.lifetime = .keepAlways
+        add(shot)
+        for process in processes where process.state != .notRunning { print(process.debugDescription) }
+        return nil
+    }
+
+    @MainActor
     func testSpeakingAndReviewControls() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
@@ -62,17 +83,14 @@ final class ChatInteractionCheck: XCTestCase {
         let files = app.buttons["Add files"].firstMatch
         XCTAssertTrue(files.waitForExistence(timeout: 8))
         files.tap()
-        let action = app.buttons["Open attachment action"].firstMatch
-        XCTAssertTrue(action.waitForExistence(timeout: 8), app.debugDescription)
+        guard let action = systemControl(["Open attachment action"], in: app) else { XCTFail("The native attachment choices did not open"); return }
         action.tap()
         XCTAssertTrue(app.staticTexts["Attachment action selected"].waitForExistence(timeout: 8))
 
         files.tap()
-        let upload = app.buttons["Upload presentation"].firstMatch
-        XCTAssertTrue(upload.waitForExistence(timeout: 8))
+        guard let upload = systemControl(["Upload presentation"], in: app) else { XCTFail("Upload was absent from the native attachment menu"); return }
         upload.tap()
-        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Anuluj", "Close", "Dismiss"])).firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 12), app.debugDescription)
+        guard let cancel = systemControl(["Cancel", "Anuluj", "Close", "Dismiss"], in: app) else { XCTFail("The document picker did not appear"); return }
         cancel.tap()
 
         let composer = app.textViews["Fixture message"].firstMatch

@@ -1,0 +1,57 @@
+name: Inspect captured iPhone menu
+on:
+  pull_request:
+    branches: [codex/iphone-native-chat-five]
+    paths: [.github/workflows/inspect-iphone-menu.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  screen:
+    runs-on: macos-26
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47433603011
+          name: iPhone-simulator-result
+          path: previous.xcresult
+      - name: Read labels on the recorded simulator screen
+        run: |
+          xcrun xcresulttool export attachments --path previous.xcresult --output-path extracted
+          ls -lh extracted
+          cat > "$RUNNER_TEMP/ReadScreen.swift" <<'SWIFT'
+          import AVFoundation
+          import AppKit
+          import Foundation
+          import Vision
+
+          func labels(_ image: CGImage) {
+              let request = VNRecognizeTextRequest()
+              request.recognitionLevel = .fast
+              do {
+                  try VNImageRequestHandler(cgImage: image).perform([request])
+                  print(request.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " | ") ?? "")
+              } catch { print(error) }
+          }
+          let folder = URL(fileURLWithPath: "extracted", isDirectory: true)
+          for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! {
+              let ext = file.pathExtension.lowercased()
+              if ["png", "jpg", "jpeg", "heic"].contains(ext), let img = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                  print(file.lastPathComponent); labels(img)
+              }
+              if ["mp4", "mov", "m4v"].contains(ext) {
+                  let asset = AVURLAsset(url: file)
+                  let end = asset.duration.seconds
+                  guard end.isFinite && end > 0 else { continue }
+                  let generator = AVAssetImageGenerator(asset: asset)
+                  generator.appliesPreferredTrackTransform = true
+                  for seconds in stride(from: max(0, end - 38), to: end, by: 4) {
+                      if let image = try? generator.copyCGImage(at: CMTime(seconds: seconds, preferredTimescale: 600), actualTime: nil) {
+                          print(file.lastPathComponent, seconds); labels(image)
+                      }
+                  }
+              }
+          }
+          SWIFT
+          swift "$RUNNER_TEMP/ReadScreen.swift"
