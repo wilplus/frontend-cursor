@@ -563,6 +563,11 @@ const SENT_CHIP_ACTIONS = new Set<ChipAction>([
   "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
 ]);
 
+function setupAllowsActions(message: LoungeMessage, latest?: string, pending?: PendingProjectTake) {
+  if (message.metadata?.speaking_setup) return message.client_id === latest && !pending;
+  return !latest || message.metadata?.suggested_action !== "create_new_project";
+}
+
 function pendingTakeInChat(takes: readonly PendingProjectTake[], ownChat: string | null, projectOpen: boolean) {
   if (projectOpen || !ownChat) return undefined;
   return takes.find((take) => take.chatId === ownChat);
@@ -775,7 +780,7 @@ export default function Lounge({
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string) => void;
+  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string, file?: File) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
@@ -2026,6 +2031,10 @@ export default function Lounge({
     const origin = thread.signedIn && ownChat && !member && !projectChatActive
       ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
       : undefined;
+    if (origin && onStartNewProject) {
+      onStartNewProject(undefined, origin.setup, origin.chatId, file);
+      return;
+    }
     stageLabUpload(file, origin);
     (onStartInProject ?? onStart)();
   }
@@ -2516,8 +2525,7 @@ export default function Lounge({
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
-        onChip={item.message.metadata?.speaking_setup &&
-          (item.message.client_id !== latestSetupPrompt || pendingPersonalTake) ? undefined : onChip}
+        onChip={setupAllowsActions(item.message, latestSetupPrompt, pendingPersonalTake) ? onChip : undefined}
         recordOffer={recordOffer(item.message)}
         activeOffer={activeOffer}
         onOpenOffer={setActiveOffer}

@@ -339,6 +339,16 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",
   }, "new-personal-chat");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-files]")?.click());
+  await act(async () => action("Upload a recording")?.click());
+  const audio = new File(["synthetic audio"], "pilot.wav", { type: "audio/wav" });
+  const audioInput = host.querySelector<HTMLInputElement>("[data-chat-file-pick]")!;
+  Object.defineProperty(audioInput, "files", { value: [audio] });
+  await act(async () => audioInput.dispatchEvent(new Event("change", { bubbles: true })));
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')?.click());
+  expect(startSetup).toHaveBeenLastCalledWith(undefined, {
+    topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",
+  }, "new-personal-chat", audio);
 });
 
 it("shows both no-recording choices and opens the mic or sends the requested advice", async () => {
