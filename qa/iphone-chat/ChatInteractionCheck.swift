@@ -90,6 +90,12 @@ final class ChatInteractionCheck: XCTestCase {
         files.tap()
         guard let upload = systemControl(["Upload presentation"], in: app) else { XCTFail("Upload was absent from the native attachment menu"); return }
         upload.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
+        XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, "The attachment sheet stayed open")
+        guard systemControl(["Browse", "Recents", "On My iPhone", "Locations", "iCloud Drive", "Choose File"], in: app) != nil else {
+            XCTFail("The iOS Files browser did not open")
+            return
+        }
         guard let cancel = systemControl(["Cancel", "Anuluj", "Close", "Dismiss"], in: app) else { XCTFail("The document picker did not appear"); return }
         cancel.tap()
 
