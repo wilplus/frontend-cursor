@@ -11,14 +11,22 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "capabilities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "present", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickAttachment", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readAttachment", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "releaseAttachment", returnType: CAPPluginReturnPromise)
     ]
+    private let attachments = ChatAttachmentPicker()
     private var slots: [String: UIView] = [:]
     private var navigation: NSKeyValueObservation?
 
     @objc func capabilities(_ call: CAPPluginCall) {
-        call.resolve(["buttons": true, "inlineControls": true])
+        call.resolve(["buttons": true, "inlineControls": true, "documentPicker": true])
     }
+
+    @objc func pickAttachment(_ call: CAPPluginCall) { attachments.open(call, from: bridge?.viewController) }
+    @objc func readAttachment(_ call: CAPPluginCall) { attachments.read(call) }
+    @objc func releaseAttachment(_ call: CAPPluginCall) { attachments.release(call) }
 
     public override func load() {
         navigation = bridge?.webView?.observe(\.url, options: [.old, .new]) { [weak self] _, change in
