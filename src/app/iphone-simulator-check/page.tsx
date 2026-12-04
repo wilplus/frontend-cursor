@@ -31,6 +31,7 @@ export default function SimulatorCheck() {
           onClick={() => setReviews(n => n + 1)}>Open test review</IPhoneInlineButton>
         <p>{reviews === 1 ? "Review opened once" : "Review idle"}</p>
         <p>{picked ? "Attachment action selected" : "Attachment idle"}</p>
+        <a className="self-start py-2 underline" href="/iphone-simulator-check/actions">Open conversation controls</a>
         <div className="flex-1" />
         <ChatComposer phoneChat inputLabel="Fixture message" onSend={() => false} files={[
           { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: () => false },
