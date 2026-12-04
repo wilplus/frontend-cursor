@@ -67,9 +67,9 @@ export function DashboardAccountMenu({ above = false }: { above?: boolean }) {
   return <AccountMenu menu={useAppMenuData()} above={above} />;
 }
 
-function AccountMenu({ menu, above }: { menu: ReturnType<typeof useAppMenuData>; above?: boolean }) {
+export function AccountMenu({ menu, above, inline }: { menu: ReturnType<typeof useAppMenuData>; above?: boolean; inline?: boolean }) {
   return <AppMenu authState={menu.authState} userEmail={menu.userEmail} userName={menu.userName}
     tokensLabel={menu.tokensLabel} lifeMenu={menu.lifeMenu} productMenu={menu.productMenu}
     onLogout={menu.logout} loggingOut={menu.loggingOut} labHref={null}
-    dataConsentHref="/account/data-consent" above={above} />;
+    dataConsentHref="/account/data-consent" above={above} inline={inline} />;
 }
