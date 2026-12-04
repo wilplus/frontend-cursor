@@ -36,6 +36,7 @@ import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loun
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
 import { ConversationBubble, conversationBubbleClass } from "./chats/TakeConversation";
 import { chatActionClass } from "./chats/chatAction";
+import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import type { MemberChatContent } from "./chats/ChatThread";
 import {
@@ -641,6 +642,15 @@ function PersonalChatTakeStatus({ take, retry, retrying, onOpen }: {
   if (!take) return null;
   return <PendingRecordingBubbles take={take} onOpen={() => onOpen?.(take)}
     onRetry={take.retryable ? retry : undefined} retrying={retrying} />;
+}
+
+function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean; loading: boolean; onClick: () => void }) {
+  const locale = useUiLocale();
+  const label = locale === "pl" ? "Wczytaj wcześniejsze wiadomości" : "Load earlier messages";
+  return <IPhoneChatActionButton actionStyle={iphone ? "history" : undefined} type="button" data-load-older
+    onClick={onClick} disabled={loading} className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50">
+    {loading ? `${uiText(locale, "loading")}…` : label}
+  </IPhoneChatActionButton>;
 }
 
 function IntroductionSlides({ deck, locale }: { deck: DraftPresentation; locale: "en" | "pl" }) {
@@ -2697,13 +2707,14 @@ export default function Lounge({
       <div key={personalChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
         <p>{hasPresentation ? introductionTopicQuestion(uiLocale, true) : introductionStartQuestion(uiLocale)}</p>
         <div className="flex flex-wrap items-start justify-center gap-2">
-          {hasPresentation ? null : <PresentationInput compact locale={uiLocale} slides={[]} presentationRef={null} ownChat={personalChat ?? undefined}
+          {hasPresentation ? null : <PresentationInput compact nativeChat={sidebar?.iphone} locale={uiLocale} slides={[]} presentationRef={null} ownChat={personalChat ?? undefined}
             onChange={(slides, presentationRef) => keepTalkPresentation({ slides, presentationRef })} />}
-          <button type="button" className={chatActionClass} disabled={!reviewVoice.mic || reviewVoice.mic.disabled}
+          <IPhoneChatActionButton actionStyle={sidebar?.iphone ? "intro" : undefined} type="button" className={chatActionClass}
+            disabled={!reviewVoice.mic || reviewVoice.mic.disabled}
             onClick={reviewVoice.startTalkIntro}>
             <Mic className="size-5 text-muted-foreground" aria-hidden />
             {uiLocale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
-          </button>
+          </IPhoneChatActionButton>
         </div>
       </div>
     ) : emptyPersonalChat ? <ConversationBubble>
@@ -2757,17 +2768,8 @@ export default function Lounge({
         <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
           className={recordingWithSlides ? "hidden" : thread.loading || showStartActions ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
           {member?.introduction}
-          {thread.hasMore && (
-            <button
-              type="button"
-              data-load-older
-              onClick={() => void thread.loadOlder(keepPlace)}
-              disabled={thread.loadingOlder}
-              className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50"
-            >
-              {thread.loadingOlder ? "Loading…" : "Load earlier messages"}
-            </button>
-          )}
+          {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
+            onClick={() => void thread.loadOlder(keepPlace)} />}
 
           <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
             empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}

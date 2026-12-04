@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CircleCheck, Upload } from "lucide-react";
 import { uiText, type UiLocale } from "@/lib/uiLocale";
 import { extractPresentation } from "@/services/api/presentationExtract";
+import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
 import { chatActionClass } from "./chats/chatAction";
 import {
   ACCEPTED_DECK_ACCEPT,
@@ -27,6 +28,7 @@ export default function PresentationInput({
   slides,
   presentationRef,
   compact = false,
+  nativeChat = false,
   ownChat,
   onChange,
 }: {
@@ -34,6 +36,7 @@ export default function PresentationInput({
   slides: PresentationSlide[];
   presentationRef: string | null;
   compact?: boolean;
+  nativeChat?: boolean;
   ownChat?: string;
   onChange: (slides: PresentationSlide[], presentationRef: string | null) => void;
 }) {
@@ -84,7 +87,8 @@ export default function PresentationInput({
         className="hidden"
       />
       {/* THE DROPZONE — the whole upload space is the target. */}
-      <button
+      <IPhoneChatActionButton
+        actionStyle={nativeChat ? "upload" : undefined}
         type="button"
         onClick={() => fileRef.current?.click()}
         disabled={uploadState === "uploading"}
@@ -121,7 +125,7 @@ export default function PresentationInput({
               ? uiText(locale, "setupDeckAttached")
               : compact ? (locale === "pl" ? "Prześlij prezentację" : "Upload presentation") : uiText(locale, "setupDeckUpload")}
         </span>
-      </button>
+      </IPhoneChatActionButton>
 
       {presentationRef ? (
         // The box says "Deck attached"; the one move under it is replacing

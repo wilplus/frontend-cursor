@@ -700,6 +700,11 @@ O2  A refusal leaves a draft available for retry and an in-flight send is not du
 O3  A queued attachment can be sent only in its original question scope.","O1 -> ""keeps a typed draft and an attachment during recording, then submits each once""
 O2 -> ""keeps a refused message available and coalesces clicks while a send is pending""
 O3 -> ""will only send an attachment in its original question scope""",
+src/components/willab/chats/IPhoneChatControls.test.tsx,Story,A speaker sees one working control when iPhone chat switches between UIKit and the web view.,"O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
+O2  A native thread button runs its existing action once and honours its disabled state.
+O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.","O1 -> shows one composer and returns the draft to the attachment menu and web fallback
+O2 -> routes a native thread button to its enabled web action
+O3 -> opens the presentation picker from the native action and keeps it available after cancellation",
 src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,"O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
 O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
 O3  Profile opens the account actions directly above Language.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list

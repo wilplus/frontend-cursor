@@ -20,7 +20,14 @@
 .iphone-panel h1 { font-size: 37px; font-weight: 700; line-height: 1.14; letter-spacing: -.05em; margin: 9px 0 15px; }
 [data-iphone-chat] [data-chat-header] [data-chat-menu] { display: none; }
 [data-iphone-chat] [data-chat-header] { flex: none; }
-[data-iphone-chat] [data-chat-phone] { padding-inline: 14px; padding-bottom: 6px; }
+[data-iphone-chat] [data-chat-phone] {
+  padding-inline: 14px;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+}
+[data-iphone-chat][data-iphone-keyboard] [data-chat-phone] { padding-bottom: 6px; }
+[data-iphone-chat-action] { display: inline-flex; min-height: 44px; align-items: stretch; max-width: 100%; }
+[data-iphone-chat-action="history"] { align-self: center; }
+[data-iphone-chat-action="history"] > button { padding-inline: 8px; }
 
 .iphone-new-chat { padding: 12px var(--chat-inset-right) max(12px, env(safe-area-inset-bottom, 0px)) var(--chat-inset-left); }
 [data-iphone-chat] [data-chat-main] :is([data-bubble], [data-chat-words], [data-project-pending-answer], [data-project-chat-error], [data-chat-greeting]) { font-size: 17px; }
