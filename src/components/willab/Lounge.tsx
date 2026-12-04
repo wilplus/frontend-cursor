@@ -36,6 +36,7 @@ import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loun
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
 import { conversationBubbleClass } from "./chats/TakeConversation";
 import { chatActionClass } from "./chats/chatAction";
+import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import type { MemberChatContent } from "./chats/ChatThread";
 import {
@@ -560,9 +561,19 @@ const SENT_CHIP_ACTIONS = new Set<ChipAction>([
   "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
 ]);
 
-function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown,
+function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean; loading: boolean; onClick: () => void }) {
+  const locale = useUiLocale();
+  const label = locale === "pl" ? "Wczytaj wcześniejsze wiadomości" : "Load earlier messages";
+  return <IPhoneChatActionButton actionStyle={iphone ? "history" : undefined} type="button" data-load-older
+    onClick={onClick} disabled={loading} className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50">
+    {loading ? `${uiText(locale, "loading")}…` : label}
+  </IPhoneChatActionButton>;
+}
+
+function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown, iphone,
   locale, voice, keyLine, notebook }: {
   ownChat: string | null;
+  iphone?: boolean;
   member?: MemberChatContent;
   projectChatActive: boolean;
   onStagePresentation?: (deck: DraftPresentation) => void;
@@ -581,12 +592,12 @@ function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStageP
     <div key={ownChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
       <p>{locale === "pl" ? "Jakie jest Twoje najbliższe wyzwanie związane z mówieniem?" : "What’s your next speaking challenge?"}</p>
       <div className="flex flex-wrap items-start justify-center gap-2">
-        <PresentationInput compact locale={locale} slides={[]} presentationRef={null}
+        <PresentationInput compact nativeChat={iphone} locale={locale} slides={[]} presentationRef={null}
           onChange={(slides, presentationRef) => onStagePresentation({ slides, presentationRef })} />
-        {mic ? <button type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={voice.startTalkIntro}>
+        {mic ? <IPhoneChatActionButton actionStyle={iphone ? "intro" : undefined} type="button" className={chatActionClass} disabled={mic.disabled || held} onClick={voice.startTalkIntro}>
           <Mic className="size-5 text-muted-foreground" aria-hidden />
           {locale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
-        </button> : null}
+        </IPhoneChatActionButton> : null}
       </div>
     </div>
   );
@@ -2506,7 +2517,7 @@ export default function Lounge({
       />
     );
 
-  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive,
+  const personalStart = emptyPersonalChatActions({ ownChat, member, projectChatActive, iphone: sidebar?.iphone,
     onStagePresentation: onStartNewProject ? stageTalkPresentation : undefined,
     shown: shownItems, locale: uiLocale, voice: reviewVoice, keyLine, notebook });
 
@@ -2549,17 +2560,8 @@ export default function Lounge({
       <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
         className={thread.loading || personalStart ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
         {member?.introduction}
-        {thread.hasMore && (
-          <button
-            type="button"
-            data-load-older
-            onClick={() => void thread.loadOlder(keepPlace)}
-            disabled={thread.loadingOlder}
-            className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            {thread.loadingOlder ? "Loading…" : "Load earlier messages"}
-          </button>
-        )}
+        {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
+          onClick={() => void thread.loadOlder(keepPlace)} />}
 
         <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
           empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}

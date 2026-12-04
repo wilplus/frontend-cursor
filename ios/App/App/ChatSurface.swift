@@ -9,18 +9,25 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ChatSurfacePlugin"
     public let jsName = "ChatSurface"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "capabilities", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "present", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise)
     ]
     private var slots: [String: UIView] = [:]
     private var navigation: NSKeyValueObservation?
 
+    @objc func capabilities(_ call: CAPPluginCall) {
+        call.resolve(["buttons": true])
+    }
+
     public override func load() {
         navigation = bridge?.webView?.observe(\.url, options: [.old, .new]) { [weak self] _, change in
             guard change.oldValue != change.newValue else { return }
             DispatchQueue.main.async {
-                self?.slots.values.forEach { $0.removeFromSuperview() }
-                self?.slots.removeAll()
+                guard let self, !self.slots.isEmpty else { return }
+                self.slots.values.forEach { $0.removeFromSuperview() }
+                self.slots.removeAll()
+                self.bridge?.triggerWindowJSEvent(eventName: "willabChatSurfacesReset")
             }
         }
     }
@@ -68,6 +75,11 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
                 self.install(search, id: id, host: host)
                 search.frame = frame
                 search.apply(model)
+            case "button":
+                let button = self.slots[id] as? ChatThreadButton ?? ChatThreadButton(action: action)
+                self.install(button, id: id, host: host)
+                button.frame = frame
+                button.apply(model)
             case "mark":
                 let mark = self.slots[id] as? ChatWaitMark ?? ChatWaitMark()
                 self.install(mark, id: id, host: host)
@@ -333,6 +345,49 @@ private final class ChatNavigationBar: UIView {
         profile.accessibilityLabel = profileLabel
         pull.isEnabled = data["dump"] as? Bool == true
     }
+}
+
+private final class ChatThreadButton: UIButton {
+    private let action: ChatSurfaceAction
+    private var style: String?
+
+    init(action: @escaping ChatSurfaceAction) {
+        self.action = action
+        super.init(frame: .zero)
+        addTarget(self, action: #selector(pressed), for: .touchUpInside)
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func apply(_ model: [String: Any]) {
+        let nextStyle = model["style"] as? String
+        let title = model["title"] as? String
+        isEnabled = model["disabled"] as? Bool != true
+        guard nextStyle != style || title != configuration?.title else { return }
+        style = nextStyle
+        let history = style == "history"
+        var appearance: UIButton.Configuration = history ? .plain() : .tinted()
+        appearance.title = title
+        appearance.titleLineBreakMode = .byTruncatingTail
+        appearance.baseForegroundColor = history ? .secondaryLabel : .label
+        appearance.baseBackgroundColor = .secondarySystemBackground
+        appearance.cornerStyle = .medium
+        appearance.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4)
+        appearance.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var outgoing = incoming
+            outgoing.font = UIFont.preferredFont(forTextStyle: history ? .footnote : .subheadline)
+            return outgoing
+        }
+        if !history {
+            appearance.image = UIImage(systemName: style == "upload" ? "square.and.arrow.up" : "mic")
+            appearance.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .subheadline)
+            appearance.imagePadding = 6
+        }
+        configuration = appearance
+        accessibilityLabel = title
+        accessibilityIdentifier = "chat." + (style ?? "action")
+    }
+
+    @objc private func pressed() { action("press", [:]) }
 }
 
 private final class ChatSearchBar: UISearchBar, UISearchBarDelegate {
