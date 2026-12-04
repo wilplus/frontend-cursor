@@ -196,7 +196,7 @@ export async function createProject(
         ...(authToken ? {} : guestOwnerHeaders()),
       },
       body: JSON.stringify({
-        display_name: input.displayName,
+        display_name: Array.from(input.displayName.trim()).slice(0, 200).join("").trimEnd(),
         ...(input.ownChatId ? { own_chat: input.ownChatId } : {}),
         setup: input.setup,
         presentation_ref: input.presentationRef ?? null,

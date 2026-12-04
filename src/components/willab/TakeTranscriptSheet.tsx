@@ -52,7 +52,6 @@ export default function TakeTranscriptSheet({
       >
         <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <p className="text-[12px] text-muted-foreground">Raw transcript</p>
             <h2 id={titleId} className="truncate text-[17px] font-semibold text-foreground">
               {projectTopic} · Take {takeIndex}
             </h2>

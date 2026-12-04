@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { expiredTake, takeAudio, waitingTakes } from "@/lib/willab/takeOutbox";
 import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
+import { openOwnChatNow } from "./chats/loungePlace";
 import { readyForReview } from "@/lib/willab/takeExchange";
 
 export interface PendingProjectTake {
   key: string;
   ownerId: string;
   chatId?: string;
+  retryable?: boolean;
   projectId: string | null;
   topic: string;
   takeIndex: number;
@@ -39,6 +41,8 @@ function usePendingProjectTakes(ownerId: string | null, onAccepted: OnAccepted) 
           key: take.key,
           ownerId,
           projectId: take.projectId,
+          chatId: take.ownChatId,
+          retryable: Boolean(take.ownChatId),
           topic: take.upload.topic,
           takeIndex: take.takeIndex ?? 1,
           startedAt: take.savedAt,
@@ -115,7 +119,8 @@ export function useProjectTakeHandoff(
     openWait(null);
   }, []);
   const takes = usePendingProjectTakes(ownerId, (pending, project, take) => {
-    if (key === pending.key || pickedProject?.arcId === project.arcId) {
+    if (key === pending.key || pickedProject?.arcId === project.arcId ||
+      (pending.chatId && pending.chatId === openOwnChatNow())) {
       openAccepted(project, take.sessionId, pending.chatId);
       setKey(null);
     }

@@ -29,6 +29,7 @@ type Destination =
   | { kind: "person"; chat: Chat };
 
 type Options = {
+  resumeChat?: boolean;
   activeProject?: TrainingArc | null;
   pendingProjectKey?: string;
   pendingProjects?: PendingProjectTake[];
@@ -151,6 +152,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
     heading,
     sidebar: enabled ? <ProductHome
       activeChat={activeChat}
+      resumeChat={options?.resumeChat}
       structure={structure}
       people={people ?? []}
       onProjects={setProjects}

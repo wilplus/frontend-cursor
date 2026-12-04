@@ -37,6 +37,7 @@ export type ComposerRecording = {
   finishAndSend?: () => void;
   discard?: () => void;
   stopLabel?: string;
+  showStopLabel?: boolean;
   center?: ReactNode;
   attrs?: Partial<Record<`data-${string}`, string>>;
 };
@@ -416,10 +417,11 @@ function MicSlot({ mic, recording, required, submitting }: {
       data-recording={recording ? "" : undefined} disabled={disabled}
       data-practice-ready={ready ? "" : undefined}
       onClick={recording ? recording.stop : mic?.start}
-      className={cn(CONTROL, recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
+      className={cn(CONTROL, recording?.showStopLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold", recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
         required && mic ? "bg-foreground text-background hover:bg-foreground/90 disabled:bg-muted" :
           ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined)}>
       {recording ? <Square className="size-4 fill-current" aria-hidden /> : <Mic className="size-5" aria-hidden />}
+      {recording?.showStopLabel && recording.stop ? label : null}
     </button>
   );
 }

@@ -51,7 +51,8 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
 };
 
 /** Fixed quick-action copy. Conversation text remains exactly as received. */
-export function chipLabel(action: ChipAction, locale: UiLocale): string {
+export function chipLabel(action: ChipAction, locale: UiLocale, setup = false): string {
+  if (setup && action === "start_first_recording") return locale === "pl" ? "Rozpocznij nagranie" : "Start Take";
   if (action === "create_new_project") return uiText(locale, "createNewProject");
   if (action === "start_first_recording") return uiText(locale, "startFirstRecording");
   if (locale === "pl" && action === "record_short_clip") return "Nagraj krótką próbkę";
@@ -118,4 +119,24 @@ export function coerceSuggestedActions(raw: unknown): ChipAction[] {
     .map(coerceSuggestedAction)
     .filter((value): value is ChipAction => value !== null)
     .filter((value, index, all) => all.indexOf(value) === index);
+}
+
+/** Old Setup replies can still have multiple actions in stored chat history. */
+export function setupVisibleActions(actions: readonly ChipAction[], setup: unknown): readonly ChipAction[] {
+  if (!setup || typeof setup !== "object" || !("step" in setup)) return actions;
+  switch (setup.step) {
+    case "topic":
+    case "audience":
+    case "goal":
+      return [];
+    case "deadline":
+      return actions.filter((action) => action === "pick_talk_deadline");
+    case "ready":
+      return actions.filter((action) => action === "continue_to_practice");
+    case "practice":
+      return actions.includes("start_first_recording") ? ["start_first_recording"] :
+        actions.filter((action) => action === "edit_talk_setup");
+    default:
+      return actions;
+  }
 }

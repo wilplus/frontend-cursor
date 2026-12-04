@@ -182,7 +182,7 @@ export interface UseWillabFlowReturn {
   startRecording: () => void;
   /** Continue a known project. The one emotion check already happened before
    *  Take 1, so later takes do not repeat it. */
-  startRecordingSetup: () => void;
+  startRecordingSetup: (setupInChat?: boolean) => void;
   /** An answer in a chat: straight to its recording, no feelings check. */
   startAnswerSetup: () => void;
   /** Enter the Lab for a brand-new project through the one pre-Take-1 check. */
@@ -255,12 +255,12 @@ export function useWillabFlow(): UseWillabFlowReturn {
     setState("lab_project_pick");
   }, []);
   /** Past the picker, a known project resumes its stored setup. */
-  const startRecordingSetup = useCallback(() => {
+  const startRecordingSetup = useCallback((setupInChat?: boolean) => {
     clearReviewPending();
     // With a plan, every Take but its first gets "How do you feel?", with a
     // Skip (docs/flows/the-plan.md D4); the check then goes on to the
     // project's stored setup as before.
-    setState(feelingsDue() ? "lab_feelings" : "lab_prerecord");
+    setState(!setupInChat && feelingsDue() ? "lab_feelings" : "lab_prerecord");
   }, []);
   /** "Record an answer" in a chat (backend N363 item 2): someone is waiting,
    *  so no "How do you feel?"; the answer's one slide is already set up. */

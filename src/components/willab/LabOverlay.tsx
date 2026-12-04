@@ -26,6 +26,7 @@ import { useLabReadoutLive } from "./useLabReadoutLive";
 import { useDocumentSettle } from "./useDocumentSettle";
 import { fetchSessionReadout } from "@/services/api/sessionReadout";
 import { fetchArcSetup } from "@/services/api/arcSetup";
+import type { DraftPresentation, TalkDraftDetails } from "@/lib/willab/setupDraft";
 import { takeLabUpload } from "./labUploadStage";
 import { validateAudioUpload } from "./audioUploadValidation";
 import {
@@ -164,12 +165,17 @@ function captureInPane(embedded: boolean, state: WillabState) {
   return embedded && (state === "lab_recording" || state === "lab_processing");
 }
 
-function captureSlides(embedded: boolean, deckless: boolean, slides: PresentationSlide[]) {
-  return embedded && deckless ? [] : slides;
+function continuedSetupReady(fresh: boolean, arriving: boolean, details?: TalkDraftDetails) {
+  return fresh && (Boolean(details) || !arriving);
+}
+
+function recordingStage(embedded: boolean, deckless: boolean, slides: PresentationSlide[], topic?: string) {
+  return embedded && deckless ? { slides: [], prompt: topic } : { slides };
 }
 
 export default function LabOverlay({
   embedRecording = false,
+  recordingSource,
   state,
   sessionId,
   dispatch,
@@ -181,6 +187,7 @@ export default function LabOverlay({
   onRecordingProgress,
 }: {
   embedRecording?: boolean;
+  recordingSource?: { chatId: string; details?: TalkDraftDetails; deck?: DraftPresentation };
   state: WillabState;
   sessionId: string | null;
   /** What happened in the Lab; useWillabFlow's table decides the state. */
@@ -224,7 +231,7 @@ export default function LabOverlay({
   const embedded = captureInPane(embedRecording, state);
 
   function beginCapture() {
-    if (embedRecording) setRecordingArmed(true);
+    if (embedRecording && !recordingSource?.details) setRecordingArmed(true);
     else void mic.start();
   }
 
@@ -252,6 +259,7 @@ export default function LabOverlay({
   // recording. Each entry is a real timestamp of a user tap (mechanical, never
   // voice-driven); the BE maps snippet → slide from it (greatest t_ms ≤ start).
   const [currentSlide, setCurrentSlide] = useState(0);
+  const currentSlideRef = useRef(0);
   const slideAdvancesRef = useRef<{ index: number; tMs: number }[]>([]);
   const recordStartRef = useRef(0);
   // THE DECK THIS TAKE IS RECORDED AGAINST (founder 2026-08-11): the
@@ -274,7 +282,8 @@ export default function LabOverlay({
       })),
     [recordingDeck],
   );
-  const visibleSlides = captureSlides(embedded, recordingDeck.isDefault, recordingSlides);
+  const stage = recordingStage(embedded, recordingDeck.isDefault, recordingSlides, context?.topic);
+  const visibleSlides = stage.slides;
   const { append: appendToThread, reload: reloadThread } = useLoungeThreadCtx();
   const publishIdealTextUnconfirmed = async (target: {
     sessionId: string;
@@ -708,6 +717,7 @@ export default function LabOverlay({
       // there is no dispatch here — this only pins t=0 to the real recording start.
       recordStartRef.current = performance.now();
       const chosenSlide = practiceSlideRange(practiceResumeRef.current, recordingSlides.length).first;
+      currentSlideRef.current = chosenSlide;
       setCurrentSlide(chosenSlide);
       slideAdvancesRef.current = [{ index: chosenSlide, tMs: 0 }];
       clearPracticeResume(userId, arcId);
@@ -788,7 +798,7 @@ export default function LabOverlay({
     // advice and the job's marker share the moment the wait began, so the
     // Lounge's view of this same wait opens on the advice already showing.
     const waitStartedAt = Date.now();
-    const uploadChatId = lastWasUploadRef.current ? pickedUpload?.chatId : undefined;
+    const ownChatId = pickedUpload?.chatId ?? recordingSource?.chatId;
     const key = uploadKeyFor(blob);
     const releasePreparation = prepareTakeUpload(key);
     const slideClockOffsetMs = measureSlideClockOffset(mic.getAudioStartedAt(), recordStartRef.current);
@@ -812,6 +822,7 @@ export default function LabOverlay({
       ownerId: userId,
       answer,
       picked: lastWasUploadRef.current,
+      ownChatId,
       context,
       slides: recordingSlides,
       deckless: recordingDeck.isDefault,
@@ -845,7 +856,8 @@ export default function LabOverlay({
     handoffProjectTake.current = (keepWait, sessionId) => {
       const handoff = projectTakeCallbacks.current.onProjectRecordingHandoff;
       if (!handoff || !userId || answer || discarded) return false;
-      handedToChat = handoff({ key, ownerId: userId, chatId: uploadChatId, topic: context.topic, projectId, takeIndex: arcTakeIndex,
+      handedToChat = handoff({ key, ownerId: userId, chatId: ownChatId, retryable: Boolean(ownChatId && !lastWasUploadRef.current),
+        topic: context.topic, projectId, takeIndex: arcTakeIndex,
         startedAt: waitStartedAt, audio: blob, sessionId, error: failure }, keepWait);
       return handedToChat;
     };
@@ -912,7 +924,7 @@ export default function LabOverlay({
       if (!projectId) {
         const created = await createProject({
           displayName: context.topic,
-          ownChatId: uploadChatId,
+          ownChatId,
           presentationRef: servedRef,
           setup: {
             topic: context.topic,
@@ -1293,18 +1305,16 @@ export default function LabOverlay({
     const total = recordingDeck.slides.length;
     if (total === 0) return;
     const range = practiceSlideRange(practiceResumeRef.current, total);
-    setCurrentSlide((c) => {
-      const next = Math.min(Math.max(index, range.first), range.last);
-      if (next !== c) {
-        takeHaptic("slide");
-        slideAdvancesRef.current.push({
-          index: next,
-          // In audio time: a call's pause is not in the recording (N437).
-          tMs: Math.round(performance.now() - recordStartRef.current - getPausedMs()),
-        });
-      }
-      return next;
+    const next = Math.min(Math.max(index, range.first), range.last);
+    if (next === currentSlideRef.current) return;
+    currentSlideRef.current = next;
+    takeHaptic("slide");
+    slideAdvancesRef.current.push({
+      index: next,
+      // In audio time: a call's pause is not in the recording (N437).
+      tMs: Math.round(performance.now() - recordStartRef.current - getPausedMs()),
     });
+    setCurrentSlide(next);
   }
 
   /** After the one pre-Take-1 check, collect the new project's setup.
@@ -1354,13 +1364,20 @@ export default function LabOverlay({
    *  immediately. The mic was already allowed on Take 1; a refused start
    *  lands on the mic-error screen, whose "Try again" is a tap. */
   function startContinuedTake() {
-    const restored = restoredSetupFor(preloadDeck, false);
+    const restored = restoredSetupFor(recordingSource?.details ? {
+      ...recordingSource.deck,
+      topic: recordingSource.details.topic,
+      audience: recordingSource.details.audience,
+      slides: recordingSource.deck?.slides ?? [],
+      presentationRef: recordingSource.deck?.presentationRef ?? null,
+    } : preloadDeck, false);
     if (!restored) {
       dispatch("setup_needed");
       return;
     }
     lastWasUploadRef.current = false;
-    setContext(restored);
+    const goal = recordingSource?.details?.desiredCallToAction.trim();
+    setContext({ ...restored, strategicContext: goal ? `Desired call to action: ${goal}` : undefined });
     setRejectedMsg(null);
     uploadSeqRef.current += 1;
     startPendingRef.current = true;
@@ -1572,7 +1589,8 @@ export default function LabOverlay({
   retryProcessingRef.current = () => void retryProcessing();
 
   useEffect(() => {
-    if (embedded && state === "lab_processing" && handoffProjectTake.current?.(false)) onClose();
+    if (embedded && state === "lab_processing" && !lastWasUploadRef.current
+      && handoffProjectTake.current?.(false)) onClose();
   }, [embedded, state, blob, onClose]);
 
   const look = answerLook(answer, state, uploadError, context?.target_length_seconds);
@@ -1682,8 +1700,8 @@ export default function LabOverlay({
               <ContinuedTakeAutoStart
                 // The Take starts by itself only once this entry's own read
                 // has said the door is open (backend N549).
-                ready={!setupArriving && entry.fresh}
-                rootsSettled={rootsSettled}
+                ready={continuedSetupReady(entry.fresh, setupArriving, recordingSource?.details)}
+                rootsSettled={Boolean(recordingSource?.details ?? rootsSettled)}
                 onStart={startContinuedTake}
               />
           </LabEntryGate>
@@ -1788,11 +1806,13 @@ export default function LabOverlay({
               startPendingRef.current = false;
               recordStartRef.current = performance.now();
               const first = practiceSlideRange(practiceResumeRef.current, recordingSlides.length).first;
+              currentSlideRef.current = first;
               setCurrentSlide(first);
               slideAdvancesRef.current = [{ index: first, tMs: 0 }];
               void mic.start();
             }}
             slides={visibleSlides}
+            prompt={stage.prompt}
             presentationRef={
               recordingDeck.isDefault
                 ? null
@@ -1874,6 +1894,7 @@ export function RecordingPhase({
   onDiscard,
   onRecordAgain,
   slides,
+  prompt,
   presentationRef,
   currentSlide,
   roots,
@@ -1903,6 +1924,7 @@ export function RecordingPhase({
   onDiscard?: () => void;
   onRecordAgain: () => void;
   slides: PresentationSlide[];
+  prompt?: string;
   presentationRef: string | null;
   currentSlide: number;
   /** Static roadmap for every slide; never synchronized to audio. */
@@ -1956,14 +1978,22 @@ export function RecordingPhase({
       recording={onStart ? undefined : {
       elapsedMs: elapsed * 1000,
       targetSeconds: targetSec,
-      stop: embedded || currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
+      stop: currentSlide >= practiceSlideRange(practiceSelection, slides.length).last ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
+      showStopLabel: embedded,
       attrs: { "data-finish-take": "" },
     }} />
   );
   if (!hasDeck) {
-    return <div className={`mx-auto flex w-full flex-1 flex-col justify-end ${embedded ? "max-w-2xl" : "max-w-md"}`}>{composer}</div>;
+    return <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${embedded ? "max-w-4xl" : "max-w-md"}`}>
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-5 text-center sm:p-8">
+        {prompt ? <p data-take-speaking-prompt className="w-full max-w-2xl break-words rounded-2xl border border-border bg-card px-6 py-10 text-xl font-semibold sm:px-10 sm:text-2xl">
+          {prompt}
+        </p> : null}
+      </div>
+      {composer}
+    </div>;
   }
 
   return (

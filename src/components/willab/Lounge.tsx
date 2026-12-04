@@ -133,6 +133,7 @@ import {
   chipLabel,
   coerceSuggestedAction,
   coerceSuggestedActions,
+  setupVisibleActions,
   type ChipAction,
 } from "./loungePrompts";
 import {
@@ -214,6 +215,8 @@ import { afterChatBoot } from "@/lib/chatBoot";
 import { CHAT_LENS_DOCK, CHAT_LENS_THREAD } from "./chats/ChatLens";
 import type { TakeInProject } from "@/lib/willab/takeInProject";
 import { CLOSE, NOT_NOW } from "@/lib/willab/leaveWords";
+import { PendingRecordingBubbles } from "./ProjectRecordingBubbles";
+import type { PendingProjectTake } from "./usePendingProjectTakes";
 import { useTakeResend } from "./useTakeResend";
 import {
   isActiveProcessingState,
@@ -560,6 +563,27 @@ const SENT_CHIP_ACTIONS = new Set<ChipAction>([
   "continue_to_practice", "edit_talk_setup", "pick_talk_deadline",
 ]);
 
+function pendingTakeInChat(takes: readonly PendingProjectTake[], ownChat: string | null, projectOpen: boolean) {
+  if (projectOpen || !ownChat) return undefined;
+  return takes.find((take) => take.chatId === ownChat);
+}
+
+function isSpokenSetupAnswer(setup: unknown, citation: TakeCitation | null, practiceReply?: string): boolean {
+  if (citation || practiceReply || !setup || typeof setup !== "object" || !("step" in setup)) return false;
+  return typeof setup.step === "string" && ["topic", "audience", "goal", "deadline"].includes(setup.step);
+}
+
+function PersonalChatTakeStatus({ take, retry, retrying, onOpen }: {
+  take?: PendingProjectTake;
+  retry: () => void;
+  retrying: boolean;
+  onOpen?: (take: PendingProjectTake) => void;
+}) {
+  if (!take) return null;
+  return <PendingRecordingBubbles take={take} onOpen={() => onOpen?.(take)}
+    onRetry={take.retryable ? retry : undefined} retrying={retrying} />;
+}
+
 function emptyPersonalChatActions({ ownChat, member, projectChatActive, onStagePresentation, shown,
   locale, voice, keyLine, notebook }: {
   ownChat: string | null;
@@ -645,7 +669,7 @@ function LoungeComposer({
     above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
   };
   return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files]}
-    transcribing={voice?.sending && !busy}
+    busy={Boolean(composer.busy || voice?.sending)}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
 }
@@ -728,6 +752,8 @@ export default function Lounge({
   onOpenProject,
   onOpenTakeInProject,
   projectChatActive = false,
+  pendingPersonalTakes = [],
+  onOpenPendingRecording,
   speakingCoach = false,
   onProjectTakeReady,
   onContinueLegacyFirstTake,
@@ -749,7 +775,7 @@ export default function Lounge({
   onRecordAnswer?: (answer: AnswerFor) => void;
   onStart: () => void;
   /** Bypass project selection after the user explicitly chose a fresh project. */
-  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails) => void;
+  onStartNewProject?: (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string) => void;
   /** Scenario B (founder 2026-07-22) — recording from INSIDE a project: the
    *  project is already known, so the picker is skipped entirely and the Lab
    *  opens straight onto the prefilled setup. */
@@ -760,6 +786,8 @@ export default function Lounge({
    *  item 2): the Ideal Text has no screen of its own. */
   onOpenTakeInProject?: (arcId: string, pick: TakeInProject) => void;
   projectChatActive?: boolean;
+  pendingPersonalTakes?: readonly PendingProjectTake[];
+  onOpenPendingRecording?: (take: PendingProjectTake) => void;
   speakingCoach?: boolean;
   onProjectTakeReady?: (arcId: string, sessionId: string, scoped: boolean) => void;
   onContinueLegacyFirstTake?: () => boolean;
@@ -783,6 +811,7 @@ export default function Lounge({
   const place = useOpenPlace();
   // The speaker's own chat open now (backend N700): the thread draws its rows.
   const ownChat = useOpenOwnChat();
+  const pendingPersonalTake = pendingTakeInChat(pendingPersonalTakes, ownChat, projectChatActive);
   const setupDeckKey = userId && ownChat ? `${userId}:${ownChat}` : null;
   const sidebar = useWorkspaceSidebar();
   const openChat = member?.id ?? null;
@@ -949,7 +978,7 @@ export default function Lounge({
         if (practiceReplyId || invited) {
           return Boolean(spoken.receipt) && await handleSend({ ...answer, practiceReplyId, talkIntro });
         }
-        if (direct) return handleSend(answer);
+        if (ownChat || direct) return handleSend(answer);
         draft.prepare({ scope: voiceScope, answer });
         return true;
       }
@@ -1047,10 +1076,9 @@ export default function Lounge({
 
   function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
     const setup = ownChat ? savedTalkDetails(messages, ownChat) : undefined;
-    if (setup && onStartNewProject) {
+    if (ownChat && onStartNewProject) {
       const staged = setupDeckKey ? readActiveSetupDraft(setupDeckKey) : null;
-      onStartNewProject(staged?.draft ?? undefined, setup);
-      if (staged && setupDeckKey) deleteSetupDraft(setupDeckKey, staged.id);
+      onStartNewProject(staged?.draft ?? undefined, setup, ownChat);
       return;
     }
     if (project) (sidebar?.show ?? onStart)();
@@ -1657,7 +1685,7 @@ export default function Lounge({
   // A Take kept on this device whose upload never finished goes up again
   // (backend N553 item 2, N556): while it does, Record waits with its signed
   // line, as for any Take still landing.
-  const resending = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
+  const { sending: resending, retry: retryKeptTake } = useTakeResend({ userId, labOpen: isLabOverlay(state), busy: analysing, thread });
   const takeInFlight = [analysing, resending].some(Boolean);
 
   const showLoungeProcessing = showsLoungeProcessing(projectChatActive, Boolean(readProcessingTake(userId)?.projectChat),
@@ -2092,7 +2120,7 @@ export default function Lounge({
       }
       if (!outbox.isCurrent()) return false;
       const question = spoken.practiceReplyId ? null : openProjectQuestion(shownMessages);
-      setDraftText("");
+      if (!ownChat || draftText === submittedDraft) setDraftText("");
       await sendTypedTurn(beginTypedTurn(q, question, submittedDraft, spoken));
       return true;
     }
@@ -2441,8 +2469,10 @@ export default function Lounge({
       bubble
     );
   };
-  const latestSetupPrompt = shownItems.findLast(({ message }) =>
-    message.role === "bot" && message.metadata?.speaking_setup)?.message.client_id;
+  const latestSetup = shownItems.findLast(({ message }) =>
+    message.role === "bot" && message.metadata?.speaking_setup)?.message;
+  const latestSetupPrompt = latestSetup?.client_id;
+  const answeringSetup = isSpokenSetupAnswer(latestSetup?.metadata?.speaking_setup, citation, chatPractice.replyId);
   const drawThreadItem = (item: ThreadItem, i: number) =>
     item.message.kind === "walk_step" ? (
       <WalkStepBubble
@@ -2486,7 +2516,8 @@ export default function Lounge({
         latestForArc={latestIdealIds.has(item.message.client_id)}
         onRetryIdealText={retryIdealTextFromCard}
         onOpenConfidencePractice={setConfidencePracticeId}
-        onChip={item.message.metadata?.speaking_setup && item.message.client_id !== latestSetupPrompt ? undefined : onChip}
+        onChip={item.message.metadata?.speaking_setup &&
+          (item.message.client_id !== latestSetupPrompt || pendingPersonalTake) ? undefined : onChip}
         recordOffer={recordOffer(item.message)}
         activeOffer={activeOffer}
         onOpenOffer={setActiveOffer}
@@ -2579,6 +2610,8 @@ export default function Lounge({
 
         {/* The questions people asked, bundled, for the chat builder's ring
             (backend N584 item 2); nothing without it. */}
+        <PersonalChatTakeStatus take={pendingPersonalTake} retry={retryKeptTake}
+          retrying={resending} onOpen={onOpenPendingRecording} />
         <BundleQueue signedIn={thread.signedIn} onRecord={onRecordAnswer} />
 
         {/* What needs you, for the chat builder's ring (backend N629 item 1);
@@ -2658,7 +2691,8 @@ export default function Lounge({
         {isCoach && <CoachWalkEntry />}
         <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
           onRetry={() => void retryPreservedProcessing()} />
-        <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice} />
+        <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice} answeringSetup={answeringSetup}
+          voiceSending={reviewVoice.sending} />
       </ChatScroll>
 
       {/* A lens or guided recording can take over the shared composer. */}
@@ -2919,7 +2953,7 @@ function BotWays({
   // B-1 — the persisted actions: the pair if there is one, else the one.
   const many = onChip ? coerceSuggestedActions(metadata?.suggested_actions) : [];
   const one = onChip ? coerceSuggestedAction(metadata?.suggested_action) : null;
-  const actions = many.length > 0 ? many : one ? [one] : [];
+  const actions = setupVisibleActions(many.length > 0 ? many : one ? [one] : [], metadata?.speaking_setup);
   const ways = actions.filter((action) => action !== "feedback_skip" && !(action === "trainings" && offersNextTake(metadata)));
   return (
     <>
@@ -2942,7 +2976,7 @@ function BotWays({
           <SpeakingDeadlineAction key={action} setup={metadata?.speaking_setup}
             onSave={(value) => onChip?.(action, value)} />
         ) : (
-          <ChatLink key={action} label={chipLabel(action, uiLocale)} onClick={() => onChip!(action)} />
+          <ChatLink key={action} label={chipLabel(action, uiLocale, Boolean(metadata?.speaking_setup))} onClick={() => onChip!(action)} />
         ))}
       </ChatLinks>
       {actions.includes("feedback_skip") ? (
@@ -3455,10 +3489,11 @@ export function useCoachUpdates(messages: readonly LoungeMessage[]): {
 
 /** The Lounge's one wait under the thread (B8): a reply being written, or
  *  the walk's summary and the chain after it. */
-function ThreadDots({ thinking, writing, processingVoice }: {
-  thinking: boolean; writing: boolean; processingVoice: boolean;
+function ThreadDots({ thinking, writing, processingVoice, voiceSending, answeringSetup }: {
+  thinking: boolean; writing: boolean; processingVoice: boolean; voiceSending: boolean; answeringSetup: boolean;
 }) {
-  if (processingVoice) return <ChatRecordingStatus />;
+  if (voiceSending && !thinking) return <ChatRecordingStatus transcribing />;
+  if (processingVoice && !answeringSetup) return <ChatRecordingStatus />;
   return thinking || writing ? <TypingDots /> : null;
 }
 

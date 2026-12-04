@@ -30,8 +30,8 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
   const [zone, setZone] = useState(() =>
     typeof saved.zone === "string" ? saved.zone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const copy = locale === "pl"
-    ? { time: "Godzina (opcjonalnie)", zone: "Strefa czasowa", save: "Zapisz termin" }
-    : { time: "Time (optional)", zone: "Time zone", save: "Save speaking date" };
+    ? { time: "Godzina (opcjonalnie)", zone: "Strefa czasowa", save: "Zapisz termin", later: "Ustaw termin później" }
+    : { time: "Time (optional)", zone: "Time zone", save: "Save speaking date", later: "Set the date later" };
 
   if (!open) return <button type="button" className={chatActionClass} disabled={disabled} onClick={() => setOpen(true)}>
     {chipLabel("pick_talk_deadline", locale)}
@@ -55,6 +55,10 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
       <input value={zone} onChange={(event) => setZone(event.target.value)} maxLength={70} required
         className="rounded-lg border border-border bg-background px-2 py-1" />
     </label> : null}
-    <button type="submit" className={chatActionClass} disabled={disabled || !day}>{copy.save}</button>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="submit" className={chatActionClass} disabled={disabled || !day}>{copy.save}</button>
+      {Object.keys(saved).length === 0 ? <button type="button" className="px-2 py-2 text-sm text-muted-foreground"
+        disabled={disabled} onClick={() => { onSave(copy.later); setOpen(false); }}>{copy.later}</button> : null}
+    </div>
   </form>;
 }

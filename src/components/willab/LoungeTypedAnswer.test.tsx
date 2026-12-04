@@ -274,7 +274,10 @@ it("offers a deck upload and the shared mic when only other chats have messages"
       answer: "When will you speak?", suggested_actions: ["pick_talk_deadline", "continue_to_practice"],
       row_metadata: { speaking_setup_chat: "new-personal-chat", speaking_setup: { step: "deadline" } } })
     .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-ready",
-      answer: "I saved your speaking date.", suggested_actions: ["start_first_recording", "edit_talk_setup"],
+      answer: "I saved your speaking date.", suggested_actions: ["continue_to_practice"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat", speaking_setup: { step: "ready" } } })
+    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-start",
+      answer: "You’re ready to practise.", suggested_actions: ["start_first_recording", "edit_talk_setup"],
       row_metadata: { speaking_setup_chat: "new-personal-chat",
         speaking_setup: { step: "practice", topic: "Pilot", audience: "Board", goal: "Approve the pilot" } } });
   await act(async () => root.render(
@@ -316,7 +319,7 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   expect(startSetup).not.toHaveBeenCalled();
   const action = (label: string) => [...host.querySelectorAll("button")]
     .find((button) => button.textContent?.trim().startsWith(label));
-  expect(action("Continue to Practice")).toBeDefined();
+  expect(action("Continue to Practice")).toBeUndefined();
   await act(async () => action("Choose date")?.click());
   const calendar = host.querySelector("form:has(input[type=time])");
   const today = new Date();
@@ -328,11 +331,14 @@ it("offers a deck upload and the shared mic when only other chats have messages"
   expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
     question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   }));
-  expect(action("Continue to Practice")).toBeUndefined();
-  await act(async () => action("Start your first recording")?.click());
+  expect(action("Continue to Practice")).toBeDefined();
+  expect(action("Choose date")).toBeUndefined();
+  await act(async () => action("Continue to Practice")?.click());
+  expect(action("Change speaking date")).toBeUndefined();
+  await act(async () => action("Start Take")?.click());
   expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic: "Pilot", audience: "Board", desiredCallToAction: "Approve the pilot",
-  });
+  }, "new-personal-chat");
 });
 
 it("shows both no-recording choices and opens the mic or sends the requested advice", async () => {

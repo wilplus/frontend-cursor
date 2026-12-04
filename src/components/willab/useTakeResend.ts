@@ -30,7 +30,7 @@ export function useTakeResend({
   /** Another Take is still processing (the Lounge's in-flight truth). */
   busy: boolean;
   thread: Pick<UseLoungeThreadReturn, "messages" | "append" | "loading">;
-}): boolean {
+}) {
   const policy = usePolicyUpdate();
   const [sending, setSending] = useState(false);
   const [booted, setBooted] = useState(false);
@@ -73,5 +73,5 @@ export function useTakeResend({
     });
   }, [ready, userId]);
 
-  return sending;
+  return { sending, retry: () => setWanted(true) };
 }

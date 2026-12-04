@@ -21,7 +21,12 @@ export function RecordingProcessingBubble({ onOpen }: { onOpen: () => void }) {
   </button>;
 }
 
-export function PendingRecordingBubbles({ take, onOpen }: { take: PendingProjectTake; onOpen: () => void }) {
+export function PendingRecordingBubbles({ take, onOpen, onRetry, retrying }: {
+  take: PendingProjectTake;
+  onOpen: () => void;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) {
   const [audio, setAudio] = useState<string | null>(null);
   useEffect(() => {
     if (!take.audio || typeof URL.createObjectURL !== "function") return;
@@ -37,9 +42,11 @@ export function PendingRecordingBubbles({ take, onOpen }: { take: PendingProject
       {audio ? <audio controls preload="metadata" src={audio} aria-label="Your recording"
         className="mt-2 h-9 w-60 max-w-full" /> : null}
     </div>
-    {take.error ? <p role="alert" className="mr-auto max-w-[88%] rounded-[16px] bg-muted px-3 py-2 text-sm">
-      {take.error}
-    </p> : <RecordingProcessingBubble onOpen={onOpen} />}
+    {take.error ? <div className="mr-auto max-w-[88%] rounded-[16px] bg-muted px-3 py-2 text-sm">
+      <p role="alert">{take.error}</p>
+      {onRetry ? <button type="button" onClick={onRetry} disabled={retrying}
+        className="mt-1 underline underline-offset-2">{retrying ? "Saving…" : "Try saving again"}</button> : null}
+    </div> : <RecordingProcessingBubble onOpen={onOpen} />}
   </>;
 }
 
