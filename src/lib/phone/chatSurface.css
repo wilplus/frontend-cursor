@@ -1,0 +1,15 @@
+/* The bridge measures these boxes while UIKit owns them. Keep the anchor in
+   layout and hit testing, including when a sheet covers it. Hide the web ink
+   and remove its child controls from touch and keyboard navigation. */
+[data-native-present]:not([data-native-present="rows"]) {
+  opacity: 0 !important;
+}
+[data-native-present] > * {
+  visibility: hidden;
+}
+/* The native table snapshots the actual avatar, including uploaded slide
+   covers, from WKWebView. Pass touches through to the measurable nav. */
+[data-native-present="rows"] [data-chat-row] > :first-child {
+  visibility: visible;
+  pointer-events: none;
+}
