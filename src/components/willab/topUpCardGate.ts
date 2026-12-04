@@ -18,8 +18,6 @@ import { isLabOverlay, type WillabState } from "./useWillabFlow";
  * mic. An upgrade offer surfacing mid-take is precisely what the LIVE LOOP
  * fence forbids — and it would be the worst possible moment for one, since
  * running out of tokens never blocks a recording in the first place.
- * `lab_project_pick` sits outside that set (it precedes the Lab) but is still
- * setup, so it is excluded too.
  *
  * This answers "may we mount at all", never "should this person be offered a
  * plan". That second question lives in one place, LoungeTopUpCard, alongside
@@ -31,6 +29,5 @@ export function canMountTopUpCard(
   threadLoading: boolean
 ): boolean {
   if (threadLoading) return false;
-  if (state === "lab_project_pick") return false;
   return !isLabOverlay(state);
 }

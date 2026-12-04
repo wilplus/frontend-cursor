@@ -27,12 +27,14 @@ export default function PresentationInput({
   slides,
   presentationRef,
   compact = false,
+  ownChat,
   onChange,
 }: {
   locale: UiLocale;
   slides: PresentationSlide[];
   presentationRef: string | null;
   compact?: boolean;
+  ownChat?: string;
   onChange: (slides: PresentationSlide[], presentationRef: string | null) => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -53,7 +55,7 @@ export default function PresentationInput({
     setUploadState("uploading");
     setErrorMsg(null);
     setWarnings([]);
-    const result = await extractPresentation(file, locale);
+    const result = await (ownChat ? extractPresentation(file, locale, ownChat) : extractPresentation(file, locale));
     if (!active.current) return;
     if (result.status === "ok") {
       const next = result.deck.slides.length > 0 ? result.deck.slides : slides;

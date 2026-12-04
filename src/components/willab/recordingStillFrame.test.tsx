@@ -40,6 +40,8 @@ vi.mock("./pdfSlides", () => ({
 }));
 
 import { RecordingPhase, RecordingWhere, usePracticeChunkEnds } from "./LabOverlay";
+import { DEFAULT_DECK } from "@/lib/willab/defaultDeck";
+import type { PresentationSlide } from "./presentation";
 import { practiceSlideRange, readPracticeResume, writePracticeResume, type PracticeResumeSelection } from "@/lib/willab/practiceResume";
 
 let root: Root;
@@ -70,7 +72,7 @@ afterEach(() => {
   delete document.documentElement.dataset.uiLocale;
 });
 
-const SLIDES = [0, 1, 2].map((i) => ({ title: `Slide ${i + 1}`, body: "" })) as never[];
+const SLIDES: PresentationSlide[] = [0, 1, 2].map((i) => ({ title: `Slide ${i + 1}`, body: "" }));
 const ROOTS = [0, 1, 2].map((slideIndex) => ({
   slideIndex,
   text: `words for slide ${slideIndex + 1}`,
@@ -80,7 +82,12 @@ const ROOTS = [0, 1, 2].map((slideIndex) => ({
 /** The overlay's frame, mirrored: the header with the top line and the ✕,
  *  then the recording phase. The slide setter records every change, as
  *  LabOverlay's selectSlide timestamps it. */
-function Screen({ selection = null, elapsed = 12, slides = SLIDES }: { selection?: PracticeResumeSelection | null; elapsed?: number; slides?: typeof SLIDES }) {
+function Screen({ selection = null, elapsed = 12, slides = SLIDES, embedded = false }: {
+  selection?: PracticeResumeSelection | null;
+  elapsed?: number;
+  slides?: PresentationSlide[];
+  embedded?: boolean;
+}) {
   const [slide, setSlide] = useState(() => practiceSlideRange(selection, slides.length).first);
   usePracticeChunkEnds(true, "lab_recording", "recording", elapsed, () => { stops += 1; }, selection);
   return createElement(
@@ -100,6 +107,7 @@ function Screen({ selection = null, elapsed = 12, slides = SLIDES }: { selection
     ),
     createElement(RecordingPhase, {
       micState: { status: "recording", partialText: "" },
+      embedded,
       elapsed,
       targetSec: 300,
       rejectedMsg: null,
@@ -192,6 +200,21 @@ describe("Back and Next slide (N70)", () => {
     expect(finish.disabled).toBe(false);
     expect(finish.hasAttribute("data-chat-mic")).toBe(true);
     expect(stops).toBe(0);
+    click("Finish take");
+    expect(stops).toBe(1);
+  });
+
+  it("moves through the three example slides in chat and can finish from any of them", () => {
+    act(() => root.render(createElement(Screen, { slides: [...DEFAULT_DECK], embedded: true })));
+    const title = () => host.querySelector('[data-testid="slide"]')?.getAttribute("data-title");
+    expect(title()).toBe("Opening");
+    expect(button("Finish take")?.disabled).toBe(false);
+    click("Next slide");
+    expect(title()).toBe("Main points");
+    click("Next slide");
+    expect(title()).toBe("Summary");
+    click("Back");
+    expect(title()).toBe("Main points");
     click("Finish take");
     expect(stops).toBe(1);
   });

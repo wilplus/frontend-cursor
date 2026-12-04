@@ -1,4 +1,5 @@
 import { bffFetch } from "@/lib/api/bffFetch";
+import { getAuthToken } from "@/lib/api/auth-client";
 import { isUuid } from "@/lib/uuid";
 
 /** A tap under Will's one question after a Take (founder 2026-10-20, N82):
@@ -66,6 +67,19 @@ export function chatVoiceFocus(raw: unknown): ChatVoiceFocus | null {
 
 export const chatVoicePath = (turn: string) => "/api/v2/chat/voice/" + encodeURIComponent(turn);
 
+export async function fetchChatVoice(turn: string, signal: AbortSignal): Promise<Blob | null> {
+  const token = await getAuthToken();
+  if (!token || signal.aborted) return null;
+  const response = await fetch(chatVoicePath(turn), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal,
+  });
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) return null;
+  const audio = await response.blob();
+  return audio.size ? audio : null;
+}
+
 export async function attachChatVoice(turn: string, audio: Blob, receipt: string): Promise<boolean> {
   const mime = audio.type.includes("mp4") ? "audio/mp4" : audio.type.includes("ogg") ? "audio/ogg" :
     audio.type.includes("wav") ? "audio/wav" : "audio/webm";
@@ -83,7 +97,7 @@ export async function transcribeChatAnswer(
 ): Promise<SpokenChatAnswer | null> {
   const form = new FormData();
   const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
-  form.append("audio", audio, `follow-up.${ext}`);
+  form.append("audio", audio, audio instanceof File ? audio.name : `follow-up.${ext}`);
   form.append("duration_ms", String(Math.round(durationMs)));
   if (attempt?.turnId) form.append("voice_turn_id", attempt.turnId);
   if (attempt?.projectId) form.append("project_id", attempt.projectId);

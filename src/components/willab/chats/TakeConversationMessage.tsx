@@ -8,7 +8,7 @@ import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { coachWording } from "@/services/api/coachWording";
 import { humanCoachOffer } from "@/services/api/humanCoach";
-import { chatVoiceFocus, chatVoicePath } from "@/services/api/willQuestion";
+import { chatVoiceFocus, chatVoicePath, fetchChatVoice } from "@/services/api/willQuestion";
 import { readChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import { withoutCoachTranscriptFooter } from "../willabHelpers";
 import CoachMoment from "../CoachMoment";
@@ -49,7 +49,7 @@ export default function TakeConversationMessage({
     <LoungeAiVoiceBubble body={text} practiceId={ai.practiceId} then={ai.then} fallback={ai.fallback}
       seed={message.client_id} avatar={null} />
   </div>;
-  const voice = own && message.metadata?.will_voice === true;
+  const voice = isSpokenReply(message);
   const showBubble = [text.trim(), audio, voice, focusedAudio, video, ai, reference, artifact?.moment,
     artifact?.intervention, artifact?.output, handoff, wording, children].some(Boolean);
   if (!showBubble && !document && !footer) return null;
@@ -63,8 +63,7 @@ export default function TakeConversationMessage({
         {audio ? <WalkPlayer look="bare" seed={message.client_id} src={audio} label="Recording"
           startOffsetMs={typeof clip?.start_ms === "number" ? clip.start_ms : null}
           durationMs={typeof clip?.duration_ms === "number" ? clip.duration_ms : null} /> : null}
-        {focusedAudio ? <WalkPlayer look="bare" seed={focusedAudio.turn}
-          src={focusedAudio.src} label="Recording" /> : null}
+        {focusedAudio ? <ChatVoicePlayer key={focusedAudio} turn={focusedAudio} stored label="Recording" /> : null}
         <ReplyPractice message={message} replayOnly={replayOnly} reference={reference} example={example} artifact={artifact}
           project={project} recordingDock={recordingDock} includeHistory={standalone} />
         {wording ? <CoachWordingCard message={message} project={project} recordingDock={recordingDock}
@@ -121,8 +120,7 @@ function takeMessageSource(message: LoungeMessage, wording: ReturnType<typeof co
     ? { ...source, playback: false } : source;
   const playClip = own || (reference?.playback ?? !(wording || voiceFocus));
   const audio = playClip && typeof clip?.src === "string" ? clip.src : null;
-  const focusedAudio = voiceFocus?.playback === true
-    ? { turn: voiceFocus.turn_id, src: chatVoicePath(voiceFocus.turn_id) } : null;
+  const focusedAudio = voiceFocus?.playback === true ? voiceFocus.turn_id : null;
   return { clip, reference, audio, voiceFocus, focusedAudio };
 }
 
@@ -145,8 +143,12 @@ function takeMessageParts(message: LoungeMessage) {
   return { own, video, ai, text, artifact, document, snippet, handoff, wording, canRefer, ...source };
 }
 
+function isSpokenReply(message: LoungeMessage) {
+  return message.role === "user" && (message.metadata?.voice_clip === true || message.metadata?.will_voice === true);
+}
+
 export function hasTakeReplyContent(message: LoungeMessage, allowUnscopedWording = true): boolean {
-  if (message.role === "user") return message.metadata?.will_voice === true;
+  if (message.role === "user") return isSpokenReply(message);
   if (message.role !== "bot") return false;
   const { artifact, reference, audio, video, ai, handoff, wording, focusedAudio } = takeMessageParts(message);
   return Boolean(artifact || reference || audio || focusedAudio || video || ai || handoff ||
@@ -154,25 +156,45 @@ export function hasTakeReplyContent(message: LoungeMessage, allowUnscopedWording
 }
 
 function SpokenReply({ message }: { message: LoungeMessage }) {
-  const user = useUserId();
-  const [local, setLocal] = useState<string | null>(null);
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    let src: string | null = null;
-    void readChatReplyAudio(message.client_id, user).then((audio) => {
-      if (!alive || !audio || typeof URL.createObjectURL !== "function") return;
-      src = URL.createObjectURL(audio);
-      setLocal(src);
-    });
-    return () => { alive = false; if (src) URL.revokeObjectURL(src); };
-  }, [message.client_id, user]);
-  const src = local ?? (message.metadata?.voice_clip === true ? chatVoicePath(message.client_id) : null);
-  if (!src) return null;
-  return <div className="mt-2">
-    <WalkPlayer look="bare" seed={message.client_id} src={src}
-      label="Your recording" durationMs={typeof message.metadata?.duration_ms === "number" ? message.metadata.duration_ms : null} />
+  return <div className="mt-2 empty:hidden" data-chat-voice>
+    <ChatVoicePlayer key={message.client_id} turn={message.client_id} stored={message.metadata?.voice_clip === true}
+      label="Your recording"
+      durationMs={typeof message.metadata?.duration_ms === "number" ? message.metadata.duration_ms : null} />
   </div>;
+}
+
+function ChatVoicePlayer({ turn, stored, label, durationMs }: {
+  turn: string; stored: boolean; label: string; durationMs?: number | null;
+}) {
+  const user = useUserId();
+  const [checkedOwner, setCheckedOwner] = useState<string | null>(null);
+  const [local, setLocal] = useState<{ owner: string; src: string; saved: boolean } | null>(null);
+  const [failedOwner, setFailedOwner] = useState<string | null>(null);
+  const fetchSaved = Boolean(stored && user && failedOwner === user);
+  useEffect(() => {
+    if (!user || typeof URL.createObjectURL !== "function") return;
+    const controller = new AbortController();
+    let src: string | null = null;
+    const load = fetchSaved ? fetchChatVoice(turn, controller.signal) : readChatReplyAudio(turn, user);
+    void load.then((audio) => {
+      if (controller.signal.aborted || !audio) return;
+      src = URL.createObjectURL(audio);
+      setLocal({ owner: user, src, saved: fetchSaved });
+    }).catch(() => undefined).finally(() => {
+      if (!controller.signal.aborted) setCheckedOwner(user);
+    });
+    return () => {
+      controller.abort();
+      if (src) URL.revokeObjectURL(src);
+    };
+  }, [fetchSaved, turn, user]);
+  const localSrc = user && local?.owner === user && local.saved === fetchSaved ? local.src : null;
+  const checkedLocal = Boolean(user) && (checkedOwner === user || typeof URL.createObjectURL !== "function");
+  const src = localSrc ?? (stored && checkedLocal ? chatVoicePath(turn) : null);
+  if (!src && !stored) return null;
+  const retrySaved = stored && !fetchSaved && user ? () => setFailedOwner(user) : undefined;
+  return <WalkPlayer key={user} look="bare" seed={turn} src={src} label={label} durationMs={durationMs}
+    onError={retrySaved} onPlayError={retrySaved} />;
 }
 
 function TakeMessageCaption({ text, snippet, onRefer, linkify }: {

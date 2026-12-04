@@ -129,6 +129,7 @@ export interface ChatQueryResponse {
   /** True only when the backend durably stored the signed-in bot turn. */
   persisted?: boolean;
   persisted_client_id?: string;
+  own_chat_title?: string;
   /** What the backend stored on its reply row; `whatsapp: "check"` with the
    *  `phone` when a full number was typed under the WhatsApp ask (backend
    *  N235: its code comes next), "invalid" without its country code. */

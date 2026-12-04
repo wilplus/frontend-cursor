@@ -2,6 +2,7 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { ENTER_OFFSET_PX, type Dir } from "@/lib/willab/recordingGesture";
+import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import type { PresentationSlide } from "./presentation";
 import SlideStage from "./SlideStage";
@@ -60,6 +61,7 @@ export default function RecordingRoadmap({
   composer,
   asks = null,
   practiceSelection = null,
+  fillPane = false,
 }: {
   slides: PresentationSlide[];
   presentationRef: string | null;
@@ -70,6 +72,7 @@ export default function RecordingRoadmap({
   /** An answer's person: "{name} asks" over the question (backend N441 item 7). */
   asks?: string | null;
   practiceSelection?: PracticeResumeSelection | null;
+  fillPane?: boolean;
 }) {
   const { first, last: lastSlide } = practiceSlideRange(practiceSelection, slides.length);
   const locale = useUiLocale();
@@ -159,21 +162,24 @@ export default function RecordingRoadmap({
 
   const last = currentSlide >= lastSlide;
   const { poster, tall } = stageLook(slides, presentationRef, asks, roots);
+  const fillsHeight = fillPane || tall;
+  const anchors = tall || (fillPane && !currentRoots.length) ? "h-0 flex-none overflow-hidden"
+    : fillPane ? "h-[clamp(3rem,20dvh,8rem)] flex-none" : "flex-1";
 
   return (
     <>
     <div ref={stageRef} className="flex min-h-0 flex-1 flex-col">
       <div
         ref={slideBoxRef}
-        className={tall ? "flex min-h-0 flex-1 flex-col gap-3 pb-1 will-change-transform" : "shrink-0 pb-4 will-change-transform"}
+        className={fillsHeight ? "flex min-h-0 flex-1 flex-col gap-3 pb-1 will-change-transform" : "shrink-0 pb-4 will-change-transform"}
       >
-        <div className={tall ? "min-h-0 flex-1" : undefined}>
+        <div data-recording-slide="" className={fillsHeight ? "min-h-0 flex-1" : undefined}>
           <SlideStage
             slides={displaySlides}
             presentationRef={presentationRef}
             current={currentSlide}
             asks={asks}
-            tall={tall}
+            tall={fillsHeight}
             poster={poster}
           />
         </div>
@@ -192,7 +198,7 @@ export default function RecordingRoadmap({
         ) : null}
       </div>
 
-      <div className={tall ? "relative h-0 min-h-0 flex-none overflow-hidden" : "relative min-h-0 flex-1"}>
+      <div className={`relative min-h-0 ${anchors}`}>
         <div
           ref={scrollRef}
           tabIndex={-1}
@@ -221,7 +227,7 @@ export default function RecordingRoadmap({
 
       <div
         data-testid="recording-strip"
-        className="relative z-10 -mx-3 shrink-0 bg-background pt-2"
+        className={`relative z-10 ${fillPane ? WILLAB_CONTENT_RAIL : "-mx-3"} shrink-0 bg-background pt-2`}
       >
         <div className="flex gap-2.5 px-2">
           {lastSlide > first ? (

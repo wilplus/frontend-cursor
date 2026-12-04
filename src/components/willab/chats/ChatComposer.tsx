@@ -18,6 +18,7 @@ type PickAttachment = {
 
 export type ComposerFileAction = PickAttachment | {
   label: string;
+  icon?: ReactNode;
   open: () => void;
 };
 
@@ -152,7 +153,8 @@ export default function ChatComposer({
   const ready = !inputHeld && Boolean(sendable);
   const canSubmit = ready && !busy && !submitting;
 
-  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing],
+  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing,
+    mic?.attrs?.["data-take-mic"] !== undefined],
     text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
     setText: updateText, submit: send });
 
@@ -386,7 +388,9 @@ function FilesSlot({ files, onPick, disabled }: {
           {files.map((action) => (
             <button key={action.label} type="button" onClick={() => select(action)}
               className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
-              {"accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden /> : <File className="size-4" aria-hidden />}
+              {"icon" in action && action.icon ? action.icon
+                : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
+                : <File className="size-4" aria-hidden />}
               {action.label}
             </button>
           ))}

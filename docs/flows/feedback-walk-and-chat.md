@@ -240,11 +240,11 @@ Click a coach message with a recording fragment to reply to that exact clip. The
 
 An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. Chat uses the approved Voxtral revision once the coach has corrected and approved the example in the workbench (N751).
 
-The same chat asks one question at a time about the topic, audience, goal and deadline. Answer a question by typing or with the composer mic. An active question has no Continue to Practice button. The date action opens the shared month grid. Save a date, optionally with a time and zone, or leave it for later. When Setup is ready, Continue to Practice is the only next action. Practice offers Start Take (N753).
+Each new personal chat starts in Introduction. Describe the talk by typing, through the composer mic, or by adding slides. The first useful description or slide text supplies an untitled chat’s short name automatically. The name uses up to four words. The existing rename action lets the speaker edit it. Keep the full description and ask one natural follow-up about a missing detail. The shared calendar accepts a date with an optional time and zone. The end of Introduction offers Continue to Coaching, then the shared mic becomes Start Take (N757).
 
-Start Take opens the recorder with the saved topic and staged deck. The current slide stays visible while recording. A deckless Take shows one prompt. Finish Take lands back in the same chat at the recording. The same Take can be played, read as plain text and opened for feedback after reload (N752).
+Start Take opens the recorder with the short topic and the attached deck or the Opening, Main points and Summary example slides. Finish Take lands back in the same chat at the playable recording, transcript and feedback. A retry of a kept recording retains the original upload identity, including when an older client sent a long topic (N757).
 
-Stopping a short mic recording in a personal chat sends it. A small bubble shows transcription, then audio analysis where applicable. A voice reply to a Setup question supplies its words as the answer. Discarding before Stop sends nothing (N753).
+Stopping a short mic recording sends it. A small bubble shows transcription, then audio analysis. The spoken reply keeps its audio and transcript in one bubble. Typed replies appear as text. Eligible assessed speech feeds the private voice reference. Ask for a clip when the speaker requests delivery feedback and usable audio is missing (N757).
 
 The chat saves these details against the selected conversation and keeps them after reload. A confirmed time makes the talk eligible for Calendar15 in the last fifteen minutes. The rehearsal screen and calendar delivery follow separately.
 

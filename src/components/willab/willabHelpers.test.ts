@@ -36,4 +36,11 @@ describe("isRetiredLoungeMessage", () => {
     expect(isRetiredLoungeMessage(note)).toBe(true);
     expect(isRetiredLoungeMessage(will)).toBe(false);
   });
+
+  it("hides retired Strengths prompts and keeps ordinary delivery feedback", () => {
+    const offer = { role: "bot", kind: "text", metadata: { offer: "strengths" } } as const;
+    const feedback = { role: "bot", kind: "text", metadata: { coach_moment: { snippet_id: "snippet" } } } as const;
+    expect(isRetiredLoungeMessage(offer)).toBe(true);
+    expect(isRetiredLoungeMessage(feedback)).toBe(false);
+  });
 });
