@@ -17,7 +17,7 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     private var navigation: NSKeyValueObservation?
 
     @objc func capabilities(_ call: CAPPluginCall) {
-        call.resolve(["buttons": true])
+        call.resolve(["buttons": true, "inlineControls": true])
     }
 
     public override func load() {
@@ -80,6 +80,14 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
                 self.install(button, id: id, host: host)
                 button.frame = frame
                 button.apply(model)
+            case "inline":
+                let button = self.slots[id] as? ChatInlineButton ?? ChatInlineButton(frame: .zero)
+                guard button.apply(model, size: frame.size) else {
+                    self.slots.removeValue(forKey: id)?.removeFromSuperview()
+                    call.reject("Use the full web label"); return
+                }
+                self.install(button, id: id, host: host)
+                button.frame = frame
             case "mark":
                 let mark = self.slots[id] as? ChatWaitMark ?? ChatWaitMark()
                 self.install(mark, id: id, host: host)
@@ -388,6 +396,65 @@ private final class ChatThreadButton: UIButton {
     }
 
     @objc private func pressed() { action("press", [:]) }
+}
+
+// Inline controls move with the web document. WebKit owns the original tap,
+// scroll, VoiceOver element and clipboard/media gesture. UIKit draws the face.
+private final class ChatInlineButton: UIButton {
+    private var lastModel: NSDictionary?
+    private var measuredSize = CGSize.zero
+    private var fits = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func apply(_ data: [String: Any], size: CGSize) -> Bool {
+        if measuredSize == size && lastModel?.isEqual(data as NSDictionary) == true { return fits }
+        measuredSize = size
+        lastModel = data as NSDictionary
+        fits = false
+        let style = data["appearance"] as? String
+        let title = data["title"] as? String ?? ""
+        let symbol = (data["symbol"] as? String).flatMap { UIImage(systemName: $0) }
+        guard !title.isEmpty || symbol != nil else { return false }
+        var face: UIButton.Configuration
+        switch style {
+        case "filled": face = .filled()
+        case "tinted": face = .tinted()
+        default: face = .plain()
+        }
+        face.title = style == "icon" ? nil : title
+        face.subtitle = data["subtitle"] as? String
+        face.image = symbol
+        face.imagePadding = title.isEmpty || style == "icon" ? 0 : 6
+        face.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .body, scale: .medium)
+        face.baseForegroundColor = style == "filled" ? .systemBackground : .label
+        face.baseBackgroundColor = style == "filled" ? .label : .secondarySystemBackground
+        face.cornerStyle = style == "icon" || style == "filled" ? .capsule : .medium
+        face.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4)
+        face.titleLineBreakMode = .byWordWrapping
+        face.titleAlignment = style == "menu" ? .leading : .center
+        face.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var attributes = incoming
+            attributes.font = UIFont.preferredFont(forTextStyle: .subheadline)
+            return attributes
+        }
+        contentHorizontalAlignment = style == "menu" ? .leading : .center
+        configuration = face
+        isEnabled = data["disabled"] as? Bool != true
+        isSelected = data["selected"] as? Bool == true
+        isHighlighted = data["highlighted"] as? Bool == true
+        // At large Dynamic Type sizes the original button can wrap naturally.
+        // Leave it visible whenever the system face would cut off its content.
+        let preferred = sizeThatFits(CGSize(width: size.width, height: .greatestFiniteMagnitude))
+        fits = preferred.height <= size.height + 1 && preferred.width <= size.width + 1
+        return fits
+    }
 }
 
 private final class ChatSearchBar: UISearchBar, UISearchBarDelegate {

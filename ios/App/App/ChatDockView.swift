@@ -12,6 +12,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
     private let pill = UIStackView()
     private var placement: [NSLayoutConstraint] = []
     private var model: [String: Any] = [:]
+    private var attachmentOptions: [[String: String]] = []
     private var revision = 0
     private var viewportTop: CGFloat = 0
 
@@ -129,10 +130,29 @@ final class ChatDockView: UIView, UITextViewDelegate {
         clock.text = String(format: "%d:%02d", time / 60, time % 60)
         setIcon(secondary, symbol: recording ? "trash" : "plus", label: recording ? "discard" : "fileLabel")
         secondary.isEnabled = recording || data["files"] as? Bool == true
+        let options = !recording && secondary.isEnabled ? data["fileOptions"] as? [[String: String]] ?? [] : []
+        updateAttachmentMenu(options)
         setIcon(stop, symbol: "stop.fill", label: "micLabel")
         stop.tintColor = .systemRed
         refreshPrimary()
     }
+    private func updateAttachmentMenu(_ options: [[String: String]]) {
+        guard options != attachmentOptions else { return }
+        attachmentOptions = options
+        let items: [UIAction] = options.compactMap { option in
+            guard let id = option["id"], let title = option["title"] else { return nil }
+            let image = option["symbol"].flatMap { UIImage(systemName: $0) }
+            return UIAction(title: title, image: image) { [weak self] _ in
+                guard let self, self.window != nil, !self.recording, self.secondary.isEnabled,
+                      self.attachmentOptions.contains(where: { $0["id"] == id }) else { return }
+                self.input.resignFirstResponder()
+                self.action("attachment", ["value": id])
+            }
+        }
+        secondary.menu = items.isEmpty ? nil : UIMenu(children: items)
+        secondary.showsMenuAsPrimaryAction = !items.isEmpty
+    }
+
     private func setIcon(_ button: UIButton, symbol: String, label: String) {
         button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
         button.accessibilityLabel = model[label] as? String
@@ -146,6 +166,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
         hint.isHidden = !input.text.isEmpty || recording
     }
     @objc private func secondaryTapped() {
+        guard !secondary.showsMenuAsPrimaryAction else { return }
         if !recording { input.resignFirstResponder() }
         action(recording ? "discard" : "files", [:])
     }
