@@ -216,8 +216,8 @@ export function RealTakeList({ locale, room, onOpen }: {
   </section>;
 }
 
-export function RealTakeReview({ locale, reference, onBack, onChat, onApproved }: ReviewActions & {
-  locale: Locale; reference: OpenRealTake; onBack: () => void;
+export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, withinChat }: ReviewActions & {
+  locale: Locale; reference: OpenRealTake; onBack: () => void; withinChat?: boolean;
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [open, setOpen] = useState(reference.reviewId ?? "");
@@ -270,12 +270,15 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved }
         </select>
       </label> : null}
       {review && onChat ? <button type="button" className={action()} disabled={busy || previewing}
-        onClick={() => onChat({ takeId: reference.takeId, reviewId: review.id })}>Chat</button> : null}
+        onClick={() => onChat({ takeId: reference.takeId, reviewId: review.id })}>
+        {withinChat ? (locale === "pl" ? "Omów na czacie" : "Discuss in Chat") : "Chat"}
+      </button> : null}
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
         targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
-        : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
+        : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio}
+          showCandidates={!withinChat} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
     {!detail && error ? <button type="button" className={action()} onClick={() => {
@@ -297,8 +300,8 @@ function SelectedClip({ playback, window, label, onError }: {
     startOffsetMs={window.start_ms} durationMs={window.end_ms - window.start_ms} onError={onError} />;
 }
 
-function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
-  locale: Locale; detail: Detail; busy: boolean;
+function BlindReview({ locale, detail, busy, onSave, onAudioError, showCandidates }: {
+  locale: Locale; detail: Detail; busy: boolean; showCandidates: boolean;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 }) {
   const [nominationId, setNominationId] = useState("");
@@ -324,7 +327,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
       <summary className="cursor-pointer text-sm">{say(locale, "whole")}</summary>
       <MediaPlayer src={detail.playback.url} label={say(locale, "whole")} onError={onAudioError} compact />
     </details>
-    {detail.nominations.length ? <label className="flex flex-col gap-1">
+    {showCandidates && detail.nominations.length ? <label className="flex flex-col gap-1">
       {say(locale, "candidates")}
       <select className={patternInput} value={nominationId} disabled={busy} onChange={(event) => {
         const candidate = detail.nominations.find((n) => n.id === event.target.value);

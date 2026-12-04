@@ -9,7 +9,7 @@ const path = "/v2/user/speaking-patterns/founder-chat";
 const relay = relayLenient();
 export async function GET(request: NextRequest) {
   const query = new URLSearchParams();
-  for (const key of ["take_id", "review_id"]) {
+  for (const key of ["take_id", "review_id", "activity", "offset"]) {
     const value = request.nextUrl.searchParams.get(key);
     if (value) query.set(key, value);
   }

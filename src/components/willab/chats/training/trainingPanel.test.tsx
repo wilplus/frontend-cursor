@@ -133,26 +133,48 @@ async function pressRecorder(label: string) {
 }
 const shown = () => [...host.querySelectorAll("[data-train-clip]")].map((n) => n.getAttribute("data-train-clip"));
 
-it("keeps the approved coach demo playable when Chat opens its exact Library example", async () => {
+it("saves the demo, experiment and eval in Chat and reopens their exact evidence from the tabs", async () => {
   const clip = { title: "Katie McLaughlin", words: "In this case, plus … Who can see where the problem starts?",
     url: "/katie.mp4", start_ms: 220490, end_ms: 223970 };
   const demo = { kind: "demonstration", id: "demo-1", filename: "founder-demo.m4a", duration_ms: 3900, measured: true };
+  const comparison = { word: "plus", demo_id: "demo-1",
+    original: { ms: 580 }, coach_demo: { ms: 400 }, delta_ms: -180 };
+  const comparisonMessage = { kind: "exchange", id: "gap-1", question: "Compare the pause", reply: "", comparison };
   let uploaded = false;
+  let compared = false;
+  const activity: object[] = [];
   let approval: { delivery: string; version: number; demo: typeof demo } | undefined;
   vi.mocked(bffFetch).mockImplementation(async (path, request) => {
     const url = String(path);
+    if (url.includes("/founder-chat?activity=")) {
+      const kind = new URL(url, "https://example.test").searchParams.get("activity");
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+        items: activity.filter((work) => (work as { kind: string }).kind === kind), next_offset: null,
+      } };
+    }
     if (url.endsWith("/founder-chat")) {
       if (request?.body instanceof FormData) {
         expect((request.body.get("audio") as File).name).toBe(demo.filename);
         uploaded = true;
       }
-      const json = request?.json as { action?: string; delivery?: string; demo_id?: string } | undefined;
+      const json = request?.json as { action?: string; delivery?: string; demo_id?: string; word?: string;
+        comparison_id?: string; expected?: string } | undefined;
+      if (json?.action === "compare") {
+        expect(json).toMatchObject({ demo_id: demo.id, word: "plus" });
+        compared = true;
+      }
+      if (json?.action === "experiment" || json?.action === "evaluation") {
+        expect(json.comparison_id).toBe(comparisonMessage.id);
+        activity.push({ id: json.action, kind: json.action, title: clip.title, reference: null,
+          comparison_id: json.comparison_id, comparison, expected: json.expected, passed: false });
+      }
       if (json?.action === "approve") {
         expect(uploaded && json.demo_id === demo.id).toBe(true);
         approval = { delivery: json.delivery!, version: 1, demo };
       }
       return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
-        clip, can_ask: true, delivery: "Pause after plus.", messages: uploaded ? [demo] : [], approval,
+        clip, can_ask: true, delivery: "Pause after plus.", messages: [...(uploaded ? [demo] : []),
+          ...(compared ? [comparisonMessage] : [])], approval, activity,
       } };
     }
     return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { items: [], next_offset: null } };
@@ -170,12 +192,99 @@ it("keeps the approved coach demo playable when Chat opens its exact Library exa
   await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-send]")!.click());
   await settle();
   expect(host.textContent).toContain(demo.filename);
+  await press("Compare a pause");
+  await press("Compare");
+  expect(host.textContent).toContain("580 ms");
+  expect(host.textContent).toContain("400 ms");
+  expect(host.textContent).toContain("The coach demo is 180 ms shorter.");
+  await press("Save experiment");
+  expect(host.textContent).toContain("Saved in Experiments");
+  await press("Save eval");
+  await act(async () => {
+    const expected = host.querySelector<HTMLSelectElement>("select")!;
+    expected.value = "longer";
+    expected.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await press("Save");
+  expect(host.textContent).toContain("Saved in Evals");
+  expect(host.textContent).toContain("Didn’t match");
   await press("Accept in Library");
-  expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Library");
+  const selectedTab = () => host.querySelector('button[aria-pressed="true"]')?.textContent;
+  expect(selectedTab()).toBe("Chat");
+  expect(host.textContent).toContain("Accepted in Library · Version 1");
+  await press("Library");
+  await press("Katie McLaughlinAccepted in Library · " + clip.words);
+  expect(selectedTab()).toBe("Library");
   expect(host.textContent).toContain("Accepted in Library · Version 1");
   expect(host.textContent).toContain("Pause after plus.");
   expect(host.querySelector('[data-compact-player] audio[src$="/audio/demo-1"]')).toBeTruthy();
   expect(new URL(window.location.href).searchParams.get("audit")).toBe("katie");
+  await press("Experiments");
+  expect(host.textContent).toContain("The coach demo is 180 ms shorter.");
+  await press("Katie McLaughlin");
+  expect(selectedTab()).toBe("Chat");
+  await press("Evals");
+  expect(host.textContent).toContain("Didn’t match");
+  await press("Katie McLaughlin");
+  expect(selectedTab()).toBe("Chat");
+  expect(host.textContent).toContain("Accepted in Library · Version 1");
+});
+
+it("reviews a Take blind from Chat and keeps the approved passage in Chat", async () => {
+  const take = { id: "real-take", take_index: 2, created_at: "2026-12-01T10:00:00Z" };
+  const path = "/api/v2/user/speaking-patterns/real-takes";
+  const observation = { kind: "error", description: "The decision deserves more room.", words: "Decision." };
+  const clip = { title: "Take 2", words: observation.words, observation: observation.description,
+    url: "/take.wav", start_ms: 500, end_ms: 800 };
+  const proposal = { rewrite: "The decision is made.", delivery: "", appraisal: "", version: "picker-1",
+    exercise: { tool: "none", line: "", instruction: "", goal: "", pause_after: null } };
+  let reviewed = false;
+  let approved = false;
+  vi.mocked(bffFetch).mockImplementation(async (input, request) => {
+    const url = String(input);
+    let body: object = { clip, messages: [], can_ask: true, take_approval_version: approved ? 1 : null };
+    if (url.startsWith(path + "?")) body = { items: [{ take }], next_offset: null };
+    if (url === path + "/real-take") {
+      const json = request?.json as { action?: string } | undefined;
+      if (json?.action === "observe") {
+        expect(json).toMatchObject({ description: observation.description, nomination_id: null });
+        reviewed = true;
+        body = { review_id: "r", version: 0 };
+      } else if (json?.action === "approve") {
+        expect(reviewed).toBe(true);
+        approved = true;
+        body = { review_id: "r", version: 1 };
+      } else {
+        const window = { start_ms: 500, end_ms: 800 };
+        const versions = approved ? [{ version: 1, approved: proposal, better_take_id: null }] : [];
+        body = { take, playback: { url: clip.url, duration_ms: 1000 }, nominations: [{ id: "picker", ...window }],
+          words: [{ ...window, text: observation.words }], better_takes: [],
+          reviews: reviewed ? [{ ...window, id: "r", observation, nomination: null, proposal, versions }] : [] };
+      }
+    }
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
+  });
+  await act(async () => root.render(<AiWorkbench initialView={{ tab: "chat" }} />));
+  await settle();
+  await press("Review a Take");
+  const takeButton = host.querySelector<HTMLButtonElement>('[aria-label="Real Takes"] button')!;
+  await act(async () => takeButton.click());
+  await settle();
+  expect(host.textContent).not.toContain("Proposed fragments");
+  expect(host.textContent).not.toContain(proposal.rewrite);
+  const note = host.querySelector<HTMLTextAreaElement>('textarea[maxlength="2000"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(note, observation.description);
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await press("Save observation");
+  await press("Discuss in Chat");
+  expect(new URL(window.location.href).searchParams.get("review")).toBe("r");
+  await press("Edit review");
+  await press("Accept in Library");
+  expect(approved).toBe(true);
+  expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
+  expect(host.textContent).toContain("Accepted in Library · Version 1");
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {

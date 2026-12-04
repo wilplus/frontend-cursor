@@ -4,21 +4,25 @@ import { useEffect, useRef, useState } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
 import ChatComposer from "@/components/willab/chats/ChatComposer";
 import type { ReviewedRealTake } from "@/components/willab/chats/training/RealTakeDesk";
-import { patternInput, patternRequest, speakingPatternPath } from "@/components/willab/chats/training/speakingPatterns";
+import { patternInput, patternRequest } from "@/components/willab/chats/training/speakingPatterns";
 import { Bubble, choiceBubble } from "@/components/willab/chats/training/ui";
 import { useComposerVoice } from "@/components/willab/chats/useComposerVoice";
 import { bffFetch } from "@/lib/api/bffFetch";
+import { ComparePause, founderChatPath as PATH, PauseResult, SaveComparison, type PauseComparison, type SavedWork } from "./FounderWork";
 
-const PATH = `${speakingPatternPath}/founder-chat`;
 const button = (primary = false) => `${choiceBubble(primary)} self-start`;
 
 type Demo = { id: string; filename: string; duration_ms: number; measured: boolean };
-type Message = ({ kind: "demonstration" } & Demo) | { kind: "exchange"; id: string; question: string; reply: string };
+type Message = ({ kind: "demonstration" } & Demo) | {
+  kind: "exchange"; id: string; question: string; reply: string; comparison?: PauseComparison; historical_comparison?: boolean;
+};
 type Approval = { delivery: string; version: number; demo?: Demo };
 type Chat = {
   clip: { title: string; words: string; observation: string; url: string; start_ms: number; end_ms: number; source_url?: string };
   messages: Message[];
   approval?: Approval;
+  take_approval_version?: number;
+  activity?: SavedWork[];
   delivery?: string;
   can_ask: boolean;
 };
@@ -28,13 +32,13 @@ const copy = (pl: boolean) => pl ? {
   record: "Nagraj demonstrację", attach: "Wgraj nagranie", ask: "Zapytaj o ten fragment", pending: "Model GPT czeka na potwierdzenie.",
   original: "Odtwórz oryginał", observation: "Zapisana obserwacja", demo: "Demonstracja trenera", measured: "VPC gotowe", unmeasured: "Pomiar niedostępny",
   delivery: "Wskazówka dotycząca sposobu mówienia", accept: "Przyjmij do biblioteki", back: "Wstecz",
-  review: "Wróć do oceny", saved: "Przyjęte do biblioteki", version: "Wersja", source: "Nagranie FOSDEM",
+  review: "Edytuj ocenę", takes: "Oceń ujęcie", saved: "Przyjęte do biblioteki", version: "Wersja", source: "Nagranie FOSDEM",
 } : {
   loading: "Loading chat…", error: "Couldn’t open or save this chat.", retry: "Try again",
   record: "Record coach demonstration", attach: "Upload recording", ask: "Ask about this clip", pending: "GPT model awaiting confirmation.",
   original: "Play original", observation: "Saved observation", demo: "Coach demonstration", measured: "VPC ready", unmeasured: "Measurement unavailable",
   delivery: "Delivery guidance", accept: "Accept in Library", back: "Back",
-  review: "Back to review", saved: "Accepted in Library", version: "Version", source: "FOSDEM recording",
+  review: "Edit review", takes: "Review a Take", saved: "Accepted in Library", version: "Version", source: "FOSDEM recording",
 };
 
 function coordinates(reference?: ReviewedRealTake): Record<string, string> {
@@ -89,7 +93,7 @@ export function AuditLibraryRow({ pl, chat, onOpen }: { pl: boolean; chat: Chat;
   </button>;
 }
 
-export function AuditLibraryExample({ pl, onBack }: { pl: boolean; onBack: () => void }) {
+export function AuditLibraryExample({ pl, onBack, onChat }: { pl: boolean; onBack: () => void; onChat: () => void }) {
   const language = copy(pl);
   const { chat, failed, retry } = useFounderChat();
   return <section className="flex flex-col gap-3">
@@ -97,6 +101,7 @@ export function AuditLibraryExample({ pl, onBack }: { pl: boolean; onBack: () =>
     {failed ? <button type="button" onClick={retry} className={button()}>{language.retry}</button> : null}
     {!chat && !failed ? <p role="status">{language.loading}</p> : null}
     {chat && (chat.approval ? <>
+      <button type="button" className={button()} onClick={onChat}>{pl ? "Otwórz na czacie" : "Open in Chat"}</button>
       <Original clip={chat.clip} language={language} />
       <p role="status" className="m-0 text-sm">{language.saved} · {language.version} {chat.approval.version}</p>
       <Bubble>{chat.approval.delivery}</Bubble>
@@ -105,8 +110,8 @@ export function AuditLibraryExample({ pl, onBack }: { pl: boolean; onBack: () =>
   </section>;
 }
 
-export default function FounderChat({ pl, reference, onReview, onAuditApproved }: {
-  pl: boolean; reference?: ReviewedRealTake; onReview: () => void; onAuditApproved: () => void;
+export default function FounderChat({ pl, reference, onReview, onBrowseTakes }: {
+  pl: boolean; reference?: ReviewedRealTake; onReview: () => void; onBrowseTakes: () => void;
 }) {
   const language = copy(pl);
   const { chat, setChat, failed, retry } = useFounderChat(reference);
@@ -164,15 +169,44 @@ export default function FounderChat({ pl, reference, onReview, onAuditApproved }
     : <p role="status">{language.loading}</p>;
 
   const latestDemo = chat.messages.findLast((message) => message.kind === "demonstration");
+  const latestComparison = chat.messages.findLast((message) => message.kind === "exchange" && message.comparison && !message.historical_comparison);
+  const held = busy || Boolean(voice.recording);
+  const approvedVersion = chat.approval?.version ?? chat.take_approval_version;
+  const sameApproval = chat.approval?.demo?.id === latestDemo?.id && chat.approval?.delivery === delivery.trim();
   return <section className="flex flex-col gap-3">
-    {reference ? <button type="button" className={button()} disabled={busy || Boolean(voice.recording)} onClick={onReview}>{language.review}</button> : null}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className={button()} disabled={held} onClick={onBrowseTakes}>{language.takes}</button>
+      {reference ? <button type="button" className={button()} disabled={held} onClick={onReview}>{language.review}</button> : null}
+    </div>
     <Original clip={chat.clip} language={language} onError={reference ? retry : undefined} />
     <div role="log" aria-label="Chat" className="flex flex-col gap-2">
       {chat.messages.map((message) => message.kind === "demonstration" ? <div key={message.id} className="max-w-full self-end">
         <AudioFile demo={message} language={language} />
       </div> : <div key={message.id} className="flex flex-col gap-2">
-        <Bubble className="self-end">{message.question}</Bubble><Bubble>{message.reply}</Bubble>
+        <Bubble className="self-end">{message.question}</Bubble>
+        {message.comparison ? <div className="self-start rounded-xl bg-muted p-3">
+          <PauseResult pl={pl} result={message.comparison} />
+          {message.historical_comparison ? <details className="mt-2 text-sm text-muted-foreground">
+            <summary>{pl ? "Skorygowano na podstawie czasów słów" : "Corrected using aligned word timings"}</summary>
+            <p className="mb-0 whitespace-pre-wrap">{message.reply}</p>
+          </details> : null}
+        </div> : <Bubble>{message.reply}</Bubble>}
+        {message.id === latestComparison?.id && message.comparison?.demo_id ? <SaveComparison
+          pl={pl} id={message.id} result={message.comparison} activity={chat.activity ?? []} disabled={held} submit={submit} /> : null}
       </div>)}
+      {latestDemo ? <ComparePause key={latestDemo.id} pl={pl} initialWord={reference ? "" : "plus"}
+        demoId={latestDemo.id} disabled={held} submit={submit} /> : null}
+      {!reference && latestDemo ? <form className="flex flex-col gap-2" onSubmit={async (event) => {
+        event.preventDefault();
+        if (await submit({ action: "approve", delivery, demo_id: latestDemo.id })) setEdit(undefined);
+      }}>
+        <label className="flex flex-col gap-1">{language.delivery}
+          <textarea className={patternInput} value={delivery} maxLength={2000}
+            onChange={(event) => setEdit(event.target.value)} />
+        </label>
+        <button type="submit" disabled={held || !delivery.trim() || sameApproval} className={button(true)}>{language.accept}</button>
+      </form> : null}
+      {approvedVersion ? <p role="status" className="m-0 text-sm">{language.saved} · {language.version} {approvedVersion}</p> : null}
     </div>
     <ChatComposer inputLabel={language.ask} placeholder={language.ask} maxLength={1200}
       mic={voice.mic} recording={voice.recording} transcribing={voice.sending} busy={busy}
@@ -182,14 +216,5 @@ export default function FounderChat({ pl, reference, onReview, onAuditApproved }
       status={voice.retry ? <button type="button" className={button()} onClick={() => void voice.retry?.()}>{language.retry}</button>
         : problem || voice.error ? <p role="alert" className="text-sm text-destructive">{problem || voice.error}</p> : undefined} />
     {!chat.can_ask ? <p className="m-0 text-sm text-muted-foreground">{language.pending}</p> : null}
-    {!reference && latestDemo ? <form className="flex flex-col gap-2" onSubmit={async (event) => {
-      event.preventDefault();
-      if (await submit({ action: "approve", delivery, demo_id: latestDemo.id })) onAuditApproved();
-    }}>
-      <label className="flex flex-col gap-1">{language.delivery}
-        <textarea className={patternInput} value={delivery} maxLength={2000} onChange={(event) => setEdit(event.target.value)} />
-      </label>
-      <button type="submit" disabled={busy || Boolean(voice.recording) || !delivery.trim()} className={button(true)}>{language.accept}</button>
-    </form> : null}
   </section>;
 }
