@@ -133,6 +133,51 @@ async function pressRecorder(label: string) {
 }
 const shown = () => [...host.querySelectorAll("[data-train-clip]")].map((n) => n.getAttribute("data-train-clip"));
 
+it("keeps the approved coach demo playable when Chat opens its exact Library example", async () => {
+  const clip = { title: "Katie McLaughlin", words: "In this case, plus … Who can see where the problem starts?",
+    url: "/katie.mp4", start_ms: 220490, end_ms: 223970 };
+  const demo = { kind: "demonstration", id: "demo-1", filename: "founder-demo.m4a", duration_ms: 3900, measured: true };
+  let uploaded = false;
+  let approval: { delivery: string; version: number; demo: typeof demo } | undefined;
+  vi.mocked(bffFetch).mockImplementation(async (path, request) => {
+    const url = String(path);
+    if (url.endsWith("/founder-chat")) {
+      if (request?.body instanceof FormData) {
+        expect((request.body.get("audio") as File).name).toBe(demo.filename);
+        uploaded = true;
+      }
+      const json = request?.json as { action?: string; delivery?: string; demo_id?: string } | undefined;
+      if (json?.action === "approve") {
+        expect(uploaded && json.demo_id === demo.id).toBe(true);
+        approval = { delivery: json.delivery!, version: 1, demo };
+      }
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: {
+        clip, can_ask: true, delivery: "Pause after plus.", messages: uploaded ? [demo] : [], approval,
+      } };
+    }
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { items: [], next_offset: null } };
+  });
+  await act(async () => root.render(<AiWorkbench initialView={{ tab: "chat" }} />));
+  await settle();
+  expect(host.querySelector('[data-chat-mic][aria-label="Record coach demonstration"]')).toBeTruthy();
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-files]")!.click());
+  await press("Upload recording");
+  const picker = host.querySelector<HTMLInputElement>("[data-chat-file-pick]")!;
+  await act(async () => {
+    Object.defineProperty(picker, "files", { value: [new File(["audio"], demo.filename, { type: "audio/mp4" })] });
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-send]")!.click());
+  await settle();
+  expect(host.textContent).toContain(demo.filename);
+  await press("Accept in Library");
+  expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Library");
+  expect(host.textContent).toContain("Accepted in Library · Version 1");
+  expect(host.textContent).toContain("Pause after plus.");
+  expect(host.querySelector('[data-compact-player] audio[src$="/audio/demo-1"]')).toBeTruthy();
+  expect(new URL(window.location.href).searchParams.get("audit")).toBe("katie");
+});
+
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {
   const paths: string[] = [];
   vi.mocked(bffFetch).mockImplementation(async (path) => {
