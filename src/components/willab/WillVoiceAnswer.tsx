@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { postWillQuestionVoice } from "@/services/api/willQuestion";
 import { NOT_NOW } from "@/lib/willab/leaveWords";
 import type { ComposerRecording } from "./chats/ChatComposer";
@@ -85,19 +84,4 @@ export function useKeyLineHear({
       <TapRow labels={[NOT_NOW]} onTap={() => setLeft(key)} dataAttr={{ "data-key-line-not-now": "" }} />
     ) : null,
   };
-}
-
-/** The speaker's voice answer to Will, in a row's metadata. */
-export function isWillVoice(message: Pick<LoungeMessage, "role" | "metadata">): boolean {
-  return message.role === "user" && message.metadata?.will_voice === true;
-}
-
-/** The speaker's voice answer to Will: the words he heard, on the speaker's
- *  side (N275). */
-export function WillVoiceBubble({ message }: { message: Pick<LoungeMessage, "body"> }) {
-  return (
-    <div data-row="me" data-bubble="" data-will-voice="" className="ml-auto max-w-[85%] rounded-2xl bg-primary px-3 py-2">
-      <div className="whitespace-pre-wrap break-words text-[15px] leading-[1.4] text-primary-foreground">{message.body}</div>
-    </div>
-  );
 }

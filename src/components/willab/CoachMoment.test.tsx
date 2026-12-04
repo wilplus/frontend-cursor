@@ -34,6 +34,7 @@ const api = vi.hoisted(() => ({
   clip: vi.fn(), document: vi.fn(), tempo: vi.fn(), practiceOn: vi.fn(), steps: vi.fn(), decision: vi.fn(),
   ai: vi.fn(), prepareAi: vi.fn(), openPractice: vi.fn(),
 }));
+vi.mock("./useUserId", () => ({ useUserId: () => "signed-in-speaker" }));
 vi.mock("@/lib/api/bffFetch", () => ({ bffFetch: api.clip }));
 vi.mock("@/services/api/idealText", () => ({ fetchIdealText: api.document }));
 vi.mock("@/services/api/consentChoices", () => ({ readPractiseOffered: api.practiceOn }));

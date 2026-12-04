@@ -170,6 +170,7 @@ function clearClaimedThreadMark(): void {
 
 /** The Lounge re-reads its thread when this fires. */
 export const LOUNGE_THREAD_MERGED_EVENT = "willab:lounge-thread-merged";
+export const OWN_CHAT_TITLED_EVENT = "willab:own-chat-titled";
 
 /** Merge the thread on this device into the account, when a claim marked it
  *  as the account's. True when something was merged (the Lounge is told). */

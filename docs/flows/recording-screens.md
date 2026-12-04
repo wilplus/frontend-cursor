@@ -653,6 +653,7 @@ unknown server text.
 ## 6. Changes
 
 - 2026-12-03 · N752 · Start Take opens the recording stage in the personal chat. The deck stays visible while the mic records. Move through its pages with Back and Next. With no deck, the stage shows the saved speaking prompt. Finish Take returns to the same conversation with the recording and its processing status. When ready, the Take offers playback, transcript and feedback. A retry of a kept recording keeps the original chat and upload identity.
+- 2026-12-04 · N757 · Start Take carries the chat’s short topic and deck into the recorder. Without an attachment, show Opening, Main points and Summary. A whole deckless Take can finish on any of the example slides. Finish returns to the same chat. The original audio stays available to retry through a metadata validation error.
 - 2026-12-02 · N747 · An uploaded first Take uses the topic already given in the personal chat. The new project belongs to that chat before the audio is sent.
 
 - 2026-11-28 · N719 · When the take's live readout connection drops, the screen polls from that moment. A connection that is still open is left as it was · FE (this PR)

@@ -345,11 +345,11 @@ describe("Personal chat list", () => {
     expect(document.body.textContent).toContain("Couldn't archive. Try again.");
   });
 
-  it("limits the project menu to edit and red archive", async () => {
+  it("offers edit, red archive and scoped data actions in the chat menu", async () => {
     await renderHome([arc("a", "Board pitch")]);
     await act(async () => button("More options for Board pitch")?.click());
     const menu = document.querySelector<HTMLElement>('[role="menu"]');
-    expect([...menu!.querySelectorAll("button")].map((item) => item.textContent?.trim())).toEqual(["Edit", "Archive"]);
+    expect([...menu!.querySelectorAll("button")].map((item) => item.textContent?.trim())).toEqual(["Edit", "Archive", "Chat data"]);
     expect(button("Archive")?.classList.contains("text-record")).toBe(true);
     expect(api.requestProjectDeletion).not.toHaveBeenCalled();
   });

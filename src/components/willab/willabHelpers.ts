@@ -21,6 +21,16 @@ export function isRetiredCoachScheduling(
     (handoff?.book === true && handoff.send !== true));
 }
 
+export function isRetiredStrengthsMessage(
+  message: Pick<LoungeMessage, "role" | "metadata">,
+): boolean {
+  const metadata = message.metadata;
+  return message.role === "bot" && Boolean(metadata && (
+    metadata.offer === "strengths" || metadata.notebook_intro === "takes" ||
+    [metadata.strength_id, metadata.strength_again, metadata.strength_talk].some((value) => typeof value === "string")
+  ));
+}
+
 /** Founder-approved presentation retirements. Stored rows remain available for
  * audit/recovery; only exact server-authored metadata discriminators are
  * omitted from the visible Lounge thread. Keep these checks strict so malformed
@@ -28,7 +38,7 @@ export function isRetiredCoachScheduling(
 export function isRetiredLoungeMessage(
   message: Pick<LoungeMessage, "role" | "kind" | "metadata">
 ): boolean {
-  return isRetiredCoachScheduling(message) || (
+  return isRetiredCoachScheduling(message) || isRetiredStrengthsMessage(message) || (
     message.role === "bot" &&
     ((message.kind === "cadence" && message.metadata?.beat === 0) ||
       (message.kind === "text" && message.metadata?.note === "human_check") ||

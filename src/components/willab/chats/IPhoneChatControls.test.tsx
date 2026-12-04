@@ -4,14 +4,17 @@ STORY    A speaker sees one working control when iPhone chat switches between UI
 OUTCOME
   O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
   O2  A native thread button runs its existing action once and honours its disabled state.
+  O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.
 PROVES   O1 -> shows one composer and returns the draft to the attachment menu and web fallback
          O2 -> routes a native thread button to its enabled web action
+         O3 -> opens the presentation picker from the native action and keeps it available after cancellation
 */
 import { readFileSync } from "node:fs";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatAction } from "@/lib/phone/chatSurface";
+import PresentationInput from "../PresentationInput";
 import ChatComposer from "./ChatComposer";
 import { WorkspaceSidebar } from "./ChatWorkspace";
 import IPhoneChatActionButton from "./IPhoneChatActionButton";
@@ -116,4 +119,20 @@ it("routes a native thread button to its enabled web action", async () => {
   await paint();
   await act(async () => { deliver({ id, action: "press" }); });
   expect(page).toHaveBeenCalledOnce();
+});
+
+it("opens the presentation picker from the native action and keeps it available after cancellation", async () => {
+  const receive = vi.fn();
+  await draw(<PresentationInput compact nativeChat locale="pl" slides={[]} presentationRef={null} onChange={receive} />);
+  await paint();
+  const native = bridge.present.mock.calls[0][0];
+  expect(native.model).toMatchObject({ style: "upload", title: "Prześlij prezentację", disabled: false });
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const open = vi.spyOn(input, "click");
+  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  expect(open).toHaveBeenCalledOnce();
+  await act(async () => { input.dispatchEvent(new Event("cancel", { bubbles: true })); });
+  expect(receive).not.toHaveBeenCalled();
+  await act(async () => { deliver({ id: native.id, action: "press" }); });
+  expect(open).toHaveBeenCalledTimes(2);
 });

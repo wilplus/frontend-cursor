@@ -264,8 +264,10 @@ export const LEGACY_FAILURES: Failures = {
 export const relayAudio: Relay = async (upstream) => {
   const contentType = upstream.headers.get("Content-Type") || "";
   if (upstream.ok && contentType && !contentType.includes("application/json")) {
-    const out = new NextResponse(await upstream.arrayBuffer(), { status: upstream.status });
+    const body = await upstream.arrayBuffer();
+    const out = new NextResponse(body, { status: upstream.status });
     out.headers.set("Content-Type", contentType);
+    out.headers.set("Content-Length", String(body.byteLength));
     out.headers.set("Cache-Control", "private, max-age=3600");
     out.headers.set("Accept-Ranges", "bytes");
     const range = upstream.headers.get("Content-Range");

@@ -1,6 +1,7 @@
 import { getAuthToken } from "@/lib/api/auth-client";
 import { uiText, type UiLocale } from "@/lib/uiLocale";
 import { guestOwnerHeaders } from "@/services/api/projects";
+import { OWN_CHAT_TITLED_EVENT } from "@/lib/funnel/loungeLocalThread";
 import {
   deckFileError,
   fileTooLargeMessage,
@@ -36,12 +37,14 @@ const PUBLIC_BACKEND_URL = (
 export async function extractPresentation(
   file: File,
   locale: UiLocale = "en",
+  ownChat?: string,
 ): Promise<ExtractResult> {
   const guard = deckFileError(file, locale);
   if (guard) return { status: "error", message: guard };
 
   const form = new FormData();
   form.append("file", file, file.name);
+  if (ownChat) form.append("own_chat", ownChat);
 
   const token = await getAuthToken(); // optional — guest-friendly
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -150,6 +153,7 @@ export async function extractPresentation(
     };
   }
 
-  const body = (await res.json().catch(() => null)) as unknown;
+  const body = (await res.json().catch(() => null)) as { own_chat_title?: unknown } | null;
+  if (typeof body?.own_chat_title === "string") window.dispatchEvent(new Event(OWN_CHAT_TITLED_EVENT));
   return { status: "ok", deck: mapExtractedDeck(body) };
 }
