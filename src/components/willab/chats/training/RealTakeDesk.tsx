@@ -72,14 +72,23 @@ type Word = Window & { text: string };
 type Nomination = Window & { id: string };
 type Playback = { url: string; duration_ms: number };
 type Coaching = { rewrite: string; delivery: string; appraisal: string };
+const INTERVENTION_PAIR = "delivery-demo-or-split-v1";
+const preferenceOptions = {
+  delivery_demo: ["A · Keep the words and demonstrate the delivery.", "A · Zachowaj słowa i pokaż, jak je wypowiedzieć."],
+  split_sentence: ["B · Split the sentence into two and try again.", "B · Podziel zdanie na dwa i spróbuj ponownie."],
+  either: ["Either", "Obie opcje są równie dobre"],
+  neither: ["Neither", "Żadna z nich"],
+} as const;
+type PreferenceChoice = keyof typeof preferenceOptions;
 type Review = Window & {
   id: string;
+  intervention_pair?: string;
   voxtral_example?: boolean;
   observation: { description: string; kind: PatternKind; words: string };
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
   proposal?: Coaching & { exercise: Exercise; version: string };
-  versions: { version: number; approved: Coaching & { intervention?: Intervention }; better_take_id: string | null }[];
+  versions: { version: number; approved: Coaching & { intervention?: Intervention; intervention_preference?: { pair: string; choice: PreferenceChoice } }; better_take_id: string | null }[];
   better_take?: Playback | null;
 };
 type Detail = {
@@ -433,6 +442,10 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
 }) {
   const latest = review.versions.at(-1);
   const previous = latest?.approved.intervention;
+  const showPair = review.intervention_pair === INTERVENTION_PAIR;
+  const savedPreference = latest?.approved.intervention_preference;
+  const initialChoice = savedPreference?.pair === INTERVENTION_PAIR ? savedPreference.choice : null;
+  const [choice, setChoice] = useState<PreferenceChoice | null>(initialChoice);
   const [after, setAfter] = useState<Coaching>(() => {
     const source = latest?.approved ?? review.proposal;
     return { rewrite: source?.rewrite ?? "", delivery: source?.delivery ?? "", appraisal: source?.appraisal ?? "" };
@@ -443,7 +456,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
   const [betterId, setBetterId] = useState(latest?.better_take_id ?? "");
   const disabled = busy || previewing;
   const valid = isValidExercise(exercise);
-  const changed = isChanged(after, { exercise, reason, betterId, example }, latest);
+  const changed = choice !== initialChoice || isChanged(after, { exercise, reason, betterId, example }, latest);
   const canApprove = !disabled && valid
     && hasCoaching(review, after, exercise) && (changed || previous?.decision === "reject");
   const canReject = !disabled && valid && Boolean(reason.trim()) && (changed || previous?.decision !== "reject");
@@ -451,6 +464,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
     ? latest?.version : undefined;
   function submit(decision: Intervention["decision"]) {
     void onSave({ action: "approve", review_id: review.id, version: (latest?.version ?? 0) + 1,
+      ...(showPair && choice ? { intervention_preference: { pair: INTERVENTION_PAIR, choice } } : {}),
       ...after, better_take_id: decision === "approve" ? betterId || null : null,
       ...(exercise ? { intervention: { exercise, decision, reason, ...(decision === "approve" && example ? { example } : {}) } } : {}) });
   }
@@ -462,6 +476,13 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
     <SelectedClip playback={playback} window={review} onError={onAudioError} label={say(locale, "clip")} />
     <p className="m-0 break-words">{review.observation.words}</p>
     <Bubble>{say(locale, "observation")} · {say(locale, review.observation.kind)}{"\n"}{review.observation.description}</Bubble>
+    {showPair ? <fieldset className="flex flex-col gap-2" disabled={disabled}>
+      <legend>{locale === "pl" ? "Od czego zaczniesz pracę z tą osobą?" : "Which would you try first with this speaker?"}</legend>
+      {(Object.keys(preferenceOptions) as PreferenceChoice[]).map((option) => <label key={option} className="flex items-center gap-2">
+        <input type="radio" name={`preference-${review.id}`} checked={choice === option} onChange={() => setChoice(option)} />
+        {preferenceOptions[option][locale === "pl" ? 1 : 0]}
+      </label>)}
+    </fieldset> : null}
     <OriginalProposal locale={locale} review={review} disabled={disabled}
       applyWording={(rewrite) => setAfter({ ...after, rewrite })} />
     <h3 className="m-0 font-semibold">{say(locale, "after")}</h3>
