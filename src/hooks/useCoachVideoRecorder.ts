@@ -90,7 +90,7 @@ function extForMime(mime: string): "webm" | "mp4" {
   return mime.split(";")[0].includes("mp4") ? "mp4" : "webm";
 }
 
-export function useCoachVideoRecorder(): CoachVideoRecorder {
+export function useCoachVideoRecorder(maxDuration = MAX_DURATION_SEC): CoachVideoRecorder {
   const [state, setState] = useState<CoachVideoRecorderState>({ status: "idle" });
   const [previewStream, setPreviewStream] = useState<MediaStream | null>(null);
 
@@ -262,7 +262,7 @@ export function useCoachVideoRecorder(): CoachVideoRecorder {
         const now =
           typeof performance !== "undefined" ? performance.now() : Date.now();
         const elapsed = Math.floor((now - startedAtRef.current) / 1000);
-        if (elapsed >= MAX_DURATION_SEC) {
+        if (elapsed >= maxDuration) {
           // Auto-stop at the cap. stopRef holds the latest stop() so this stale
           // interval closure calls the current one.
           void stopRef.current();
@@ -273,7 +273,7 @@ export function useCoachVideoRecorder(): CoachVideoRecorder {
     } finally {
       startingRef.current = false;
     }
-  }, [teardown, revokeUrl, clearTick]);
+  }, [teardown, revokeUrl, clearTick, maxDuration]);
 
   const stop = useCallback(async () => {
     const recorder = recorderRef.current;

@@ -33,6 +33,9 @@ export default function CoachVideoRecorder({
   onRecorded,
   disabled,
   label = "Record",
+  maxDuration = MAX_DURATION_SEC,
+  maxBytes = MAX_UPLOAD_BYTES,
+  onRecordingChange,
 }: {
   /** Fires with the assembled clip as soon as recording stops (FE-6). */
   onRecorded: (file: File) => void;
@@ -40,8 +43,11 @@ export default function CoachVideoRecorder({
   disabled?: boolean;
   /** Idle-button copy ("Record" vs "Record instead"). */
   label?: string;
+  maxDuration?: number;
+  maxBytes?: number;
+  onRecordingChange?: (recording: boolean) => void;
 }) {
-  const rec = useCoachVideoRecorder();
+  const rec = useCoachVideoRecorder(maxDuration);
   const previewElRef = useRef<HTMLVideoElement | null>(null);
   // FE-6 — one auto-submit per assembled clip (guards StrictMode double-run
   // and re-renders while in the stopped state).
@@ -69,8 +75,10 @@ export default function CoachVideoRecorder({
   // clobber the in-flight upload's idempotency key and race two uploads. The
   // effect re-runs when `disabled` clears and submits then.
   const { state, reset } = rec;
+  const recording = state.status === "recording";
+  useEffect(() => onRecordingChange?.(recording), [recording, onRecordingChange]);
   const tooBig =
-    state.status === "stopped" && state.file.size > MAX_UPLOAD_BYTES;
+    state.status === "stopped" && state.file.size > maxBytes;
   useEffect(() => {
     if (state.status !== "stopped" || tooBig || disabled) return;
     if (submittedRef.current === state.file) return;
@@ -121,7 +129,7 @@ export default function CoachVideoRecorder({
   }
 
   if (state.status === "recording") {
-    const remaining = Math.max(0, MAX_DURATION_SEC - state.elapsedSec);
+    const remaining = Math.max(0, maxDuration - state.elapsedSec);
     return (
       <div className="space-y-2">
         {/* eslint-disable-next-line jsx-a11y/media-has-caption */}

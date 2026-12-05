@@ -252,16 +252,17 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   const clip = { title: "Take 2", words: observation.words, observation: observation.description,
     url: "/take.wav", start_ms: 500, end_ms: 800 };
   const proposal = { rewrite: "The decision is made.", delivery: "", appraisal: "", version: "picker-1",
-    exercise: { tool: "none", line: "", instruction: "", goal: "", pause_after: null } };
+    exercise: { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null } };
+  const coaching = { ...proposal, coaching_text: "Give the decision room to register." };
   let reviewed = false;
-  let approved = false;
+  let approved: object | undefined;
   vi.mocked(bffFetch).mockImplementation(async (input, request) => {
     const url = String(input);
     let body: object = { clip, messages: [], can_ask: true, take_approval_version: approved ? 1 : null };
     if (url.endsWith("/founder-chat/training")) {
-      expect(approved).toBe(true);
-      expect(request?.json).toMatchObject({ action: "preview", take_id: take.id, review_id: "r" });
-      body = { approval_version: 1, split: "train", fingerprint: "preview-id",
+      expect(approved).toBeTruthy();
+      expect(request?.json).toMatchObject({ action: "preview", take_id: take.id, scope: "take" });
+      body = { approval_version: null, split: "train", fingerprint: "preview-id",
         rows: [{ component: "moment_picker", target: { decision: "coach", observation: observation.description } }],
         missing: ["intervention_picker", "mistral_coaching_writer"] };
     }
@@ -270,24 +271,24 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
       const items = library && !approved ? [] : [library ? { take, review_id: "r", words: observation.words } : { take }];
       body = { items, next_offset: null };
     }
-    if (url === path + "/real-take") {
+    if (url.split("?")[0] === path + "/real-take") {
       const json = request?.json as { action?: string } | undefined;
       if (json?.action === "observe") {
-        expect(json).toMatchObject({ description: observation.description, kind: "error", blind: true });
+        expect(json).toMatchObject({ description: observation.description, kind: "error", blind: true, guided: true });
         expect(json).not.toHaveProperty("nomination_id");
         reviewed = true;
         body = { review_id: "r", version: 0 };
       } else if (json?.action === "approve") {
         expect(reviewed).toBe(true);
-        expect(json).toMatchObject({ stamps: { spot: "yes", exercise: "skip", note: "skip" } });
-        approved = true;
+        expect(json).toMatchObject({ stamps: { spot: "yes", exercise: "skip", note: "skip" }, coaching_text_stamp: "yes" });
+        approved = json;
         body = { review_id: "r", version: 1 };
       } else {
         const window = { start_ms: 500, end_ms: 800 };
-        const versions = approved ? [{ version: 1, approved: proposal, better_take_id: null }] : [];
-        body = { take, playback: { url: clip.url, duration_ms: 1000 }, nominations: [{ id: "picker", ...window }],
+        const versions = approved ? [{ version: 1, approved, better_take_id: null }] : [];
+        body = { take, playback: { url: clip.url, duration_ms: 1000 }, blind_pass_complete: reviewed, review_moments: [window],
           words: [{ ...window, text: observation.words }], better_takes: [],
-          reviews: reviewed ? [{ ...window, id: "r", observation, nomination: null, proposal, versions }] : [] };
+          reviews: reviewed ? [{ ...window, id: "r", observation, nomination: null, proposal, coaching, versions }] : [] };
       }
     }
     return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
@@ -310,15 +311,19 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   expect(new URL(window.location.href).searchParams.get("review")).toBe("r");
   expect(host.textContent).not.toContain("Preview training data");
   await press("Edit review");
-  await press("Accept in Library");
-  expect(approved).toBe(false);
+  expect(approved).toBeUndefined();
   await change("Right spot?", "yes");
+  await press("Next");
+  expect(field("Coaching text").value).toBe(coaching.coaching_text);
+  await change("Right coaching text and wording?", "yes");
+  await press("Next");
   await change("Right exercise?", "skip");
-  expect(field("Right note?").value).toBe("skip");
+  await press("Next");
+  await press("Next");
   await press("Accept in Library");
-  expect(approved).toBe(true);
+  expect(approved).toBeTruthy();
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
-  expect(host.textContent).toContain("Accepted in Library · Version 1");
+  expect(host.querySelector<HTMLAnchorElement>('a[href*="tab=library"]')?.textContent).toBe("Open saved example in Library");
   await press("Preview training data");
   expect(host.querySelector("pre")?.textContent).toContain(observation.description);
   expect(host.textContent).toContain("Waiting for a usable judgment · Intervention Picker, Mistral");
@@ -345,8 +350,8 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
     return tokens.map((text, wordIndex) => ({ text, start_ms: boundary(wordIndex), end_ms: boundary(wordIndex + 1) }));
   });
   const proposal = { rewrite: "Picker wording.", delivery: "", appraisal: "", version: "picker-1",
-    exercise: { tool: "none", line: "", instruction: "", goal: "", pause_after: null } };
-  const reviews: object[] = [];
+    exercise: { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null } };
+  const reviews: { id: string; start_ms: number; end_ms: number; observation: { kind: string; description: unknown; words: string } }[] = [];
   let firstCommand: unknown;
   vi.mocked(bffFetch).mockImplementation(async (path, request) => {
     const url = String(path);
@@ -356,7 +361,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         ? { takes_reviewed: 0, takes_to_review: 1, reviewed_fragments: 0, first_picker_target: 200 }
         : { items: [{ take }], next_offset: null };
     }
-    if (url === base + "/" + take.id) {
+    if (url.split("?")[0] === base + "/" + take.id) {
       if (request?.method === "POST") {
         const label = request.json as Record<string, unknown>;
         if (!firstCommand) {
@@ -365,14 +370,16 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         }
         const index = reviews.length;
         if (!index) expect(label.command_id).toBe(firstCommand);
-        expect(label).toMatchObject({ action: "observe", blind: true, ...moments[index],
+        expect(label).toMatchObject({ action: "observe", blind: true, guided: true, ...moments[index],
           kind: ["error", "praise", "control"][index], description: ["Give the deadline a beat.", "The reason lands.", "Leave it alone."][index] });
         const id = "review-" + index;
-        reviews.push({ ...moments[index], id, observation: { kind: label.kind, description: label.description, words: passages[index] },
-          nomination: null, proposal, versions: [] });
+        reviews.push({ ...moments[index], id, observation: { kind: String(label.kind), description: label.description, words: passages[index] } });
         body = { review_id: id, version: 0 };
       } else {
-        body = { take, words, review_moments: moments, reviews, better_takes: [],
+        const complete = reviews.length === moments.length;
+        body = { take, words, review_moments: moments, blind_pass_complete: complete, better_takes: [],
+          reviews: reviews.map((item) => ({ ...item, nomination: null, versions: [], proposal: complete ? proposal : null,
+            coaching: complete && item.observation.kind !== "control" ? { ...proposal, coaching_text: "Draft feedback." } : null })),
           playback: { url: "/take.wav", duration_ms: 15800 } };
       }
     }
@@ -392,6 +399,8 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await act(async () => root.render(<AiWorkbench initialView={{ tab: "waiting" }} />));
   await settle();
   await openTake();
+  expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
+  await press("Choose a fragment");
   expect(field("First word").value).toBe("0");
   expect(field("Last word").value).toBe("3");
   expect(host.querySelector("form p")?.textContent).toBe(passages[0]);
@@ -399,9 +408,6 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.querySelector("form p")?.textContent).toBe("Our deadline");
 
   await press("Back");
-  await press("Chat");
-  await press("Review a Take");
-  await openTake();
   expect(host.textContent).toContain(passages[0]);
   expect(host.textContent).not.toContain(passages[1]);
   expect(() => field("First word")).toThrow();
@@ -418,7 +424,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
 
   await press("Back");
   await openTake();
-  expect(host.textContent).toContain("Saved reviews · 1 / 3");
+  expect(host.textContent).toContain("First pass · 1 / 3");
   await hear("praise", "The reason lands.");
   await press("Choose a fragment");
   expect(field("First word").value).toBe("7");
@@ -427,15 +433,12 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await press("Back");
   expect(host.textContent).toContain(passages[2]);
   await hear("control", "Leave it alone.");
-  expect(host.textContent).toContain("Saved reviews · 3 / 3");
+  expect(host.textContent).toContain("Review coaching · 1 / 2");
   expect(host.textContent).not.toContain("Save observation");
-  expect(host.textContent).not.toContain("Original Picker suggestion");
-
-  await change("Saved reviews", "review-0");
   expect(host.textContent).toContain("Give the deadline a beat.");
   expect(host.textContent).toContain("Original Picker suggestion");
   expect(host.textContent).toContain(proposal.rewrite);
-  expect(host.textContent).toContain("Accept in Library");
+  expect(host.textContent).not.toContain("Accept in Library");
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {

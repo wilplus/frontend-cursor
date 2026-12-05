@@ -19,17 +19,18 @@ const TABS = [
   ["chat", "Chat", "Chat"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
-export type AiView = { tab: Tab; reference?: ReviewedRealTake; audit?: boolean };
+export type AiView = { tab: Tab; reference?: ReviewedRealTake; audit?: boolean; reviewTake?: string };
 
 function saveAiView(next: AiView) {
   const url = new URL(window.location.href);
-  for (const key of ["tab", "take", "review", "audit"]) url.searchParams.delete(key);
+  for (const key of ["tab", "take", "review", "audit", "reviewTake"]) url.searchParams.delete(key);
   if (next.tab !== "waiting" || next.reference) url.searchParams.set("tab", next.tab);
   if (next.reference) {
     url.searchParams.set("take", next.reference.takeId);
     url.searchParams.set("review", next.reference.reviewId);
   }
   if (next.audit) url.searchParams.set("audit", "katie");
+  if (next.reviewTake) url.searchParams.set("reviewTake", next.reviewTake);
   window.history.replaceState(window.history.state, "", url);
 }
 
@@ -39,7 +40,9 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
   const [view, setView] = useState<AiView>(initialView);
   const { tab, reference } = view;
   const [chatReference, setChatReference] = useState(initialView.reference);
-  const [reviewTools, setReviewTools] = useState<"list" | OpenRealTake | null>(null);
+  const [reviewTools, setReviewTools] = useState<"list" | OpenRealTake | null>(
+    initialView.reviewTake ? { takeId: initialView.reviewTake } : null,
+  );
   const [chatRevision, setChatRevision] = useState(0);
   const [experiment, setExperiment] = useState<"takes" | "recorded" | null>(null);
   const recordedExamples = tab === "experiments" && experiment === "recorded";
@@ -51,15 +54,16 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
     saveAiView(next);
   }
 
-  const setTab = (next: Tab) => navigate({ tab: next, reference: next === "chat" ? chatReference : undefined });
+  const setTab = (next: Tab) => navigate({ tab: next, reference: next === "chat" ? chatReference : undefined,
+    reviewTake: next === "chat" && reviewTools && reviewTools !== "list" ? reviewTools.takeId : undefined });
+  const showReviewTools = (selected: "list" | OpenRealTake | null) => {
+    setReviewTools(selected);
+    navigate({ tab: "chat", reference: chatReference, reviewTake: selected && selected !== "list" ? selected.takeId : undefined });
+  };
   const openChat = (selected?: ReviewedRealTake) => {
     setReviewTools(null);
     setChatReference(selected);
     navigate({ tab: "chat", reference: selected });
-  };
-  const savedInChat = (selected: ReviewedRealTake) => {
-    setChatRevision((number) => number + 1);
-    openChat(selected);
   };
   const openApproved = ({ takeId, reviewId }: OpenRealTake) => {
     if (reviewId) navigate({ tab: "library", reference: { takeId, reviewId } });
@@ -78,13 +82,13 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
   return <main className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-6 sm:px-7">
     <h1 className="m-0 text-2xl font-semibold">AI</h1>
     {tab === "waiting" ? <RealTakeQueue key={reference?.reviewId ?? "waiting"} locale={locale} navigation={navigation}
-      initialReference={reference} onChat={openChat} onApproved={openApproved} /> : tab === "chat" ? <>
+      initialReference={reference} onChat={openChat} onApproved={openApproved} onReviewTake={showReviewTools} /> : tab === "chat" ? <>
       {navigation}
-      {reviewTools ? <ChatReviewTools locale={locale} selection={reviewTools} onSelect={setReviewTools}
-        onDiscuss={openChat} onSaved={savedInChat} /> : null}
+      {reviewTools ? <ChatReviewTools locale={locale} selection={reviewTools} onSelect={showReviewTools}
+        onDiscuss={openChat} onSaved={() => setChatRevision((number) => number + 1)} /> : null}
       <div hidden={reviewTools !== null}>
         <FounderChat key={(reference?.reviewId ?? "audit") + "/" + chatRevision} pl={polish} reference={reference}
-          onReview={() => { if (reference) setReviewTools(reference); }} onBrowseTakes={() => setReviewTools("list")} />
+          onReview={() => { if (reference) showReviewTools(reference); }} onBrowseTakes={() => showReviewTools("list")} />
       </div>
     </> : tab === "library" && (view.audit || reference) ? <>
       {navigation}

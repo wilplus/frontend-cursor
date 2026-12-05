@@ -59,7 +59,7 @@ function ExampleActions({ original, corrected, guided, valid, locked, saved, mic
   </div>;
 }
 
-function canUseVoxtral(exercise: Exercise) {
+export function canUseVoxtral(exercise: Exercise) {
   return exercise.tool === "rehearse" || exercise.tool === "sniper" ||
     (exercise.tool === "pause" && exercise.direction === "add");
 }
@@ -69,7 +69,7 @@ export function ExamplePlayer({ example, title }: { example: Example; title: str
     src={`data:${example.content_type};base64,${example.audio}`} />;
 }
 
-async function encodeRecording(blob: Blob): Promise<Example> {
+export async function encodeRecording(blob: Blob): Promise<Example> {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let raw = "";
   for (let offset = 0; offset < bytes.length; offset += 8192) {
@@ -79,11 +79,11 @@ async function encodeRecording(blob: Blob): Promise<Example> {
 }
 
 export default function InterventionExercise({ locale, path, reviewId, words, exercise, onChange,
-  onPreview, existingVersion, targets, disabled, onBusy, voxtral = false, forceNoExercise = false }: {
+  onPreview, existingVersion, targets, disabled, onBusy, voxtral = false, forceNoExercise = false, fieldsOnly = false }: {
   locale: string; path: string; reviewId: string; words: string[]; exercise: Exercise;
   onChange: (exercise: Exercise) => void; onPreview: (example: Example | null) => void;
   existingVersion?: number; targets?: FeedbackTargets; disabled: boolean; onBusy: (busy: boolean) => void;
-  voxtral?: boolean; forceNoExercise?: boolean;
+  voxtral?: boolean; forceNoExercise?: boolean; fieldsOnly?: boolean;
 }) {
   const [example, setExample] = useState<{ key: string; media: Example }>();
   const [loading, setLoading] = useState(false);
@@ -120,8 +120,8 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
   }
   const mic = useRecorder(15, (blob) => void load(blob));
   useEffect(() => {
-    onBusy(loading || mic.requesting || mic.recording);
-  }, [loading, mic.requesting, mic.recording, onBusy]);
+    if (!fieldsOnly) onBusy(loading || mic.requesting || mic.recording);
+  }, [loading, mic.requesting, mic.recording, onBusy, fieldsOnly]);
   const locked = disabled || loading || mic.requesting || mic.recording;
   const valid = exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim()
     && (exercise.tool !== "pause" || exercise.pause_after !== null);
@@ -133,7 +133,7 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
           onChange={(event) => {
             const tool = event.target.value as Exercise["tool"];
             change({ tool, direction: Object.keys(TOOLS[tool].directions)[0],
-              pause_after: null });
+              pause_after: null, ...(fieldsOnly && !exercise.line ? { line: words.join(" ") } : {}) });
           }}>
           {(Object.keys(TOOLS) as Exercise["tool"][]).map((tool) => <option key={tool} value={tool}
             disabled={tool === "pause" && words.length < 2}>{TOOLS[tool].names[language]}</option>)}
@@ -164,7 +164,7 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
         <textarea className={patternInput} value={exercise[field]} maxLength={limit} disabled={locked}
           onChange={(event) => change({ [field]: event.target.value })} />
       </label>)}
-      <ExampleActions original={voxtral} corrected={canRenderVoxtral} guided={canLoad || canRenderVoxtral}
+      {!fieldsOnly && <><ExampleActions original={voxtral} corrected={canRenderVoxtral} guided={canLoad || canRenderVoxtral}
         valid={Boolean(valid)} locked={locked} saved={Boolean(existingVersion && !example)}
         mic={mic} disabled={disabled || loading} say={say} load={load} />
       {mic.denied ? <p role="status" className="m-0 text-sm">{say("The microphone is unavailable.", "Mikrofon jest niedostępny.")}</p> : null}
@@ -173,6 +173,7 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
         {say("The example couldn’t be prepared. Try again or record a coach example.", "Nie udało się przygotować przykładu. Spróbuj ponownie lub nagraj własny.")}
       </p> : null}
       {example?.key === key ? <ExamplePlayer example={example.media} title={title} /> : null}
+      </>}
       {voiceTool(exercise.tool) ? <VoiceFeedbackPreview key={JSON.stringify([key, targets])}
         polish={language === 1} tool={exercise.tool} direction={exercise.direction} targets={targets} disabled={locked} /> : null}
     </> : null}
