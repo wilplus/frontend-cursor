@@ -88,6 +88,10 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
                 self.install(button, id: id, host: host)
                 button.frame = frame
                 button.apply(model)
+                let natural = button.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude))
+                let wrapped = button.sizeThatFits(CGSize(width: frame.width, height: .greatestFiniteMagnitude))
+                call.resolve(["labelWidth": ceil(natural.width), "labelHeight": max(44, ceil(wrapped.height))])
+                return
             case "inline":
                 let button = self.slots[id] as? ChatInlineButton ?? ChatInlineButton(frame: .zero)
                 guard button.apply(model, size: frame.size) else {
@@ -383,7 +387,8 @@ private final class ChatThreadButton: UIButton {
         let history = style == "history"
         var appearance: UIButton.Configuration = history ? .plain() : .tinted()
         appearance.title = title
-        appearance.titleLineBreakMode = .byTruncatingTail
+        appearance.titleLineBreakMode = .byWordWrapping
+        appearance.titleAlignment = .center
         appearance.baseForegroundColor = history ? .secondaryLabel : .label
         appearance.baseBackgroundColor = .secondarySystemBackground
         appearance.cornerStyle = .medium

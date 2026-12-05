@@ -11,6 +11,8 @@ final class ChatDockView: UIView, UITextViewDelegate {
     private let hint = UILabel()
     private let clock = UILabel()
     private let wave = UIStackView()
+    private var levels: [NSLayoutConstraint] = []
+    private let recordingDot = UIView()
     private let pill = UIStackView()
     private var placement: [NSLayoutConstraint] = []
     private var model: [String: Any] = [:]
@@ -61,12 +63,19 @@ final class ChatDockView: UIView, UITextViewDelegate {
         wave.axis = .horizontal
         wave.alignment = .center
         wave.spacing = 2
-        for height: CGFloat in [7, 13, 9, 18, 12, 21, 14, 8, 15, 11] {
+        recordingDot.backgroundColor = .systemRed
+        recordingDot.layer.cornerRadius = 4
+        wave.addArrangedSubview(recordingDot)
+        NSLayoutConstraint.activate([recordingDot.widthAnchor.constraint(equalToConstant: 8),
+                                     recordingDot.heightAnchor.constraint(equalToConstant: 8)])
+        for _ in 0..<10 {
             let bar = UIView()
             bar.backgroundColor = .secondaryLabel
             bar.layer.cornerRadius = 1.5
             wave.addArrangedSubview(bar)
-            NSLayoutConstraint.activate([bar.heightAnchor.constraint(equalToConstant: height), bar.widthAnchor.constraint(equalToConstant: 3)])
+            let height = bar.heightAnchor.constraint(equalToConstant: 2)
+            levels.append(height)
+            NSLayoutConstraint.activate([height, bar.widthAnchor.constraint(equalToConstant: 3)])
         }
         let space = UIView()
         wave.addArrangedSubview(space)
@@ -129,6 +138,16 @@ final class ChatDockView: UIView, UITextViewDelegate {
         if recording && input.isFirstResponder { input.resignFirstResponder() }
         input.isHidden = recording
         for item in [stop, wave, clock] as [UIView] { item.isHidden = !recording }
+        let samples = (data["levels"] as? [NSNumber] ?? []).suffix(levels.count)
+        recordingDot.isHidden = !samples.isEmpty
+        for (index, height) in levels.enumerated() {
+            let bar = wave.arrangedSubviews[index + 1]
+            bar.isHidden = index >= samples.count
+            if !bar.isHidden {
+                let level = CGFloat(truncating: samples[samples.startIndex + index])
+                height.constant = 2 + 19 * min(1, max(0, level))
+            }
+        }
         let time = data["elapsed"] as? Int ?? 0
         clock.text = String(format: "%d:%02d", time / 60, time % 60)
         setIcon(secondary, symbol: recording ? "trash" : "plus", label: recording ? "discard" : "fileLabel")
