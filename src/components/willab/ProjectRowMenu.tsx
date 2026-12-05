@@ -47,6 +47,12 @@ export interface ConfirmCopy {
   failedLabel?: string;
 }
 
+/** The native list invokes the same current action as the visible web menu. */
+const rowCommands = new WeakMap<HTMLButtonElement, (id: string) => void>();
+export function activateRowCommand(button: HTMLButtonElement, id: string) {
+  if (button.isConnected && !button.disabled) rowCommands.get(button)?.(id);
+}
+
 const MENU_WIDTH = 176;
 const MENU_EDGE_GAP = 8;
 const MENU_TRIGGER_GAP = 4;
@@ -140,6 +146,16 @@ export default function ProjectRowMenu({
       : []),
   ];
 
+  function run(action: RowMenuAction) {
+    setOpen(false);
+    if (action.confirm) {
+      setPendingAction(action);
+      return;
+    }
+    setFailedDirect(null);
+    void action.onRun().catch(() => false).then(ok => setFailedDirect(ok ? null : action.failedLabel ?? failedLabel));
+  }
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -169,6 +185,16 @@ export default function ProjectRowMenu({
       <button
         type="button"
         aria-label={menuAriaLabel ?? `More options for ${label}`}
+        ref={button => {
+          if (button) rowCommands.set(button, id => {
+            const action = menuActions.find(item => item.label === id);
+            if (action) run(action);
+          });
+        }}
+        data-chat-row-menu={JSON.stringify(menuActions.map(action => ({
+          id: action.label, title: action.label, destructive: Boolean(action.destructive),
+          symbol: action.icon === Archive ? "archivebox" : action.icon === Pencil ? "pencil" : action.icon === Trash2 ? "trash" : undefined,
+        })))}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(event) => {
@@ -202,17 +228,7 @@ export default function ProjectRowMenu({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setOpen(false);
-                  if (action.confirm) {
-                    setPendingAction(action);
-                    return;
-                  }
-                  setFailedDirect(null);
-                  void action.onRun()
-                    .catch(() => false)
-                    .then((ok) =>
-                      setFailedDirect(ok ? null : action.failedLabel ?? failedLabel),
-                    );
+                  run(action);
                 }}
                 className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-[14px] transition hover:bg-muted ${
                   action.destructive ? "text-record" : "text-foreground"

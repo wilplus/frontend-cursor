@@ -40,11 +40,36 @@
 
 .iphone-new-chat { padding: 12px var(--chat-inset-right) max(12px, env(safe-area-inset-bottom, 0px)) var(--chat-inset-left); }
 [data-iphone-chat] [data-chat-main] :is([data-bubble], [data-chat-words], [data-project-pending-answer], [data-project-chat-error], [data-chat-greeting]) { font-size: 17px; }
-[data-iphone-chat] :is(.iphone-back, .iphone-profile, .iphone-search-button, [data-new-chat], [data-chat-row]):active { opacity: .7; }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-iphone-chat] [data-conversation-scroll], .iphone-panel:not([hidden]) > :not(header) {
-    animation: iphone-chat-appear 140ms ease-out;
-  }
+[data-iphone-chat] [data-chat-main] { overflow: hidden; }
+[data-iphone-chat] [data-conversation-scroll][data-rhythm] { row-gap: 8px; }
+[data-iphone-chat] [data-conversation-scroll][data-rhythm] > :not(:first-child) { margin-top: 0; }
+[data-iphone-chat] :is(.iphone-back, .iphone-profile, .iphone-search-button, [data-new-chat]):active { opacity: .85; }
+
+/* Match the native dock while it is mounting and on older app builds. */
+[data-iphone-chat] [data-chat-phone] [data-chat-composer] {
+  --iphone-fill: #f2f2f7;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  padding: 0 3px 0 0;
 }
-@keyframes iphone-chat-appear { from { opacity: .8; } to { opacity: 1; } }
+.dark [data-iphone-chat] [data-chat-phone] [data-chat-composer] { --iphone-fill: #1c1c1e; }
+[data-iphone-chat] [data-chat-phone] [data-chat-composer]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 52px;
+  background: var(--iphone-fill);
+  border-radius: 22px;
+}
+[data-iphone-chat] [data-chat-files] { width: 44px; height: 44px; margin-right: 8px; background: var(--iphone-fill); }
+[data-iphone-chat] [data-chat-input] { padding-left: 11px; }
+[data-iphone-chat] [data-conversation-scroll][data-rhythm] > [data-row] + [hidden] + [data-row] { margin-top: 4px; }
+[data-iphone-chat] [data-conversation-scroll][data-rhythm] > [data-row="app"] + [hidden] + [data-row="app"],
+[data-iphone-chat] [data-conversation-scroll][data-rhythm] > [data-row="me"] + [hidden] + [data-row="me"] { margin-top: -6px; }
+[data-iphone-chat] [data-chat-composer]:has([data-chat-send]) [data-chat-mic]:not([data-recording]) { display: none; }
+.chat-wait-logo { display: none; }
+html[data-app="native"] .chat-wait-logo { display: inline-flex; }
+html[data-app="native"] .chat-wait-spinner { display: none; }

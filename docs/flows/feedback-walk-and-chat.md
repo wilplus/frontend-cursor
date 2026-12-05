@@ -2640,6 +2640,8 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-05 · N765 · The iPhone renders its chat layout from the first paint. Its row menu runs the existing Edit and Archive actions; its attachment menu keeps the editor in place. Conversation rows have space between them and waits use the monochrome mark. On earlier iPhone builds, leaving the conversation also dismisses its attachment menu.
+
 - 2026-12-02 · N744 · Use the same plain-language rule in chat, recorded replies and the Take feedback walk.
 
 - 2026-12-02 · founder screenshot, 2 December 2026 ("fix the mixed language too") · The composer's placeholder follows the app's language, as the line above it does: "Wpisz odpowiedź", "Napisz do Willa", "Napisz tutaj", "Napisz o tym projekcie" in Polish. `chats/loungePlace.tsx`, `ProjectChat.tsx`, `lib/uiLocale.ts`.

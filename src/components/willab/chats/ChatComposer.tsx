@@ -1,8 +1,10 @@
 "use client";
 
 import { OwnChatDraftInput } from "./OwnChatDraft";
-import { useEffect, useImperativeHandle, useMemo, useRef, useContext, useState, type ReactNode, type Ref } from "react";
-import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useContext, useState, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
+import { LoadingBubble } from "../LoadingState";
+import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Plus, Square, Trash2, X } from "lucide-react";
 import { useChatCapabilities, pickIPhoneChatFile } from "@/lib/phone/chatSurface";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 import { isParticipating } from "@/lib/life/types";
@@ -124,7 +126,8 @@ function useIPhoneFileActions(enabled: boolean, files: readonly ComposerFileActi
   const selection = useRef<((id: string) => void) | null>(null);
   return {
     selection,
-    options: capabilities.documentPicker && supportsDocumentMenu(files) ? files.map(attachmentOption) : [],
+    nativePicker: Boolean(capabilities.documentPicker),
+    options: capabilities.anchoredMenus && capabilities.documentPicker && supportsDocumentMenu(files) ? files.map(attachmentOption) : [],
     needsWeb: Boolean(staged && !capabilities.stagedAttachments),
   };
 }
@@ -263,7 +266,7 @@ function ComposerBar({
       <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot selection={attachments.selection} files={files} onPick={file => { protectDraft?.(); setStagedFile(file); }} disabled={submitting} />
+        <FilesSlot nativePicker={attachments.nativePicker} selection={attachments.selection} files={files} onPick={file => { protectDraft?.(); setStagedFile(file); }} disabled={submitting} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
         <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
@@ -294,7 +297,8 @@ function VoiceActivity({ recording, transcribing, label }: {
   if (!transcribing) return null;
   return (
     <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm text-muted-foreground">
-      <LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" />
+      <span className="chat-wait-spinner"><LoaderCircle className="size-4 shrink-0 motion-safe:animate-spin" /></span>
+      <span className="chat-wait-logo"><LoadingBubble size={20} /></span>
       {label}
     </span>
   );
@@ -382,7 +386,8 @@ function ComposerDrafts({ stagedFile, voiceDraft, queued, locked, onRemoveFile }
   );
 }
 
-function FilesSlot({ files, onPick, disabled, selection }: {
+function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
+  nativePicker: boolean;
   selection: Ref<(id: string) => void>;
   files: readonly ComposerFileAction[];
   onPick: (file: StagedFile) => void;
@@ -393,7 +398,38 @@ function FilesSlot({ files, onPick, disabled, selection }: {
   const [open, setOpen] = useState(false);
   const [fileError, setFileError] = useState(false);
   const slot = useRef<HTMLDivElement>(null);
-  const scope = useWorkspaceSidebar()?.scope;
+  const sidebar = useWorkspaceSidebar();
+  const scope = sidebar?.scope;
+  const phone = sidebar?.iphone === true;
+  const menu = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState({ left: 0, bottom: 0 });
+  useLayoutEffect(() => {
+    if (!phone || !open) return;
+    const place = () => {
+      const rect = slot.current?.getBoundingClientRect();
+      if (rect) setPosition({ left: Math.max(8, rect.left), bottom: window.innerHeight - rect.top + 6 });
+    };
+    place();
+    const viewport = window.visualViewport;
+    const chat = slot.current?.closest("[data-iphone-chat]");
+    const layout = new ResizeObserver(place);
+    const visibility = new MutationObserver(() => {
+      if (slot.current?.closest("[hidden], [inert]")) setOpen(false);
+    });
+    if (chat) {
+      layout.observe(chat);
+      visibility.observe(chat, { subtree: true, attributes: true, attributeFilter: ["hidden", "inert"] });
+    }
+    window.addEventListener("resize", place);
+    viewport?.addEventListener("resize", place);
+    return () => {
+      layout.disconnect();
+      visibility.disconnect();
+      window.removeEventListener("resize", place);
+      viewport?.removeEventListener("resize", place);
+    };
+  }, [phone, open]);
+  useEffect(() => { setOpen(false); }, [scope]);
   // A return to a previous chat must not revive an outstanding picker.
   const owner = useMemo(() => ({}), [scope]);
   const current = useRef({ owner, files, disabled });
@@ -405,7 +441,7 @@ function FilesSlot({ files, onPick, disabled, selection }: {
   useEffect(() => {
     if (!open) return;
     function outside(event: PointerEvent) {
-      if (event.target instanceof Node && !slot.current?.contains(event.target)) setOpen(false);
+      if (event.target instanceof Node && !slot.current?.contains(event.target) && !menu.current?.contains(event.target)) setOpen(false);
     }
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
@@ -439,9 +475,11 @@ function FilesSlot({ files, onPick, disabled, selection }: {
   function select(action: ComposerFileAction) {
     setFileError(false);
     setOpen(false);
-    trigger.current?.focus();
+    if (!phone) trigger.current?.focus();
     if ("open" in action) {
       action.open();
+    } else if (phone && nativePicker && !fileError && supportsDocumentMenu([action])) {
+      void chooseDocument(action, attachmentOption(action).id);
     } else if (picker.current) {
       choice.current = action;
       picker.current.accept = action.accept ?? "";
@@ -449,32 +487,37 @@ function FilesSlot({ files, onPick, disabled, selection }: {
     }
   }
 
+  const popup = open && (
+    <div ref={menu} data-chat-files-menu="" style={phone ? position : undefined}
+      className={cn(phone ? "fixed z-[58]" : "absolute bottom-full left-0 z-20 mb-2",
+        "grid min-w-44 max-w-[calc(100vw-16px)] rounded-xl border border-border bg-background p-1 text-sm text-foreground shadow-lg")}
+      onPointerDown={event => { if (phone && event.pointerType === "mouse") event.preventDefault(); }}>
+      {fileError && <p role="alert" className="px-2.5 py-1">{uiText(locale, "tryAgain")}</p>}
+      {files.map((action) => (
+        <button key={action.label} type="button" onClick={() => select(action)}
+          className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
+          {"icon" in action && action.icon ? action.icon
+            : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
+            : <File className="size-4" aria-hidden />}
+          {action.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div ref={slot} className="relative shrink-0" onKeyDown={(event) => {
       if (event.key === "Escape" && open) {
         event.stopPropagation();
         setOpen(false);
-        trigger.current?.focus();
+        if (!phone) trigger.current?.focus();
       }
     }}>
       <button ref={trigger} type="button" className={CONTROL} aria-label={copy.files} title={copy.files} data-chat-files=""
-        aria-expanded={open} disabled={disabled || !files.length} onClick={() => setOpen((shown) => !shown)}>
-        <Paperclip className="size-[18px]" aria-hidden />
+        aria-expanded={open} disabled={disabled || !files.length} onMouseDown={event => { if (phone) event.preventDefault(); }} onClick={() => setOpen((shown) => !shown)}>
+        {phone ? <Plus className="size-6" aria-hidden /> : <Paperclip className="size-[18px]" aria-hidden />}
       </button>
-      {open ? (
-        <div className="absolute bottom-full left-0 z-20 mb-2 grid min-w-44 rounded-xl border border-border bg-background p-1 text-sm text-foreground shadow-lg">
-          {fileError && <p role="alert" className="px-2.5 py-1">{uiText(locale, "tryAgain")}</p>}
-          {files.map((action) => (
-            <button key={action.label} type="button" onClick={() => select(action)}
-              className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
-              {"icon" in action && action.icon ? action.icon
-                : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
-                : <File className="size-4" aria-hidden />}
-              {action.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      {popup && (phone ? createPortal(popup, document.body) : popup)}
       {files.some((action) => "sendFile" in action) ? <input ref={picker} type="file" hidden data-chat-file-pick="" onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";

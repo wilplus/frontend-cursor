@@ -1,7 +1,5 @@
 "use client";
 
-import { useRef } from "react";
-import { useChatSurface } from "@/lib/phone/chatSurface";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 
@@ -60,17 +58,10 @@ export function LoadingSurface({
 /** The shared circular three-dot loader. Opacity changes only; the dots never
  *  jump, so the footprint stays calm at every size. */
 export function LoadingBubble({ size = 64, className }: { size?: number; className?: string }) {
-  const mark = useRef<HTMLSpanElement>(null);
-  useChatSurface(mark, "mark", true, () => {
-    const node = mark.current;
-    if (!node) return null;
-    return { background: getComputedStyle(node).backgroundColor, ink: getComputedStyle(node.firstElementChild ?? node).backgroundColor,
-      reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches };
-  });
   const dotSize = Math.max(2, Math.round(size * 0.1));
   const gap = Math.max(2, Math.round(size * 0.06));
   return (
-    <span ref={mark}
+    <span
       className={`flex shrink-0 items-center justify-center rounded-full bg-muted${className ? ` ${className}` : ""}`}
       style={{ height: size, width: size, gap }}
       aria-hidden="true"

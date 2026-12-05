@@ -19,10 +19,15 @@ export default function NativeAppearance() {
   useEffect(() => {
     if (!appearanceAvailable()) return;
     let live = true;
-    let ringOn = false;
+    let ringOn: boolean | null = null;
+    let displayed: Style | null = null;
     let system: Style | null = null;
     const show = () => {
-      if (live) void applyStyle(chosenStyle({ ringOn, system }));
+      if (!live || ringOn === null || system === null) return;
+      const style = chosenStyle({ ringOn, system });
+      if (style === displayed) return;
+      displayed = style;
+      void applyStyle(style);
     };
     const handles: { remove: () => Promise<void> }[] = [];
 
@@ -31,7 +36,7 @@ export default function NativeAppearance() {
         ringOn = ring.featuresOn.has(DARK_MODE_FEATURE);
         show();
       })
-      .catch(() => undefined);
+      .catch(() => { if (ringOn === null) { ringOn = false; show(); } });
     const unsubscribe = subscribeRingState((ring) => {
       ringOn = ring.featuresOn.has(DARK_MODE_FEATURE);
       show();
@@ -41,7 +46,7 @@ export default function NativeAppearance() {
         system = style;
         show();
       })
-      .catch(() => undefined);
+      .catch(() => { if (system === null) { system = "light"; show(); } });
     void Appearance.addListener("systemChange", ({ style }) => {
       system = style;
       show();

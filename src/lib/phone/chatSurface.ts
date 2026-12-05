@@ -1,12 +1,13 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useLayoutEffect, useId, useRef, useState, type RefObject } from "react";
 import { readNativeFile, type NativeFileRange, type NativeFileReference } from "./nativeFile";
+import { AppRequest } from "@/components/pwa/NativeAppMarker";
 import "./chatSurface.css";
 
 export type NativeBox = { x: number; y: number; width: number; height: number };
 export type ChatAction = { id: string; action: string; value?: string; row?: string; revision?: number };
 type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button"; box: NativeBox; model: object };
-type ChatCapabilities = { buttons?: boolean; documentPicker?: boolean; stagedAttachments?: boolean };
+type ChatCapabilities = { buttons?: boolean; documentPicker?: boolean; stagedAttachments?: boolean; anchoredMenus?: boolean };
 type ChatSurfacePlugin = {
   capabilities(): Promise<ChatCapabilities>;
   pickAttachment(options: { accept: string }): Promise<{ cancelled: true } | (NativeFileReference & { name: string; lastModified: number })>;
@@ -52,9 +53,10 @@ export function hasIPhoneChat(): boolean {
   return isIPhoneApp() && Capacitor.isPluginAvailable("ChatSurface");
 }
 export function useIPhoneChat() {
-  const [available, setAvailable] = useState(false);
-  useEffect(() => { setAvailable(hasIPhoneChat()); }, []);
-  return available;
+  const initial = useContext(AppRequest);
+  const [available, setAvailable] = useState(initial);
+  useEffect(() => { if (!initial) setAvailable(isIPhoneApp()); }, [initial]);
+  return initial || available;
 }
 export function boxOf(element: Element): NativeBox {
   const { x, y, width, height } = element.getBoundingClientRect();
@@ -131,7 +133,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
   const latest = useRef({ model, onAction });
   latest.current = { model, onAction };
   useEffect(() => { refreshChatSurfaces(); });
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = ref.current;
     if (!enabled || !element || !hasIPhoneChat()) return;
     let active = true;

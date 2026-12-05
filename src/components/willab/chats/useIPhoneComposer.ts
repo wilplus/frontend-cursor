@@ -30,7 +30,7 @@ export function useIPhoneComposer(options: Options) {
   latest.current = options;
   useChatSurface(form, "editor", Boolean(options.enabled && sidebar?.iphone && !options.fallback.some(Boolean)), () => {
     const node = form.current;
-    if (!node || node.querySelector('[aria-expanded="true"]') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return null;
+    if (!node || node.querySelector('[aria-expanded="true"]:not([data-chat-files])') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return null;
     const mic = node.querySelector<HTMLButtonElement>("[data-chat-mic]");
     const files = node.querySelector<HTMLButtonElement>("[data-chat-files]");
     const o = latest.current;
