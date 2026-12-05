@@ -334,6 +334,90 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   expect(host.textContent).toContain(observation.description);
 });
 
+it("labels one uploaded Take moment at a time and resumes at the first unsaved passage", async () => {
+  const base = "/api/v2/user/speaking-patterns/real-takes";
+  const take = { id: "whole-upload", take_index: 1, created_at: "2026-12-05T10:00:00Z" };
+  const moments = [{ start_ms: 500, end_ms: 1700 }, { start_ms: 2100, end_ms: 4300 }, { start_ms: 4600, end_ms: 6000 }];
+  const words = moments.map((span, index) => ({ ...span, text: ["Our deadline is Friday.", "Here's the reason.", "That's the plan."][index] }));
+  const proposal = { rewrite: "Picker wording.", delivery: "", appraisal: "", version: "picker-1",
+    exercise: { tool: "none", line: "", instruction: "", goal: "", pause_after: null } };
+  const reviews: object[] = [];
+  let firstCommand: unknown;
+  vi.mocked(bffFetch).mockImplementation(async (path, request) => {
+    const url = String(path);
+    let body: object = { clip: { title: "Test audio", words: "" }, messages: [] };
+    if (url.startsWith(base + "?")) body = { items: [{ take }], next_offset: null };
+    if (url === base + "/" + take.id) {
+      if (request?.method === "POST") {
+        const label = request.json as Record<string, unknown>;
+        if (!firstCommand) {
+          firstCommand = label.command_id;
+          return { kind: "response", ok: false, status: 503, headers: new Headers(), body: {} };
+        }
+        const index = reviews.length;
+        if (!index) expect(label.command_id).toBe(firstCommand);
+        expect(label).toMatchObject({ action: "observe", blind: true, ...moments[index],
+          kind: ["error", "praise", "control"][index], description: ["Give the deadline a beat.", "The reason lands.", "Leave it alone."][index] });
+        const id = "review-" + index;
+        reviews.push({ ...moments[index], id, observation: { kind: label.kind, description: label.description, words: words[index].text },
+          nomination: null, proposal, versions: [] });
+        body = { review_id: id, version: 0 };
+      } else {
+        body = { take, words, review_moments: moments, reviews, better_takes: [],
+          playback: { url: "/take.wav", duration_ms: 6300 } };
+      }
+    }
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
+  });
+  const openTake = async () => {
+    const row = host.querySelector<HTMLButtonElement>('[aria-label="Real Takes"] button')!;
+    await act(async () => row.click());
+    await settle();
+  };
+  const hear = async (label: string, note: string) => {
+    await change("Your judgment", label);
+    await change("What did you hear?", note);
+    await press("Save observation");
+  };
+
+  await act(async () => root.render(<AiWorkbench initialView={{ tab: "chat" }} />));
+  await settle();
+  await press("Review a Take");
+  await openTake();
+  expect(host.textContent).toContain(words[0].text);
+  expect(host.textContent).not.toContain(words[1].text);
+  expect(() => field("First word")).toThrow();
+  expect(field("Your judgment").value).toBe("");
+
+  await hear("error", "Give the deadline a beat.");
+  expect(host.textContent).toContain("Couldn’t open or save this review");
+  expect(field("Your judgment").value).toBe("error");
+  await press("Save observation");
+  expect(host.textContent).toContain(words[1].text);
+  expect(host.textContent).not.toContain("Original Picker suggestion");
+  expect(field("Your judgment").value).toBe("");
+  expect(field("What did you hear?").value).toBe("");
+
+  await press("Back");
+  await openTake();
+  expect(host.textContent).toContain("Saved reviews · 1 / 3");
+  await hear("praise", "The reason lands.");
+  await press("Choose a fragment");
+  expect(field("First word").value).toBe("0");
+  await press("Back");
+  expect(host.textContent).toContain(words[2].text);
+  await hear("control", "Leave it alone.");
+  expect(host.textContent).toContain("Saved reviews · 3 / 3");
+  expect(host.textContent).not.toContain("Save observation");
+  expect(host.textContent).not.toContain("Original Picker suggestion");
+
+  await change("Saved reviews", "review-0");
+  expect(host.textContent).toContain("Give the deadline a beat.");
+  expect(host.textContent).toContain("Original Picker suggestion");
+  expect(host.textContent).toContain(proposal.rewrite);
+  expect(host.textContent).toContain("Accept in Library");
+});
+
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {
   const paths: string[] = [];
   vi.mocked(bffFetch).mockImplementation(async (path) => {
