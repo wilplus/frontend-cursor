@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
+import TrainingDataPreview from "@/components/admin/ai/TrainingDataPreview";
 import InterventionExercise, { audioKey, NO_EXERCISE, sameExerciseTarget, type Example, type Exercise, type Intervention } from "./InterventionExercise";
+import ReviewDemonstration, { type CoachVideo } from "./ReviewDemonstration";
 import type { FeedbackTargets } from "./VoiceFeedbackPreview";
 import { MIC_FEEDBACK_VERSION } from "./voiceFeedbackFeatures";
 import { Bubble, choiceBubble } from "./ui";
@@ -30,6 +32,8 @@ const COPY = {
   empty: ["No Takes on this page.", "Brak ujęć na tej stronie."],
   retry: ["Try again", "Spróbuj ponownie"],
   back: ["Back", "Wstecz"],
+  backToTakes: ["Back to Takes", "Wróć do ujęć"],
+  backToLibrary: ["Back to Library", "Wróć do biblioteki"],
   whole: ["Play the whole Take", "Odtwórz całe ujęcie"],
   clip: ["Play the selected words", "Odtwórz zaznaczony fragment"],
   select: ["Choose a fragment", "Wybierz fragment"],
@@ -48,6 +52,7 @@ const COPY = {
   before: ["Before", "Przed"],
   after: ["After", "Po"],
   proposal: ["Original Picker suggestion", "Oryginalna sugestia Pickera"],
+  pickerMiss: ["The Picker passed over this passage.", "Picker pominął ten fragment."],
   use: ["Use this wording", "Użyj tego sformułowania"],
   rewrite: ["Wording", "Sformułowanie"],
   delivery: ["Delivery guidance", "Wskazówka dotycząca sposobu mówienia"],
@@ -70,6 +75,20 @@ const COPY = {
   chooseStamp: ["Choose", "Wybierz"],
   wholeChecked: ["I checked the whole recording", "Sprawdziłem całe nagranie"],
   originalExercise: ["Proposed exercise", "Zaproponowane ćwiczenie"],
+  blindPass: ["First pass", "Pierwsza ocena"],
+  coachingPass: ["Review coaching", "Sprawdź coaching"],
+  allReviewed: ["You’ve reviewed all passages.", "Wszystkie fragmenty zostały ocenione."],
+  noDrafts: ["No passages marked for feedback or praise.", "Brak fragmentów do poprawy lub pochwały."],
+  continueChat: ["Continue in Chat", "Kontynuuj w czacie"],
+  openLibrary: ["Open saved example in Library", "Otwórz zapisany przykład w bibliotece"],
+  coachingText: ["Coaching text", "Tekst coachingu"],
+  praiseText: ["Praise text", "Treść pochwały"],
+  rewriteOptional: ["Rephrasing (optional)", "Przeformułowanie (opcjonalne)"],
+  rightCoaching: ["Right coaching text and wording?", "Trafny tekst i sformułowanie?"],
+  next: ["Next", "Dalej"],
+  reviewAndSave: ["Review and save", "Sprawdź i zapisz"],
+  approvedExample: ["Saved example", "Zapisany przykład"],
+  savingObservation: ["Saving your judgment…", "Zapisuję ocenę…"],
 } as const;
 
 type Locale = string;
@@ -86,18 +105,23 @@ const stampChoices = ["yes", "changed", "skip"] as const;
 type Stamps = Record<typeof stampFields[number], typeof stampChoices[number] | "">;
 type Review = Window & {
   id: string;
+  guided?: boolean;
   voxtral_example?: boolean;
   observation: { description: string; kind: PatternKind; words: string };
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
   proposal?: Coaching & { exercise: Exercise; version: string };
-  versions: { version: number; approved: Coaching & { intervention?: Intervention; stamps?: Stamps }; better_take_id: string | null }[];
+  coaching?: Coaching & { exercise: Exercise; coaching_text: string };
+  versions: { version: number; approved: Coaching & { intervention?: Intervention; stamps?: Stamps;
+    coaching_text?: string; coaching_text_stamp?: Stamps["note"]; has_coach_video?: boolean };
+    better_take_id: string | null }[];
   better_take?: Playback | null;
 };
 type Detail = {
   take: Take; words: Word[]; playback: Playback;
   reviews: Review[]; better_takes: Take[]; coverage?: Coverage;
   review_moments?: Window[];
+  blind_pass_complete?: boolean;
   matched_feedback?: { version: string; targets: FeedbackTargets };
 };
 type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
@@ -108,6 +132,7 @@ export type ReviewedRealTake = Required<OpenRealTake>;
 type ReviewActions = {
   onChat?: (reference: ReviewedRealTake) => void;
   onApproved?: (reference: ReviewedRealTake) => void;
+  onReviewTake?: (reference: OpenRealTake) => void;
 };
 
 const say = (locale: Locale, key: keyof typeof COPY) => COPY[key][locale === "pl" ? 1 : 0];
@@ -169,16 +194,16 @@ function ReviewCounts({ locale }: { locale: Locale }) {
   </section>;
 }
 
-export function RealTakeQueue({ locale, navigation, initialReference, onChat, onApproved }: ReviewActions & {
+export function RealTakeQueue({ locale, navigation, initialReference, onChat, onApproved, onReviewTake }: ReviewActions & {
   locale: Locale; navigation: ReactNode; initialReference?: OpenRealTake;
 }) {
   const [reference, setReference] = useState<OpenRealTake | null>(initialReference ?? null);
   if (reference) return <RealTakeReview locale={locale} reference={reference} onBack={() => setReference(null)}
-    onChat={onChat} onApproved={onApproved} />;
+    onChat={onChat} onApproved={onApproved} onReviewTake={onReviewTake} />;
   return <>
     {navigation}
     <ReviewCounts locale={locale} />
-    <RealTakeList locale={locale} room="waiting" onOpen={setReference} />
+    <RealTakeList locale={locale} room="waiting" onOpen={onReviewTake ?? setReference} />
   </>;
 }
 
@@ -230,19 +255,22 @@ export function RealTakeList({ locale, room, onOpen }: {
   </section>;
 }
 
-export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, withinChat }: ReviewActions & {
-  locale: Locale; reference: OpenRealTake; onBack: () => void; withinChat?: boolean;
-}) {
+function useTakeReview(reference: OpenRealTake, withinChat?: boolean, onApproved?: ReviewActions["onApproved"]) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [open, setOpen] = useState(reference.reviewId ?? "");
   const [manual, setManual] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [accepted, setAccepted] = useState<ReviewedRealTake>();
   const queue = reviewQueue(detail);
-  const reviewingMoments = Boolean(withinChat && queue.total && !open && !manual);
+  const firstPass = detail?.blind_pass_complete === false;
+  const reviewingMoments = Boolean(withinChat && firstPass && queue.total && !manual);
+  const packages = detail?.reviews.filter((r) => r.coaching) ?? [];
+  const pending = packages.filter((r) => !r.versions.length);
+  const selected = open || (withinChat && !firstPass ? pending[0]?.id ?? "" : "");
   const command = useRef<{ payload: string; id: string } | null>(null);
   const path = `${PATH}/${encodeURIComponent(reference.takeId)}`;
-  const load = () => patternRequest<Detail>(path);
+  const load = () => patternRequest<Detail>(`${path}${withinChat ? "?guided=1" : ""}`);
   useEffect(() => {
     let active = true;
     void load().then((result) => { if (active) setDetail(result); }).catch(() => { if (active) setError(true); });
@@ -257,32 +285,49 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
     try {
       const response = await patternRequest<{ review_id: string; version: number }>(path, "POST", {
         ...values, command_id: command.current.id,
-      });
+      }, values.action === "observe" && values.guided ? 45_000 : undefined);
       const fresh = await load();
       setDetail(fresh);
-      setOpen(reviewingMoments && values.action === "observe" ? "" : response.review_id);
+      const advance = withinChat && values.guided && fresh.blind_pass_complete !== undefined;
+      setOpen(advance ? "" : response.review_id);
+      if (advance) setManual(false);
       command.current = null;
       const saved = fresh.reviews.find((item) => item.id === response.review_id)?.versions.at(-1);
       if (values.action === "approve" && saved?.version === response.version && saved.approved.intervention?.decision !== "reject") {
-        onApproved?.({ takeId: reference.takeId, reviewId: response.review_id });
+        const savedReference = { takeId: reference.takeId, reviewId: response.review_id };
+        if (advance) setAccepted(savedReference);
+        onApproved?.(savedReference);
       }
     } catch {
       setError(true);
     } finally { setBusy(false); }
   }
-  const review = detail?.reviews.find((r) => r.id === open);
+  const review = firstPass ? undefined : detail?.reviews.find((r) => r.id === selected);
   const targets = detail?.matched_feedback?.version === MIC_FEEDBACK_VERSION ? detail.matched_feedback.targets : undefined;
   const [previewing, setPreviewing] = useState(false);
   const refreshAudio = () => {
     void load().then(setDetail).catch(() => { setDetail(null); setError(true); });
   };
+  return { detail, open, setOpen, manual, setManual, busy, error, setError, accepted, queue, firstPass, reviewingMoments,
+    packages, pending, path, load, setDetail, review, targets, previewing, setPreviewing, save, refreshAudio };
+}
+
+export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, onReviewTake, withinChat }: ReviewActions & {
+  locale: Locale; reference: OpenRealTake; onBack: () => void; withinChat?: boolean;
+}) {
+  const state = useTakeReview(reference, withinChat, onApproved);
+  const { detail, busy, error, accepted, manual, review, firstPass, open, previewing, setManual, setOpen } = state;
+  const backLabel = review?.coaching ? (withinChat ? "backToTakes" : "backToLibrary") : "back";
   return <div className="flex flex-col gap-3">
     <button type="button" className={action()} disabled={busy || previewing}
-      onClick={manual && !review ? () => setManual(false) : onBack}>{say(locale, "back")}</button>
+      onClick={manual && !review ? () => setManual(false) : onBack}>{say(locale, backLabel)}</button>
     {!detail && !error ? <p role="status">{say(locale, "loading")}</p> : null}
     {detail ? <>
       <h2 className="m-0 text-lg font-semibold">{caption(locale, detail.take)}</h2>
-      {detail.reviews.length ? <label className="flex flex-col gap-1">
+      {accepted && <Bubble role="status">{say(locale, "saved")}{" "}<a className="underline"
+        href={`/admin/ai?tab=library&take=${encodeURIComponent(accepted.takeId)}&review=${encodeURIComponent(accepted.reviewId)}`}>
+        {say(locale, "openLibrary")}</a></Bubble>}
+      {!firstPass && !withinChat && detail.reviews.length ? <label className="flex flex-col gap-1">
         {say(locale, "previous")}
         <select className={patternInput} value={open} disabled={busy || previewing} onChange={(event) => {
           setOpen(event.target.value);
@@ -292,25 +337,51 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
           {detail.reviews.map((r) => <option key={r.id} value={r.id}>{r.observation.words}</option>)}
         </select>
       </label> : null}
-      {review && onChat ? <button type="button" className={action()} disabled={busy || previewing}
+      {review && !review.coaching && onChat ? <button type="button" className={action()} disabled={busy || previewing}
         onClick={() => onChat({ takeId: reference.takeId, reviewId: review.id })}>
         {withinChat ? (locale === "pl" ? "Omów na czacie" : "Discuss in Chat") : "Chat"}
       </button> : null}
-      {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
-        path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
-        playback={detail.playback} review={review} later={detail.better_takes} coverage={detail.coverage} busy={busy}
-        targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
-        : reviewingMoments ? <MomentReviewQueue locale={locale} detail={detail} queue={queue} busy={busy} onSave={save}
-          onAudioError={refreshAudio} onManual={() => setManual(true)} />
-        : <BlindReview locale={locale} detail={detail} initialPassage={queue.initialPassage}
-          busy={busy} onSave={save} onAudioError={refreshAudio} />}
+      <TakeReviewBody locale={locale} reference={reference} detail={detail} state={state} withinChat={withinChat}
+        onChat={onChat} onReviewTake={onReviewTake} />
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
     {!detail && error ? <button type="button" className={action()} onClick={() => {
-      setError(false);
-      void load().then(setDetail).catch(() => setError(true));
+      state.setError(false);
+      void state.load().then(state.setDetail).catch(() => state.setError(true));
     }}>{say(locale, "retry")}</button> : null}
   </div>;
+}
+
+function TakeReviewBody({ locale, reference, detail, state, withinChat, onChat, onReviewTake }: ReviewActions & {
+  locale: Locale; reference: OpenRealTake; detail: Detail; state: ReturnType<typeof useTakeReview>; withinChat?: boolean;
+}) {
+  const { review, path, targets, busy, previewing, setPreviewing, save, refreshAudio, packages, pending, queue } = state;
+  if (review) {
+    const words = detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms);
+    const props = { locale, path, words, review, playback: detail.playback, targets, busy, previewing,
+      onBusy: setPreviewing, onSave: save, onAudioError: refreshAudio };
+    const key = `${review.id}/${review.versions.length}`;
+    if (review.coaching) return <GuidedCoachingReview key={key} {...props} draft={review.coaching}
+      onChat={onChat ? () => onChat({ takeId: reference.takeId, reviewId: review.id }) : undefined}
+      position={withinChat ? { current: packages.length - pending.length + Number(pending.includes(review)), total: packages.length } : undefined} />;
+    return <ApprovedReview key={key} {...props} later={detail.better_takes} coverage={detail.coverage} />;
+  }
+  if (state.reviewingMoments) return <MomentReviewQueue locale={locale} detail={detail} queue={queue} busy={busy} onSave={save}
+    onAudioError={refreshAudio} onManual={() => state.setManual(true)} />;
+  if (state.firstPass && !withinChat && onReviewTake) return <button type="button" className={action(true)} onClick={() => onReviewTake(reference)}>
+    {say(locale, "continueChat")}</button>;
+  if (withinChat && detail.blind_pass_complete === true) return <>
+    <p role="status" className="m-0">{say(locale, "allReviewed")}</p>
+    {packages.length ? <label className="flex flex-col gap-1">{say(locale, "previous")}
+      <select className={patternInput} value="" onChange={(event) => state.setOpen(event.target.value)}>
+        <option value="" disabled>{say(locale, "chooseStamp")}</option>
+        {packages.map((item) => <option key={item.id} value={item.id}>{item.observation.words}</option>)}
+      </select>
+    </label> : <p className="m-0 text-sm text-muted-foreground">{say(locale, "noDrafts")}</p>}
+    <TrainingDataPreview key={reference.takeId} pl={locale === "pl"} reference={{ takeId: reference.takeId }} disabled={busy} />
+  </>;
+  return <BlindReview locale={locale} detail={detail} initialPassage={queue.initialPassage}
+    busy={busy} guided={Boolean(withinChat)} onSave={save} onAudioError={refreshAudio} />;
 }
 
 function accuracyLabel(ms: number) {
@@ -347,9 +418,9 @@ function MomentReviewQueue({ onManual, queue: { total, pending }, ...form }: Obs
   const next = pending[0];
   return <div className="flex flex-col gap-3">
     <p role="status" className="m-0 text-sm text-muted-foreground">
-      {say(form.locale, "previous")} · {total - pending.length} / {total}
+      {say(form.locale, "blindPass")} · {total - pending.length} / {total}
     </p>
-    {next ? <BlindReview key={momentKey(next)} {...form} moment={next} /> : null}
+    {next ? <BlindReview key={momentKey(next)} {...form} moment={next} guided /> : null}
     <button type="button" className={action()} disabled={form.busy} onClick={onManual}>
       {say(form.locale, "select")}
     </button>
@@ -365,8 +436,8 @@ function initialWordSelection(words: Word[], passage?: Window) {
   return { first: 0, last: 0 };
 }
 
-function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initialPassage }: ObservationFormProps & {
-  moment?: Window; initialPassage?: Window;
+function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initialPassage, guided }: ObservationFormProps & {
+  moment?: Window; initialPassage?: Window; guided?: boolean;
 }) {
   const [{ first, last }, setSelection] = useState(() => initialWordSelection(detail.words, initialPassage));
   const [kind, setKind] = useState<PatternKind | "">("");
@@ -375,9 +446,10 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
   const start = moment?.start_ms ?? words[first].start_ms;
   const end = moment?.end_ms ?? words[last].end_ms;
   const selected = words.filter((word) => word.end_ms > start && word.start_ms < end);
+  const ready = kind && (description.trim() || (guided && (kind === "control" || kind === "unsure")));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (kind && description.trim()) void onSave({ action: "observe", blind: true, start_ms: start, end_ms: end, kind, description });
+    if (ready) void onSave({ action: "observe", blind: true, ...(guided ? { guided } : {}), start_ms: start, end_ms: end, kind, description });
   };
   return <form className="flex flex-col gap-3" onSubmit={submit}>
     <details>
@@ -414,7 +486,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
       <textarea className={patternInput} disabled={busy} value={description} maxLength={2000}
         onChange={(e) => setDescription(e.target.value)} />
     </label>
-    <button className={action(true)} disabled={busy || !kind || !description.trim()} type="submit">{say(locale, "save")}</button>
+    <button className={action(true)} disabled={busy || !ready} type="submit">{say(locale, busy ? "savingObservation" : "save")}</button>
   </form>;
 }
 
@@ -427,6 +499,7 @@ function OriginalProposal({ locale, review, disabled, applyWording }: {
       <summary className="cursor-pointer text-sm">{say(locale, "proposal")}</summary>
       <div className="mt-2 flex flex-col gap-2">
         {nomination ? <Bubble>{[nomination.words, nomination.suggestion.pattern, nomination.rewrite].filter(Boolean).join("\n")}</Bubble> : null}
+        {review.coaching && !nomination ? <p className="m-0 text-sm">{say(locale, "pickerMiss")}</p> : null}
         {review.proposal ? <dl className="m-0 space-y-2 rounded-lg bg-muted/40 p-3 text-sm">
           {coachingFields.filter((field) => review.proposal?.[field]).map((field) => <div key={field}>
             <dt className="font-medium">{say(locale, field)}</dt><dd className="m-0">{review.proposal?.[field]}</dd>
@@ -448,7 +521,7 @@ function ReviewHistory({ locale, versions }: { locale: Locale; versions: Review[
       <ol className="mt-2 space-y-2 pl-6 text-sm">
         {versions.map(({ version, approved }) => <li key={version}>
           <div>{say(locale, "version")} {version} · {say(locale, approved.intervention?.decision === "reject" ? "rejected" : "saved")}</div>
-          <div>{[approved.rewrite, approved.delivery, approved.appraisal, approved.intervention?.exercise.line, approved.intervention?.exercise.instruction,
+          <div>{[approved.coaching_text, approved.rewrite, approved.delivery, approved.appraisal, approved.intervention?.exercise.line, approved.intervention?.exercise.instruction,
             approved.intervention?.exercise.goal, approved.intervention?.reason].filter(Boolean).join(" · ")}</div>
         </li>)}
       </ol>
@@ -525,6 +598,155 @@ function TrainingChoices({ locale, disabled, training }: {
       {say(locale, "wholeChecked")}
     </label> : null}
   </>;
+}
+
+function StampChoice({ locale, label, value, disabled, onChange }: {
+  locale: Locale; label: keyof typeof COPY; value: Stamps["note"]; disabled: boolean; onChange: (value: Stamps["note"]) => void;
+}) {
+  return <label className="flex flex-col gap-1">{say(locale, label)}
+    <select className={patternInput} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value as Stamps["note"])}>
+      <option value="" disabled>{say(locale, "chooseStamp")}</option>
+      {stampChoices.map((choice) => <option key={choice} value={choice}>{say(locale, choice)}</option>)}
+    </select>
+  </label>;
+}
+
+function useCoachingPackage(review: Review, draft: NonNullable<Review["coaching"]>) {
+  const latest = review.versions.at(-1);
+  const previous = latest?.approved.intervention;
+  const praise = review.observation.kind === "praise";
+  const [exercise, setExercise] = useState(praise ? NO_EXERCISE : previous?.exercise ?? draft.exercise);
+  const [coachingText, setCoachingText] = useState(latest?.approved.coaching_text ?? draft.coaching_text);
+  const [rewrite, setRewrite] = useState(praise ? "" : latest?.approved.rewrite ?? draft.rewrite);
+  const [textStamp, setTextStamp] = useState<Stamps["note"]>(latest?.approved.coaching_text_stamp ?? "");
+  const [example, setExample] = useState<Example | null>(null);
+  const [video, setVideo] = useState<CoachVideo | null>();
+  const training = useTrainingChoices(review.id, latest?.approved.stamps, exercise);
+  function updateExercise(candidate: Exercise) {
+    const next = candidate.tool === "none" ? NO_EXERCISE : candidate;
+    if (audioKey(next) !== audioKey(exercise)) setExample(null);
+    training.changeExercise(next);
+    setExercise(next);
+  }
+  return { latest, previous, praise, exercise, updateExercise, coachingText, rewrite, textStamp, setTextStamp,
+    setCoachingText: (text: string) => { setCoachingText(text); setTextStamp(""); },
+    setRewrite: (text: string) => { setRewrite(text); setTextStamp(""); }, example, setExample, video, setVideo, training };
+}
+
+type CoachingPackage = ReturnType<typeof useCoachingPackage>;
+
+function coachingChanged(value: CoachingPackage) {
+  const { latest, previous, training, example, video, textStamp, coachingText, rewrite, exercise } = value;
+  return !latest || previous?.decision === "reject" || training.changed || Boolean(example) || video !== undefined
+    || latest.approved.coaching_text_stamp !== textStamp || latest.approved.coaching_text !== coachingText.trim()
+    || latest.approved.rewrite !== rewrite.trim() || JSON.stringify(previous?.exercise) !== JSON.stringify(exercise);
+}
+
+function CoachingFields({ step, locale, path, review, tokens, targets, editor, locked, onChat, onBusy }: {
+  step: number; locale: Locale; path: string; review: Review; tokens: string[]; targets?: FeedbackTargets;
+  editor: CoachingPackage; locked: boolean; onChat?: () => void; onBusy: (busy: boolean) => void;
+}) {
+  const { training, exercise, latest, praise, coachingText, rewrite, textStamp } = editor;
+  if (step === 0) return <>
+    <OriginalProposal locale={locale} review={review} disabled={locked} applyWording={editor.setRewrite} />
+    <StampChoice locale={locale} label="spot" value={training.stamps.spot} disabled={locked} onChange={(value) => training.setStamp("spot", value)} />
+    {onChat && <DiscussButton locale={locale} onChat={onChat} disabled={locked} />}
+  </>;
+  if (step === 1) return <>
+    <label className="flex flex-col gap-1">{say(locale, praise ? "praiseText" : "coachingText")}
+      <textarea className={patternInput} value={coachingText} maxLength={2000} disabled={locked}
+        onChange={(event) => editor.setCoachingText(event.target.value)} />
+    </label>
+    {!praise && <label className="flex flex-col gap-1">{say(locale, "rewriteOptional")}
+      <textarea className={patternInput} value={rewrite} maxLength={2000} disabled={locked}
+        onChange={(event) => editor.setRewrite(event.target.value)} />
+    </label>}
+    <StampChoice locale={locale} label="rightCoaching" value={textStamp} disabled={locked} onChange={editor.setTextStamp} />
+  </>;
+  if (step === 2) return <>
+    <InterventionExercise locale={locale} path={path} reviewId={review.id} words={tokens} exercise={exercise}
+      fieldsOnly forceNoExercise={praise} targets={targets} onBusy={onBusy} disabled={locked}
+      onChange={editor.updateExercise} onPreview={editor.setExample} />
+    <StampChoice locale={locale} label="exercise" value={training.stamps.exercise} disabled={locked} onChange={(value) => training.setStamp("exercise", value)} />
+    {training.noteApplies && <StampChoice locale={locale} label="note" value={training.stamps.note} disabled={locked} onChange={(value) => training.setStamp("note", value)} />}
+  </>;
+  if (step !== 4) return null;
+  return <>
+    <h3 className="m-0 font-semibold">{say(locale, latest ? "approvedExample" : "reviewAndSave")}</h3>
+    <p className="m-0 whitespace-pre-wrap">{coachingText}</p>
+    {rewrite && <p className="m-0 whitespace-pre-wrap">{rewrite}</p>}
+    {exercise.instruction && <p className="m-0 whitespace-pre-wrap">{exercise.instruction}</p>}
+    <ReviewHistory locale={locale} versions={review.versions} />
+  </>;
+}
+
+function DiscussButton({ locale, onChat, disabled }: { locale: Locale; onChat: () => void; disabled: boolean }) {
+  return <button className={action()} disabled={disabled} type="button" onClick={onChat}>
+    {locale === "pl" ? "Omów na czacie" : "Discuss in Chat"}
+  </button>;
+}
+
+function saveCoaching(review: Review, value: CoachingPackage, onSave: ObservationFormProps["onSave"]) {
+  const { latest, previous, coachingText, textStamp, rewrite, training, exercise, example, video } = value;
+  void onSave({
+    action: "approve", guided: true, review_id: review.id, version: (latest?.version ?? 0) + 1,
+    coaching_text: coachingText, coaching_text_stamp: textStamp, rewrite, ...training.approval,
+    delivery: latest?.approved.delivery ?? "", appraisal: latest?.approved.appraisal ?? "",
+    better_take_id: latest?.better_take_id ?? null,
+    intervention: { exercise, decision: "approve", reason: previous?.reason ?? "", ...(example ? { example } : {}) },
+    ...(exercise.tool === "none" && video !== undefined ? { coach_video: video } : {}),
+  });
+}
+
+function GuidedCoachingReview({ locale, path, words, review, draft, playback, targets, busy, previewing, onBusy,
+  onSave, onAudioError, onChat, position }: {
+  locale: Locale; path: string; words: Word[]; review: Review; draft: NonNullable<Review["coaching"]>; playback: Playback;
+  targets?: FeedbackTargets; busy: boolean; previewing: boolean; onBusy: (busy: boolean) => void;
+  onSave: ObservationFormProps["onSave"]; onAudioError: () => void; onChat?: () => void;
+  position?: { current: number; total: number };
+}) {
+  const editor = useCoachingPackage(review, draft);
+  const { latest, previous, training, exercise, textStamp, coachingText, example, video } = editor;
+  const [step, setStep] = useState(latest?.approved.coaching_text_stamp ? 4 : 0);
+  const locked = busy || previewing;
+  const valid = isValidExercise(exercise);
+  const textReady = textStamp === "skip" || Boolean(textStamp && coachingText.trim());
+  const stepReady = [training.stamps.spot, textReady, valid && training.stamps.exercise && training.stamps.note, true][step];
+  const canSave = training.ready && textReady && valid && coachingChanged(editor);
+  const savedExample = previous?.has_example && audioKey(previous.exercise) === audioKey(exercise) ? latest?.version : undefined;
+  const tokens = words.map((word) => word.text);
+  return <section className="flex flex-col gap-3">
+    {position && <p className="m-0 text-sm text-muted-foreground">
+      {say(locale, "coachingPass")} · {position.current} / {position.total}
+    </p>}
+    {latest && previous?.decision !== "reject" && <p role="status" className="m-0 text-sm">
+      {say(locale, "saved")} · {say(locale, "version")} {latest.version}
+    </p>}
+    <p className="m-0 break-words">{review.observation.words}</p>
+    <SelectedClip playback={playback} window={review} onError={onAudioError} label={say(locale, "clip")} />
+    <Bubble>{say(locale, "observation")} · {say(locale, review.observation.kind)}{"\n"}{review.observation.description}</Bubble>
+    <CoachingFields step={step} locale={locale} path={path} review={review} tokens={tokens} targets={targets}
+      editor={editor} locked={locked} onChat={onChat} onBusy={onBusy} />
+    <ReviewDemonstration active={step === 3 || (step === 4 && Boolean(latest))} locale={locale} path={path} reviewId={review.id}
+      exercise={exercise} exactLine={tokens.join(" ")} voxtral={step === 3 && Boolean(review.voxtral_example)}
+      example={example} onExample={editor.setExample} savedExample={savedExample} video={video} onVideo={editor.setVideo}
+      savedVideo={latest?.approved.has_coach_video ? latest.version : undefined} disabled={busy} onBusy={onBusy} />
+    <CoachingNavigation locale={locale} step={step} locked={locked} nextReady={Boolean(stepReady)}
+      canSave={canSave} setStep={setStep} onSave={() => saveCoaching(review, editor, onSave)}
+      onChat={latest && position ? onChat : undefined} />
+  </section>;
+}
+
+function CoachingNavigation({ locale, step, locked, nextReady, canSave, setStep, onSave, onChat }: {
+  locale: Locale; step: number; locked: boolean; nextReady: boolean; canSave: boolean;
+  setStep: (step: number) => void; onSave: () => void; onChat?: () => void;
+}) {
+  return <div className="flex flex-wrap gap-2">
+    {step > 0 && <button type="button" className={action()} disabled={locked} onClick={() => setStep(step - 1)}>{say(locale, "back")}</button>}
+    {step < 4 ? <button type="button" className={action(true)} disabled={locked || !nextReady} onClick={() => setStep(step + 1)}>{say(locale, "next")}</button>
+      : <button type="button" className={action(true)} disabled={locked || !canSave} onClick={onSave}>{say(locale, "accept")}</button>}
+    {step === 4 && onChat && <DiscussButton locale={locale} onChat={onChat} disabled={locked} />}
+  </div>;
 }
 
 function ApprovedReview({ locale, path, words, review, playback, later, coverage, targets, busy, previewing, onBusy, onSave, onAudioError }: {

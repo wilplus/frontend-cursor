@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ReviewedRealTake } from "@/components/willab/chats/training/RealTakeDesk";
+import type { OpenRealTake } from "@/components/willab/chats/training/RealTakeDesk";
 import { patternRequest } from "@/components/willab/chats/training/speakingPatterns";
 import { choiceBubble } from "@/components/willab/chats/training/ui";
 import { founderChatPath } from "./FounderWork";
@@ -12,9 +12,9 @@ const labels = {
   mistral_coaching_writer: "Mistral",
 };
 type Component = keyof typeof labels;
-type Row = { component: Component; source?: { snippet_id?: string } } & Record<string, unknown>;
+type Row = { component: Component; task?: string; source?: { snippet_id?: string; review_id?: string } } & Record<string, unknown>;
 type Preview = {
-  approval_version: number; split: string | null; fingerprint: string; rows: Row[]; missing: Component[];
+  approval_version: number | null; split: string | null; fingerprint: string; rows: Row[]; missing: Component[];
   speaker_code?: string | null; whole_take_negative_count?: number;
 };
 
@@ -29,7 +29,7 @@ function saveRows(rows: Row[]) {
 }
 
 export default function TrainingDataPreview({ pl, reference, disabled }: {
-  pl: boolean; reference: ReviewedRealTake; disabled: boolean;
+  pl: boolean; reference: OpenRealTake; disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Preview>();
@@ -41,7 +41,8 @@ export default function TrainingDataPreview({ pl, reference, disabled }: {
     if (action === "preview") setPreview(undefined);
     try {
       const current = await patternRequest<Preview>(founderChatPath + "/training", "POST", {
-        action, take_id: reference.takeId, review_id: reference.reviewId, fingerprint: preview?.fingerprint,
+        action, take_id: reference.takeId, ...(reference.reviewId ? { review_id: reference.reviewId } : { scope: "take" }),
+        fingerprint: preview?.fingerprint,
       });
       setPreview(current);
       if (action === "export") saveRows(current.rows);
@@ -78,16 +79,19 @@ function TrainingRows({ pl, preview, locked, download }: {
   const identityMissing = preview.split === null || preview.speaker_code === null;
   return <>
     <p className="m-0 text-muted-foreground">
-      {pl ? "Wersja" : "Version"} {preview.approval_version} · {preview.rows.length} {pl ? "wiersze" : "rows"}
+      {preview.approval_version !== null && <>{pl ? "Wersja" : "Version"} {preview.approval_version} · </>}
+      {preview.rows.length} {pl ? "wiersze" : "rows"}
       {split && <> · {split}</>}
       {preview.speaker_code && <> · {preview.speaker_code}</>}
     </p>
     {preview.whole_take_negative_count ? <p className="m-0 text-muted-foreground">
-      {preview.whole_take_negative_count} {pl ? "fragmenty bez zmian po sprawdzeniu całości" : "unmarked passages after whole-recording review"}
+      {preview.whole_take_negative_count} {pl ? "fragmenty bez zmian po sprawdzeniu całości" : "passages needing no change after the whole-Take review"}
     </p> : null}
-    {preview.rows.map((row) => <details key={row.component + (row.source?.snippet_id ?? "")} className="border-t border-border pt-2">
+    {preview.rows.map((row) => <details key={[row.component, row.source?.review_id, row.source?.snippet_id, row.task].join("/")}
+      className="border-t border-border pt-2">
       <summary className="cursor-pointer font-medium">
         {labels[row.component]}{row.source?.snippet_id && (pl ? " · Bez zmian" : " · Nothing needed")}
+        {row.task === "coaching_text" && (pl ? " · Tekst coachingu" : " · Coaching text")}
       </summary>
       <pre className="mb-0 mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-xs">
         {JSON.stringify(row, null, 2)}
