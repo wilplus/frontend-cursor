@@ -83,6 +83,8 @@ personality or challenge/threat state from voice alone (N663).
 
 ---
 
+On iPhone, the opening actions and history link measure their complete labels including their icons. The actions wrap onto separate rows when the available width requires it (N762, build 6).
+
 ## 1. The rules
 
 **N739 · The former Plan and coach meetings are retired.** Chat opens directly to conversation and Take actions. Saved Plan prompts and cards are omitted from the chat. Written Take review stays available. Calendar15 is proposed as standalone solo rehearsal setup.
