@@ -23,10 +23,24 @@ final class ChatInteractionCheck: XCTestCase {
     }
 
     @MainActor
-    private func conversationControls(_ scene: String? = nil) -> XCUIApplication {
-        continueAfterFailure = false
+    private func launchChat() -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
         app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 45), app.debugDescription)
+        // SpringBoard exposes the app switcher's scaled preview during a slow launch.
+        // Wait for the actual 44-point UIKit control before touching the screen.
+        let files = app.buttons["Add files"].firstMatch
+        let fullSize = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            files.exists && files.isHittable && files.frame.width >= 43
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [fullSize], timeout: 65), .completed, app.debugDescription)
+        return app
+    }
+
+    @MainActor
+    private func conversationControls(_ scene: String? = nil) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = launchChat()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 60), app.debugDescription)
         let controls = app.buttons["Open conversation controls"]
         XCTAssertTrue(controls.waitForExistence(timeout: 45), app.debugDescription)
@@ -100,8 +114,7 @@ final class ChatInteractionCheck: XCTestCase {
     @MainActor
     func testPickedFileIsStagedAndSentOnce() {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
-        app.launch()
+        let app = launchChat()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
         app.buttons["Add files"].firstMatch.tap()
         guard let upload = systemControl(["Upload presentation"], in: app) else { XCTFail("Missing upload action"); return }
@@ -156,8 +169,7 @@ final class ChatInteractionCheck: XCTestCase {
     @MainActor
     func testNativeAttachmentActionAndPickerCancellation() {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
-        app.launch()
+        let app = launchChat()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Native review ready"].waitForExistence(timeout: 15), app.debugDescription)
         app.buttons["Open test review"].tap()
@@ -185,8 +197,7 @@ final class ChatInteractionCheck: XCTestCase {
     @MainActor
     func testImageAttachmentOffersPhotos() {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
-        app.launch()
+        let app = launchChat()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 60), app.debugDescription)
         app.buttons["Open media conversation"].tap()
         XCTAssertTrue(app.staticTexts["Media conversation active"].waitForExistence(timeout: 8), app.debugDescription)
@@ -203,8 +214,7 @@ final class ChatInteractionCheck: XCTestCase {
     @MainActor
     func testNativeKeyboardKeepsOneUnsentDraft() {
         continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "com.willpowerlab.app")
-        app.launch()
+        let app = launchChat()
         XCTAssertTrue(app.staticTexts["Native editor ready"].waitForExistence(timeout: 45), app.debugDescription)
         let composer = app.textViews["Fixture message"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 8), app.debugDescription)
@@ -224,9 +234,16 @@ final class ChatInteractionCheck: XCTestCase {
         composer.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(composer.value as? String, "Test draft")
-        composer.typeText(" again")
-        XCTAssertTrue(app.staticTexts["Draft stored: Test draft again"].waitForExistence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(composer.value as? String, "Test draft again")
+        // A tap in UITextView places its caret. Verify a single insertion there
+        // and require the conversation to store exactly what UIKit displays.
+        composer.typeText("!")
+        let singleInsertion = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let value = composer.value as? String else { return false }
+            return value.count == "Test draft".count + 1 && value.replacingOccurrences(of: "!", with: "") == "Test draft"
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [singleInsertion], timeout: 10), .completed, app.debugDescription)
+        guard let edited = composer.value as? String else { XCTFail("Missing edited draft"); return }
+        XCTAssertTrue(app.staticTexts["Draft stored: " + edited].waitForExistence(timeout: 10), app.debugDescription)
         let capture = XCTAttachment(screenshot: app.screenshot())
         capture.name = "Unsent draft in the paired iPhone chat"
         capture.lifetime = .keepAlways
