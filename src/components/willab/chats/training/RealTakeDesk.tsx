@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import MediaPlayer from "@/components/results/MediaPlayer";
-import InterventionExercise, { audioKey, type Example, type Exercise, type Intervention } from "./InterventionExercise";
+import InterventionExercise, { audioKey, NO_EXERCISE, sameExerciseTarget, type Example, type Exercise, type Intervention } from "./InterventionExercise";
 import type { FeedbackTargets } from "./VoiceFeedbackPreview";
 import { MIC_FEEDBACK_VERSION } from "./voiceFeedbackFeatures";
 import { Bubble, choiceBubble } from "./ui";
@@ -33,11 +33,11 @@ const COPY = {
   whole: ["Play the whole Take", "Odtwórz całe ujęcie"],
   clip: ["Play the selected words", "Odtwórz zaznaczony fragment"],
   select: ["Choose a fragment", "Wybierz fragment"],
-  candidates: ["Proposed fragments", "Zaproponowane fragmenty"],
   first: ["First word", "Pierwsze słowo"],
   last: ["Last word", "Ostatnie słowo"],
   description: ["What did you hear?", "Co słyszysz?"],
   judgement: ["Your judgment", "Twoja ocena"],
+  chooseJudgment: ["Choose a judgment", "Wybierz ocenę"],
   error: ["Needs feedback", "Wymaga informacji zwrotnej"],
   praise: ["Strength", "Mocna strona"],
   control: ["Nothing needed", "Bez zmian"],
@@ -61,17 +61,29 @@ const COPY = {
   reject: ["Reject proposal", "Odrzuć propozycję"],
   rejected: ["Rejected", "Odrzucone"],
   history: ["Review history", "Historia ocen"],
+  spot: ["Right spot?", "Trafny fragment?"],
+  exercise: ["Right exercise?", "Trafne ćwiczenie?"],
+  note: ["Right note?", "Trafna wskazówka?"],
+  yes: ["Yes", "Tak"],
+  changed: ["Changed", "Zmieniono"],
+  skip: ["Skip", "Pomiń"],
+  chooseStamp: ["Choose", "Wybierz"],
+  wholeChecked: ["I checked the whole recording", "Sprawdziłem całe nagranie"],
   originalExercise: ["Proposed exercise", "Zaproponowane ćwiczenie"],
 } as const;
 
 type Locale = string;
 type Room = "waiting" | "library";
 type Take = { id: string; created_at: string; take_index: number | null };
+type Coverage = { review_set: string; review_id: string | null };
 type Window = { start_ms: number; end_ms: number };
 type Word = Window & { text: string };
 type Nomination = Window & { id: string };
 type Playback = { url: string; duration_ms: number };
 type Coaching = { rewrite: string; delivery: string; appraisal: string };
+const stampFields = ["spot", "exercise", "note"] as const;
+const stampChoices = ["yes", "changed", "skip"] as const;
+type Stamps = Record<typeof stampFields[number], typeof stampChoices[number] | "">;
 type Review = Window & {
   id: string;
   voxtral_example?: boolean;
@@ -79,12 +91,12 @@ type Review = Window & {
   nomination: (Nomination & { relation: string; rewrite: string | null; words: string;
     suggestion: { pattern: string } }) | null;
   proposal?: Coaching & { exercise: Exercise; version: string };
-  versions: { version: number; approved: Coaching & { intervention?: Intervention }; better_take_id: string | null }[];
+  versions: { version: number; approved: Coaching & { intervention?: Intervention; stamps?: Stamps }; better_take_id: string | null }[];
   better_take?: Playback | null;
 };
 type Detail = {
-  take: Take; words: Word[]; playback: Playback; nominations: Nomination[];
-  reviews: Review[]; better_takes: Take[];
+  take: Take; words: Word[]; playback: Playback;
+  reviews: Review[]; better_takes: Take[]; coverage?: Coverage;
   matched_feedback?: { version: string; targets: FeedbackTargets };
 };
 type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
@@ -100,6 +112,7 @@ type ReviewActions = {
 const say = (locale: Locale, key: keyof typeof COPY) => COPY[key][locale === "pl" ? 1 : 0];
 const action = (primary = false) => `${choiceBubble(primary)} self-start`;
 const coachingFields = ["rewrite", "delivery", "appraisal"] as const;
+const noExerciseJudgments: PatternKind[] = ["praise", "control"];
 
 function caption(locale: Locale, take: Take) {
   return `${say(locale, "take")}${take.take_index === null ? "" : ` ${take.take_index}`} · ${new Date(take.created_at).toLocaleString(locale, {
@@ -275,10 +288,9 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
       </button> : null}
       {review ? <ApprovedReview key={`${review.id}/${review.versions.length}`} locale={locale}
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
-        playback={detail.playback} review={review} later={detail.better_takes} busy={busy}
+        playback={detail.playback} review={review} later={detail.better_takes} coverage={detail.coverage} busy={busy}
         targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
-        : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio}
-          showCandidates={!withinChat} />}
+        : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
     {!detail && error ? <button type="button" className={action()} onClick={() => {
@@ -300,53 +312,33 @@ function SelectedClip({ playback, window, label, onError }: {
     startOffsetMs={window.start_ms} durationMs={window.end_ms - window.start_ms} onError={onError} />;
 }
 
-function BlindReview({ locale, detail, busy, onSave, onAudioError, showCandidates }: {
-  locale: Locale; detail: Detail; busy: boolean; showCandidates: boolean;
+function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
+  locale: Locale; detail: Detail; busy: boolean;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 }) {
-  const [nominationId, setNominationId] = useState("");
-  const nomination = detail.nominations.find((n) => n.id === nominationId);
   const [first, setFirst] = useState(0);
   const [last, setLast] = useState(0);
-  const [adjusted, setAdjusted] = useState(false);
-  const [kind, setKind] = useState<PatternKind>("error");
+  const [kind, setKind] = useState<PatternKind | "">("");
   const [description, setDescription] = useState("");
-  const words = nomination
-    ? detail.words.filter((w) => w.end_ms > nomination.start_ms && w.start_ms < nomination.end_ms)
-    : detail.words;
-  const start = nomination && !adjusted ? nomination.start_ms : Math.max(words[first].start_ms, nomination?.start_ms ?? 0);
-  const end = nomination && !adjusted ? nomination.end_ms : Math.min(words[last].end_ms, nomination?.end_ms ?? Infinity);
-  const selected = detail.words.filter((w) => w.end_ms > start && w.start_ms < end);
+  const { words, playback } = detail;
+  const start = words[first].start_ms;
+  const end = words[last].end_ms;
+  const selected = words.filter((word) => word.end_ms > start && word.start_ms < end);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void onSave({ action: "observe", start_ms: start, end_ms: end, nomination_id: nominationId || null,
-      kind, description });
+    if (kind && description.trim()) void onSave({ action: "observe", blind: true, start_ms: start, end_ms: end, kind, description });
   };
   return <form className="flex flex-col gap-3" onSubmit={submit}>
     <details>
       <summary className="cursor-pointer text-sm">{say(locale, "whole")}</summary>
-      <MediaPlayer src={detail.playback.url} label={say(locale, "whole")} onError={onAudioError} compact />
+      <MediaPlayer src={playback.url} label={say(locale, "whole")} onError={onAudioError} compact />
     </details>
-    {showCandidates && detail.nominations.length ? <label className="flex flex-col gap-1">
-      {say(locale, "candidates")}
-      <select className={patternInput} value={nominationId} disabled={busy} onChange={(event) => {
-        const candidate = detail.nominations.find((n) => n.id === event.target.value);
-        const length = candidate ? detail.words.filter((w) => w.end_ms > candidate.start_ms && w.start_ms < candidate.end_ms).length : 1;
-        setNominationId(event.target.value); setAdjusted(false); setFirst(0); setLast(length - 1);
-      }}>
-        <option value="">{say(locale, "select")}</option>
-        {[...detail.nominations].sort((a, b) => a.start_ms - b.start_ms).map((n) => <option key={n.id} value={n.id}>
-          {accuracyLabel(n.start_ms)}–{accuracyLabel(n.end_ms)}
-        </option>)}
-      </select>
-    </label> : null}
     <div className="grid gap-2 sm:grid-cols-2">
       {(["first", "last"] as const).map((field) => <label key={field} className="flex min-w-0 flex-col gap-1">
         {say(locale, field)}
         <select className={patternInput} disabled={busy} value={field === "first" ? first : last}
           onChange={(event) => {
             const index = Number(event.target.value);
-            setAdjusted(true);
             if (field === "first") { setFirst(index); setLast(Math.max(index, last)); }
             else { setLast(index); setFirst(Math.min(index, first)); }
           }}>
@@ -361,6 +353,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, showCandidate
       onError={onAudioError} label={say(locale, "clip")} />
     <label className="flex flex-col gap-1">{say(locale, "judgement")}
       <select className={patternInput} value={kind} disabled={busy} onChange={(e) => setKind(e.target.value as PatternKind)}>
+        <option value="" disabled>{say(locale, "chooseJudgment")}</option>
         {(["error", "praise", "control", "unsure"] as const).map((name) =>
           <option key={name} value={name}>{say(locale, name)}</option>)}
       </select>
@@ -369,7 +362,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, showCandidate
       <textarea className={patternInput} disabled={busy} value={description} maxLength={2000}
         onChange={(e) => setDescription(e.target.value)} />
     </label>
-    <button className={action(true)} disabled={busy || !description.trim()} type="submit">{say(locale, "save")}</button>
+    <button className={action(true)} disabled={busy || !kind || !description.trim()} type="submit">{say(locale, "save")}</button>
   </form>;
 }
 
@@ -419,18 +412,71 @@ function isChanged(after: Coaching, current: { exercise?: Exercise; reason: stri
     || current.reason.trim() !== (previous?.reason ?? "");
 }
 
-function hasCoaching(review: Review, after: Coaching, exercise?: Exercise) {
-  return review.observation.kind !== "error" || Boolean(exercise && exercise.tool !== "none")
-    || Object.values(after).some((value) => value.trim());
-}
-
 function isValidExercise(exercise?: Exercise) {
-  return !exercise || exercise.tool === "none"
-    || Boolean(exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim());
+  return !exercise || exercise.tool === "none" || Boolean(
+    exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim()
+    && (exercise.tool !== "pause" || exercise.pause_after !== null),
+  );
 }
 
-function ApprovedReview({ locale, path, words, review, playback, later, targets, busy, previewing, onBusy, onSave, onAudioError }: {
-  locale: Locale; path: string; words: Word[]; review: Review; playback: Playback; later: Take[]; busy: boolean;
+function useTrainingChoices(reviewId: string, saved: Stamps | undefined, exercise: Exercise | undefined, coverage?: Coverage) {
+  const noteApplies = Boolean(exercise && exercise.tool !== "none");
+  const [stamps, setStamps] = useState<Stamps>({
+    spot: saved?.spot ?? "",
+    exercise: saved?.exercise ?? "",
+    note: noteApplies ? saved?.note ?? "" : "skip",
+  });
+  const wasChecked = coverage?.review_id === reviewId;
+  const [wholeChecked, setWholeChecked] = useState(wasChecked);
+  function changeExercise(next: Exercise) {
+    if (!exercise) return;
+    const targetChanged = !sameExerciseTarget(exercise, next);
+    const noteChanged = targetChanged || next.instruction !== exercise.instruction || next.line !== exercise.line;
+    setStamps((current) => ({
+      ...current,
+      exercise: targetChanged ? "" : current.exercise,
+      note: next.tool === "none" ? "skip" : noteChanged ? "" : current.note,
+    }));
+  }
+  const changed = wholeChecked !== wasChecked || stampFields.some((field) => stamps[field] !== saved?.[field]);
+  const approval = {
+    stamps,
+    ...(coverage && (wholeChecked || wasChecked)
+      ? { coverage_fingerprint: wholeChecked ? coverage.review_set : null }
+      : {}),
+  };
+  return {
+    stamps, approval, changed, noteApplies, wholeChecked, setWholeChecked, changeExercise,
+    coverageAvailable: Boolean(coverage),
+    ready: stampFields.every((field) => stamps[field]),
+    setStamp: (field: keyof Stamps, value: Stamps[keyof Stamps]) => setStamps((current) => ({ ...current, [field]: value })),
+  };
+}
+
+function TrainingChoices({ locale, disabled, training }: {
+  locale: Locale; disabled: boolean; training: ReturnType<typeof useTrainingChoices>;
+}) {
+  return <>
+    <div className="grid gap-2 sm:grid-cols-3">
+      {stampFields.map((field) => <label key={field} className="flex flex-col gap-1">
+        {say(locale, field)}
+        <select className={patternInput} value={training.stamps[field]} disabled={disabled || (field === "note" && !training.noteApplies)}
+          onChange={(event) => training.setStamp(field, event.target.value as Stamps[typeof field])}>
+          <option value="" disabled>{say(locale, "chooseStamp")}</option>
+          {stampChoices.map((choice) => <option key={choice} value={choice}>{say(locale, choice)}</option>)}
+        </select>
+      </label>)}
+    </div>
+    {training.coverageAvailable ? <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={training.wholeChecked} disabled={disabled}
+        onChange={(event) => training.setWholeChecked(event.target.checked)} />
+      {say(locale, "wholeChecked")}
+    </label> : null}
+  </>;
+}
+
+function ApprovedReview({ locale, path, words, review, playback, later, coverage, targets, busy, previewing, onBusy, onSave, onAudioError }: {
+  locale: Locale; path: string; words: Word[]; review: Review; playback: Playback; later: Take[]; busy: boolean; coverage?: Coverage;
   targets?: FeedbackTargets; previewing: boolean; onBusy: (busy: boolean) => void;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 }) {
@@ -438,23 +484,28 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
   const previous = latest?.approved.intervention;
   const [after, setAfter] = useState<Coaching>(() => {
     const source = latest?.approved ?? review.proposal;
-    return { rewrite: source?.rewrite ?? "", delivery: source?.delivery ?? "", appraisal: source?.appraisal ?? "" };
+    const delivery = source?.delivery ?? "";
+    const copiedInstruction = !latest && delivery.trim() === review.proposal?.exercise.instruction.trim();
+    return { rewrite: source?.rewrite ?? "", delivery: copiedInstruction ? "" : delivery, appraisal: source?.appraisal ?? "" };
   });
-  const [exercise, setExercise] = useState(previous?.exercise ?? review.proposal?.exercise);
+  const forceNoExercise = noExerciseJudgments.includes(review.observation.kind);
+  const [exercise, setExercise] = useState(forceNoExercise ? NO_EXERCISE : previous?.exercise ?? review.proposal?.exercise);
   const [example, setExample] = useState<Example | null>(null);
   const [reason, setReason] = useState(previous?.reason ?? "");
   const [betterId, setBetterId] = useState(latest?.better_take_id ?? "");
   const disabled = busy || previewing;
   const valid = isValidExercise(exercise);
   const changed = isChanged(after, { exercise, reason, betterId, example }, latest);
-  const canApprove = !disabled && valid
-    && hasCoaching(review, after, exercise) && (changed || previous?.decision === "reject");
+  const training = useTrainingChoices(review.id, latest?.approved.stamps, exercise, coverage);
+  const canApprove = !disabled && valid && training.ready
+    && (changed || training.changed || previous?.decision === "reject");
   const canReject = !disabled && valid && Boolean(reason.trim()) && (changed || previous?.decision !== "reject");
   const existingVersion = previous?.has_example && exercise && audioKey(previous.exercise) === audioKey(exercise)
     ? latest?.version : undefined;
   function submit(decision: Intervention["decision"]) {
     void onSave({ action: "approve", review_id: review.id, version: (latest?.version ?? 0) + 1,
       ...after, better_take_id: decision === "approve" ? betterId || null : null,
+      ...(decision === "approve" ? training.approval : {}),
       ...(exercise ? { intervention: { exercise, decision, reason, ...(decision === "approve" && example ? { example } : {}) } } : {}) });
   }
   return <form className="flex flex-col gap-3" onSubmit={(event) => {
@@ -476,8 +527,8 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
     {exercise ? <>
       <InterventionExercise locale={locale} path={path} reviewId={review.id} words={words.map((word) => word.text)}
         voxtral={review.voxtral_example}
-        exercise={exercise} onChange={setExercise} onPreview={setExample} existingVersion={existingVersion} targets={targets}
-        onBusy={onBusy} disabled={busy} />
+        exercise={exercise} onChange={(next) => { training.changeExercise(next); setExercise(next); }} onPreview={setExample} existingVersion={existingVersion} targets={targets}
+        onBusy={onBusy} disabled={busy} forceNoExercise={forceNoExercise} />
       <label className="flex flex-col gap-1">{say(locale, "reason")}
         <textarea className={patternInput} value={reason} maxLength={1200} disabled={disabled}
           onChange={(event) => setReason(event.target.value)} />
@@ -493,6 +544,7 @@ function ApprovedReview({ locale, path, words, review, playback, later, targets,
       label={say(locale, "better")} compact onError={onAudioError} /> : null}
     {latest ? <p role="status" className="m-0 text-sm">{say(locale, previous?.decision === "reject" ? "rejected" : "saved")} · {say(locale, "version")} {latest.version}</p> : null}
     <ReviewHistory locale={locale} versions={review.versions} />
+    <TrainingChoices locale={locale} disabled={disabled} training={training} />
     <div className="flex flex-wrap gap-2">
       <button className={action(true)} disabled={!canApprove}
         type="submit">{say(locale, "accept")}</button>

@@ -61,7 +61,9 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
     setChatRevision((number) => number + 1);
     openChat(selected);
   };
-  const openApproved = (selected: ReviewedRealTake) => navigate({ tab: "library", reference: selected });
+  const openApproved = ({ takeId, reviewId }: OpenRealTake) => {
+    if (reviewId) navigate({ tab: "library", reference: { takeId, reviewId } });
+  };
   const openAudit = () => navigate({ tab: "library", audit: true });
   const openRecordedExamples = () => { setTab("experiments"); setExperiment("recorded"); };
   const navigation = (
@@ -90,7 +92,7 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
         onChat={openChat} onBack={() => setTab("library")} /> : <AuditLibraryExample pl={polish} onBack={() => setTab("library")} onChat={() => openChat()} />}
     </> : tab === "library" || recordedExamples ? (
       <MomentDesk key="moments" room={tab === "library" ? "library" : "waiting"} showRealTakes={!recordedExamples}
-        onChat={openChat} onApproved={openApproved}
+        onChat={openChat} onApproved={openApproved} onOpenRealTake={openApproved}
         libraryExtra={libraryIndex && audit?.approval ? <AuditLibraryRow chat={audit} pl={polish} onOpen={openAudit} /> : undefined}
         navigation={recordedExamples ? <>{navigation}<h2 className="m-0 font-semibold">
           {polish ? "Nagrane przykłady" : "Recorded examples"}

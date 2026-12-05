@@ -12,9 +12,10 @@ const labels = {
   mistral_coaching_writer: "Mistral",
 };
 type Component = keyof typeof labels;
-type Row = { component: Component } & Record<string, unknown>;
+type Row = { component: Component; source?: { snippet_id?: string } } & Record<string, unknown>;
 type Preview = {
   approval_version: number; split: string | null; fingerprint: string; rows: Row[]; missing: Component[];
+  speaker_code?: string | null; whole_take_negative_count?: number;
 };
 
 function saveRows(rows: Row[]) {
@@ -74,13 +75,20 @@ function TrainingRows({ pl, preview, locked, download }: {
     ? { train: "trening", validation: "walidacja", test: "test" }
     : { train: "training", validation: "validation", test: "test" };
   const split = preview.split ? splits[preview.split] : undefined;
+  const identityMissing = preview.split === null || preview.speaker_code === null;
   return <>
     <p className="m-0 text-muted-foreground">
       {pl ? "Wersja" : "Version"} {preview.approval_version} · {preview.rows.length} {pl ? "wiersze" : "rows"}
       {split && <> · {split}</>}
+      {preview.speaker_code && <> · {preview.speaker_code}</>}
     </p>
-    {preview.rows.map((row) => <details key={row.component} className="border-t border-border pt-2">
-      <summary className="cursor-pointer font-medium">{labels[row.component]}</summary>
+    {preview.whole_take_negative_count ? <p className="m-0 text-muted-foreground">
+      {preview.whole_take_negative_count} {pl ? "fragmenty bez zmian po sprawdzeniu całości" : "unmarked passages after whole-recording review"}
+    </p> : null}
+    {preview.rows.map((row) => <details key={row.component + (row.source?.snippet_id ?? "")} className="border-t border-border pt-2">
+      <summary className="cursor-pointer font-medium">
+        {labels[row.component]}{row.source?.snippet_id && (pl ? " · Bez zmian" : " · Nothing needed")}
+      </summary>
       <pre className="mb-0 mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-xs">
         {JSON.stringify(row, null, 2)}
       </pre>
@@ -88,11 +96,11 @@ function TrainingRows({ pl, preview, locked, download }: {
     {preview.missing.length > 0 && <p className="m-0 text-muted-foreground">
       {pl ? "Brak zatwierdzonych danych" : "Waiting for a usable judgment"} · {preview.missing.map((name) => labels[name]).join(", ")}
     </p>}
-    {preview.split === null && <p className="m-0 text-muted-foreground">
+    {identityMissing && <p className="m-0 text-muted-foreground">
       {pl ? "Eksport wymaga przypisania mówcy do zbioru." : "Export needs a dataset split for this speaker."}
     </p>}
     <button type="button" className={choiceBubble(true)} onClick={download}
-      disabled={locked || preview.split === null || preview.rows.length === 0}>
+      disabled={locked || identityMissing || preview.rows.length === 0}>
       {pl ? "Pobierz JSONL" : "Download JSONL"}
     </button>
   </>;
