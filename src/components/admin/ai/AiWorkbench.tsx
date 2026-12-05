@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import MomentDesk from "@/components/willab/chats/training/MomentDesk";
-import { RealTakeQueue, RealTakeReview, type ReviewedRealTake } from "@/components/willab/chats/training/RealTakeDesk";
+import { RealTakeList, RealTakeQueue, RealTakeReview, type OpenRealTake, type ReviewedRealTake } from "@/components/willab/chats/training/RealTakeDesk";
 import TrainingPanel from "@/components/willab/chats/training/TrainingPanel";
 import { cn } from "@/lib/utils";
 import AiEvals from "./AiEvals";
 import FounderChat, { AuditLibraryExample, AuditLibraryRow, useFounderChat } from "./FounderChat";
+import { SavedWorkList } from "./FounderWork";
 
 const TABS = [
   ["waiting", "Waiting Room", "Poczekalnia"],
@@ -38,6 +39,8 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
   const [view, setView] = useState<AiView>(initialView);
   const { tab, reference } = view;
   const [chatReference, setChatReference] = useState(initialView.reference);
+  const [reviewTools, setReviewTools] = useState<"list" | OpenRealTake | null>(null);
+  const [chatRevision, setChatRevision] = useState(0);
   const [experiment, setExperiment] = useState<"takes" | "recorded" | null>(null);
   const recordedExamples = tab === "experiments" && experiment === "recorded";
   const libraryIndex = tab === "library" && !reference && !view.audit;
@@ -49,8 +52,18 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
   }
 
   const setTab = (next: Tab) => navigate({ tab: next, reference: next === "chat" ? chatReference : undefined });
-  const openChat = (selected: ReviewedRealTake) => { setChatReference(selected); navigate({ tab: "chat", reference: selected }); };
-  const openApproved = (selected: ReviewedRealTake) => navigate({ tab: "library", reference: selected });
+  const openChat = (selected?: ReviewedRealTake) => {
+    setReviewTools(null);
+    setChatReference(selected);
+    navigate({ tab: "chat", reference: selected });
+  };
+  const savedInChat = (selected: ReviewedRealTake) => {
+    setChatRevision((number) => number + 1);
+    openChat(selected);
+  };
+  const openApproved = ({ takeId, reviewId }: OpenRealTake) => {
+    if (reviewId) navigate({ tab: "library", reference: { takeId, reviewId } });
+  };
   const openAudit = () => navigate({ tab: "library", audit: true });
   const openRecordedExamples = () => { setTab("experiments"); setExperiment("recorded"); };
   const navigation = (
@@ -67,15 +80,19 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
     {tab === "waiting" ? <RealTakeQueue key={reference?.reviewId ?? "waiting"} locale={locale} navigation={navigation}
       initialReference={reference} onChat={openChat} onApproved={openApproved} /> : tab === "chat" ? <>
       {navigation}
-      <FounderChat key={reference?.reviewId ?? "audit"} pl={polish} reference={reference}
-        onReview={() => navigate({ tab: "waiting", reference })} onAuditApproved={openAudit} />
+      {reviewTools ? <ChatReviewTools locale={locale} selection={reviewTools} onSelect={setReviewTools}
+        onDiscuss={openChat} onSaved={savedInChat} /> : null}
+      <div hidden={reviewTools !== null}>
+        <FounderChat key={(reference?.reviewId ?? "audit") + "/" + chatRevision} pl={polish} reference={reference}
+          onReview={() => { if (reference) setReviewTools(reference); }} onBrowseTakes={() => setReviewTools("list")} />
+      </div>
     </> : tab === "library" && (view.audit || reference) ? <>
       {navigation}
       {reference ? <RealTakeReview key={reference.reviewId} reference={reference} locale={locale}
-        onChat={openChat} onBack={() => setTab("library")} /> : <AuditLibraryExample pl={polish} onBack={() => setTab("library")} />}
+        onChat={openChat} onBack={() => setTab("library")} /> : <AuditLibraryExample pl={polish} onBack={() => setTab("library")} onChat={() => openChat()} />}
     </> : tab === "library" || recordedExamples ? (
       <MomentDesk key="moments" room={tab === "library" ? "library" : "waiting"} showRealTakes={!recordedExamples}
-        onChat={openChat} onApproved={openApproved}
+        onChat={openChat} onApproved={openApproved} onOpenRealTake={openApproved}
         libraryExtra={libraryIndex && audit?.approval ? <AuditLibraryRow chat={audit} pl={polish} onOpen={openAudit} /> : undefined}
         navigation={recordedExamples ? <>{navigation}<h2 className="m-0 font-semibold">
           {polish ? "Nagrane przykłady" : "Recorded examples"}
@@ -84,10 +101,26 @@ export default function AiWorkbench({ initialView = { tab: "waiting" } }: { init
       experiment === "takes" ? <TrainingPanel navigation={<>{navigation}<button type="button"
         className="min-h-11 self-start text-sm underline underline-offset-4"
         onClick={() => setExperiment(null)}>{polish ? "Eksperymenty" : "Experiments"}</button></>} />
-        : <>{navigation}<ExperimentOptions polish={polish} onTakes={() => setExperiment("takes")}
-          onRecorded={openRecordedExamples} onEvals={() => setTab("evals")} /></>
-    ) : <>{navigation}<AiEvals polish={polish} /></>}
+        : <>{navigation}<SavedWorkList key="experiment" kind="experiment" pl={polish} onOpen={openChat} />
+          <ExperimentOptions polish={polish} onTakes={() => setExperiment("takes")}
+            onRecorded={openRecordedExamples} onEvals={() => setTab("evals")} /></>
+    ) : <>{navigation}<SavedWorkList key="evaluation" kind="evaluation" pl={polish} onOpen={openChat} />
+      <AiEvals polish={polish} /></>}
   </main>;
+}
+
+function ChatReviewTools({ locale, selection, onSelect, onDiscuss, onSaved }: {
+  locale: string; selection: "list" | OpenRealTake; onSelect: (selection: "list" | OpenRealTake | null) => void;
+  onDiscuss: (reference: ReviewedRealTake) => void; onSaved: (reference: ReviewedRealTake) => void;
+}) {
+  if (selection !== "list") return <RealTakeReview key={selection.takeId + "/" + (selection.reviewId ?? "")}
+    withinChat locale={locale} reference={selection} onBack={() => onSelect("list")} onChat={onDiscuss} onApproved={onSaved} />;
+  return <section className="flex flex-col gap-3">
+    <button type="button" className="min-h-11 self-start text-sm underline underline-offset-4" onClick={() => onSelect(null)}>
+      {locale === "pl" ? "Wróć do czatu" : "Back to Chat"}
+    </button>
+    <RealTakeList locale={locale} room="waiting" onOpen={onSelect} />
+  </section>;
 }
 
 function ExperimentOptions({ polish, onTakes, onRecorded, onEvals }: {

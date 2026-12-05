@@ -24,6 +24,11 @@ export type Example = {
 export type Intervention = {
   exercise: Exercise; decision: "approve" | "reject"; reason: string; has_example?: boolean;
 };
+export const NO_EXERCISE: Exercise = { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null };
+
+export const sameExerciseTarget = (left: Exercise, right: Exercise) =>
+  left.tool === right.tool && left.direction === right.direction && left.pause_after === right.pause_after;
+
 export const audioKey = (plan: Exercise) =>
   JSON.stringify([plan.tool, plan.direction, plan.line.trim(), plan.pause_after]);
 
@@ -74,11 +79,11 @@ async function encodeRecording(blob: Blob): Promise<Example> {
 }
 
 export default function InterventionExercise({ locale, path, reviewId, words, exercise, onChange,
-  onPreview, existingVersion, targets, disabled, onBusy, voxtral = false }: {
+  onPreview, existingVersion, targets, disabled, onBusy, voxtral = false, forceNoExercise = false }: {
   locale: string; path: string; reviewId: string; words: string[]; exercise: Exercise;
   onChange: (exercise: Exercise) => void; onPreview: (example: Example | null) => void;
   existingVersion?: number; targets?: FeedbackTargets; disabled: boolean; onBusy: (busy: boolean) => void;
-  voxtral?: boolean;
+  voxtral?: boolean; forceNoExercise?: boolean;
 }) {
   const [example, setExample] = useState<{ key: string; media: Example }>();
   const [loading, setLoading] = useState(false);
@@ -93,6 +98,10 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
   const title = say("Feedforward example", "Przykład do powtórzenia");
   const change = (patch: Partial<Exercise>) => {
     const next = { ...exercise, ...patch };
+    if (!sameExerciseTarget(next, exercise)) {
+      next.instruction = "";
+      next.goal = "";
+    }
     if (audioKey(next) !== key) { onPreview(null); setExample(undefined); setFailure(false); }
     onChange(next);
   };
@@ -114,16 +123,17 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
     onBusy(loading || mic.requesting || mic.recording);
   }, [loading, mic.requesting, mic.recording, onBusy]);
   const locked = disabled || loading || mic.requesting || mic.recording;
-  const valid = exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim();
+  const valid = exercise.line.trim() && exercise.instruction.trim() && exercise.goal.trim()
+    && (exercise.tool !== "pause" || exercise.pause_after !== null);
   return <section className="flex flex-col gap-3 rounded-xl border border-border p-3 sm:p-4">
     <h3 className="m-0 font-semibold">{say("Practice exercise", "Ćwiczenie")}</h3>
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="flex flex-col gap-1">{say("Exercise", "Rodzaj ćwiczenia")}
-        <select className={patternInput} value={exercise.tool} disabled={locked}
+        <select className={patternInput} value={exercise.tool} disabled={locked || forceNoExercise}
           onChange={(event) => {
             const tool = event.target.value as Exercise["tool"];
             change({ tool, direction: Object.keys(TOOLS[tool].directions)[0],
-              pause_after: tool === "pause" ? Math.floor(words.length / 2) : null });
+              pause_after: null });
           }}>
           {(Object.keys(TOOLS) as Exercise["tool"][]).map((tool) => <option key={tool} value={tool}
             disabled={tool === "pause" && words.length < 2}>{TOOLS[tool].names[language]}</option>)}
@@ -141,6 +151,7 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
       {exercise.tool === "pause" ? <label className="flex flex-col gap-1">{say("Pause after", "Pauza po słowie")}
         <select className={patternInput} value={exercise.pause_after ?? ""} disabled={locked}
           onChange={(event) => change({ pause_after: Number(event.target.value) })}>
+          <option value="" disabled>{say("Choose a word", "Wybierz słowo")}</option>
           {words.slice(0, -1).map((word, index) => <option key={index} value={index + 1}>{index + 1}. {word}</option>)}
         </select>
       </label> : null}
