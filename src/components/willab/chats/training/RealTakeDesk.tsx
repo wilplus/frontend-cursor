@@ -97,6 +97,7 @@ type Review = Window & {
 type Detail = {
   take: Take; words: Word[]; playback: Playback;
   reviews: Review[]; better_takes: Take[]; coverage?: Coverage;
+  review_moments?: Window[];
   matched_feedback?: { version: string; targets: FeedbackTargets };
 };
 type Item = { take: Take; review_id?: string; words?: string; kind?: PatternKind; reviewed?: boolean };
@@ -234,8 +235,10 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [open, setOpen] = useState(reference.reviewId ?? "");
+  const [manual, setManual] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const reviewingMoments = Boolean(withinChat && detail?.review_moments?.length && !open && !manual);
   const command = useRef<{ payload: string; id: string } | null>(null);
   const path = `${PATH}/${encodeURIComponent(reference.takeId)}`;
   const load = () => patternRequest<Detail>(path);
@@ -255,7 +258,9 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
         ...values, command_id: command.current.id,
       });
       const fresh = await load();
-      setDetail(fresh); setOpen(response.review_id); command.current = null;
+      setDetail(fresh);
+      setOpen(reviewingMoments && values.action === "observe" ? "" : response.review_id);
+      command.current = null;
       const saved = fresh.reviews.find((item) => item.id === response.review_id)?.versions.at(-1);
       if (values.action === "approve" && saved?.version === response.version && saved.approved.intervention?.decision !== "reject") {
         onApproved?.({ takeId: reference.takeId, reviewId: response.review_id });
@@ -271,14 +276,18 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
     void load().then(setDetail).catch(() => { setDetail(null); setError(true); });
   };
   return <div className="flex flex-col gap-3">
-    <button type="button" className={action()} disabled={busy || previewing} onClick={onBack}>{say(locale, "back")}</button>
+    <button type="button" className={action()} disabled={busy || previewing}
+      onClick={manual && !review ? () => setManual(false) : onBack}>{say(locale, "back")}</button>
     {!detail && !error ? <p role="status">{say(locale, "loading")}</p> : null}
     {detail ? <>
       <h2 className="m-0 text-lg font-semibold">{caption(locale, detail.take)}</h2>
       {detail.reviews.length ? <label className="flex flex-col gap-1">
         {say(locale, "previous")}
-        <select className={patternInput} value={open} disabled={busy || previewing} onChange={(e) => setOpen(e.target.value)}>
-          <option value="">{say(locale, "select")}</option>
+        <select className={patternInput} value={open} disabled={busy || previewing} onChange={(event) => {
+          setOpen(event.target.value);
+          setManual(false);
+        }}>
+          <option value="">{say(locale, withinChat ? "chooseStamp" : "select")}</option>
           {detail.reviews.map((r) => <option key={r.id} value={r.id}>{r.observation.words}</option>)}
         </select>
       </label> : null}
@@ -290,6 +299,8 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} coverage={detail.coverage} busy={busy}
         targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
+        : reviewingMoments ? <MomentReviewQueue locale={locale} detail={detail} busy={busy} onSave={save}
+          onAudioError={refreshAudio} onManual={() => setManual(true)} />
         : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
@@ -305,24 +316,46 @@ function accuracyLabel(ms: number) {
   return `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
 }
 
+function momentKey(window: Window) {
+  return `${window.start_ms}/${window.end_ms}`;
+}
+
 function SelectedClip({ playback, window, label, onError }: {
   playback: Playback; window: Window; label: string; onError: () => void;
 }) {
-  return <MediaPlayer key={`${window.start_ms}/${window.end_ms}`} src={playback.url} compact label={label}
+  return <MediaPlayer key={momentKey(window)} src={playback.url} compact label={label}
     startOffsetMs={window.start_ms} durationMs={window.end_ms - window.start_ms} onError={onError} />;
 }
 
-function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
+type ObservationFormProps = {
   locale: Locale; detail: Detail; busy: boolean;
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
-}) {
+};
+
+function MomentReviewQueue({ onManual, ...form }: ObservationFormProps & { onManual: () => void }) {
+  const moments = form.detail.review_moments ?? [];
+  const saved = new Set(form.detail.reviews.map(momentKey));
+  const pending = moments.filter((moment) => !saved.has(momentKey(moment)));
+  const next = pending[0];
+  return <div className="flex flex-col gap-3">
+    <p role="status" className="m-0 text-sm text-muted-foreground">
+      {say(form.locale, "previous")} · {moments.length - pending.length} / {moments.length}
+    </p>
+    {next ? <BlindReview key={momentKey(next)} {...form} moment={next} /> : null}
+    <button type="button" className={action()} disabled={form.busy} onClick={onManual}>
+      {say(form.locale, "select")}
+    </button>
+  </div>;
+}
+
+function BlindReview({ locale, detail, busy, onSave, onAudioError, moment }: ObservationFormProps & { moment?: Window }) {
   const [first, setFirst] = useState(0);
   const [last, setLast] = useState(0);
   const [kind, setKind] = useState<PatternKind | "">("");
   const [description, setDescription] = useState("");
   const { words, playback } = detail;
-  const start = words[first].start_ms;
-  const end = words[last].end_ms;
+  const start = moment?.start_ms ?? words[first].start_ms;
+  const end = moment?.end_ms ?? words[last].end_ms;
   const selected = words.filter((word) => word.end_ms > start && word.start_ms < end);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -333,7 +366,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
       <summary className="cursor-pointer text-sm">{say(locale, "whole")}</summary>
       <MediaPlayer src={playback.url} label={say(locale, "whole")} onError={onAudioError} compact />
     </details>
-    <div className="grid gap-2 sm:grid-cols-2">
+    {!moment ? <div className="grid gap-2 sm:grid-cols-2">
       {(["first", "last"] as const).map((field) => <label key={field} className="flex min-w-0 flex-col gap-1">
         {say(locale, field)}
         <select className={patternInput} disabled={busy} value={field === "first" ? first : last}
@@ -347,7 +380,7 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError }: {
           </option>)}
         </select>
       </label>)}
-    </div>
+    </div> : null}
     <p className="m-0 break-words">{selected.map((w) => w.text).join(" ")}</p>
     <SelectedClip playback={detail.playback} window={{ start_ms: start, end_ms: end }}
       onError={onAudioError} label={say(locale, "clip")} />
