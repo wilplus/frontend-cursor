@@ -36,7 +36,7 @@ final class ChatMenuButton: UIButton {
 
     func show(_ items: [ChatMenuItem], above: Bool, select: @escaping (ChatMenuItem) -> Void) {
         guard let window, !items.isEmpty else { return }
-        if let openMenu { openMenu.dismiss(); return }
+        if let openMenu, openMenu.superview != nil { openMenu.dismiss(); return }
         for case let other as ChatControlMenu in window.subviews { other.dismiss() }
         let menu = ChatControlMenu(anchor: self, items: items, above: above, select: select)
         openMenu = menu
@@ -45,6 +45,10 @@ final class ChatMenuButton: UIButton {
         window.addSubview(menu)
         menu.layoutIfNeeded()
         UIAccessibility.post(notification: .layoutChanged, argument: menu.firstChoice)
+    }
+
+    fileprivate func menuDidDismiss(_ menu: UIView) {
+        if openMenu === menu { openMenu = nil }
     }
 
     func updateOpenMenu(_ items: [ChatMenuItem]) { openMenu?.update(items) }
@@ -123,8 +127,9 @@ private final class ChatControlMenu: UIView {
         guard let anchor, anchor.window === window, let window else { dismiss(); return }
         outside.frame = bounds
         var space = safeAreaLayoutGuide.layoutFrame.insetBy(dx: 8, dy: 6)
-        let keyboard = window.keyboardLayoutGuide.layoutFrame
-        if keyboard.height > window.safeAreaInsets.bottom + 1 {
+        let host = window.rootViewController?.viewIfLoaded ?? window
+        let keyboard = host.convert(host.keyboardLayoutGuide.layoutFrame, to: self)
+        if keyboard.height > host.safeAreaInsets.bottom + 1 {
             space.size.height = max(0, min(space.maxY, keyboard.minY - 6) - space.minY)
         }
         guard space.width > 0, space.height > 0 else { return }
@@ -148,6 +153,7 @@ private final class ChatControlMenu: UIView {
 
     @objc func dismiss() {
         guard superview != nil else { return }
+        anchor?.menuDidDismiss(self)
         removeFromSuperview()
         if let anchor, anchor.window != nil { UIAccessibility.post(notification: .layoutChanged, argument: anchor) }
     }
