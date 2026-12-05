@@ -9,7 +9,7 @@ import PendingCoachSend from "@/components/willab/PendingCoachSend";
 import GuestProjectClaim from "@/components/willab/GuestProjectClaim";
 import ServiceWorkerRegistrar from "@/components/pwa/ServiceWorkerRegistrar";
 import HomeScreenReporter from "@/components/pwa/HomeScreenReporter";
-import NativeAppMarker from "@/components/pwa/NativeAppMarker";
+import NativeAppMarker, { NativeAppProvider } from "@/components/pwa/NativeAppMarker";
 import NativePush from "@/components/pwa/NativePush";
 import NativeLinks from "@/components/pwa/NativeLinks";
 import NativeLaunchScreen from "@/components/pwa/NativeLaunchScreen";
@@ -114,9 +114,13 @@ export default function RootLayout({
   const requestHeaders = headers();
   const persistedOverride = cookies().get(UI_LOCALE_COOKIE)?.value;
   const uiLocale = resolveUiLocaleFromRequest(requestHeaders, persistedOverride);
+  const nativeApp = isAppUserAgent(requestHeaders.get("user-agent"));
 
   return (
-    <html lang={uiLocale} data-ui-locale={uiLocale} suppressHydrationWarning className={dmSerifDisplay.variable}>
+    <html data-app={nativeApp ? "native" : undefined} lang={uiLocale} data-ui-locale={uiLocale} suppressHydrationWarning className={dmSerifDisplay.variable}>
+      {nativeApp && <head><script dangerouslySetInnerHTML={{ __html:
+        'if(window.matchMedia("(prefers-color-scheme: dark)").matches&&window.Capacitor?.isPluginAvailable?.("Appearance"))document.documentElement.classList.add("dark")',
+      }} /></head>}
       {/*
         Body owns the global viewport-locked column: content fills the
         remaining height (flex-1 + overflow-y-auto), Footer sits pinned at
@@ -124,14 +128,14 @@ export default function RootLayout({
         use h-full so they fill the content slot instead of the document.
       */}
       <body className="flex h-[100dvh] flex-col font-sans antialiased">
-        <UiLocaleProvider initialLocale={uiLocale}>
+        <NativeAppProvider initial={nativeApp}><UiLocaleProvider initialLocale={uiLocale}>
           <div data-app-content className="relative min-h-0 flex-1">
             <div className="h-full overflow-y-auto">{children}</div>
           </div>
           {/* No website footer inside the iPhone app (backend N674 item 1): the
               language follows the iPhone's, About us, Blog and Privacy are in
               the menu. Read from the user agent, so it never flashes. */}
-          {isAppUserAgent(requestHeaders.get("user-agent")) ? null : <Footer />}
+          {nativeApp ? null : <Footer />}
           <Toaster position="top-center" />
           <ServiceWorkerRegistrar />
           <HomeScreenReporter />
@@ -145,7 +149,7 @@ export default function RootLayout({
               Project Take after OAuth. Renders nothing. */}
           <PendingCoachSend />
           <GuestProjectClaim />
-        </UiLocaleProvider>
+        </UiLocaleProvider></NativeAppProvider>
       </body>
     </html>
   );

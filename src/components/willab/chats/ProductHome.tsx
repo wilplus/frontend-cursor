@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import { Archive, Database, LoaderCircle, Pencil, Plus } from "lucide-react";
+import { Archive, Database, Pencil, Plus } from "lucide-react";
 import ProjectsCard, { type ChatDataSelection } from "@/components/account/ProjectsCard";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
@@ -24,6 +24,7 @@ import { COACH_PANEL_COPY } from "@/lib/willab/coachPanelCopy";
 import type { PendingProjectTake } from "../usePendingProjectTakes";
 import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
 import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
+import { LoadingBubble } from "../LoadingState";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 import { isIPhoneApp } from "@/lib/phone/chatSurface";
 import { useIPhoneChatRows } from "./IPhoneChatRows";
@@ -154,7 +155,7 @@ export default function ProductHome({
   const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded} aria-busy={creating || undefined}
     className={phone ? "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background disabled:opacity-50" :
       "flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"}>
-    {phone && creating ? <LoaderCircle size={19} className="motion-safe:animate-spin" aria-hidden /> : <Plus size={phone ? 19 : 16} aria-hidden />}
+    {phone && creating ? <LoadingBubble size={19} /> : <Plus size={phone ? 19 : 16} aria-hidden />}
     {uiText(locale, "newChat")}
   </button>;
   const failure = createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null;
@@ -182,7 +183,7 @@ export default function ProductHome({
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
               resumeChat={resumeChat} resumeOwner={status === "loading" ? null : userId}
               pendingProjects={pendingProjects} onOpenPendingProject={onOpenPendingProject}
-              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} onChatData={setChatData} />
+              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} onChatData={phone ? undefined : setChatData} />
           ) : null}
           {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title} person
             circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}

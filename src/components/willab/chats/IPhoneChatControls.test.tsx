@@ -16,13 +16,15 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ChatAction } from "@/lib/phone/chatSurface";
 import PresentationInput from "../PresentationInput";
 import ChatComposer from "./ChatComposer";
+import { useIPhoneChatRows } from "./IPhoneChatRows";
+import ProjectRowMenu from "../ProjectRowMenu";
 import { WorkspaceSidebar } from "./ChatWorkspace";
 import IPhoneChatActionButton from "./IPhoneChatActionButton";
 
 const bridge = vi.hoisted(() => ({
   present: vi.fn<(options: { id: string; kind: string; model: { text?: string; stagedFile?: boolean; fileOptions?: { id: string; title: string }[] } }) => Promise<void | { labelWidth: number; labelHeight: number }>>(),
   remove: vi.fn().mockResolvedValue(undefined),
-  capabilities: vi.fn().mockResolvedValue({ buttons: true, documentPicker: true, stagedAttachments: true }),
+  capabilities: vi.fn().mockResolvedValue({ buttons: true, documentPicker: true, stagedAttachments: true, anchoredMenus: true }),
   pickAttachment: vi.fn(), readAttachment: vi.fn(), releaseAttachment: vi.fn().mockResolvedValue(undefined),
   addListener: vi.fn<(name: string, handler: (event: ChatAction) => void) => Promise<{ remove(): void }>>(),
 }));
@@ -91,17 +93,19 @@ it("shows one composer and returns the draft to the attachment menu and web fall
   await act(async () => { deliver({ id, action: "files" }); });
   await paint();
   await act(async () => acknowledgeEdit());
-  expect(getComputedStyle(field).visibility).toBe("visible");
+  expect(getComputedStyle(field).visibility).toBe("hidden");
   expect(field.value).toBe("Edited draft");
-  expect(form.hasAttribute("aria-hidden")).toBe(false);
-  bridge.present.mockRejectedValue(new Error("Native view unavailable"));
-  const choice = Array.from(form.querySelectorAll("button")).find(el => el.textContent === "Presentation")!;
+  expect(form.getAttribute("aria-hidden")).toBe("true");
+  const choice = document.querySelector<HTMLButtonElement>("[data-chat-files-menu] button")!;
+  expect(choice.closest('[aria-hidden="true"]')).toBeNull();
   await act(async () => choice.click());
-  await paint();
   expect(pick).toHaveBeenCalledOnce();
+  bridge.present.mockRejectedValue(new Error("Native view unavailable"));
+  await act(async () => deliver({ id, action: "change", value: "Edited twice", revision: 2 }));
+  await paint();
   expect(getComputedStyle(field).visibility).toBe("visible");
   await act(async () => form.querySelector<HTMLButtonElement>("[data-chat-send]")!.click());
-  expect(send.mock.calls).toEqual([["Edited draft"]]);
+  expect(send.mock.calls).toEqual([["Edited twice"]]);
 });
 
 it("routes a native thread button to its enabled web action", async () => {
@@ -179,4 +183,24 @@ it("keeps the native editor for a cancelled picker and sends a selected document
   expect(onSend).not.toHaveBeenCalled();
   expect(host.querySelector("textarea")!.value).toBe("My draft");
   expect(bridge.releaseAttachment).toHaveBeenCalledOnce();
+});
+
+it("opens the selected row action without replacing the native list or opening the chat", async () => {
+  const edit = vi.fn().mockResolvedValue(true);
+  const open = vi.fn();
+  function Row() {
+    const list = useIPhoneChatRows(true);
+    return <nav ref={list}><div data-home-row="one"><button data-chat-row="one" title="My chat" onClick={open} />
+      <ProjectRowMenu label="My chat" actions={[{ label: "Edit", onRun: edit }]} /></div></nav>;
+  }
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => host.querySelector("nav") });
+  await draw(<Row />);
+  await paint();
+  const native = bridge.present.mock.calls.find(([slot]) => slot.kind === "rows")![0];
+  expect(native.model).toMatchObject({ rows: [{ id: "one", menu: [{ id: "Edit", title: "Edit" }] }] });
+  await act(async () => deliver({ id: native.id, action: "rowAction", row: "one", value: "Edit" }));
+  expect(edit).toHaveBeenCalledOnce();
+  expect(open).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="menu"]')).toBeNull();
+  expect(host.querySelector("nav")?.dataset.nativePresent).toBe("rows");
 });
