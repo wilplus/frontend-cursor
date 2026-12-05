@@ -655,6 +655,8 @@ unknown server text.
 
 ## 6. Changes
 
+- 2026-12-05 · N765 · iPhone 1.1 build 8 keeps the editor above the keyboard while its native menu opens recordings, presentations or the available personal principle action. Launch and chat waits share the monochrome mark.
+
 - 2026-12-02 · N747 · An uploaded first Take uses the topic already given in the personal chat. The new project belongs to that chat before the audio is sent.
 
 - 2026-11-28 · N719 · When the take's live readout connection drops, the screen polls from that moment. A connection that is still open is left as it was · FE (this PR)

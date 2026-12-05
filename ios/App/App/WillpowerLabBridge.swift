@@ -6,7 +6,6 @@ import UIKit
 /// web app can call them through Capacitor. Each one runs in the app only; the
 /// website keeps its own way.
 class WillpowerLabViewController: CAPBridgeViewController {
-    private weak var launchArtwork: UIImageView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -23,18 +22,8 @@ class WillpowerLabViewController: CAPBridgeViewController {
     // of our storyboard until the first page is ready. Animate only its image,
     // leaving the opaque background and the existing splash timeout in place.
     @objc private func updateLaunchArtwork() {
-        guard let splash = view.viewWithTag(749) as? UIImageView else { return }
-        if launchArtwork?.superview !== splash, let image = splash.image {
-            let artwork = UIImageView(image: image)
-            artwork.frame = splash.bounds
-            artwork.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            artwork.contentMode = splash.contentMode
-            artwork.isAccessibilityElement = false
-            splash.image = nil
-            splash.addSubview(artwork)
-            launchArtwork = artwork
-        }
-        guard let layer = launchArtwork?.layer else { return }
+        guard let artwork = view.viewWithTag(749) as? UIImageView else { return }
+        let layer = artwork.layer
         if UIAccessibility.isReduceMotionEnabled {
             layer.removeAnimation(forKey: "chatLaunchWait")
         } else if layer.animation(forKey: "chatLaunchWait") == nil {

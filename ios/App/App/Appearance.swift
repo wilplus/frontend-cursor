@@ -17,6 +17,11 @@ public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "use", returnType: CAPPluginReturnPromise),
     ]
 
+    static var launchStyle: UIUserInterfaceStyle {
+        let previouslyDark = UserDefaults.standard.bool(forKey: "chatPreviouslyDark")
+        return previouslyDark && systemStyle() == "dark" ? .dark : .light
+    }
+
     private var lastSystem: String?
     private var observer: NSObjectProtocol?
 
@@ -54,6 +59,7 @@ public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func use(_ call: CAPPluginCall) {
         let dark = call.getString("style") == "dark"
         DispatchQueue.main.async {
+            UserDefaults.standard.set(dark, forKey: "chatPreviouslyDark")
             let style: UIUserInterfaceStyle = dark ? .dark : .light
             let ground: UIColor = dark ? .black : .white
             if let window = self.bridge?.viewController?.view.window {

@@ -2,7 +2,7 @@ import UIKit
 
 final class ChatDockView: UIView, UITextViewDelegate {
     private let action: ChatSurfaceAction
-    private let secondary = UIButton(type: .system)
+    private let secondary = ChatMenuButton(type: .system)
     private let primary = UIButton(type: .system)
     private let stop = UIButton(type: .system)
     private let input = UITextView()
@@ -14,7 +14,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
     private let pill = UIStackView()
     private var placement: [NSLayoutConstraint] = []
     private var model: [String: Any] = [:]
-    private var attachmentOptions: [ChatAttachmentOption] = []
+    private var attachmentOptions: [ChatMenuItem] = []
     private var revision = 0
     private var viewportTop: CGFloat = 0
 
@@ -91,7 +91,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
             hint.leadingAnchor.constraint(equalTo: input.leadingAnchor, constant: 3),
             hint.widthAnchor.constraint(lessThanOrEqualTo: input.widthAnchor, constant: -4)
         ])
-        secondary.addTarget(self, action: #selector(secondaryTapped), for: .touchUpInside)
+        secondary.pressed = { [weak self] in self?.secondaryTapped() }
         primary.addTarget(self, action: #selector(primaryTapped), for: .touchUpInside)
         stop.addTarget(self, action: #selector(stopTapped), for: .touchUpInside)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
@@ -156,24 +156,15 @@ final class ChatDockView: UIView, UITextViewDelegate {
         setIcon(secondary, symbol: recording ? "trash" : "plus", label: recording ? "discard" : "fileLabel")
         secondary.isEnabled = recording || data["files"] as? Bool == true
         let rawOptions = data["fileOptions"] as? [[String: Any]] ?? []
-        let options = !recording && secondary.isEnabled ? rawOptions.compactMap(ChatAttachmentOption.init) : []
+        let options = !recording && secondary.isEnabled ? rawOptions.compactMap(ChatMenuItem.init) : []
         if options != attachmentOptions {
             attachmentOptions = options
-            secondary.menu = options.isEmpty ? nil : UIMenu(children: options.map(attachmentAction))
-            secondary.showsMenuAsPrimaryAction = !options.isEmpty
+            secondary.updateOpenMenu(options)
         }
         setIcon(stop, symbol: "stop.fill", label: "micLabel")
         stop.tintColor = .systemRed
         refreshPrimary()
     }
-    private func attachmentAction(_ option: ChatAttachmentOption) -> UIAction {
-        UIAction(title: option.title, image: option.symbol.flatMap { UIImage(systemName: $0) }) { [weak self] _ in
-            guard let self, self.window != nil, self.secondary.isEnabled, !self.recording,
-                  self.attachmentOptions.contains(option) else { return }
-            self.action("attachment", ["value": option.id])
-        }
-    }
-
     private func setIcon(_ button: UIButton, symbol: String, label: String) {
         button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
         button.accessibilityLabel = model[label] as? String
@@ -191,6 +182,12 @@ final class ChatDockView: UIView, UITextViewDelegate {
             action("discard", [:])
         } else if attachmentOptions.isEmpty {
             action("files", [:])
+        } else {
+            secondary.show(attachmentOptions, above: true) { [weak self] option in
+                guard let self, self.window != nil, self.secondary.isEnabled, !self.recording,
+                      self.attachmentOptions.contains(option) else { return }
+                self.action("attachment", ["value": option.id])
+            }
         }
     }
     @objc private func stopTapped() { action("mic", [:]) }
@@ -208,18 +205,5 @@ final class ChatDockView: UIView, UITextViewDelegate {
     func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
         guard let limit = model["maxLength"] as? Int, limit >= 0 else { return true }
         return (textView.text as NSString).length - range.length + (text as NSString).length <= limit
-    }
-}
-
-private struct ChatAttachmentOption: Equatable {
-    let id: String
-    let title: String
-    let symbol: String?
-
-    init?(_ data: [String: Any]) {
-        guard let id = data["id"] as? String, let title = data["title"] as? String else { return nil }
-        self.id = id
-        self.title = title
-        symbol = data["symbol"] as? String
     }
 }
