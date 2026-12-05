@@ -504,7 +504,7 @@ function composerFileActions({
 }: {
   speaking: boolean;
   scope: string | null;
-  onUpload: (file: File) => boolean | Promise<boolean>;
+  onUpload: (file: File) => boolean;
   onPresentation?: (file: File) => Promise<boolean>;
   deck?: boolean;
   onSlides?: () => void;
@@ -680,7 +680,7 @@ function LoungeComposer({
   held: boolean;
   busy: boolean;
   onSend: () => Promise<boolean>;
-  onUpload: (file: File, onError: (message: string | null) => void) => boolean | Promise<boolean>;
+  onUpload: (file: File) => boolean;
   onPresentation?: (file: File, onError: (message: string | null) => void) => Promise<boolean>;
   deck?: boolean;
   onSlides?: () => void;
@@ -709,7 +709,7 @@ function LoungeComposer({
   const capture = voice?.recording ?? guidedRecording ?? notebookRecording;
   const files = composerFileActions({
     speaking: (speaking || Boolean(ownChat)) && !memberComposer, scope: ownChat,
-    onUpload: (file) => onUpload(file, setUploadError),
+    onUpload,
     onPresentation: onPresentation && ((file) => onPresentation(file, setUploadError)), deck,
     onSlides: !held && !hear && !guidedRecording ? onSlides : undefined,
     onStartTake, onError: setUploadError, startLabel: uiText(locale, "startNewProject"), locale,
@@ -892,7 +892,6 @@ export default function Lounge({
   const viewScope = useContext(ChatArtifactScope);
   const composerScope = JSON.stringify(["lounge", userId, place, openChat, ownChat, viewScope]);
   const outbox = useChatTurnOutbox(thread, userId, JSON.stringify(["lounge", place, openChat, ownChat]));
-  const [uploadingVoice, setUploadingVoice] = useState<string | null>(null);
   const { messages } = outbox;
   const savedWordings = useMemo(() => linkedSavedWordings(messages), [messages]);
   const { reload } = thread;
@@ -2116,20 +2115,7 @@ export default function Lounge({
       focus: { step: "feedback", snippet_id: reference.snippet_id }, quote });
     focusComposer();
   }
-  async function startInConversation(file: File, onError: (message: string | null) => void) {
-    if (inIntroduction) {
-      if (file.size > 4 * 1024 * 1024) {
-        onError(uiLocale === "pl" ? "Na wprowadzenie wybierz nagranie do 4 MB. Całe wystąpienie możesz dodać w treningu."
-          : "Choose a recording up to 4 MB for Introduction. You can upload the full recording in Coaching.");
-        return false;
-      }
-      setUploadingVoice(composerScope);
-      try {
-        return await sendConversationRecording(file, 0, crypto.randomUUID(), undefined, false, false, true);
-      } finally {
-        setUploadingVoice((current) => current === composerScope ? null : current);
-      }
-    }
+  function startInConversation(file: File) {
     const origin = thread.signedIn && ownChat && !member && !projectChatActive
       ? { chatId: ownChat, setup: savedTalkDetails(messages, ownChat) }
       : undefined;
@@ -2870,7 +2856,7 @@ export default function Lounge({
           <LoungeProcessingFailure active={loungeResume?.status === "failed"} retrying={retryingProcessing}
             onRetry={() => void retryPreservedProcessing()} />
           <ThreadDots thinking={botThinking} writing={thread.writing} processingVoice={outbox.processingVoice}
-            voiceSending={reviewVoice.sending || uploadingVoice === composerScope} />
+            voiceSending={reviewVoice.sending} />
         </ChatScroll>
 
         {/* A lens or guided recording can take over the shared composer. */}

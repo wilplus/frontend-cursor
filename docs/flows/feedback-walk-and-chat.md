@@ -246,6 +246,8 @@ An AI Audio request reuses the saved Voxtral example for the exact Take fragment
 
 Each new personal chat starts in Introduction. Describe the talk by typing, through the composer mic, or by adding slides. The first useful description or slide text supplies an untitled chat’s short name automatically. The name uses up to four words. The existing rename action lets the speaker edit it. Keep the full description and ask one natural follow-up about a missing detail. The shared calendar accepts a date with an optional time and zone. The end of Introduction offers Continue to Coaching, then the shared mic becomes Start Take (N757).
 
+Sending a file from Upload a recording starts Take analysis in the same personal chat, including during Introduction. Use the talk details already saved in that chat. The composer mic and typed replies still answer Introduction questions.
+
 Start Take opens the recorder with the short topic and the attached deck or the Opening, Main points and Summary example slides. Finish Take lands back in the same chat at the playable recording, transcript and feedback. A retry of a kept recording retains the original upload identity, including when an older client sent a long topic (N757).
 
 Stopping a short mic recording sends it. A small bubble shows transcription, then audio analysis. The spoken reply keeps its audio and transcript in one bubble. Typed replies appear as text. Eligible assessed speech feeds the private voice reference. Ask for a clip when the speaker requests delivery feedback and usable audio is missing (N757).
