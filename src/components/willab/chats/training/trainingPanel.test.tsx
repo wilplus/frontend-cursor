@@ -337,8 +337,13 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
 it("labels one uploaded Take moment at a time and resumes at the first unsaved passage", async () => {
   const base = "/api/v2/user/speaking-patterns/real-takes";
   const take = { id: "whole-upload", take_index: 1, created_at: "2026-12-05T10:00:00Z" };
-  const moments = [{ start_ms: 500, end_ms: 1700 }, { start_ms: 2100, end_ms: 4300 }, { start_ms: 4600, end_ms: 6000 }];
-  const words = moments.map((span, index) => ({ ...span, text: ["Our deadline is Friday.", "Here's the reason.", "That's the plan."][index] }));
+  const moments = [{ start_ms: 500, end_ms: 5700 }, { start_ms: 6100, end_ms: 11600 }, { start_ms: 12000, end_ms: 15500 }];
+  const passages = ["Our deadline is Friday.", "Here's the reason.", "That's the plan."];
+  const words = moments.flatMap(({ start_ms, end_ms }, index) => {
+    const tokens = passages[index].split(" ");
+    const boundary = (wordIndex: number) => start_ms + Math.round((end_ms - start_ms) * wordIndex / tokens.length);
+    return tokens.map((text, wordIndex) => ({ text, start_ms: boundary(wordIndex), end_ms: boundary(wordIndex + 1) }));
+  });
   const proposal = { rewrite: "Picker wording.", delivery: "", appraisal: "", version: "picker-1",
     exercise: { tool: "none", line: "", instruction: "", goal: "", pause_after: null } };
   const reviews: object[] = [];
@@ -346,7 +351,11 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   vi.mocked(bffFetch).mockImplementation(async (path, request) => {
     const url = String(path);
     let body: object = { clip: { title: "Test audio", words: "" }, messages: [] };
-    if (url.startsWith(base + "?")) body = { items: [{ take }], next_offset: null };
+    if (url.startsWith(base + "?")) {
+      body = url.includes("view=progress")
+        ? { takes_reviewed: 0, takes_to_review: 1, reviewed_fragments: 0, first_picker_target: 200 }
+        : { items: [{ take }], next_offset: null };
+    }
     if (url === base + "/" + take.id) {
       if (request?.method === "POST") {
         const label = request.json as Record<string, unknown>;
@@ -359,12 +368,12 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         expect(label).toMatchObject({ action: "observe", blind: true, ...moments[index],
           kind: ["error", "praise", "control"][index], description: ["Give the deadline a beat.", "The reason lands.", "Leave it alone."][index] });
         const id = "review-" + index;
-        reviews.push({ ...moments[index], id, observation: { kind: label.kind, description: label.description, words: words[index].text },
+        reviews.push({ ...moments[index], id, observation: { kind: label.kind, description: label.description, words: passages[index] },
           nomination: null, proposal, versions: [] });
         body = { review_id: id, version: 0 };
       } else {
         body = { take, words, review_moments: moments, reviews, better_takes: [],
-          playback: { url: "/take.wav", duration_ms: 6300 } };
+          playback: { url: "/take.wav", duration_ms: 15800 } };
       }
     }
     return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
@@ -380,12 +389,21 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
     await press("Save observation");
   };
 
-  await act(async () => root.render(<AiWorkbench initialView={{ tab: "chat" }} />));
+  await act(async () => root.render(<AiWorkbench initialView={{ tab: "waiting" }} />));
   await settle();
+  await openTake();
+  expect(field("First word").value).toBe("0");
+  expect(field("Last word").value).toBe("3");
+  expect(host.querySelector("form p")?.textContent).toBe(passages[0]);
+  await change("Last word", "1");
+  expect(host.querySelector("form p")?.textContent).toBe("Our deadline");
+
+  await press("Back");
+  await press("Chat");
   await press("Review a Take");
   await openTake();
-  expect(host.textContent).toContain(words[0].text);
-  expect(host.textContent).not.toContain(words[1].text);
+  expect(host.textContent).toContain(passages[0]);
+  expect(host.textContent).not.toContain(passages[1]);
   expect(() => field("First word")).toThrow();
   expect(field("Your judgment").value).toBe("");
 
@@ -393,7 +411,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain("Couldn’t open or save this review");
   expect(field("Your judgment").value).toBe("error");
   await press("Save observation");
-  expect(host.textContent).toContain(words[1].text);
+  expect(host.textContent).toContain(passages[1]);
   expect(host.textContent).not.toContain("Original Picker suggestion");
   expect(field("Your judgment").value).toBe("");
   expect(field("What did you hear?").value).toBe("");
@@ -403,9 +421,11 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain("Saved reviews · 1 / 3");
   await hear("praise", "The reason lands.");
   await press("Choose a fragment");
-  expect(field("First word").value).toBe("0");
+  expect(field("First word").value).toBe("7");
+  expect(field("Last word").value).toBe("9");
+  expect(host.querySelector("form p")?.textContent).toBe(passages[2]);
   await press("Back");
-  expect(host.textContent).toContain(words[2].text);
+  expect(host.textContent).toContain(passages[2]);
   await hear("control", "Leave it alone.");
   expect(host.textContent).toContain("Saved reviews · 3 / 3");
   expect(host.textContent).not.toContain("Save observation");
