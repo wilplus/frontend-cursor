@@ -702,9 +702,17 @@ O2 -> ""keeps a refused message available and coalesces clicks while a send is p
 O3 -> ""will only send an attachment in its original question scope""",
 src/components/willab/chats/IPhoneChatControls.test.tsx,Story,A speaker sees one working control when iPhone chat switches between UIKit and the web view.,"O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
 O2  A native thread button runs its existing action once and honours its disabled state.
-O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.","O1 -> shows one composer and returns the draft to the attachment menu and web fallback
+O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.
+O4  The attachment menu stages a file only in its original chat. Sending uses the existing upload handler once.
+O5  Inline controls keep their original accessible button and action. The date picker sends the chosen local day.
+O6  A cancelled, late or incomplete native file selection never reaches another conversation.
+O7  Photo and unrestricted inputs keep the iPhone’s source choices.","O1 -> shows one composer and returns the draft to the attachment menu and web fallback
 O2 -> routes a native thread button to its enabled web action
-O3 -> opens the presentation picker from the native action and keeps it available after cancellation",
+O3 -> opens the presentation picker from its original tap and keeps it available after cancellation
+O4 -> stages a native attachment in its originating chat and sends it once
+O5 -> keeps the original accessibility and activation for inline controls; submits the chosen iPhone calendar day once
+O6 -> drops a cancelled or late selection and releases a partial file before retry
+O7 -> leaves Photos, Camera and unrestricted Files choices on a real iPhone tap",
 src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,"O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
 O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
 O3  Profile opens the account actions directly above Language.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list

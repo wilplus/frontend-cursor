@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { chatActionClass } from "./chats/chatAction";
 import { chipLabel, coerceSuggestedActions, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
@@ -909,11 +910,11 @@ export default function ProjectChat({
       disabled={sending} onAnswer={send} />{actions.map((action) => {
       if (action === "pick_talk_deadline") return <SpeakingDeadlineAction key={action} setup={message.metadata?.speaking_setup}
         disabled={sending} onSave={send} />;
-      return <button key={action} type="button" className={chatActionClass} disabled={sending}
+      return <IPhoneInlineButton appearance="tinted" symbol={action === "calendar15_rehearsal" ? "calendar" : undefined} key={action} type="button" className={chatActionClass} disabled={sending}
         onClick={() => action === "record_short_clip" ? voice.startInvited()
           : send(chipLabel(action, locale))}>
         {chipLabel(action, locale)}
-      </button>;
+      </IPhoneInlineButton>;
     })}</>;
   }
 

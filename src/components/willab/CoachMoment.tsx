@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { chatActionClass } from "./chats/chatAction";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -292,15 +293,15 @@ function MomentPractice({ preview, wording, onPractise, onDecision, busy, status
     {preview.instruction && !wording ? <ArtifactText text={preview.instruction} /> : null}
     <PracticeDemo key={preview.practiceId ?? preview.video ?? preview.title} preview={preview} />
     {replayOnly ? null : rewrite ? <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "accept")}>
+      <IPhoneInlineButton appearance="tinted" type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "accept")}>
         {locale === "pl" ? "Użyj tej wersji" : "Use this wording"}
-      </button>
-      <button type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "keep")}>
+      </IPhoneInlineButton>
+      <IPhoneInlineButton appearance="plain" type="button" disabled={busy} className={chatActionClass} onClick={() => onDecision(rewrite, "keep")}>
         {locale === "pl" ? "Zachowaj moje słowa" : "Keep my words"}
-      </button>
-    </div> : <button type="button" disabled={busy} className={chatActionClass} onClick={onPractise}>
+      </IPhoneInlineButton>
+    </div> : <IPhoneInlineButton appearance="tinted" symbol="mic" type="button" disabled={busy} className={chatActionClass} onClick={onPractise}>
       {locale === "pl" ? "Przećwicz" : "Practise"}
-    </button>}
+    </IPhoneInlineButton>}
     {status ? <p role="status" className="text-sm text-muted-foreground">{status}</p> : null}
   </div>;
 }
@@ -317,9 +318,9 @@ function MomentExample({ reference, loaded, hasPractice, canOfferAudio }: {
   if (reference.intervention) return loaded && !hasPractice
     ? <InterventionUnavailable tool={reference.intervention} /> : null;
   if (!loaded || !canOfferAudio || hasPractice) return null;
-  return <button type="button" className={chatActionClass} onClick={() => setAudioRequested(true)}>
+  return <IPhoneInlineButton appearance="tinted" symbol="speaker.wave.2" type="button" className={chatActionClass} onClick={() => setAudioRequested(true)}>
     {locale === "pl" ? "Posłuchaj przykładu AI" : "Hear an AI example"}
-  </button>;
+  </IPhoneInlineButton>;
 }
 
 function CoachMomentReview({ reference, clip, refreshClip, recordingDock, attachment, example, includeHistory, replayOnly }: {

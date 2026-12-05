@@ -48,6 +48,7 @@ vi.mock("../pdfSlides", () => ({
 }));
 
 import ProductHome from "./ProductHome";
+import { WorkspaceSidebar } from "./ChatWorkspace";
 import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 
 const arc = (
@@ -154,6 +155,20 @@ describe("Personal chat list", () => {
     expect(host.textContent).not.toContain("Tset");
     const hosted = host.querySelector('[data-home-row="person-4"]');
     expect(hosted?.nextElementSibling).toBe(host.querySelector("[data-new-chat]"));
+  });
+
+  it("removes the archive footer on iPhone while keeping the New chat action", async () => {
+    api.fetchTrainings.mockResolvedValue([]);
+    await act(async () => root.render(createElement(WorkspaceSidebar.Provider, {
+      value: { iphone: true, needsSpace: false, show: () => {} },
+    }, createElement(ProductHome, { onOpenProject: vi.fn(), onOpenSpeaking: vi.fn() }))));
+    await flush();
+    expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
+    expect(button("Archived chats")).toBeUndefined();
+    expect(api.archiveOwnChat).not.toHaveBeenCalled();
+    expect(api.requestProjectDeletion).not.toHaveBeenCalled();
+    await renderHome([]);
+    expect(button("Archived chats")).toBeDefined();
   });
 
   it("archives the former coach history and keeps the archive out of the sidebar", async () => {

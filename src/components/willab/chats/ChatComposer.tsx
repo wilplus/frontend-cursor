@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
 import { useIPhoneComposer } from "./useIPhoneComposer";
+import { useWorkspaceSidebar } from "./ChatWorkspace";
+import { pickIPhoneChatFile } from "@/lib/phone/chatSurface";
 import { cn } from "@/lib/utils";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { coerceTargetSeconds, formatRecordingClock } from "../willabHelpers";
@@ -79,14 +82,14 @@ export type ChatComposerProps = {
 
 const COMPOSER_COPY = {
   en: {
-    message: "Message", send: "Send", files: "Add files", remove: "Remove attachment",
+    message: "Message", send: "Send", files: "Add files", fileRetry: "Couldn’t open that file. Choose it again.", remove: "Remove attachment",
     start: "Start recording", stop: "Stop", recording: "Recording",
     listening: "Listening…", transcribing: "Transcribing your recording…",
     answer: "Record your answer", ready: "Recording ready", queued: "For next message",
     discard: "Discard recording", trash: "Throw it away", failed: "Could not send. Try again.",
   },
   pl: {
-    message: "Wiadomość", send: "Wyślij", files: "Dodaj pliki", remove: "Usuń załącznik",
+    message: "Wiadomość", send: "Wyślij", files: "Dodaj pliki", fileRetry: "Nie udało się otworzyć pliku. Wybierz go ponownie.", remove: "Usuń załącznik",
     start: "Zacznij nagrywać", stop: "Zatrzymaj", recording: "Nagrywanie",
     listening: "Słucham…", transcribing: "Spisuję nagranie…",
     answer: "Nagraj odpowiedź", ready: "Nagranie gotowe", queued: "Do następnej wiadomości",
@@ -98,6 +101,22 @@ const REMOVE = "flex size-9 shrink-0 items-center justify-center rounded-lg text
 const NO_FILES: readonly ComposerFileAction[] = [];
 
 type StagedFile = { file: File; choice: PickAttachment };
+
+function attachmentOption(action: ComposerFileAction) {
+  const file = "sendFile" in action;
+  const id = JSON.stringify([action.label, file ? action.scope ?? "" : null, file ? action.accept ?? "" : null]);
+  const symbol = !file ? "ellipsis.circle" : action.accept?.startsWith("audio/") ? "waveform"
+    : action.accept?.startsWith("image/") ? "photo" : "doc";
+  return { id, title: action.label, symbol };
+}
+
+function nativeAttachmentOptions(actions: readonly ComposerFileAction[]) {
+  // An unrestricted, photo or video input also offers Photos and Camera on iOS.
+  // Give those choices their original WebKit tap so the full system menu opens.
+  const documentsOnly = actions.every(action => !("sendFile" in action) || Boolean(action.accept &&
+    action.accept.split(",").every(part => /^(?:audio\/[\w*.+-]+|application\/pdf|\.pdf)$/i.test(part.trim()))));
+  return documentsOnly ? actions.map(attachmentOption) : [];
+}
 
 function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerFileAction[]) {
   if (!staged) return null;
@@ -139,6 +158,7 @@ export default function ChatComposer({
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const submitted = useRef(false);
+  const selectAttachment = useRef<((id: string) => void) | null>(null);
   const text = value ?? localDraft;
   const latestText = useRef(text);
   latestText.current = text;
@@ -156,6 +176,7 @@ export default function ChatComposer({
   const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, stagedFile, voiceRequired, transcribing,
     mic?.attrs?.["data-take-mic"] !== undefined],
     text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
+    fileOptions: () => nativeAttachmentOptions(files), selectFile: id => selectAttachment.current?.(id),
     setText: updateText, submit: send });
 
   function setField(node: HTMLTextAreaElement | null) {
@@ -220,7 +241,7 @@ export default function ChatComposer({
       <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />
+        <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} selection={selectAttachment} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
         <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
@@ -339,13 +360,19 @@ function ComposerDrafts({ stagedFile, voiceDraft, queued, locked, onRemoveFile }
   );
 }
 
-function FilesSlot({ files, onPick, disabled }: {
+function FilesSlot({ files, onPick, disabled, selection }: {
+  selection: Ref<(id: string) => void>;
   files: readonly ComposerFileAction[];
   onPick: (file: StagedFile) => void;
   disabled: boolean;
 }) {
   const copy = COMPOSER_COPY[useUiLocale()];
   const [open, setOpen] = useState(false);
+  const [fileRetry, setFileRetry] = useState(false);
+  const scope = useWorkspaceSidebar()?.scope;
+  const destination = useRef({ files, disabled, scope });
+  destination.current = { files, disabled, scope };
+  const picking = useRef(false);
   const slot = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -359,7 +386,38 @@ function FilesSlot({ files, onPick, disabled }: {
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
+  useImperativeHandle(selection, () => (id: string) => {
+    const chosen = files.find(item => attachmentOption(item).id === id);
+    if (disabled || !chosen) return;
+    if ("open" in chosen) select(chosen);
+    else void selectNativeFile(chosen);
+  });
+
+  async function selectNativeFile(action: PickAttachment) {
+    if (picking.current) return;
+    picking.current = true;
+    const id = attachmentOption(action).id;
+    let selected: File | null | undefined;
+    let failed = false;
+    try {
+      selected = await pickIPhoneChatFile(action.accept);
+    } catch {
+      failed = true;
+    } finally {
+      picking.current = false;
+    }
+    const current = destination.current;
+    if (!slot.current?.isConnected || slot.current.closest("[hidden], [inert]") || current.disabled || current.scope !== scope) return;
+    const owner = current.files.find((item): item is PickAttachment => "sendFile" in item && attachmentOption(item).id === id);
+    if (!owner) return;
+    if (selected === undefined) {
+      setFileRetry(failed);
+      setOpen(true);
+    } else if (selected) onPick({ file: selected, choice: owner });
+  }
+
   function select(action: ComposerFileAction) {
+    setFileRetry(false);
     setOpen(false);
     trigger.current?.focus();
     if ("open" in action) {
@@ -385,14 +443,15 @@ function FilesSlot({ files, onPick, disabled }: {
       </button>
       {open ? (
         <div className="absolute bottom-full left-0 z-20 mb-2 grid min-w-44 rounded-xl border border-border bg-background p-1 text-sm text-foreground shadow-lg">
+          {fileRetry && <p role="alert" className="px-2.5 py-1 text-sm text-destructive">{copy.fileRetry}</p>}
           {files.map((action) => (
-            <button key={action.label} type="button" onClick={() => select(action)}
+            <IPhoneInlineButton key={action.label} type="button" appearance="menu" symbol={attachmentOption(action).symbol} onClick={() => select(action)}
               className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-left hover:bg-muted">
               {"icon" in action && action.icon ? action.icon
                 : "accept" in action && action.accept?.startsWith("image/") ? <ImageIcon className="size-4" aria-hidden />
                 : <File className="size-4" aria-hidden />}
               {action.label}
-            </button>
+            </IPhoneInlineButton>
           ))}
         </div>
       ) : null}
@@ -417,7 +476,7 @@ function MicSlot({ mic, recording, required, submitting }: {
   const disabled = recording ? !recording.stop : !mic || mic.disabled || submitting;
   const ready = !recording && mic?.ready && !disabled;
   return (
-    <button {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
+    <IPhoneInlineButton appearance={recording?.showStopLabel ? "tinted" : undefined} symbol="stop.fill" nativeTitle={label} {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
       data-recording={recording ? "" : undefined} disabled={disabled}
       data-practice-ready={ready ? "" : undefined}
       onClick={recording ? recording.stop : mic?.start}
@@ -426,7 +485,7 @@ function MicSlot({ mic, recording, required, submitting }: {
           ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined)}>
       {recording ? <Square className="size-4 fill-current" aria-hidden /> : <Mic className="size-5" aria-hidden />}
       {recording?.showStopLabel && recording.stop ? label : null}
-    </button>
+    </IPhoneInlineButton>
   );
 }
 

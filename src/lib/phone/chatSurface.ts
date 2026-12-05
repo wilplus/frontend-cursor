@@ -1,23 +1,43 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { readNativeFile, type NativeFileRange, type NativeFileReference } from "./nativeFile";
 import "./chatSurface.css";
 
 export type NativeBox = { x: number; y: number; width: number; height: number };
 export type ChatAction = { id: string; action: string; value?: string; row?: string; revision?: number };
-type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button"; box: NativeBox; model: object };
+type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button" | "inline"; box: NativeBox; model: object };
 type ChatSurfacePlugin = {
-  capabilities(): Promise<{ buttons?: boolean }>;
+  capabilities(): Promise<{ buttons?: boolean; inlineControls?: boolean; documentPicker?: boolean }>;
+  pickAttachment(options: { accept: string }): Promise<{ cancelled: true } | (NativeFileReference & { name: string; lastModified: number })>;
+  readAttachment(options: NativeFileRange): Promise<{ data: string }>;
+  releaseAttachment(options: { path: string }): Promise<void>;
   present(options: Options): Promise<void>;
   remove(options: { id: string }): Promise<void>;
   addListener(event: "action", handle: (event: ChatAction) => void): Promise<PluginListenerHandle>;
 };
 const plugin = registerPlugin<ChatSurfacePlugin>("ChatSurface");
-let buttonSupport: Promise<boolean> | undefined;
-function supportsChatButtons() {
-  return buttonSupport ??= plugin.capabilities().then(capabilities => capabilities.buttons === true, () => false);
+let capabilities: ReturnType<ChatSurfacePlugin["capabilities"]> | undefined;
+function chatCapabilities(): ReturnType<ChatSurfacePlugin["capabilities"]> {
+  return capabilities ??= plugin.capabilities().catch(() => ({}));
+}
+export function isIPhoneApp(): boolean {
+  return typeof window !== "undefined" && Capacitor.getPlatform() === "ios";
 }
 export function hasIPhoneChat(): boolean {
-  return typeof window !== "undefined" && Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("ChatSurface");
+  return isIPhoneApp() && Capacitor.isPluginAvailable("ChatSurface");
+}
+/** Undefined lets an older shell show the web choices. Null is a user cancellation. */
+export async function pickIPhoneChatFile(accept = ""): Promise<File | null | undefined> {
+  if (!hasIPhoneChat() || !(await chatCapabilities()).documentPicker) return undefined;
+  const picked = await plugin.pickAttachment({ accept });
+  if ("cancelled" in picked) return null;
+  try {
+    const blob = await readNativeFile(picked, range => plugin.readAttachment(range));
+    if (blob.size !== picked.bytes) throw new Error("Incomplete attachment");
+    return new File([blob], picked.name, { type: picked.mimeType, lastModified: picked.lastModified });
+  } finally {
+    void plugin.releaseAttachment({ path: picked.path }).catch(() => undefined);
+  }
 }
 export function useIPhoneChat() {
   const [available, setAvailable] = useState(false);
@@ -76,7 +96,7 @@ function watch(update: () => void, node: HTMLElement) {
   if (!release) {
     const observer = new MutationObserver(refreshChatSurfaces);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
-    const events = ["scroll", "resize", "animationend", "transitionend", "visibilitychange", "popstate", "hashchange"];
+    const events = ["pointerdown", "pointerup", "pointercancel", "scroll", "resize", "animationend", "transitionend", "visibilitychange", "popstate", "hashchange"];
     events.forEach(e => window.addEventListener(e, refreshChatSurfaces, true));
     window.visualViewport?.addEventListener("resize", refreshChatSurfaces);
     release = () => {
@@ -107,6 +127,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     let presented = false;
     let generation = 0;
     let stop: (() => void) | undefined;
+    const decorative = kind === "inline";
     const originalAria = element.getAttribute("aria-hidden");
     const remove = (nativeAlreadyRemoved = false) => {
       generation++;
@@ -117,7 +138,9 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       }
       if (element.hasAttribute("data-native-present")) {
         element.removeAttribute("data-native-present");
-        if (originalAria === null) element.removeAttribute("aria-hidden"); else element.setAttribute("aria-hidden", originalAria);
+        if (!decorative) {
+          if (originalAria === null) element.removeAttribute("aria-hidden"); else element.setAttribute("aria-hidden", originalAria);
+        }
       }
     };
     const update = () => {
@@ -134,16 +157,34 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
         // The first acknowledgement owns the slot even if a newer draft or frame is in flight.
         if (active && generation === requestGeneration && !element.hasAttribute("data-native-present")) {
           element.setAttribute("data-native-present", kind);
-          element.setAttribute("aria-hidden", "true");
+          if (!decorative) element.setAttribute("aria-hidden", "true");
         }
       }).catch(() => { if (active && generation === requestGeneration && last === next) { last = ""; remove(); } });
     };
-    const subscription = kind === "mark" ? undefined : listenToChat(id, event => {
+    const subscription = kind === "mark" || decorative ? undefined : listenToChat(id, event => {
       if (presented && element.isConnected && !element.closest("[hidden]")) latest.current.onAction?.(event);
     });
     const start = async () => {
-      if (kind === "button" && !await supportsChatButtons()) return;
-      if (active) stop = watch(update, element);
+      if (kind === "button" && !(await chatCapabilities()).buttons) return;
+      if (decorative && !(await chatCapabilities()).inlineControls) return;
+      if (!active) return;
+      if (!decorative || typeof IntersectionObserver === "undefined") {
+        stop = watch(update, element);
+        return;
+      }
+      // Only visible actions need native views or geometry updates in a long chat.
+      let unwatch: (() => void) | undefined;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!active) return;
+        if (entry?.isIntersecting) {
+          unwatch ??= watch(update, element);
+        } else {
+          unwatch?.(); unwatch = undefined;
+          if (last) { last = ""; remove(); }
+        }
+      });
+      observer.observe(element);
+      stop = () => { observer.disconnect(); unwatch?.(); };
     };
     if (subscription) void subscription.ready.then(start).catch(() => undefined);
     else start();
