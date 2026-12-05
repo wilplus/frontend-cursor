@@ -218,6 +218,7 @@ green); the app shows the speaker's own slides, unchanged.
 
 ### Amendments
 
+- **5 December 2026 · iPhone build 7 (N763).** The paperclip opens an anchored iOS menu beside the native text field. A selected recording or PDF waits for Send. Cancelling leaves the chat draft in place.
 - **5 December 2026 · iPhone build 6 (N762).** The short chat recorder displays levels from its recording stream when available. A recording indicator and elapsed time remain available when the meter has no samples. Stop, Discard and Send keep their existing actions.
 
 - **2026-11-23 · close processing into the project's chat.** The waiting
