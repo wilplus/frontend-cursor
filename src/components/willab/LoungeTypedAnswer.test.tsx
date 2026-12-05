@@ -161,6 +161,18 @@ function send(field: HTMLTextAreaElement): void {
   });
 }
 
+async function attachAndSendRecording(audio: File) {
+  const menu = host.querySelector<HTMLButtonElement>("[data-chat-files]")!;
+  await act(async () => menu.click());
+  const upload = [...host.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Upload a recording")!;
+  await act(async () => upload.click());
+  const input = host.querySelector<HTMLInputElement>("[data-chat-file-pick]")!;
+  Object.defineProperty(input, "files", { configurable: true, value: [audio] });
+  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+  const sendButton = host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+  await act(async () => sendButton.click());
+}
+
 function ownWords(body: string): Element[] {
   return [...host.querySelectorAll("[data-row='me']")].filter((node) => node.textContent === body);
 }
@@ -261,6 +273,33 @@ it("sends a finished iPhone chat recording through its authorized turn without a
   const spoken = [...host.querySelectorAll('[data-row="me"]')].find((row) => row.textContent?.includes("Ready for the opening."));
   expect(spoken?.querySelector("[data-chat-voice] audio")).toBeTruthy();
   expect(field.value).toBe("");
+});
+
+it.each([
+  { step: "topic", prompt: "What are you speaking about?", topic: "" },
+  { step: "audience", prompt: "Who are you speaking to about this?", topic: "Demo rollout" },
+])("starts a Take when audio is attached during the Introduction $step question", async ({ step, prompt, topic }) => {
+  const chatId = "new-personal-chat";
+  setOpenOwnChat(chatId);
+  harness.rows = [{ ...QUESTION, body: prompt,
+    metadata: { chat_id: chatId, speaking_setup_chat: chatId,
+      speaking_setup: { introduction: true, step, language: "en", topic_label: topic } } }];
+  const startTake = vi.fn();
+  await act(async () => root.render(
+    <UiLocaleProvider initialLocale="en">
+      <LoungeThreadProvider signedIn>
+        <Lounge state="lounge_idle" onStart={vi.fn()} onStartNewProject={startTake} dispatch={vi.fn()} speakingCoach />
+      </LoungeThreadProvider>
+    </UiLocaleProvider>,
+  ));
+  await waitForComposer();
+
+  const audio = new File([new Uint8Array(4 * 1024 * 1024 + 1)], "main-recording.wav", { type: "audio/wav" });
+  await attachAndSendRecording(audio);
+
+  expect(startTake).toHaveBeenCalledExactlyOnceWith(undefined, { topic, audience: "", desiredCallToAction: "" }, chatId, audio);
+  expect(harness.transcribe).not.toHaveBeenCalled();
+  expect(harness.query).not.toHaveBeenCalled();
 });
 
 it.each([false, true])("can attach slides and start a spoken Introduction with a saved opening of %s", async (savedOpening) => {
@@ -371,13 +410,8 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic, audience: "Board", desiredCallToAction: "Approve the pilot",
   }, "new-personal-chat");
-  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-files]")?.click());
-  await act(async () => action("Upload a recording")?.click());
   const audio = new File(["synthetic audio"], "pilot.wav", { type: "audio/wav" });
-  const audioInput = host.querySelector<HTMLInputElement>("[data-chat-file-pick]")!;
-  Object.defineProperty(audioInput, "files", { value: [audio] });
-  await act(async () => audioInput.dispatchEvent(new Event("change", { bubbles: true })));
-  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Send"]')?.click());
+  await attachAndSendRecording(audio);
   expect(startSetup).toHaveBeenLastCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic, audience: "Board", desiredCallToAction: "Approve the pilot",
   }, "new-personal-chat", audio);
