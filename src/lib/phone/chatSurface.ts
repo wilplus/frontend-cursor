@@ -1,23 +1,55 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import { readNativeFile, type NativeFileRange, type NativeFileReference } from "./nativeFile";
 import "./chatSurface.css";
 
 export type NativeBox = { x: number; y: number; width: number; height: number };
 export type ChatAction = { id: string; action: string; value?: string; row?: string; revision?: number };
 type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button"; box: NativeBox; model: object };
+type ChatCapabilities = { buttons?: boolean; documentPicker?: boolean; stagedAttachments?: boolean };
 type ChatSurfacePlugin = {
-  capabilities(): Promise<{ buttons?: boolean }>;
+  capabilities(): Promise<ChatCapabilities>;
+  pickAttachment(options: { accept: string }): Promise<{ cancelled: true } | (NativeFileReference & { name: string; lastModified: number })>;
+  readAttachment(options: NativeFileRange): Promise<{ data: string }>;
+  releaseAttachment(options: { path: string }): Promise<void>;
   present(options: Options): Promise<{ labelWidth?: number; labelHeight?: number } | void>;
   remove(options: { id: string }): Promise<void>;
   addListener(event: "action", handle: (event: ChatAction) => void): Promise<PluginListenerHandle>;
 };
 const plugin = registerPlugin<ChatSurfacePlugin>("ChatSurface");
-let buttonSupport: Promise<boolean> | undefined;
-function supportsChatButtons() {
-  return buttonSupport ??= plugin.capabilities().then(capabilities => capabilities.buttons === true, () => false);
+const emptyCapabilities: ChatCapabilities = {};
+let capabilityRequest: Promise<ChatCapabilities> | undefined;
+function chatCapabilities() {
+  if (!hasIPhoneChat()) return Promise.resolve(emptyCapabilities);
+  return capabilityRequest ??= plugin.capabilities().catch(() => emptyCapabilities);
+}
+export function useChatCapabilities(enabled: boolean) {
+  const [capabilities, setCapabilities] = useState(emptyCapabilities);
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    void chatCapabilities().then(value => { if (active) setCapabilities(value); });
+    return () => { active = false; };
+  }, [enabled]);
+  return enabled ? capabilities : emptyCapabilities;
+}
+/** Cancellation is a normal result. The picker token is released even after a failed read. */
+export async function pickIPhoneChatFile(accept: string): Promise<File | null> {
+  if (!hasIPhoneChat() || !(await chatCapabilities()).documentPicker) throw new Error("Picker unavailable");
+  const picked = await plugin.pickAttachment({ accept });
+  if ("cancelled" in picked) return null;
+  try {
+    const blob = await readNativeFile(picked, range => plugin.readAttachment(range));
+    return new File([blob], picked.name, { type: picked.mimeType, lastModified: picked.lastModified });
+  } finally {
+    if (hasIPhoneChat()) void plugin.releaseAttachment({ path: picked.path }).catch(() => undefined);
+  }
+}
+export function isIPhoneApp(): boolean {
+  return typeof window !== "undefined" && Capacitor.getPlatform() === "ios";
 }
 export function hasIPhoneChat(): boolean {
-  return typeof window !== "undefined" && Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("ChatSurface");
+  return isIPhoneApp() && Capacitor.isPluginAvailable("ChatSurface");
 }
 export function useIPhoneChat() {
   const [available, setAvailable] = useState(false);
@@ -146,7 +178,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       if (presented && element.isConnected && !element.closest("[hidden]")) latest.current.onAction?.(event);
     });
     const start = async () => {
-      if (kind === "button" && !await supportsChatButtons()) return;
+      if (kind === "button" && !(await chatCapabilities()).buttons) return;
       if (active) stop = watch(update, element);
     };
     if (subscription) void subscription.ready.then(start).catch(() => undefined);

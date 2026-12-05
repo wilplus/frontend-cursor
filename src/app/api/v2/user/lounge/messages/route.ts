@@ -41,7 +41,7 @@ const DELETE_RELAY = relayStrict({
 
 export async function GET(req: NextRequest) {
   const search = new URLSearchParams();
-  for (const key of ["limit", "before", "chat", "target", "thread"]) {
+  for (const key of ["limit", "before", "chat", "own", "target", "thread"]) {
     const value = req.nextUrl.searchParams.get(key);
     if (value) search.set(key, value);
   }

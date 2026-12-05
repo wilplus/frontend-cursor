@@ -618,6 +618,12 @@ export async function answerRetirePrompt(
 
 /* ------------------------------ principles -------------------------------- */
 
+/** A speaker explicitly keeps their own words in their private principles. */
+export async function createPersonalPrinciple(words: string): Promise<void> {
+  const line = words.trim();
+  await call("/items", { method: "POST", body: { kind: "principle", title: line.slice(0, 500), body: line, status: "active" } });
+}
+
 export async function fetchPrinciples(): Promise<LifePrinciple[]> {
   return mapPrinciples(await call("/principles"));
 }

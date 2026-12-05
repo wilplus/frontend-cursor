@@ -25,6 +25,7 @@ import type { PendingProjectTake } from "../usePendingProjectTakes";
 import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
 import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
+import { isIPhoneApp } from "@/lib/phone/chatSurface";
 import { useIPhoneChatRows } from "./IPhoneChatRows";
 
 type Status = "loading" | "ready" | "error";
@@ -188,13 +189,19 @@ export default function ProductHome({
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           {!phone && <>{addChat}{failure}</>}
       </nav>
-      {ownChatsLoaded ? <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
-        onClick={() => setChatData("archived")}><Archive size={16} aria-hidden />
-        {locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}
-      </button> : null}
-      {phone && <div className="iphone-new-chat">{failure}{addChat}</div>}
+      {phone ? <div className="iphone-new-chat">{failure}{addChat}</div>
+        : <ArchiveShortcut ready={ownChatsLoaded} onOpen={() => setChatData("archived")} />}
     </div>
   );
+}
+
+function ArchiveShortcut({ ready, onOpen }: { ready: boolean; onOpen: () => void }) {
+  const locale = useUiLocale();
+  if (!ready || isIPhoneApp()) return null;
+  return <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
+    onClick={onOpen}><Archive size={16} aria-hidden />
+    {locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}
+  </button>;
 }
 
 const unavailableChange = async () => false;

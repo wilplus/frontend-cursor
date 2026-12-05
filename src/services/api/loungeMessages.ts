@@ -169,6 +169,7 @@ export async function fetchLoungeHistory(opts?: {
   /** A host's chat that takes Takes: only that chat's rows (backend N648
    *  item 8; the person's own rows of a Take made there). */
   chat?: string | null;
+  own?: string;
 }): Promise<LoungeHistoryPage> {
   const empty: LoungeHistoryPage = {
     messages: [],
@@ -183,6 +184,7 @@ export async function fetchLoungeHistory(opts?: {
   }
   if (opts?.before) qs.set("before", opts.before);
   if (opts?.chat) qs.set("chat", opts.chat);
+  else if (opts?.own) qs.set("own", opts.own);
 
   const data = (await bffOkBody(`${ENDPOINT}?${qs.toString()}`, {
     cache: "no-store",
@@ -194,12 +196,18 @@ export async function fetchLoungeHistory(opts?: {
   // The newest page carries the Ideal Text bubble's "new", one yes/no per
   // project (D-FW-19; backend 0439). Absent or unreadable: what is known
   // stays, never a guess.
-  if (!opts?.before && !opts?.chat && !opts?.passive) {
+  if (!opts?.before && !opts?.chat && !opts?.own && !opts?.passive) {
     const fresh = readNewCoachFeedback(data.new_coach_feedback);
     if (fresh) setNewCoachFeedback(fresh);
   }
   return {
-    messages: data.messages,
+    // A personal page is already filtered by the server, including old Take rows
+    // whose project is known only through their recording session.
+    messages: opts?.own ? data.messages.map(row => {
+      const meta = row.metadata;
+      return !meta?.chat_id && !meta?.arc_id && (meta?.take_session_id || meta?.session_id)
+        ? { ...row, own_chat_id: opts.own } : row;
+    }) : data.messages,
     has_more: data.has_more === true,
     oldest_cursor: data.oldest_cursor ?? null,
   };

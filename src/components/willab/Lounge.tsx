@@ -215,7 +215,7 @@ import {
 } from "@/lib/productDiscovery";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { useWaitScreen } from "./useWaitScreen";
-import { useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
+import { useEarlierChatMessages, useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
 import { clearerPieces, type ClearerPiece } from "@/lib/willab/clearerPieces";
 import { isFirstTakeArc } from "@/lib/willab/firstTake";
 import { DayLine, dayLinesFor } from "./plan/dayLines";
@@ -648,15 +648,6 @@ function PersonalChatTakeStatus({ take, retry, retrying, onOpen }: {
     onRetry={take.retryable ? retry : undefined} retrying={retrying} />;
 }
 
-function EarlierMessagesButton({ iphone, loading, onClick }: { iphone?: boolean; loading: boolean; onClick: () => void }) {
-  const locale = useUiLocale();
-  const label = locale === "pl" ? "Wczytaj wcześniejsze wiadomości" : "Load earlier messages";
-  return <IPhoneChatActionButton actionStyle={iphone ? "history" : undefined} type="button" data-load-older
-    onClick={onClick} disabled={loading} className="mx-auto text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-50">
-    {loading ? `${uiText(locale, "loading")}…` : label}
-  </IPhoneChatActionButton>;
-}
-
 function IntroductionSlides({ deck, locale }: { deck: DraftPresentation; locale: "en" | "pl" }) {
   const [index, setIndex] = useState(0);
   const slide = deck.slides[index];
@@ -735,7 +726,7 @@ function LoungeComposer({
     voiceDraft: voice?.voiceDraft,
     above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
   };
-  return <ChatComposer phoneChat {...composer} files={[...(composer.files ?? []), ...files, ...coachingFiles]}
+  return <ChatComposer key={ownChat} personal={Boolean(ownChat)} phoneChat {...composer} files={[...(composer.files ?? []), ...files, ...coachingFiles]}
     busy={Boolean(composer.busy || voice?.sending)}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
@@ -2100,6 +2091,7 @@ export default function Lounge({
   // "Load earlier messages" puts them above the bubble being read.
   const pinBottom = usePinThreadBottom(scrollRef, newestMessage, thread.loading, didInitScrollRef);
   const keepPlace = useKeepPlaceAbove(scrollRef, ends.oldest);
+  useEarlierChatMessages(scrollRef, thread.olderCursor, thread.loadOlder, keepPlace, composerScope);
   // THE CHAT FOLLOWS THE NEWEST BUBBLE AFTER AN ANSWER (founder 2026-11-01,
   // N319 item 9): a tap, a typed message, a voice answer or the continue tap
   // lands the thread on the newest bubble even when it was scrolled up;
@@ -2777,8 +2769,6 @@ export default function Lounge({
         <ChatScroll ref={scrollRef} data-thread data-rhythm onScroll={handleThreadScroll}
           className={recordingWithSlides ? "hidden" : thread.loading || showStartActions ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
           {member?.introduction}
-          {thread.hasMore && <EarlierMessagesButton iphone={sidebar?.iphone} loading={thread.loadingOlder}
-            onClick={() => void thread.loadOlder(keepPlace)} />}
 
           <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
             empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}

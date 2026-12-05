@@ -178,7 +178,7 @@ The iPhone opens the existing conversations in one flat list with their current 
 
 On iPhone, the logo, profile and chat controls align with the search field. The logo has no outline. Conversation text uses 17 px. Profile shows the account menu entries above the language choices, including the entries available to that account. The selected thread appears as soon as the existing navigation checks allow it (N756).
 
-Once UIKit presents a chat control, only its native version is visible and interactive. The composer reserves the home-indicator space until the keyboard opens. Attachment menus and other states without a native equivalent use the working web control and keep the draft. Upload presentation, Tell me briefly and Load earlier messages use iOS buttons on supported builds. They open the same PDF picker, start the short introduction and prepend history at the reader’s place (N758).
+Once UIKit presents a chat control, only its native version is visible and interactive. The composer reserves the home-indicator space until the keyboard opens. Upload presentation and Tell me briefly use iOS buttons on supported builds (N758). The paperclip opens the iOS attachment menu and Files picker while the chat keeps its draft. On build 7 the menu is anchored and a selected recording or PDF waits in the native composer for Send. Personal chats with Principles access also offer Add a principle. The iPhone list omits the archive shortcut. History loads automatically near the top of the open conversation and keeps the reader’s place (N763).
 
 ### Shared composer (N667)
 
