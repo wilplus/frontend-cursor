@@ -238,7 +238,8 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
   const [manual, setManual] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const reviewingMoments = Boolean(withinChat && detail?.review_moments?.length && !open && !manual);
+  const queue = reviewQueue(detail);
+  const reviewingMoments = Boolean(withinChat && queue.total && !open && !manual);
   const command = useRef<{ payload: string; id: string } | null>(null);
   const path = `${PATH}/${encodeURIComponent(reference.takeId)}`;
   const load = () => patternRequest<Detail>(path);
@@ -299,9 +300,10 @@ export function RealTakeReview({ locale, reference, onBack, onChat, onApproved, 
         path={path} words={detail.words.filter((word) => word.end_ms > review.start_ms && word.start_ms < review.end_ms)}
         playback={detail.playback} review={review} later={detail.better_takes} coverage={detail.coverage} busy={busy}
         targets={targets} previewing={previewing} onBusy={setPreviewing} onSave={save} onAudioError={refreshAudio} />
-        : reviewingMoments ? <MomentReviewQueue locale={locale} detail={detail} busy={busy} onSave={save}
+        : reviewingMoments ? <MomentReviewQueue locale={locale} detail={detail} queue={queue} busy={busy} onSave={save}
           onAudioError={refreshAudio} onManual={() => setManual(true)} />
-        : <BlindReview locale={locale} detail={detail} busy={busy} onSave={save} onAudioError={refreshAudio} />}
+        : <BlindReview locale={locale} detail={detail} initialPassage={queue.initialPassage}
+          busy={busy} onSave={save} onAudioError={refreshAudio} />}
     </> : null}
     {error ? <Bubble role="alert">{say(locale, "failed")}</Bubble> : null}
     {!detail && error ? <button type="button" className={action()} onClick={() => {
@@ -320,6 +322,13 @@ function momentKey(window: Window) {
   return `${window.start_ms}/${window.end_ms}`;
 }
 
+function reviewQueue(detail: Detail | null) {
+  const moments = detail?.review_moments ?? [];
+  const saved = new Set(detail?.reviews.map(momentKey));
+  const pending = moments.filter((moment) => !saved.has(momentKey(moment)));
+  return { total: moments.length, pending, initialPassage: pending[0] ?? moments[0] };
+}
+
 function SelectedClip({ playback, window, label, onError }: {
   playback: Playback; window: Window; label: string; onError: () => void;
 }) {
@@ -332,14 +341,13 @@ type ObservationFormProps = {
   onSave: (values: Record<string, unknown>) => Promise<void>; onAudioError: () => void;
 };
 
-function MomentReviewQueue({ onManual, ...form }: ObservationFormProps & { onManual: () => void }) {
-  const moments = form.detail.review_moments ?? [];
-  const saved = new Set(form.detail.reviews.map(momentKey));
-  const pending = moments.filter((moment) => !saved.has(momentKey(moment)));
+function MomentReviewQueue({ onManual, queue: { total, pending }, ...form }: ObservationFormProps & {
+  onManual: () => void; queue: ReturnType<typeof reviewQueue>;
+}) {
   const next = pending[0];
   return <div className="flex flex-col gap-3">
     <p role="status" className="m-0 text-sm text-muted-foreground">
-      {say(form.locale, "previous")} · {moments.length - pending.length} / {moments.length}
+      {say(form.locale, "previous")} · {total - pending.length} / {total}
     </p>
     {next ? <BlindReview key={momentKey(next)} {...form} moment={next} /> : null}
     <button type="button" className={action()} disabled={form.busy} onClick={onManual}>
@@ -348,9 +356,19 @@ function MomentReviewQueue({ onManual, ...form }: ObservationFormProps & { onMan
   </div>;
 }
 
-function BlindReview({ locale, detail, busy, onSave, onAudioError, moment }: ObservationFormProps & { moment?: Window }) {
-  const [first, setFirst] = useState(0);
-  const [last, setLast] = useState(0);
+function initialWordSelection(words: Word[], passage?: Window) {
+  if (passage) {
+    const first = words.findIndex((word) => word.end_ms > passage.start_ms);
+    const last = words.findLastIndex((word) => word.start_ms < passage.end_ms);
+    if (first >= 0 && last >= first) return { first, last };
+  }
+  return { first: 0, last: 0 };
+}
+
+function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initialPassage }: ObservationFormProps & {
+  moment?: Window; initialPassage?: Window;
+}) {
+  const [{ first, last }, setSelection] = useState(() => initialWordSelection(detail.words, initialPassage));
   const [kind, setKind] = useState<PatternKind | "">("");
   const [description, setDescription] = useState("");
   const { words, playback } = detail;
@@ -372,8 +390,9 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment }: Obs
         <select className={patternInput} disabled={busy} value={field === "first" ? first : last}
           onChange={(event) => {
             const index = Number(event.target.value);
-            if (field === "first") { setFirst(index); setLast(Math.max(index, last)); }
-            else { setLast(index); setFirst(Math.min(index, first)); }
+            setSelection((current) => field === "first"
+              ? { first: index, last: Math.max(index, current.last) }
+              : { first: Math.min(index, current.first), last: index });
           }}>
           {words.map((word, index) => <option key={index} value={index}>
             {accuracyLabel(word.start_ms)} {word.text}
