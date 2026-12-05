@@ -21,7 +21,7 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     private var navigation: NSKeyValueObservation?
 
     @objc func capabilities(_ call: CAPPluginCall) {
-        call.resolve(["buttons": true, "inlineControls": true, "documentPicker": true])
+        call.resolve(["buttons": true, "inlineControls": true, "documentPicker": true, "stagedAttachments": true])
     }
 
     @objc func pickAttachment(_ call: CAPPluginCall) { attachments.open(call, from: bridge?.viewController) }
@@ -69,7 +69,7 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
                 table.frame = frame
                 table.apply(model, web: web, cssFrame: rect)
             case "editor":
-                let dock = self.slots[id] as? ChatDockView ?? ChatDockView(presenter: self.bridge?.viewController, action: action)
+                let dock = self.slots[id] as? ChatDockView ?? ChatDockView(action: action)
                 self.install(dock, id: id, host: host)
                 dock.place(in: host, frame: frame, cssTop: rect.minY)
                 dock.apply(model)
