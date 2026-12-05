@@ -411,9 +411,23 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
     };
     place();
     const viewport = window.visualViewport;
+    const chat = slot.current?.closest("[data-iphone-chat]");
+    const layout = new ResizeObserver(place);
+    const visibility = new MutationObserver(() => {
+      if (slot.current?.closest("[hidden], [inert]")) setOpen(false);
+    });
+    if (chat) {
+      layout.observe(chat);
+      visibility.observe(chat, { subtree: true, attributes: true, attributeFilter: ["hidden", "inert"] });
+    }
     window.addEventListener("resize", place);
     viewport?.addEventListener("resize", place);
-    return () => { window.removeEventListener("resize", place); viewport?.removeEventListener("resize", place); };
+    return () => {
+      layout.disconnect();
+      visibility.disconnect();
+      window.removeEventListener("resize", place);
+      viewport?.removeEventListener("resize", place);
+    };
   }, [phone, open]);
   useEffect(() => { setOpen(false); }, [scope]);
   // A return to a previous chat must not revive an outstanding picker.
@@ -500,7 +514,7 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
       }
     }}>
       <button ref={trigger} type="button" className={CONTROL} aria-label={copy.files} title={copy.files} data-chat-files=""
-        aria-expanded={open} disabled={disabled || !files.length} onClick={() => setOpen((shown) => !shown)}>
+        aria-expanded={open} disabled={disabled || !files.length} onMouseDown={event => { if (phone) event.preventDefault(); }} onClick={() => setOpen((shown) => !shown)}>
         {phone ? <Plus className="size-6" aria-hidden /> : <Paperclip className="size-[18px]" aria-hidden />}
       </button>
       {popup && (phone ? createPortal(popup, document.body) : popup)}

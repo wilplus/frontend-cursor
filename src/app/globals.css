@@ -866,6 +866,7 @@ html[data-app="native"] :is([data-loading-bubble], [data-typing-glyph]) {
   color: #000;
 }
 html[data-app="native"].dark :is([data-loading-bubble], [data-typing-glyph]) { color: #fff; }
+html[data-app="native"] button[data-new-chat] [data-loading-bubble] { color: inherit; }
 html[data-app="native"] :is([data-loading-bubble], [data-typing-glyph]) > span { display: none; }
 html[data-app="native"] [data-typing-glyph] { width: 30px; height: 22px; }
 html[data-app="native"] :is([data-loading-bubble], [data-typing-glyph])::before {
