@@ -21,7 +21,7 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     private var navigation: NSKeyValueObservation?
 
     @objc func capabilities(_ call: CAPPluginCall) {
-        call.resolve(["buttons": true, "inlineControls": true, "documentPicker": true, "stagedAttachments": true])
+        call.resolve(["buttons": true, "inlineControls": true, "documentPicker": true, "stagedAttachments": true, "anchoredMenus": true])
     }
 
     @objc func pickAttachment(_ call: CAPPluginCall) { attachments.open(call, from: bridge?.viewController) }
@@ -30,7 +30,11 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
 
     public override func load() {
         navigation = bridge?.webView?.observe(\.url, options: [.old, .new]) { [weak self] _, change in
-            guard change.oldValue != change.newValue else { return }
+            // Fragment navigation belongs to the mounted conversation. A fresh document
+            // installs new slots after the old page releases its own during pagehide.
+            let previous = (change.oldValue ?? nil)?.absoluteString.split(separator: "#").first
+            let next = (change.newValue ?? nil)?.absoluteString.split(separator: "#").first
+            guard previous != next else { return }
             DispatchQueue.main.async {
                 guard let self, !self.slots.isEmpty else { return }
                 self.slots.values.forEach { $0.removeFromSuperview() }
@@ -133,6 +137,7 @@ private struct ChatRow: Equatable {
     let title: String
     let subtitle: String
     let more: String
+    let menu: [ChatMenuItem]
     let disabled: Bool
     let face: String
 
@@ -142,6 +147,7 @@ private struct ChatRow: Equatable {
         self.title = title
         subtitle = data["subtitle"] as? String ?? ""
         more = data["more"] as? String ?? ""
+        menu = (data["menu"] as? [[String: Any]] ?? []).compactMap(ChatMenuItem.init)
         disabled = data["disabled"] as? Bool ?? false
         face = data["face"] as? String ?? ""
     }
@@ -188,7 +194,7 @@ private final class ChatRowsView: UITableView, UITableViewDataSource, UITableVie
             let key = row.id + row.face
             guard icons[key] == nil, !pending.contains(key) else { continue }
             let icon = CGRect(x: box.minX - cssFrame.minX, y: box.minY - cssFrame.minY,
-                              width: box.width, height: box.height).insetBy(dx: -2, dy: -2)
+                              width: box.width, height: box.height)
             let rect = convert(icon.offsetBy(dx: bounds.minX, dy: bounds.minY), to: web)
             guard web.bounds.contains(rect) else { continue }
             let config = WKSnapshotConfiguration()
@@ -218,32 +224,49 @@ private final class ChatRowsView: UITableView, UITableViewDataSource, UITableVie
         content.textProperties.color = row.disabled ? .secondaryLabel : .label
         content.image = icons[row.id + row.face]
         content.imageProperties.reservedLayoutSize = CGSize(width: 28, height: 28)
+        content.imageProperties.cornerRadius = 14
         content.imageProperties.maximumSize = CGSize(width: 28, height: 28)
         content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12)
         content.imageToTextPadding = 10
         cell.contentConfiguration = content
-        cell.selectionStyle = row.disabled ? .none : .default
+        cell.selectionStyle = .none
         cell.isAccessibilityElement = true
         cell.accessibilityCustomActions = nil
-        cell.accessoryView = nil
-        if !row.more.isEmpty {
-            let button = UIButton(type: .system)
+        if row.more.isEmpty {
+            cell.accessoryView = nil
+        } else {
+            let key = "chat.options." + row.id
+            let previous = cell.accessoryView as? ChatMenuButton
+            let button: ChatMenuButton
+            if let previous, previous.accessibilityIdentifier == key { button = previous }
+            else { button = ChatMenuButton(type: .system) }
             button.frame.size = CGSize(width: 44, height: 44)
             button.setImage(UIImage(systemName: "ellipsis"), for: .normal)
             button.tintColor = .secondaryLabel
+            button.accessibilityIdentifier = key
             button.accessibilityLabel = row.more
-            button.addAction(UIAction { [weak self] _ in self?.action("options", ["row": row.id]) }, for: .touchUpInside)
-            cell.accessoryView = button
-            cell.accessibilityCustomActions = [UIAccessibilityCustomAction(name: row.more) { [weak self] _ in
-                self?.action("options", ["row": row.id])
-                return true
+            button.updateOpenMenu(row.menu)
+            button.pressed = { [weak self, weak button] in
+                guard let self, let current = self.rows.first(where: { $0.id == row.id }), !current.more.isEmpty else { return }
+                if current.menu.isEmpty {
+                    self.action("options", ["row": current.id])
+                    return
+                }
+                button?.show(current.menu, above: false) { [weak self] item in
+                    guard let self, self.rows.contains(where: { $0.id == row.id && $0.menu.contains(item) }) else { return }
+                    self.action("rowAction", ["row": row.id, "value": item.id])
+                }
+            }
+            if cell.accessoryView !== button { cell.accessoryView = button }
+            cell.accessibilityCustomActions = [UIAccessibilityCustomAction(name: row.more) { [weak button] _ in
+                button?.accessibilityActivate() ?? false
             }]
         }
         cell.accessibilityLabel = row.title
         cell.accessibilityTraits = row.disabled ? [.button, .notEnabled] : [.button]
     }
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        deselectRow(at: indexPath, animated: true)
+        deselectRow(at: indexPath, animated: false)
         let row = rows[indexPath.row]
         if !row.disabled { action("open", ["row": row.id]) }
     }
@@ -511,48 +534,40 @@ private final class ChatWaitMark: UIView {
     }
     required init?(coder: NSCoder) { nil }
     func apply(_ model: [String: Any]) {
-        backgroundColor = chatColor(model["background"]) ?? .secondarySystemBackground
-        let ink = chatColor(model["ink"]) ?? .secondaryLabel
-        for dot in dots { dot.backgroundColor = ink.cgColor }
+        backgroundColor = .clear
         pageReducesMotion = model["reduceMotion"] as? Bool ?? false
         reduceMotionChanged()
+        setNeedsLayout()
     }
     @objc private func reduceMotionChanged() {
         let animate = !UIAccessibility.isReduceMotionEnabled && !pageReducesMotion
         guard motion != animate else { return }
         motion = animate
-        for (index, dot) in dots.enumerated() {
-            dot.removeAnimation(forKey: "opacity")
-            if animate {
-                let fade = CABasicAnimation(keyPath: "opacity")
-                fade.fromValue = 0.4
-                fade.toValue = 1
-                fade.duration = 0.6
-                fade.autoreverses = true
-                fade.repeatCount = .infinity
-                fade.beginTime = CACurrentMediaTime() - Double(2 - index) * 0.12
-                dot.add(fade, forKey: "opacity")
-            }
+        layer.removeAnimation(forKey: "opacity")
+        if animate {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0.6
+            fade.toValue = 1
+            fade.duration = 0.6
+            fade.autoreverses = true
+            fade.repeatCount = .infinity
+            layer.add(fade, forKey: "opacity")
         }
     }
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = bounds.height / 2
-        let d = max(2, round(bounds.width * 0.1)), gap = max(2, round(bounds.width * 0.06))
+        // The three circles in willpowerlab-mark.svg have centres 3, 11, 19.
+        let unit = min(bounds.width, bounds.height) / 22
+        let ink = traitCollection.userInterfaceStyle == .dark ? UIColor.white : UIColor.black
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for (i, dot) in dots.enumerated() {
-            dot.frame = CGRect(x: bounds.midX - d / 2 + CGFloat(i - 1) * (d + gap), y: bounds.midY - d / 2, width: d, height: d)
-            dot.cornerRadius = d / 2
+        for (index, dot) in dots.enumerated() {
+            let r = unit * (index == 1 ? 3.2 : 2.2)
+            dot.frame = CGRect(x: bounds.midX + CGFloat(index - 1) * 8 * unit - r,
+                               y: bounds.midY - r, width: 2 * r, height: 2 * r)
+            dot.cornerRadius = r
+            dot.backgroundColor = ink.cgColor
         }
         CATransaction.commit()
     }
-}
-
-private func chatColor(_ value: Any?) -> UIColor? {
-    guard let css = value as? String, css.hasPrefix("rgb"), let begin = css.firstIndex(of: "("),
-          let end = css.lastIndex(of: ")") else { return nil }
-    let parts = css[css.index(after: begin)..<end].split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
-    guard parts.count >= 3 else { return nil }
-    return UIColor(red: parts[0]/255, green: parts[1]/255, blue: parts[2]/255, alpha: parts.count == 4 ? parts[3] : 1)
 }
