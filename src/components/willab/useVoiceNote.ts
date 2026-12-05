@@ -73,8 +73,8 @@ interface Piece {
 }
 
 /** Reads the mic's level, 0 to 1, from the same stream the note records.
- *  null where the phone has no audio graph: the wave then shows quiet bars. */
-function levelMeter(stream: MediaStream): { read: () => number; close: () => void } | null {
+ *  No audio graph or a suspended graph leaves the short recorder on its clock. */
+function levelMeter(stream: MediaStream): { read: () => number | null; close: () => void } | null {
   try {
     const Ctx =
       window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -87,6 +87,7 @@ function levelMeter(stream: MediaStream): { read: () => number; close: () => voi
     const data = new Uint8Array(analyser.fftSize);
     return {
       read: () => {
+        if (ctx.state !== "running") return null;
         analyser.getByteTimeDomainData(data);
         let sum = 0;
         for (const v of data) sum += ((v - 128) / 128) ** 2;
@@ -105,6 +106,7 @@ export function useVoiceNote({
   onUnavailable,
   onStream,
   notebook = false,
+  metered = false,
 }: {
   maxSeconds: number;
   /** The finished recording; resolves when it is sent (or failed). For the
@@ -116,6 +118,7 @@ export function useVoiceNote({
    *  and a note kept when the app is left. Off, the recording is sent or
    *  thrown away as it always was. */
   notebook?: boolean;
+  metered?: boolean;
 }) {
   const [phase, setPhase] = useState<VoiceNotePhase>("idle");
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -403,10 +406,19 @@ export function useVoiceNote({
         }
         streamRef.current = live;
       });
+    }
+    if (notebook || metered) {
       meterRef.current = levelMeter(stream);
       waveTickRef.current = setInterval(() => {
-        const level = meterRef.current?.read() ?? 0.15;
-        waveRef.current = [...waveRef.current, { at: Date.now() - startedRef.current, level }].slice(-MAX_BARS);
+        const level = meterRef.current?.read();
+        if (level == null) {
+          if (!notebook && waveRef.current.length) {
+            waveRef.current = [];
+            setWave([]);
+          }
+          return;
+        }
+        waveRef.current = [...waveRef.current, { at: Date.now() - startedRef.current, level }].slice(notebook ? -MAX_BARS : -10);
         setWave(waveRef.current);
       }, BAR_MS);
     }
@@ -443,7 +455,7 @@ export function useVoiceNote({
         });
       }
     }, 250);
-  }, [phase, maxSeconds, notebook, stop, stopLive, nextPiece, hear, saveToOutbox]);
+  }, [phase, maxSeconds, metered, notebook, stop, stopLive, nextPiece, hear, saveToOutbox]);
 
   // Leaving the app while a note is said sends it: closing the app keeps
   // what was said (backend N194).

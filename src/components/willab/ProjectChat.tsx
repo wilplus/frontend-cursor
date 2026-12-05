@@ -1,5 +1,7 @@
 "use client";
 
+import { recoveryText } from "./processingCopy";
+
 import { chatActionClass } from "./chats/chatAction";
 import { chipLabel, coerceSuggestedActions, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
@@ -436,6 +438,7 @@ function ProjectProcessingStatus({ active, failed, retrying, marker, onRetry }: 
   marker: ProcessingTake | null;
   onRetry: () => void;
 }) {
+  const locale = useUiLocale();
   const [waitOpenedAt, setWaitOpenedAt] = useState<number | null>(null);
   useEffect(() => {
     if (!active || failed) setWaitOpenedAt(null);
@@ -443,10 +446,10 @@ function ProjectProcessingStatus({ active, failed, retrying, marker, onRetry }: 
   if (failed) return (
     <div data-processing-error role="alert"
       className="mr-auto flex max-w-[88%] flex-col gap-2 rounded-[16px] bg-destructive/10 px-3 py-2 text-[14px] leading-[1.45] text-destructive">
-      <span>We couldn&apos;t finish preparing your feedback.</span>
+      <span>{recoveryText(locale, "We couldn't finish preparing your feedback.")}</span>
       <button type="button" disabled={retrying} onClick={onRetry}
         className={`self-start ${chatActionClass}`}>
-        {retrying ? "Trying again…" : "Try processing again"}
+        {recoveryText(locale, retrying ? "Trying again…" : "Try processing again")}
       </button>
     </div>
   );

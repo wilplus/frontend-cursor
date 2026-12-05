@@ -1,5 +1,7 @@
 "use client";
 
+import { recoveryText } from "./processingCopy";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyNextTakeShare } from "@/lib/willab/nextTakeShare";
 import { answerRecorded, answerTake, answering, type AnswerFor } from "@/lib/willab/chatAnswer";
@@ -2295,6 +2297,7 @@ export function Processing({
   onDiscard?: () => void;
   onClose: () => void;
 }) {
+  const locale = useUiLocale();
   // The rotating line and the tip moved into ProcessingWait, which the
   // readout's document phase renders too — one waiting screen, one place it
   // is defined (founder 2026-08-11).
@@ -2309,13 +2312,12 @@ export function Processing({
             <VoiceMark size={64} />
           </div>
           <p className="max-w-sm text-[15px] leading-relaxed text-foreground">
-            This is taking longer than usual. Your recording is safe and the
-            analysis keeps running on our side, even if you close this.
+            {recoveryText(locale, "This is taking longer than usual. Your recording is safe and the analysis keeps running on our side, even if you close this.")}
           </p>
           <div className="flex gap-2">
             {onReRecord ? (
               <Button onClick={onReRecord} className="rounded-full px-6">
-                Record again
+                {recoveryText(locale, "Record again")}
               </Button>
             ) : null}
             <Button
@@ -2323,7 +2325,7 @@ export function Processing({
               variant="outline"
               className="rounded-full px-6"
             >
-              Back to Lounge
+              {recoveryText(locale, "Back to Lounge")}
             </Button>
           </div>
         </div>
@@ -2345,14 +2347,14 @@ export function Processing({
             <VoiceMark size={64} />
           </div>
           <p className="max-w-sm text-[15px] leading-relaxed text-foreground">
-            {error}
+            {recoveryText(locale, error)}
           </p>
           <Button
             onClick={onClose}
             variant="outline"
             className="rounded-full px-6"
           >
-            Back to Lounge
+            {recoveryText(locale, "Back to Lounge")}
           </Button>
         </div>
       </LoadingSurface>
@@ -2361,21 +2363,20 @@ export function Processing({
   if (error) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="max-w-sm text-[15px] text-destructive">{error}</p>
+        <p className="max-w-sm text-[15px] text-destructive">{recoveryText(locale, error)}</p>
         <p className="max-w-sm text-[12px] text-muted-foreground">
-          Your recording is safe. You can try processing again now, or leave and
-          return later.
+          {recoveryText(locale, "Your recording is safe. You can try processing again now, or leave and return later.")}
         </p>
         <div className="flex gap-2">
           <Button onClick={onRetry} className="rounded-full px-6">
-            Try processing again
+            {recoveryText(locale, "Try processing again")}
           </Button>
           <Button
             onClick={onClose}
             variant="outline"
             className="rounded-full px-6"
           >
-            Back to Lounge
+            {recoveryText(locale, "Back to Lounge")}
           </Button>
         </div>
       </div>

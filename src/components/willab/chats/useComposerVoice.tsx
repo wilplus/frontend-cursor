@@ -46,6 +46,7 @@ export function useComposerVoice({
   const [retrying, setRetrying] = useState(false);
   const note = useVoiceNote({
     maxSeconds,
+    metered: true,
     onStream,
     onDone: async ({ audio, durationMs, key }) => {
       const recording = { audio, durationMs, key, scope: capturedIn.current, practiceReplyId: capturedReply.current,
@@ -95,6 +96,7 @@ export function useComposerVoice({
     attrs,
   } : undefined;
   const recording: ComposerRecording | undefined = note.phase === "recording" ? {
+    levels: note.wave?.slice(-10).map(bar => bar.level),
     elapsedMs: note.elapsedMs, stop: note.send, finishAndSend: () => { if (!sendOnFinish.current) { sendOnFinish.current = true; note.send(); } }, discard: note.cancel, listening: prepareOnStop, attrs,
   } : undefined;
   const voiceDraft: ComposerVoiceDraft | undefined = audio && enabled ? {

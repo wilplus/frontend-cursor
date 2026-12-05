@@ -14,6 +14,8 @@ backend repo unless they start with `src/`. Rewriting §1 in the present tense i
 
 ---
 
+**5 December 2026 · N762.** The short chat recorder renders microphone samples from the existing capture stream. A missing or suspended meter shows a recording indicator and elapsed time. The Take recovery controls and progress announcements use the selected interface language.
+
 ## 1. The rules
 
 The chat composer records answers in its own conversation. In a Take exchange, `record_again` supplies the **Record the next take** link. The link opens that project's recording flow. (Founder, 23 November 2026, N682.)

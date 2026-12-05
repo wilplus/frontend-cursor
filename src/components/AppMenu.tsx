@@ -10,7 +10,6 @@ import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import type { LifeMenuEntry } from "@/lib/life/types";
-import { TOKENS_COPY } from "@/components/tokens/copy";
 import type { ProductMenuEntry } from "@/lib/productDiscovery";
 
 /* -------------------------------------------------------------------------- */
@@ -191,7 +190,7 @@ export default function AppMenu({
           if (e.key === "Enter" || e.key === " ")
             openByKeyboardRef.current = true;
         }}
-        aria-label={open ? "Close menu" : "Open menu"}
+        aria-label={uiText(locale, open ? "closeMenu" : "openMenu")}
         aria-expanded={open}
         aria-haspopup="true"
         aria-controls={open ? MENU_ID : undefined}
@@ -244,7 +243,7 @@ export default function AppMenu({
                     <Settings className="h-[18px] w-[18px]" />
                   </MenuIcon>
                   {/* The Data & consent page, called Settings (backend N196). */}
-                  <span className="flex-1">Settings</span>
+                  <span className="flex-1">{uiText(locale, "accountSettings")}</span>
                 </Link>
               ) : null}
               {tokensLabel ? (
@@ -256,7 +255,7 @@ export default function AppMenu({
                     <Coins className="h-[18px] w-[18px]" />
                   </MenuIcon>
                   <span className="flex-1">
-                    <span className="block">{TOKENS_COPY.menuRowLabel}</span>
+                    <span className="block">{uiText(locale, "accountTokens")}</span>
                     <span className="block text-[12.5px] font-normal text-muted-foreground">{tokensLabel}</span>
                   </span>
                 </Link>
@@ -317,7 +316,7 @@ export default function AppMenu({
                 <MenuIcon tone="red">
                   <LogOut className="h-[18px] w-[18px]" />
                 </MenuIcon>
-                <span className="flex-1">{loggingOut ? "Signing out…" : "Sign out"}</span>
+                <span className="flex-1">{uiText(locale, loggingOut ? "signingOut" : "signOut")}</span>
               </button>
             </>
           ) : (
@@ -330,7 +329,7 @@ export default function AppMenu({
                 </Link>
               ) : null}
               <Link href="/login" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
-                Log in
+                {uiText(locale, "logIn")}
               </Link>
             </>
           )}

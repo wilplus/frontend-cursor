@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { OwnChatDraftInput } from "./OwnChatDraft";
+import { useEffect, useRef, useContext, useState, type ReactNode, type Ref } from "react";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Square, Trash2, X } from "lucide-react";
 import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
@@ -32,6 +33,7 @@ export type ComposerMic = {
 
 export type ComposerRecording = {
   elapsedMs: number;
+  levels?: readonly number[];
   listening?: boolean;
   targetSeconds?: number | string | null;
   stop?: () => void;
@@ -143,7 +145,13 @@ export default function ChatComposer({
   const latestText = useRef(text);
   latestText.current = text;
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const updateText = onValue ?? setLocalDraft;
+  const protectDraft = useContext(OwnChatDraftInput);
+  const isRecording = Boolean(recording);
+  useEffect(() => { if (isRecording) protectDraft?.(); }, [isRecording, protectDraft]);
+  function updateText(next: string) {
+    if (next.length) protectDraft?.();
+    (onValue ?? setLocalDraft)(next);
+  }
   const waiting = Boolean(submitting || transcribing);
   const inputHeld = Boolean(recording || transcribing);
   const canType = onSend !== undefined && !textDisabled && !voiceRequired && !inputHeld;
@@ -220,7 +228,7 @@ export default function ChatComposer({
       <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot files={files} onPick={setStagedFile} disabled={submitting} />
+        <FilesSlot files={files} onPick={file => { protectDraft?.(); setStagedFile(file); }} disabled={submitting} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
         <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
@@ -449,9 +457,9 @@ function RecordingCenter({ recording }: { recording: ComposerRecording }) {
           </span>
         ) : <span className={cn("hidden flex-1 items-center justify-center gap-0.5 min-[340px]:flex",
           recording.listening && "motion-safe:animate-pulse")} aria-hidden>
-          {[8, 14, 20, 12, 18, 10, 14].map((height, index) => (
-            <span key={index} className="w-0.5 rounded-full bg-destructive" style={{ height }} />
-          ))}
+          {recording.levels?.length ? recording.levels.map((level, index) => (
+            <span key={index} className="w-0.5 rounded-full bg-destructive" style={{ height: 2 + level * 18 }} />
+          )) : <span className="size-2 rounded-full bg-destructive" />}
         </span>}
       </>}
       {recording.discard ? (

@@ -16,6 +16,7 @@ import { callBackend, type Failures, type Relay } from "@/app/api/_lib/backend";
 /* -------------------------------------------------------------------------- */
 
 export interface ProxyOptions {
+  query?: readonly string[];
   /** The request body, sent as JSON: "text" exactly as it came, "json" as it
    *  came or `{}` when empty. Omit to send none. */
   body?: "text" | "json";
@@ -54,7 +55,13 @@ export function proxyRoute(method: Method, template: string, options: ProxyOptio
       ...(text === null ? {} : { "Content-Type": "application/json" }),
       ...(visitor ? { [WIDGET_GUEST_HEADER]: visitor } : {}),
     };
-    const response = await callBackend(fill(template, context?.params ?? {}), {
+    const query = new URLSearchParams();
+    for (const name of options.query ?? []) {
+      const value = req.nextUrl.searchParams.get(name);
+      if (value) query.set(name, value);
+    }
+    const path = fill(template, context?.params ?? {});
+    const response = await callBackend(query.size ? path + "?" + query : path, {
       method,
       ...(Object.keys(headers).length ? { headers } : {}),
       ...(text === null ? {} : { body: options.body === "json" ? text || "{}" : text }),

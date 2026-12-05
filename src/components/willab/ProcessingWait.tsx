@@ -1,5 +1,9 @@
 "use client";
 
+import { recoveryText } from "./processingCopy";
+
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+
 import { useRef } from "react";
 import RecordingAnalysisPresentation from "./RecordingAnalysisPresentation";
 import { nextWaitPercent, waitPercent } from "@/lib/willab/waitProgress";
@@ -91,7 +95,8 @@ export default function ProcessingWait({
   phaseStartedAt = null,
   labels = null,
 }: ProcessingWaitProps) {
-  const names = labels?.length ? labels : PROCESSING_STAGES;
+  const locale = useUiLocale();
+  const names = labels?.length ? labels : PROCESSING_STAGES.map(stage => recoveryText(locale, stage));
   const reported = stageIndex(progress?.stage);
   // FLOOR, not override: a document phase that genuinely reaches a LATER
   // stage keeps it. Only the two audio labels below the floor are unreachable.

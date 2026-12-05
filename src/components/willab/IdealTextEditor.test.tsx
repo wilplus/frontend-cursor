@@ -5,7 +5,7 @@ STORY    As a speaker, I want to edit my whole Ideal Text from its menu, so
 OUTCOME  O1  Saving changed text sends the complete revision and closes after
              the save succeeds.
          O2  An empty revision cannot be submitted.
-         O3  Every exit saves a dirty draft and stays open on failure.
+         O3  Back saves a dirty draft and stays open on failure. Explicit Cancel discards the edit.
          O4  The editor escapes the project canvas into the app's footer-safe slot.
 PROVES   O1 -> "submits a valid whole-document change and closes after confirmation"
          O2 -> "does not submit an empty document"
@@ -105,7 +105,7 @@ describe("Edit ideal text", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it.each(["Back", "X", "Cancel", "browser Back"])("keeps unsaved words safe when leaving through %s", async (exit) => {
+  it.each(["Back", "X", "browser Back"])("keeps unsaved words safe when leaving through %s", async (exit) => {
     const onSave = vi.fn(async () => false);
     const onCancel = vi.fn();
     act(() => root.render(createElement(IdealTextEditor, {
@@ -124,9 +124,9 @@ describe("Edit ideal text", () => {
       if (exit === "browser Back") {
         expect(back.onBack?.()).toBe(true);
       } else {
-        const button = exit === "Cancel"
-          ? [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Cancel")!
-          : host.querySelector<HTMLButtonElement>(exit === "X" ? 'button[aria-label="Close"]' : 'button[aria-label="Back to ideal text"]')!;
+        const button = host.querySelector<HTMLButtonElement>(
+          exit === "X" ? 'button[aria-label="Close"]' : 'button[aria-label="Back to ideal text"]',
+        )!;
         button.click();
       }
     });
@@ -135,6 +135,20 @@ describe("Edit ideal text", () => {
     expect(onCancel).not.toHaveBeenCalled();
     expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Words I changed.");
     expect(host.querySelector('[data-testid="ideal-text-editor-failed"]')).not.toBeNull();
+  });
+
+  it.each(["Changed words.", ""])("Cancel leaves the saved version untouched for draft %j", async draft => {
+    const onCancel = vi.fn();
+    const onSave = vi.fn(async () => true);
+    act(() => root.render(createElement(IdealTextEditor, { initial: "Original words.", onCancel, onSave })));
+    const field = host.querySelector("textarea")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, draft);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click(); });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   it("keeps the opening draft baseline and submits only once while a save is pending", async () => {

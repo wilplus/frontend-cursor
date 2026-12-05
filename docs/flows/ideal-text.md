@@ -49,9 +49,9 @@ Current text uses the existing versioned edit flow. A historical Take's annotati
 
 The whole-document editor mounts in RootLayout's content slot above the
 global footer, outside the project canvas. Its shared header lays out Back,
-the complete title/subtitle and the canonical X in one row. Save, Back, X,
-Cancel and browser Back share one in-flight guard: a dirty exit saves first,
-and a failed save leaves the draft open. The delivered document and parts
+the complete title/subtitle and the canonical X in one row. Save, Back, X and browser Back share one in-flight guard. A dirty exit saves first,
+and a failed save leaves the draft open. Explicit Cancel discards the editing session
+and returns to the last saved revision, including after clearing the field (N762). The delivered document and parts
 change only after the versioned CAS confirms persistence. The editor's
 original draft stays fixed even if a newer Take refreshes the parent.
 

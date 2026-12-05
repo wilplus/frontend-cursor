@@ -20,7 +20,7 @@ import { WorkspaceSidebar } from "./ChatWorkspace";
 import IPhoneChatActionButton from "./IPhoneChatActionButton";
 
 const bridge = vi.hoisted(() => ({
-  present: vi.fn<(options: { id: string; kind: string; model: { text?: string } }) => Promise<void>>(),
+  present: vi.fn<(options: { id: string; kind: string; model: { text?: string } }) => Promise<void | { labelWidth: number; labelHeight: number }>>(),
   remove: vi.fn().mockResolvedValue(undefined),
   capabilities: vi.fn().mockResolvedValue({ buttons: true }),
   addListener: vi.fn<(name: string, handler: (event: ChatAction) => void) => Promise<{ remove(): void }>>(),
@@ -68,8 +68,8 @@ const paint = () => act(async () => { const update = frame; frame = undefined; u
 it("shows one composer and returns the draft to the attachment menu and web fallback", async () => {
   let acknowledge!: () => void;
   let acknowledgeEdit!: () => void;
-  bridge.present.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
-  bridge.present.mockImplementationOnce(() => new Promise(resolve => { acknowledgeEdit = resolve; }));
+  bridge.present.mockImplementationOnce(() => new Promise(resolve => { acknowledge = () => resolve(); }));
+  bridge.present.mockImplementationOnce(() => new Promise(resolve => { acknowledgeEdit = () => resolve(); }));
   const pick = vi.fn();
   const send = vi.fn().mockResolvedValue(true);
   await draw(<WorkspaceSidebar.Provider value={{ iphone: true, needsSpace: false, show: () => {} }}>
@@ -135,4 +135,13 @@ it("opens the presentation picker from the native action and keeps it available 
   expect(receive).not.toHaveBeenCalled();
   await act(async () => { deliver({ id: native.id, action: "press" }); });
   expect(open).toHaveBeenCalledTimes(2);
+});
+
+it("uses the measured full native title for the history link", async () => {
+  bridge.present.mockResolvedValue({ labelWidth: 225, labelHeight: 52 });
+  await draw(<IPhoneChatActionButton actionStyle="history">Wczytaj wcześniejsze wiadomości</IPhoneChatActionButton>);
+  await paint();
+  const slot = host.querySelector<HTMLElement>("[data-iphone-chat-action]")!;
+  expect(slot.style.getPropertyValue("--iphone-label-width")).toBe("225px");
+  expect(slot.style.getPropertyValue("--iphone-label-height")).toBe("52px");
 });

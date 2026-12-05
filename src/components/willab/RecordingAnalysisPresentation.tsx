@@ -1,7 +1,9 @@
 "use client";
 
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+
 import { VoiceMark } from "./LoadingState";
-import { processingWaitCopy } from "./processingCopy";
+import { processingWaitCopy, recoveryText } from "./processingCopy";
 
 /* -------------------------------------------------------------------------- */
 /*  RecordingAnalysisPresentation — post-recording analysis, and only that.   */
@@ -33,6 +35,7 @@ export default function RecordingAnalysisPresentation({
   label,
   percent: measuredPercent,
 }: RecordingAnalysisPresentationProps) {
+  const locale = useUiLocale();
   const percent =
     typeof measuredPercent === "number" && Number.isFinite(measuredPercent)
       ? Math.max(0, Math.min(100, measuredPercent))
@@ -62,7 +65,7 @@ export default function RecordingAnalysisPresentation({
           aria-valuemax={100}
           aria-valuenow={percent ?? undefined}
           aria-valuetext={
-            percent === null ? `${label}, in progress` : `${percent}%`
+            percent === null ? `${label}, ${recoveryText(locale, "in progress")}` : `${percent}%`
           }
           aria-busy={percent === null ? true : undefined}
         >
@@ -72,7 +75,7 @@ export default function RecordingAnalysisPresentation({
           />
         </div>
         <p className="mt-3.5 text-sm leading-normal text-muted-foreground">
-          {processingWaitCopy()}
+          {processingWaitCopy(locale)}
         </p>
       </div>
     </div>
