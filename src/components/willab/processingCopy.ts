@@ -19,3 +19,15 @@ export function processingUiLocale(value?: string | null): ProcessingUiLocale {
 export function processingWaitCopy(value?: string | null): string {
   return PROCESSING_WAIT_COPY[processingUiLocale(value)];
 }
+
+const recoveryPolish: Readonly<Record<string, string>> = {
+  "Record again": "Nagraj ponownie",
+  "Your recording": "Twoje nagranie",
+  "Your recording · Take": "Twoje nagranie · Take",
+  "Back to Lounge": "Wróć do czatu",
+};
+
+/** Translate interface messages while preserving service details and user content. */
+export function recoveryText(locale: ProcessingUiLocale, source: string): string {
+  return locale === "pl" ? recoveryPolish[source] ?? source : source;
+}

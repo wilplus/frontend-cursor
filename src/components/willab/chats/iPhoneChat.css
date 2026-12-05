@@ -25,7 +25,16 @@
   padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
 }
 [data-iphone-chat][data-iphone-keyboard] [data-chat-phone] { padding-bottom: 6px; }
-[data-iphone-chat-action] { display: inline-flex; min-height: 44px; align-items: stretch; max-width: 100%; }
+[data-iphone-chat-action] {
+  display: inline-flex;
+  width: var(--iphone-label-width, max-content);
+  max-width: 100%;
+  min-height: max(44px, var(--iphone-label-height, 44px));
+  align-items: stretch;
+}
+[data-iphone-chat-action] > button { width: 100%; white-space: normal; }
+[data-iphone-chat] [data-empty-personal-chat] > div { max-width: 100%; }
+[data-iphone-chat] [data-empty-personal-chat] > div > * { flex: 0 0 auto; max-width: 100%; }
 [data-iphone-chat-action="history"] { align-self: center; }
 [data-iphone-chat-action="history"] > button { padding-inline: 8px; }
 

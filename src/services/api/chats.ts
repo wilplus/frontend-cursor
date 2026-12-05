@@ -104,14 +104,15 @@ export async function getChatMessages(chatId: string): Promise<ChatMessage[] | n
  *  whether a few of their questions come first (`joinedAsks`, N496); for
  *  the link's owner, the first name of who joined (`joinedBy`, N502 item 5);
  *  `blocked`, whether you have blocked the other person (N466). */
-export async function getChatThread(chatId: string): Promise<{
+export async function getChatThread(chatId: string, around?: string): Promise<{
   messages: ChatMessage[];
   joinedThrough: string | null;
   joinedAsks: boolean;
   joinedBy: string | null;
   blocked: boolean;
 } | null> {
-  const body = await call(`/api/v2/chats/${encodeURIComponent(chatId)}/messages`, { method: "GET" });
+  const suffix = around ? "?around=" + encodeURIComponent(around) : "";
+  const body = await call(`/api/v2/chats/${encodeURIComponent(chatId)}/messages${suffix}`, { method: "GET" });
   if (!body || !Array.isArray(body.messages)) return null;
   const name = (value: unknown) => (typeof value === "string" && value ? value : null);
   return {

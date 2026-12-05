@@ -3,7 +3,8 @@
 import { cn } from "@/lib/utils";
 import { chatActionClass } from "./chatAction";
 
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { IPhoneSearchTarget } from "./IPhoneSearchTarget";
+import { Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { CHUNK_SHEET_COPY } from "@/components/willab/idealEditCopy";
 import LoadingState from "@/components/willab/LoadingState";
@@ -893,6 +894,15 @@ export type MemberChatContent = {
   overlays: ReactNode;
 };
 
+function useMemberThreadRead(chatId: string) {
+  const target = useContext(IPhoneSearchTarget);
+  const opening = useRef<{ chat: string; message?: string }>({ chat: chatId });
+  if (opening.current.chat !== chatId) opening.current = { chat: chatId };
+  if (target?.chat === chatId && !target.lounge) opening.current.message = target.id;
+  const around = opening.current.message;
+  return useCallback(() => around ? getChatThread(chatId, around) : getChatThread(chatId), [chatId, around]);
+}
+
 export default function ChatThread({
   chat,
   open = true,
@@ -911,6 +921,7 @@ export default function ChatThread({
   onOpenChat?: (chatId: string) => void;
   renderConversation?: (content: MemberChatContent) => ReactNode;
 }) {
+  const readThread = useMemberThreadRead(chat.id);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const pending = usePendingAnswer(chat.id);
   const customer = chat.kind === "customer";
@@ -949,7 +960,7 @@ export default function ChatThread({
 
   useEffect(() => {
     let cancelled = false;
-    void getChatThread(chat.id).then((thread) => {
+    void readThread().then((thread) => {
       if (cancelled) return;
       setMessages(thread?.messages ?? []);
       setThrough(thread?.joinedThrough ?? null);
@@ -960,7 +971,7 @@ export default function ChatThread({
     return () => {
       cancelled = true;
     };
-  }, [chat.id, setBlocked]);
+  }, [readThread, setBlocked]);
 
   // The newest message in view, as in the Lounge.
   useEffect(() => {

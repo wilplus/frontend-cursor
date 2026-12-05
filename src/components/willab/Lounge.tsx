@@ -1,5 +1,7 @@
 "use client";
 
+import { recoveryText } from "./processingCopy";
+
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type SetStateAction } from "react";
 import { Mic } from "lucide-react";
 import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
@@ -36,6 +38,7 @@ import { type LoungeMessage, type LoungeMessageDraft } from "@/services/api/loun
 import { useLoungeThreadCtx } from "./LoungeThreadContext";
 import { ConversationBubble, conversationBubbleClass } from "./chats/TakeConversation";
 import { chatActionClass } from "./chats/chatAction";
+import { OwnChatDraftInput, startOwnChatDraft } from "./chats/OwnChatDraft";
 import IPhoneChatActionButton from "./chats/IPhoneChatActionButton";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import type { MemberChatContent } from "./chats/ChatThread";
@@ -375,17 +378,18 @@ function showsLoungeProcessing(projectChatActive: boolean, projectMarker: boolea
 }
 
 function LoungeProcessingFailure({ active, retrying, onRetry }: { active: boolean; retrying: boolean; onRetry: () => void }) {
+  const locale = useUiLocale();
   if (!active) return null;
   return <>
     <p className="mb-1.5 flex items-center justify-center gap-2 rounded-full bg-destructive/10 px-4 py-1.5 text-center text-[13px] text-destructive">
-      {FLOW_COPY.failed}
+      {recoveryText(locale, FLOW_COPY.failed)}
     </p>
     <p className="mb-1.5 px-4 text-center text-[12px] leading-relaxed text-muted-foreground">
-      {FLOW_COPY.failedNext}
+      {recoveryText(locale, FLOW_COPY.failedNext)}
     </p>
     <Button type="button" variant="outline" disabled={retrying} onClick={onRetry}
       className="mb-2 h-10 w-full rounded-full">
-      {retrying ? "Restarting…" : "Try processing again"}
+      {recoveryText(locale, retrying ? "Restarting…" : "Try processing again")}
     </Button>
   </>;
 }
@@ -886,6 +890,9 @@ export default function Lounge({
   // The speaker's own chat open now (backend N700): the thread draws its rows.
   const ownChat = useOpenOwnChat();
   const personalChat = personalChatId(member, projectChatActive, ownChat);
+  const protectPersonalDraft = useCallback(() => {
+    if (userId && personalChat) startOwnChatDraft(userId, personalChat);
+  }, [userId, personalChat]);
   const pendingPersonalTake = pendingTakeInChat(pendingPersonalTakes, ownChat, projectChatActive);
   const setupDeckKey = userId && ownChat ? `${userId}:${ownChat}` : null;
   const sidebar = useWorkspaceSidebar();
@@ -1159,6 +1166,7 @@ export default function Lounge({
   }
 
   function keepTalkPresentation(deck: DraftPresentation) {
+    protectPersonalDraft();
     if (!setupDeckKey || !outbox.isCurrent()) return false;
     const existing = readActiveSetupDraft(setupDeckKey);
     if (existing) deleteSetupDraft(setupDeckKey, existing.id);
@@ -2736,6 +2744,7 @@ export default function Lounge({
          gap under it: what scrolls stops 8px above the bar, as the bar keeps
          8px from the sides and the bottom (N505). The column is the shared
          1080px app canvas, aligned with the logo and hamburger. */}
+      <OwnChatDraftInput.Provider value={protectPersonalDraft}>
       <ChatPracticeContext.Provider value={chatPractice}>
       <div data-member-take-chat={member?.id}
         className={`${WILLAB_CONTENT_RAIL} relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
@@ -2901,6 +2910,7 @@ export default function Lounge({
         ) : null}
       </div>
       </ChatPracticeContext.Provider>
+      </OwnChatDraftInput.Provider>
       </MemberConversationFrame>
     );
   }

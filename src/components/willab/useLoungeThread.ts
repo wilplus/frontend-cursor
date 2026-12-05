@@ -69,6 +69,7 @@ export interface UseLoungeThreadReturn {
   /** Page in the next-older window (server only; no-op when unsigned).
    *  `beforePrepend` runs just before the page is put above the thread. A
    *  page with no answer changes nothing, so it can be asked for again. */
+  loadMessage?: (id: string, thread: string) => Promise<void>;
   loadOlder: (beforePrepend?: () => void) => Promise<void>;
   /** Re-fetch the newest window — e.g. to pull a BE-appended insight ping (§6c). */
   reload: () => Promise<void>;
@@ -137,6 +138,8 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
   const [hasMore, setHasMore] = useState(false);
   const [writing, setWriting] = useState(false);
   const oldestCursorRef = useRef<string | null>(null);
+  const ownerRef = useRef(owner);
+  ownerRef.current = owner;
   const chatRef = useRef(chat);
   chatRef.current = chat;
   const switched = useRef(chat);
@@ -338,6 +341,17 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     [signedIn],
   );
 
+  const loadMessage = useCallback(async (id: string, thread: string) => {
+    if (!signedIn || !roomIsCurrent || messagesRef.current.some(m => m.client_id === id)) return;
+    const room = chatRef.current;
+    const page = await fetchLoungeHistory({ target: { id, thread }, passive: true });
+    if (ownerRef.current !== owner || chatRef.current !== room) return;
+    const selected = page.messages.find(m => m.client_id === id);
+    if (!selected) return;
+    setMessages(prev => prev.some(m => m.client_id === id) ? prev :
+      [...prev, selected].sort((a, b) => a.client_created_at.localeCompare(b.client_created_at)));
+  }, [owner, signedIn, roomIsCurrent]);
+
   const loadOlder = useCallback(async (beforePrepend?: () => void) => {
     if (!signedIn || !roomIsCurrent || loadingOlder || !hasMore) return;
     const readingRoom = chatRef.current;
@@ -465,6 +479,7 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     appendRecoverable,
     appendLocalOnly,
     signedIn,
+    loadMessage,
     loadOlder,
     reload,
     idle,

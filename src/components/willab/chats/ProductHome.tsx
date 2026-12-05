@@ -10,6 +10,7 @@ import { archiveProject } from "@/services/api/projectArchive";
 import { renameProject } from "@/services/api/projectRename";
 import { takeTrainings } from "@/services/api/bootPrefetch";
 import { useUserId } from "../useUserId";
+import { protectedDrafts } from "./OwnChatDraft";
 import { VoiceMark } from "../LoadingState";
 import { PdfPage } from "../pdfSlides";
 import { LetterCircle } from "./ChatList";
@@ -140,7 +141,7 @@ export default function ProductHome({
   const newChat = async () => {
     setCreating(true);
     setCreateFailed(false);
-    const made = await createOwnChat(uiText(locale, "newChat")).catch(() => null);
+    const made = await createOwnChat(uiText(locale, "newChat"), userId ? protectedDrafts(userId) : []).catch(() => null);
     setCreating(false);
     if (!made) { setCreateFailed(true); return; }
     editChats((list) => [made, ...(list ?? []).filter((item) => item.id !== made.id)]);

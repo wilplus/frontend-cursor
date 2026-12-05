@@ -5,9 +5,11 @@ OUTCOME
   O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
   O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
   O3  Profile opens the account actions directly above Language.
+  O4  Search keeps local matches available while history loads and focuses the selected language controls.
 PROVES   O1 -> opens another personal chat even when its screen key is the same and Back restores the list
          O2 -> keeps the native draft visible above the keyboard and sends its final edit
          O3 -> opens the account actions above Language without a second menu
+         O4 -> shows local results during a slow search and takes Language to its choices
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,9 +24,12 @@ const input = vi.hoisted(() => ({ action: undefined as ((event: ChatAction) => v
 vi.mock("@/lib/phone/chatSurface", async (original) => ({
   ...await original<typeof import("@/lib/phone/chatSurface")>(),
   useChatSurface: (_ref: unknown, kind: string, enabled: boolean, _model: unknown, action?: (event: ChatAction) => void) => {
-    if (kind === "editor") input.action = enabled ? action : undefined;
+    if (kind === "editor" || kind === "search") input.action = enabled ? action : undefined;
   },
 }));
+
+const historySearch = vi.hoisted(() => vi.fn());
+vi.mock("@/services/api/chatMessageSearch", () => ({ searchChatMessages: historySearch }));
 
 const { logout } = vi.hoisted(() => ({ logout: vi.fn() }));
 vi.mock("@/hooks/useAppMenuData", () => ({ useAppMenuData: () => ({
@@ -118,4 +123,32 @@ it("keeps the native draft visible above the keyboard and sends its final edit",
     act(() => deliver("keyboard", ""));
     expect(host.style.getPropertyValue("--iphone-keyboard-space")).toBe("");
   } finally { act(() => root.unmount()); host.remove(); }
+});
+
+it("shows local results during a slow search and takes Language to its choices", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let resolve!: (page: { hits: unknown[]; next_cursor: null }) => void;
+  historySearch.mockImplementation(() => new Promise(r => { resolve = r; }));
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<UiLocaleProvider initialLocale="pl">
+      <IPhoneChatWorkspace sidebar={<button data-chat-row="room" title="Język na spotkaniu">Język na spotkaniu</button>} viewKey="coach">
+        <div>Conversation</div>
+      </IPhoneChatWorkspace>
+    </UiLocaleProvider>));
+    await act(async () => host.querySelector<HTMLButtonElement>(".iphone-search-button")!.click());
+    await act(async () => input.action!({ id: "search", action: "change", value: "język", revision: 1 }));
+    const buttons = () => Array.from(host.querySelectorAll<HTMLButtonElement>(".iphone-panel button"));
+    expect(buttons().some(b => b.textContent === "Język na spotkaniu")).toBe(true);
+    await act(async () => vi.advanceTimersByTime(210));
+    expect(historySearch).toHaveBeenCalledWith("język", null);
+    expect(buttons().some(b => b.textContent === "Język")).toBe(true);
+    await act(async () => resolve({ hits: [{ id: "older", chat: "room", text: "starsza wiadomość" }], next_cursor: null }));
+    expect(buttons().some(b => b.textContent?.includes("starsza wiadomość"))).toBe(true);
+    await act(async () => buttons().find(b => b.textContent === "Język")!.click());
+    expect(document.activeElement).toBe(host.querySelector('[role="group"][aria-label="Język"]'));
+  } finally { act(() => root.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); }
 });

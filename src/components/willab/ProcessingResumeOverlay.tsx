@@ -1,5 +1,9 @@
 "use client";
 
+import { recoveryText } from "./processingCopy";
+
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { SCREEN_BOTTOM_GAP } from "@/lib/screenChrome";
 import OverlayCloseButton from "./OverlayCloseButton";
@@ -39,6 +43,7 @@ export default function ProcessingResumeOverlay({
   phaseStartedAt?: number | null;
   onClose: () => void;
 }) {
+  const locale = useUiLocale();
   useBackDismiss(onClose);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -61,7 +66,7 @@ export default function ProcessingResumeOverlay({
     if (event.key !== "Tab") return;
     event.preventDefault();
     dialogRef.current
-      ?.querySelector<HTMLButtonElement>('button[aria-label="Close processing"]')
+      ?.querySelector<HTMLButtonElement>('button')
       ?.focus();
   };
 
@@ -77,14 +82,14 @@ export default function ProcessingResumeOverlay({
          the approved stage label rather than naming work that is not running. */
       aria-label={
         phase === "document"
-          ? PROCESSING_STAGES[2]
-          : "Processing your take"
+          ? recoveryText(locale, PROCESSING_STAGES[2])
+          : recoveryText(locale, "Processing your take")
       }
       onKeyDown={keepFocusInside}
     >
       <header className="h-12 shrink-0">
         <div className={`${WILLAB_CONTENT_RAIL} flex h-full items-center justify-end px-4`}>
-          <OverlayCloseButton onClick={onClose} ariaLabel="Close processing" />
+          <OverlayCloseButton onClick={onClose} ariaLabel={recoveryText(locale, "Close processing")} />
         </div>
       </header>
       {/* THE LAB'S OWN FRAME, to the pixel (founder 2026-10-21: "make it

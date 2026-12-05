@@ -35,7 +35,7 @@ export function useIPhoneComposer(options: Options) {
     return { text: o.text, revision: revision.current, placeholder: o.placeholder ?? o.copy.message, label: o.label ?? o.placeholder ?? o.copy.message,
       send: o.sendLabel ?? o.copy.send, discard: o.copy.discard, fileLabel: files?.getAttribute("aria-label"), files: Boolean(files && !files.disabled),
       micLabel: mic?.getAttribute("aria-label"), mic: Boolean(mic && !mic.disabled), busy: Boolean(o.busy || o.submitting),
-      maxLength: o.maxLength ?? -1, recording: Boolean(o.recording), elapsed: Math.floor((o.recording?.elapsedMs ?? 0) / 1000) };
+      maxLength: o.maxLength ?? -1, recording: Boolean(o.recording), levels: o.recording?.levels, elapsed: Math.floor((o.recording?.elapsedMs ?? 0) / 1000) };
   }, e => {
     const o = latest.current;
     const root = form.current?.closest<HTMLElement>("[data-iphone-chat]");

@@ -49,8 +49,8 @@ export async function listOwnChats(): Promise<OwnChat[] | null> {
   return Array.isArray(chats) ? chats.map(ownChatOf).filter((chat): chat is OwnChat => chat !== null) : null;
 }
 
-export async function createOwnChat(title?: string): Promise<OwnChat | null> {
-  const result = await bffFetch(ENDPOINT, { method: "POST", json: title ? { title } : {} });
+export async function createOwnChat(title?: string, protectedIds?: string[]): Promise<OwnChat | null> {
+  const result = await bffFetch(ENDPOINT, { method: "POST", json: protectedIds ? { title, reuse_empty: true, protected: protectedIds.slice(-100) } : title ? { title } : {} });
   if (result.kind !== "response" || !result.ok) return null;
   return ownChatOf((result.body as { chat?: unknown } | null)?.chat);
 }

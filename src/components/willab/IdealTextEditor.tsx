@@ -123,7 +123,7 @@ export default function IdealTextEditor({
           </button>
           <button
             type="button"
-            onClick={goBack}
+            onClick={onCancel}
             disabled={saving}
             data-bar-word
             className="flex min-h-[48px] w-full items-center justify-center text-[16px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"

@@ -14,6 +14,8 @@ backend repo unless they start with `src/`. Rewriting §1 in the present tense i
 
 ---
 
+**5 December 2026 · N762.** The account menu uses the active interface language for its Settings row and account controls. Selecting Language in iPhone search focuses the English and Polish choices.
+
 ## 1. The rules
 
 `LOCKED 2026-10-07 · founder in chat: "the consent screens are great; but right now they are not scrollable like that in the real app; so lock it like that" · decisions log N60`

@@ -83,6 +83,8 @@ personality or challenge/threat state from voice alone (N663).
 
 ---
 
+**5 December 2026 · N762.** New chat reopens an untouched empty chat. Typing, starting a recording, attaching a file or naming the chat reserves its identity. Search shows local titles and settings immediately and reads message matches in pages. Selecting an older result opens its original conversation and message. Opening actions and the history control size to their complete native labels.
+
 ## 1. The rules
 
 **N739 · The former Plan and coach meetings are retired.** Chat opens directly to conversation and Take actions. Saved Plan prompts and cards are omitted from the chat. Written Take review stays available. Calendar15 is proposed as standalone solo rehearsal setup.

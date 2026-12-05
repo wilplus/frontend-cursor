@@ -12,6 +12,13 @@ export type UiLocale = (typeof UI_LOCALES)[number];
 export type UiCopyKey =
   | "practiceRepeatFragment"
   | "practiceWholePresentation"
+  | "accountSettings"
+  | "accountTokens"
+  | "signOut"
+  | "signingOut"
+  | "logIn"
+  | "openMenu"
+  | "closeMenu"
   | "footerAbout"
   | "footerBlog"
   | "footerPrivacy"
@@ -100,6 +107,13 @@ export type UiCopyKey =
  */
 const UI_COPY: Record<UiLocale, Partial<Record<UiCopyKey, string>>> = {
   en: {
+    accountSettings: "Settings",
+    accountTokens: "Tokens",
+    signOut: "Sign out",
+    signingOut: "Signing out…",
+    logIn: "Log in",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     practiceRepeatFragment: "Repeat this fragment",
     practiceWholePresentation: "Rehearse whole presentation",
     footerAbout: "About us",
@@ -183,6 +197,9 @@ const UI_COPY: Record<UiLocale, Partial<Record<UiCopyKey, string>>> = {
     newSlides: "New slides",
   },
   pl: {
+    accountSettings: "Ustawienia",
+    footerBlog: "Blog",
+    localeControl: "Język",
     practiceRepeatFragment: "Powtórz ten fragment",
     practiceWholePresentation: "Przećwicz całą prezentację",
     loading: "Wczytywanie",

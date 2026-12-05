@@ -7,7 +7,7 @@ export type ChatAction = { id: string; action: string; value?: string; row?: str
 type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button"; box: NativeBox; model: object };
 type ChatSurfacePlugin = {
   capabilities(): Promise<{ buttons?: boolean }>;
-  present(options: Options): Promise<void>;
+  present(options: Options): Promise<{ labelWidth?: number; labelHeight?: number } | void>;
   remove(options: { id: string }): Promise<void>;
   addListener(event: "action", handle: (event: ChatAction) => void): Promise<PluginListenerHandle>;
 };
@@ -130,7 +130,11 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       last = next;
       presented = true;
       const requestGeneration = generation;
-      void plugin.present({ id, kind, box, model: data }).then(() => {
+      void plugin.present({ id, kind, box, model: data }).then(size => {
+        if (kind === "button" && size && active && generation === requestGeneration && last === next) {
+          if (size.labelWidth) element.style.setProperty("--iphone-label-width", size.labelWidth + "px");
+          if (size.labelHeight) element.style.setProperty("--iphone-label-height", size.labelHeight + "px");
+        }
         // The first acknowledgement owns the slot even if a newer draft or frame is in flight.
         if (active && generation === requestGeneration && !element.hasAttribute("data-native-present")) {
           element.setAttribute("data-native-present", kind);

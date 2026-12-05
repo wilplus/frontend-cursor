@@ -51,6 +51,14 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
   const [page, setPage] = useState<Page>(direct || suspended || viewKey !== "coach" ? "thread" : "list");
   const [panels, setPanels] = useState<Panel[]>([]);
   const panel = panels.at(-1);
+  const languageGroup = useRef<HTMLDivElement>(null);
+  const [focusLanguage, setFocusLanguage] = useState(false);
+  useLayoutEffect(() => {
+    if (panel === "settings" && focusLanguage) {
+      languageGroup.current?.focus({ preventScroll: true });
+      languageGroup.current?.scrollIntoView?.({ block: "center" });
+    }
+  }, [panel, focusLanguage]);
   const last = useRef({ opened, viewKey });
   const list = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLDivElement>(null);
@@ -69,7 +77,11 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
   useBackDismiss(showList, undefined, page === "thread" && !suspended);
   useBackDismiss(backPanel, undefined, panels.includes("search") && !suspended);
   useBackDismiss(backPanel, undefined, panels.includes("settings") && !suspended);
-  const settings = () => setPanels(old => old.at(-1) === "settings" ? old : [...old, "settings"]);
+  const openSettings = (language: boolean) => {
+    setFocusLanguage(language);
+    setPanels(old => old.at(-1) === "settings" ? old : [...old, "settings"]);
+  };
+  const settings = () => openSettings(false);
   const profile = <button type="button" className="iphone-profile" aria-label={copy.profile} onClick={settings}>
     {Array.from(name)[0]?.toLocaleUpperCase(locale) || <span aria-hidden>⋯</span>}
   </button>;
@@ -92,7 +104,7 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
       </div>
       {panels.includes("search") && <section hidden={panel !== "search"} className="iphone-panel">
         <IPhoneNavigation onBack={backPanel}/>
-        <IPhoneChatSearch list={list} onSettings={settings} onOpen={(id, selected) => {
+        <IPhoneChatSearch list={list} onSettings={openSettings} onOpen={(id, selected) => {
           const row = Array.from(list.current?.querySelectorAll<HTMLButtonElement>("[data-chat-row]") ?? []).find(el => el.dataset.chatRow === id);
           if (!row || row.disabled) return;
           setHit(selected ?? null);
@@ -104,7 +116,7 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
         <h1>{copy.settings}</h1>
         <AccountMenu menu={account} inline />
         <h2 className="mt-7 flex items-center gap-2 text-sm font-semibold"><Globe2 size={16}/>{copy.language}</h2>
-        <div role="group" aria-label={copy.language} className="mt-2 overflow-hidden rounded-2xl bg-muted">
+        <div ref={languageGroup} tabIndex={-1} role="group" aria-label={copy.language} className="mt-2 overflow-hidden rounded-2xl bg-muted">
           {(["en", "pl"] as const).map(lang => <button key={lang} type="button" lang={lang} aria-pressed={lang === locale}
             className="flex min-h-12 w-full items-center justify-between px-4" onClick={() => setLocale(lang)}>
             {lang === "pl" ? "Polski" : "English"}{lang === locale && <Check size={18}/>}

@@ -160,6 +160,7 @@ async function authHeaders(): Promise<Record<string, string> | null> {
  * `failed`, so a read again keeps what is on screen.
  */
 export async function fetchLoungeHistory(opts?: {
+  target?: { id: string; thread: string };
   passive?: boolean;
   limit?: number;
   before?: string;
@@ -176,6 +177,10 @@ export async function fetchLoungeHistory(opts?: {
   };
   const qs = new URLSearchParams();
   qs.set("limit", String(opts?.limit ?? LOUNGE_PAGE_SIZE));
+  if (opts?.target) {
+    qs.set("target", opts.target.id);
+    qs.set("thread", opts.target.thread);
+  }
   if (opts?.before) qs.set("before", opts.before);
   if (opts?.chat) qs.set("chat", opts.chat);
 
