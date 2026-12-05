@@ -673,7 +673,7 @@ function TakeWords({ meta }: { meta: LoungeMessage["metadata"] }) {
   if (!words) return null;
   return (
     <span className="flex flex-col" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <VoiceWords words={words} mine />
+      <VoiceWords words={words} />
     </span>
   );
 }

@@ -149,6 +149,8 @@ export const TAKE_MIC_AUDIO: MediaTrackConstraints = {
   channelCount: 1,
 };
 
+export const VOICE_NOTE_MIC_AUDIO: MediaTrackConstraints = { ...TAKE_MIC_AUDIO, echoCancellation: true };
+
 /**
  * Pick the MediaRecorder mimeType the backend's ffmpeg pipeline expects
  * (per the prompt's C3 — `services/audio_metrics.py` accepts webm/opus

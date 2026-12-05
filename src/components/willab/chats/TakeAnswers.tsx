@@ -1,5 +1,8 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { chatActionClass } from "./chatAction";
+
 import { useEffect, useState, type ReactNode } from "react";
 import { getTakeAnswers, type TakeAnswer, type TakeAnswers as Gathered } from "@/services/api/assistants";
 import type { ChatMessage } from "@/services/api/chats";
@@ -48,7 +51,7 @@ function AnswerRow({ answer, onOpenChat }: { answer: TakeAnswer; onOpenChat?: (c
       <LetterCircle id={answer.chat} name={name} size={36} />
       <span className="min-w-0 flex-1 text-[14.5px] font-semibold text-foreground">{name}</span>
       {onOpenChat && name ? (
-        <button type="button" data-take-answer-open={answer.chat} onClick={() => onOpenChat(answer.chat)} className="shrink-0 text-[13px] font-semibold underline underline-offset-[3px]">
+        <button type="button" data-take-answer-open={answer.chat} onClick={() => onOpenChat(answer.chat)} className={cn(chatActionClass, "max-w-[60%] shrink-0")}>
           {C.openChat(name)}
         </button>
       ) : null}
@@ -70,7 +73,7 @@ function AllAnswers({ gathered, onOpenChat, onClose }: { gathered: Gathered; onO
           </ul>
         </section>
       ))}
-      <button type="button" onClick={onClose} className="self-end text-[13px] font-medium text-muted-foreground">
+      <button type="button" onClick={onClose} className={`${chatActionClass} self-end`}>
         {C.close}
       </button>
     </div>

@@ -20,6 +20,10 @@
 		5E2D1C0B9A8F7E6D5C4B3A21 /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2D1C0B9A8F7E6D5C4B3A22 /* Appearance.swift */; };
 		6F3E2D1C0BA98F7E6D5C4B31 /* NativeFeel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F3E2D1C0BA98F7E6D5C4B32 /* NativeFeel.swift */; };
 		7A6E1C0D2F3B4A5968778899 /* TakeRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6E1C0D2F3B4A596877889A /* TakeRecorder.swift */; };
+		D46165817FC245CE89AB1010 /* ChatSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46165817FC245CE89AB1020 /* ChatSurface.swift */; };
+		D46165817FC245CE89AB1011 /* ChatDockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46165817FC245CE89AB1021 /* ChatDockView.swift */; };
+		D46165817FC245CE89AB1018 /* ChatControlMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46165817FC245CE89AB1028 /* ChatControlMenu.swift */; };
+		D46165817FC245CE89AB1012 /* ChatAttachmentPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46165817FC245CE89AB1022 /* ChatAttachmentPicker.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +41,10 @@
 		5E2D1C0B9A8F7E6D5C4B3A22 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		6F3E2D1C0BA98F7E6D5C4B32 /* NativeFeel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeFeel.swift; sourceTree = "<group>"; };
 		7A6E1C0D2F3B4A596877889A /* TakeRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeRecorder.swift; sourceTree = "<group>"; };
+		D46165817FC245CE89AB1020 /* ChatSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSurface.swift; sourceTree = "<group>"; };
+		D46165817FC245CE89AB1021 /* ChatDockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDockView.swift; sourceTree = "<group>"; };
+		D46165817FC245CE89AB1028 /* ChatControlMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatControlMenu.swift; sourceTree = "<group>"; };
+		D46165817FC245CE89AB1022 /* ChatAttachmentPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachmentPicker.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5E /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -80,6 +88,10 @@
 				5E2D1C0B9A8F7E6D5C4B3A22 /* Appearance.swift */,
 				6F3E2D1C0BA98F7E6D5C4B32 /* NativeFeel.swift */,
 				7A6E1C0D2F3B4A596877889A /* TakeRecorder.swift */,
+				D46165817FC245CE89AB1020 /* ChatSurface.swift */,
+				D46165817FC245CE89AB1021 /* ChatDockView.swift */,
+				D46165817FC245CE89AB1028 /* ChatControlMenu.swift */,
+				D46165817FC245CE89AB1022 /* ChatAttachmentPicker.swift */,
 				A1B2C3D4E5F60718293A4B5E /* App.entitlements */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -178,6 +190,10 @@
 				5E2D1C0B9A8F7E6D5C4B3A21 /* Appearance.swift in Sources */,
 				6F3E2D1C0BA98F7E6D5C4B31 /* NativeFeel.swift in Sources */,
 				7A6E1C0D2F3B4A5968778899 /* TakeRecorder.swift in Sources */,
+				D46165817FC245CE89AB1010 /* ChatSurface.swift in Sources */,
+				D46165817FC245CE89AB1011 /* ChatDockView.swift in Sources */,
+				D46165817FC245CE89AB1018 /* ChatControlMenu.swift in Sources */,
+				D46165817FC245CE89AB1012 /* ChatAttachmentPicker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -318,14 +334,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.willpowerlab.app;
@@ -341,14 +357,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 8;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.willpowerlab.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";

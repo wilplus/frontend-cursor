@@ -82,3 +82,23 @@ it("backs off after a terminal state it keeps hearing, and still hears a late ch
   await wait(30_000);
   expect(heard).toEqual(["failed_ideal_text_unconfirmed", "ready"]);
 });
+
+it("polls as soon as the live connection drops", async () => {
+  vi.stubGlobal("fetch", vi.fn((url: string) => {
+    requests.push(url);
+    if (String(url).endsWith("/events")) return Promise.reject(new Error("The network connection was lost"));
+    return Promise.resolve({
+      ok: true, status: 200,
+      json: async () => ({ state: "processing", readout: null, processing: null }),
+    });
+  }));
+  function Screen() {
+    useLabReadoutLive("take-2", (r) => heard.push(r.state), 5000);
+    return null;
+  }
+  act(() => root.render(createElement(Screen)));
+  await wait(100);
+  const polls = requests.filter((url) => !url.endsWith("/events"));
+  expect(polls.length).toBeGreaterThanOrEqual(2);
+  expect(heard).toContain("processing");
+});

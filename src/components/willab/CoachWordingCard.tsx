@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chats/chatAction";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -17,7 +18,6 @@ const COPY = {
     failed: "Nie udało się zapisać. Spróbuj ponownie.", unavailable: "Ćwiczenie jest niedostępne.", attempt: "Twoja próba" },
 };
 
-const CONTROL = "min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-50";
 const activeRehearsals = new WeakSet<HTMLElement>();
 
 export function useSavedCoachWording({ arcId, initArc, account, signedIn, takeIndex, entering }: {
@@ -105,7 +105,7 @@ function PhrasePractise({ dock }: { dock: HTMLDivElement }) {
   }
 
   return <>
-    <button type="button" className={CONTROL} disabled={waiting || voice.phase !== "idle"}
+    <button type="button" className={chatActionClass} disabled={waiting || voice.phase !== "idle"}
       onClick={() => void start()}>{copy.practise}</button>
     {unavailable ? <span role="status" className="text-sm text-muted-foreground">{copy.unavailable}</span> : null}
     {voice.phase === "recording" ? createPortal(<ChatComposer recording={{
@@ -133,7 +133,7 @@ function SaveWording({ arc, replyId, onSaved }: { arc: string; replyId: string; 
 
   if (state === "saved") return <span role="status" className="text-sm text-muted-foreground">{copy.saved}</span>;
   return <>
-    <button type="button" className={CONTROL} disabled={state === "saving"} onClick={() => void save()}>
+    <button type="button" className={chatActionClass} disabled={state === "saving"} onClick={() => void save()}>
       {state === "saving" ? copy.saving : copy.save}
     </button>
     {state === "failed" ? <span role="status" className="text-sm text-muted-foreground">{copy.failed}</span> : null}

@@ -90,6 +90,11 @@ export async function tagTakeMadeIn(chatId: string, take: string): Promise<boole
   return (await call(`/api/v2/chats/${encodeURIComponent(chatId)}/take`, { method: "POST", json: { take } })) !== null;
 }
 
+export async function peekChatMessages(chatId: string): Promise<ChatMessage[] | null> {
+  const data = await call(`/api/v2/chats/${encodeURIComponent(chatId)}/messages/search`, { method: "GET" });
+  return Array.isArray(data?.messages) ? data.messages as ChatMessage[] : null;
+}
+
 export async function getChatMessages(chatId: string): Promise<ChatMessage[] | null> {
   return (await getChatThread(chatId))?.messages ?? null;
 }

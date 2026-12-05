@@ -1,10 +1,6 @@
 import { outcomeCall as call, type Outcome } from "@/lib/api/bffCall";
 
-/* The plan's own yes, for the card in Data & consent (founder 2026-10-27,
-   backend N211; rules: docs/flows/the-plan.md D). Backend: GET and POST
-   /v2/plan/consent. ``enabled`` is false for everyone the switch or the ring
-   does not reach, and the card is not shown. Will's own ask in the Lounge goes
-   through services/api/plan.ts. */
+// Saved personal answers can still be deleted from Data & consent (N739).
 
 export type PlanConsentState = "granted" | "declined" | "unanswered";
 
@@ -24,7 +20,7 @@ export function readPlanConsent(): Promise<Outcome<PlanConsent>> {
   return call(PATH, { method: "GET" }, mapPlanConsent);
 }
 
-/** The card's Turn on, or Turn off (which deletes the personal answers). */
+/** Withdraw consent and delete the saved personal answers. */
 export function setPlanConsent(on: boolean): Promise<Outcome<PlanConsent>> {
   return call(PATH, { method: "POST", body: { on } }, mapPlanConsent);
 }

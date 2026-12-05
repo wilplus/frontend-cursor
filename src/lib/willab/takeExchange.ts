@@ -5,9 +5,18 @@ import type { TrainingTake } from "@/services/api/trainings";
 
 export const readyForReview = (take: TrainingTake) => take.reviewAvailable ?? take.feedbackAvailable;
 
+export function offersIdealText(message: Pick<LoungeMessage, "metadata">): boolean {
+  const destination = message.metadata?.review_destination as { step?: unknown } | undefined;
+  return destination?.step === "ideal";
+}
+
 export function takeSessionOf(message: Pick<LoungeMessage, "metadata">): string | null {
   const id = message.metadata?.take_session_id ?? message.metadata?.session_id;
   return typeof id === "string" && id ? id : null;
+}
+
+export function isChatPracticeTurn({ metadata }: Pick<LoungeMessage, "metadata">): boolean {
+  return Boolean(metadata?.chat_practice || metadata?.chat_practice_reply_id || metadata?.chat_practice_completed);
 }
 
 function plainProjectTurn(message: LoungeMessage): boolean {
@@ -36,6 +45,7 @@ export function withProjectChatPlacement(messages: readonly LoungeMessage[]): Lo
 /** The recording and the document have their own rows in the exchange. */
 export function isTakeExchangeMessage(message: LoungeMessage): boolean {
   const meta = message.metadata;
+  if (isChatPracticeTurn(message)) return false;
   const outside = meta?.take_exchange === false ||
     (meta?.take_exchange !== true && meta?.[TYPED_PROJECT_TURN] === true && meta?.reply_to === "" && !meta.review_focus);
   return !outside && message.role !== "system" && !["recording_summary", "transcript_ready", "ideal_text"].includes(message.kind) &&

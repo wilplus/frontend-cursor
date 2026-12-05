@@ -171,6 +171,9 @@ export function useLabReadoutLive(
           }
         } catch {
           if (!active) return;
+          // The live connection dropped. The poll is what the screen hears
+          // from here; the stream may still be retried beside it.
+          startPollingFallback();
         }
         if (!active) return;
         // A stream that DELIVERED and then ended is the bridge hitting its

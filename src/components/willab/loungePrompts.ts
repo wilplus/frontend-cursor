@@ -19,7 +19,15 @@ export type ChipAction =
   | "replace_pdf"
   | "edit_current_slide"
   | "feedback_skip"
-  | "start_first_recording";
+  | "start_first_recording"
+  | "record_short_clip"
+  | "include_archived_chats"
+  | "focus_this_chat"
+  | "use_found_recording"
+  | "general_speaking_advice"
+  | "continue_to_practice"
+  | "pick_talk_deadline"
+  | "edit_talk_setup";
 
 export const CHIP_LABEL: Record<ChipAction, string> = {
   trainings: "Your projects",
@@ -32,12 +40,28 @@ export const CHIP_LABEL: Record<ChipAction, string> = {
   // Under Will's hello to a signed-out visitor before their first Take
   // (founder 2026-10-29); the empty Lounge's own button, same words.
   start_first_recording: "Start your first recording",
+  record_short_clip: "Record a short clip",
+  include_archived_chats: "Include archived chats",
+  focus_this_chat: "Focus on this chat",
+  use_found_recording: "Use this recording",
+  general_speaking_advice: "General advice",
+  continue_to_practice: "Continue to Practice",
+  pick_talk_deadline: "Choose date",
+  edit_talk_setup: "Change speaking date",
 };
 
 /** Fixed quick-action copy. Conversation text remains exactly as received. */
 export function chipLabel(action: ChipAction, locale: UiLocale): string {
   if (action === "create_new_project") return uiText(locale, "createNewProject");
   if (action === "start_first_recording") return uiText(locale, "startFirstRecording");
+  if (locale === "pl" && action === "record_short_clip") return "Nagraj krótką próbkę";
+  if (locale === "pl" && action === "general_speaking_advice") return "Ogólna wskazówka";
+  if (locale === "pl" && action === "include_archived_chats") return "Uwzględnij zarchiwizowane czaty";
+  if (locale === "pl" && action === "focus_this_chat") return "Skup się na tym czacie";
+  if (locale === "pl" && action === "use_found_recording") return "Użyj tego nagrania";
+  if (locale === "pl" && action === "continue_to_practice") return "Przejdź do ćwiczeń";
+  if (locale === "pl" && action === "pick_talk_deadline") return "Wybierz datę";
+  if (locale === "pl" && action === "edit_talk_setup") return "Zmień termin wystąpienia";
   return CHIP_LABEL[action];
 }
 
@@ -52,7 +76,8 @@ export function chipLabel(action: ChipAction, locale: UiLocale): string {
 // with N257 (founder 2026-10-29): a new deck stays in the same project, and
 // Will's `update_slides` is never a chip; the upload card takes the message
 // box's place (UpdateSlides.tsx). An old row that still carries them shows
-// no button.
+// no button. A no-recording reply may offer the conversational mic and
+// general advice.
 const VALID_ACTIONS: readonly ChipAction[] = [
   "trainings",
   "audit",
@@ -61,6 +86,14 @@ const VALID_ACTIONS: readonly ChipAction[] = [
   "edit_current_slide",
   "feedback_skip",
   "start_first_recording",
+  "record_short_clip",
+  "include_archived_chats",
+  "focus_this_chat",
+  "use_found_recording",
+  "general_speaking_advice",
+  "continue_to_practice",
+  "pick_talk_deadline",
+  "edit_talk_setup",
 ];
 
 /**

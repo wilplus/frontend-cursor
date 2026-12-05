@@ -18,6 +18,16 @@ backend repo unless they start with `src/`. Rewriting §1 in the present tense i
 
 The chat composer records answers in its own conversation. In a Take exchange, `record_again` supplies the **Record the next take** link. The link opens that project's recording flow. (Founder, 23 November 2026, N682.)
 
+
+**A Take in the conversation (N725).** For Speaking Coach and project
+recording, capture uses the chat pane beneath its existing header.
+The same composer starts the mic and finishes the Take. A deck has
+its slide and navigation above the composer. Finish hands the saved
+recording to processing and restores the conversation. Small-mic
+voice replies and fragment retries use their conversational path.
+The older standalone recorder rules below continue to describe
+standalone entries.
+
 `LOCKED 2026-10-07 · founder in chat: "Lock the recording screens" · decisions log N59`
 `RE-LOCKED 2026-10-12 · founder in chat: "that's what i want; please lock it" · decisions log N70`
 
@@ -207,6 +217,9 @@ green); the app shows the speaker's own slides, unchanged.
   recording, saving and processing working.
 
 ### Amendments
+
+- **5 December 2026 · iPhone build 7 (N763).** The paperclip opens an anchored iOS menu beside the native text field. A selected recording or PDF waits for Send. Cancelling leaves the chat draft in place.
+- **5 December 2026 · iPhone build 6 (N762).** The short chat recorder displays levels from its recording stream when available. A recording indicator and elapsed time remain available when the meter has no samples. Stop, Discard and Send keep their existing actions.
 
 - **2026-11-23 · close processing into the project's chat.** The waiting
   screen centers its progress on desktop and mobile. Its close control opens
@@ -462,6 +475,8 @@ green); the app shows the speaker's own slides, unchanged.
 
 ### Fragment and whole rehearsal (2026-11-23)
 
+The Take's recorded slide range supplies the review and practice scope (N689). The retired Progress card's browser checkpoint is gone.
+
 The project Ideal Text's two choices share `PracticeResumeSelection` in
 `src/lib/willab/practiceResume.ts`. A fragment is an inclusive 1-based slide
 span. On mic start `LabOverlay` resolves it against the loaded deck, starts on
@@ -486,6 +501,8 @@ the upload's original slide index, and advances the whole-rehearsal clock
 past five minutes. These tests do not call a live microphone or provider.
 
 ## 2. In flight
+
+- 2026-12-02 · iPhone 1.1 chat build (N749). The short chat recording can be sent from the keyboard dock. It uses the chat's current capture and authorization path. The Take recorder retains its separate controls and the existing audio-session owner.
 
 One line per piece of work: `item · what it is · the rules it touches · where it stands · PR`. The session
 doing it fills its line in its PR and deletes the line when the work is merged (the change goes to §6).
@@ -638,6 +655,14 @@ unknown server text.
 
 ## 6. Changes
 
+- 2026-12-05 · N765 · iPhone 1.1 build 8 keeps the editor above the keyboard while its native menu opens recordings, presentations or the available personal principle action. Launch and chat waits share the monochrome mark.
+
+- 2026-12-02 · N747 · An uploaded first Take uses the topic already given in the personal chat. The new project belongs to that chat before the audio is sent.
+
+- 2026-11-28 · N719 · When the take's live readout connection drops, the screen polls from that moment. A connection that is still open is left as it was · FE (this PR)
+- 2026-11-28 · N715 · The wait ends when the Ideal Text is served. It does not stay up for the walk's marks · FE (this PR)
+- 2026-11-28 · N714 · The wait no longer says "Finding feedback moments". The four labels that remain are Processing your recording, Transcribing your take, Building your Ideal Text, and Finding your anchors · FE (this PR)
+- 2026-11-25 · N691 item 2 · Processing done hands the Take to its chat (signed in) or closes (anyone else); the `readout`, `sendgate_unsigned` and `sendgate_signed` states, their transitions and the readout's fade back into recording are gone.
 - 2026-11-23 · continuation-scope repair · the real recorder retains and enforces the selected fragment through Finish/retry, and whole-presentation rehearsal is uncapped. Added user-story checks at the recording UI and mic/upload boundary; §1 documents the one scope contract and original-page provenance.
 - 2026-11-23 · N667 · Manual and native Take capture and recovery use the shared composer. Last-slide completion, slide timestamps and the discard confirmation still govern the official Take.
 

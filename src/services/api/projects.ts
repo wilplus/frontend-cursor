@@ -172,6 +172,7 @@ export function guestOwnerHeaders(): Record<string, string> {
 
 export interface CreateProjectInput {
   displayName: string;
+  ownChatId?: string;
   setup: Record<string, unknown>;
   presentationRef?: string | null;
 }
@@ -196,6 +197,7 @@ export async function createProject(
       },
       body: JSON.stringify({
         display_name: input.displayName,
+        ...(input.ownChatId ? { own_chat: input.ownChatId } : {}),
         setup: input.setup,
         presentation_ref: input.presentationRef ?? null,
       }),

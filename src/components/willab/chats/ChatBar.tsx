@@ -1,5 +1,6 @@
 "use client";
 
+import { chatActionClass } from "./chatAction";
 import { PLAN_COPY } from "@/lib/willab/planCopy";
 import type { AnswerWith } from "@/services/api/assistants";
 import type { ChatEmoji, ChatMessage } from "@/services/api/chats";
@@ -97,7 +98,7 @@ export function thanksDue(takes: Pick<Takes, "type">, messages: readonly ChatMes
 /** The thanks, in the page's order: 🙏 last, nearest the thumb. */
 export const THANKS: readonly ChatEmoji[] = ["👀", "👍", "🙏"];
 
-/** The three taps above the bar, on my side; the last one filled. */
+/** The three conversational actions above the bar, in the speaker’s order. */
 export function ThanksTaps({ onPick }: { onPick: (emoji: ChatEmoji) => void }) {
   return (
     <div data-chat-thanks="" className="mt-2 flex items-center justify-end gap-1.5">
@@ -108,9 +109,7 @@ export function ThanksTaps({ onPick }: { onPick: (emoji: ChatEmoji) => void }) {
           aria-label={EMOJI_MEANING[emoji]}
           data-goes={i === THANKS.length - 1 ? "" : undefined}
           onClick={() => onPick(emoji)}
-          className={`min-h-[44px] rounded-[18px] border-[1.5px] border-primary px-3 text-[20px] leading-[1.3] ${
-            i === THANKS.length - 1 ? "bg-primary" : "bg-background"
-          }`}
+          className={chatActionClass}
         >
           {emoji}
         </button>

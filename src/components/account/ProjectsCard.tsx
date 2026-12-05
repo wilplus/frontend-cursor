@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { SectionLoadingState } from "@/components/willab/LoadingState";
 import { ConfirmDelete } from "@/components/willab/ProjectRowMenu";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
+import { archiveOwnChat, listOwnChats, setOwnChatDeletionRequested, type OwnChat } from "@/services/api/ownChats";
+import { changeChatStructure, fetchChatStructure, type ChatStructure } from "@/services/api/chatStructure";
 import {
   cancelProjectDeletion,
   requestProjectDeletion,
@@ -43,6 +46,22 @@ import {
 
 const ARCHIVE = PROJECT_ARCHIVE_COPY;
 const DELETION = PROJECT_DELETION_COPY;
+const CHAT_DELETION = {
+  en: {
+    title: (name: string) => `Delete "${name}"?`,
+    body: "This sends a request to delete this chat and its attachments. You can cancel the request while it’s pending.",
+    request: "Request deletion",
+    pending: "Deletion requested",
+    cancel: "Cancel deletion",
+  },
+  pl: {
+    title: (name: string) => `Usunąć „${name}”?`,
+    body: "Wyślesz prośbę o usunięcie tego czatu i jego załączników. Możesz ją anulować, dopóki oczekuje na realizację.",
+    request: "Poproś o usunięcie",
+    pending: "Wysłano prośbę o usunięcie",
+    cancel: "Anuluj prośbę",
+  },
+} as const;
 
 /** The settings prototype's outline buttons (.ob/.obs) hover grey, not the
  *  outline variant's orange, and keep their text colour (D-CS-6). */
@@ -71,29 +90,40 @@ export function pendingLabel(
 }
 
 export default function ProjectsCard() {
+  const chatCopy = CHAT_DELETION[useUiLocale()];
   const [open, setOpen] = useState(false);
   const [projects, setProjects] = useState<TrainingArc[] | null>(null);
+  const [chats, setChats] = useState<OwnChat[]>([]);
+  const [legacy, setLegacy] = useState<ChatStructure | null>(null);
   const [failed, setFailed] = useState(false);
+  const [confirmingChat, setConfirmingChat] = useState<OwnChat | null>(null);
   const [confirming, setConfirming] = useState<TrainingArc | null>(null);
   const [rowFailed, setRowFailed] = useState<string | null>(null);
   // An active training yes, read with the list. Unknown reads as no: the
   // body without W5's line, which is what everyone saw before training.
   const [trainingYes, setTrainingYes] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     setOpen(true);
     setFailed(false);
-    const [list, training] = await Promise.all([
+    const [list, training, ownChats, oldChats] = await Promise.all([
       fetchTrainings({ includeArchived: true }),
       PROJECT_DELETE_ENABLED ? fetchTrainingConsent() : Promise.resolve(null),
+      listOwnChats().catch(() => null),
+      fetchChatStructure().catch(() => null),
     ]);
     setTrainingYes(training?.active === true);
+    setChats(ownChats ?? []);
+    setLegacy(oldChats);
     if (list === null) {
       setFailed(true);
       return;
     }
     setProjects(list.filter((p) => p.topic.trim().length > 0));
-  }
+  }, []);
+  useEffect(() => {
+    if (window.location.hash === "#projects") void load();
+  }, [load]);
 
   function update(arcId: string, change: Partial<TrainingArc>) {
     setProjects((list) =>
@@ -122,8 +152,53 @@ export default function ProjectsCard() {
     return result.ok;
   }
 
+  async function requestChatDelete(chat: OwnChat, requested: boolean): Promise<boolean> {
+    if (requested && !chat.archived) {
+      const archived = await archiveOwnChat(chat.id, true);
+      if (!archived?.archived) return false;
+      setChats((list) => list.map((item) => item.id === chat.id ? archived : item));
+    }
+    const updated = await setOwnChatDeletionRequested(chat.id, requested);
+    if (!updated || updated.deletionRequested !== requested) return false;
+    setChats((list) => list.map((item) => item.id === chat.id ? updated : item));
+    if (requested) setConfirmingChat(null);
+    return true;
+  }
+
+  async function restoreChat(chat: OwnChat): Promise<boolean> {
+    if (chat.section === "speaking" && legacy?.coach === "archived" && !await restoreLegacy("coach")) return false;
+    const restored = await archiveOwnChat(chat.id, false);
+    if (!restored || restored.archived) return false;
+    setChats((list) => list.map((item) => item.id === chat.id ? restored : item));
+    return true;
+  }
+
+  async function restoreProject(project: TrainingArc, archivedChat?: OwnChat): Promise<boolean> {
+    if (archivedChat && !await restoreChat(archivedChat)) return false;
+    if (!project.archived) return true;
+    const ok = await unarchiveProject(project.arcId);
+    if (ok) update(project.arcId, { archived: false });
+    return ok;
+  }
+
+  async function restoreLegacy(section: "coach" | "builder"): Promise<boolean> {
+    const restored = await changeChatStructure({ action: "restore", section });
+    if (restored?.[section] !== "active") return false;
+    setLegacy(restored);
+    return true;
+  }
+
+  const archivedChats = chats.filter((chat) => !chat.arcId && (
+    chat.archived || (chat.section === "speaking" && legacy?.coach === "archived")
+  ));
+  const archivedByProject = new Map(chats.filter((chat) => chat.archived && chat.arcId).map((chat) => [chat.arcId, chat]));
+  const legacyRows = [
+    legacy?.coach === "archived" && !archivedChats.some((chat) => chat.section === "speaking") ? { id: "coach" as const, title: "New chat" } : null,
+    legacy?.builder === "archived" && legacy.published_chat ? { id: "builder" as const, title: legacy.published_chat.name } : null,
+  ].filter((item) => item !== null);
+
   return (
-    <section className="mt-6 rounded-2xl border border-border p-5" aria-label={ARCHIVE.listTitle}>
+    <section id="projects" className="mt-6 scroll-mt-20 rounded-2xl border border-border p-5" aria-label={ARCHIVE.listTitle}>
       {!open ? (
         <Button
           type="button"
@@ -131,7 +206,7 @@ export default function ProjectsCard() {
           onClick={() => void load()}
           className={`rounded-full ${QUIET_HOVER}`}
         >
-          {PROJECT_DELETE_ENABLED ? ARCHIVE.deleteButton : ARCHIVE.listTitle}
+          {ARCHIVE.listTitle}
         </Button>
       ) : (
         <>
@@ -152,20 +227,23 @@ export default function ProjectsCard() {
             // as "no projects" (founder 2026-10-07: "your projects is
             // empty, and I do have projects!").
             <SectionLoadingState />
-          ) : projects.length === 0 ? (
+          ) : projects.length === 0 ? (archivedChats.length || legacyRows.length ? null : (
             // The signed empty state (Q-B15 A, D-CS-8): the h2, then the
             // line where the list would be.
             <p className="mt-3 text-sm text-muted-foreground">{ARCHIVE.empty}</p>
-          ) : (
+          )) : (
             <ul className="mt-3 divide-y divide-border">
-              {projects.map((project) => (
+              {projects.map((project) => {
+                const archivedChat = archivedByProject.get(project.arcId);
+                const archived = project.archived || Boolean(archivedChat);
+                return (
                 <li
                   key={project.arcId}
                   className="flex flex-wrap items-center justify-between gap-2 py-3"
                 >
                   <span className="min-w-0 break-words text-[15px]">
                     {project.topic}
-                    {project.archived ? (
+                    {archived ? (
                       <span className="ml-2 text-[13px] text-muted-foreground">
                         {ARCHIVE.archived}
                       </span>
@@ -177,18 +255,14 @@ export default function ProjectsCard() {
                     ) : null}
                   </span>
                   <span className="flex items-center gap-2">
-                    {project.archived ? (
+                    {archived && !project.deletion ? (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         className={`rounded-full ${QUIET_HOVER}`}
                         onClick={() =>
-                          void run(project.arcId, async () => {
-                            const ok = await unarchiveProject(project.arcId);
-                            if (ok) update(project.arcId, { archived: false });
-                            return ok;
-                          })
+                          void run(project.arcId, () => restoreProject(project, archivedChat))
                         }
                       >
                         {ARCHIVE.unarchive}
@@ -231,13 +305,37 @@ export default function ProjectsCard() {
                     </p>
                   ) : null}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
+          {archivedChats.length || legacyRows.length ? (
+            <ul className="mt-3 divide-y divide-border">
+              {archivedChats.map((chat) => (
+                <ArchivedConversation key={chat.id} title={chat.title} failed={rowFailed === chat.id}
+                  onRestore={chat.deletionRequested ? undefined : () => void run(chat.id, () => restoreChat(chat))}
+                  action={chat.deletionRequested === undefined ? undefined : chat.deletionRequested
+                    ? { label: chatCopy.cancel, onClick: () => void run(chat.id, () => requestChatDelete(chat, false)) }
+                    : { label: chatCopy.request, onClick: () => setConfirmingChat(chat) }}
+                  status={chat.deletionRequested ? chatCopy.pending : undefined} />
+              ))}
+              {legacyRows.map(({ id, title }) => (
+                <ArchivedConversation key={id} title={title} failed={rowFailed === id}
+                  onRestore={() => void run(id, () => restoreLegacy(id))} />
+              ))}
+            </ul>
+          ) : null}
           {/* Fix 3 (founder 2026-10-15): the Takes shared right now. */}
           <SharedTakes quietHover={QUIET_HOVER} />
         </>
       )}
+      {confirmingChat ? (
+        <ConfirmDelete
+          copy={{ title: chatCopy.title(confirmingChat.title), body: chatCopy.body, confirmLabel: chatCopy.request }}
+          onCancel={() => setConfirmingChat(null)}
+          onDelete={() => requestChatDelete(confirmingChat, true)}
+        />
+      ) : null}
       {confirming ? (
         <ConfirmDelete
           copy={{
@@ -250,5 +348,32 @@ export default function ProjectsCard() {
         />
       ) : null}
     </section>
+  );
+}
+
+function ArchivedConversation({ title, failed, onRestore, action, status }: {
+  title: string;
+  failed: boolean;
+  onRestore?: () => void;
+  action?: { label: string; onClick: () => void };
+  status?: string;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
+      <span className="min-w-0 break-words text-[15px]">
+        {title}<span className="ml-2 text-[13px] text-muted-foreground">{ARCHIVE.archived}</span>
+        {status ? <span className="ml-2 text-[13px] text-muted-foreground">{status}</span> : null}
+      </span>
+      <span className="flex flex-wrap items-center gap-2">
+        {onRestore ? <Button type="button" variant="outline" size="sm" className={`rounded-full ${QUIET_HOVER}`} onClick={onRestore}>
+          {ARCHIVE.unarchive}
+        </Button> : null}
+        {action ? <Button type="button" variant="outline" size="sm"
+          className={`rounded-full ${status ? QUIET_HOVER : "text-record hover:bg-record/10 hover:text-record"}`} onClick={action.onClick}>
+          {action.label}
+        </Button> : null}
+      </span>
+      {failed ? <p role="alert" className="w-full text-[12px] text-record">Couldn&apos;t save that. Try again.</p> : null}
+    </li>
   );
 }
