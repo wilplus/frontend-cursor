@@ -12,6 +12,7 @@ export default function SimulatorCheck() {
   const [photos, setPhotos] = useState(false);
   const [picked, setPicked] = useState(false);
   const [uploads, setUploads] = useState(0);
+  const [draft, setDraft] = useState("");
   const [reviews, setReviews] = useState(0);
   const [fileTrace, setFileTrace] = useState("");
   useEffect(() => {
@@ -59,14 +60,20 @@ export default function SimulatorCheck() {
         <button type="button" className="self-start py-2 underline" onClick={() => setShowControls(true)}>Open conversation controls</button>
         <button type="button" className="self-start py-2" onClick={() => setPhotos(true)}>Open media conversation</button>
         {photos && <p>Media conversation active</p>}
+        {draft && <p>{"Draft stored: " + draft}</p>}
         {fileTrace && <p>{"File check: " + fileTrace}</p>}
         <div className="flex-1" />
-        <ChatComposer key={String(photos)} phoneChat inputLabel="Fixture message" onSend={() => false} files={photos ? [
+        <ChatComposer key={String(photos)} phoneChat inputLabel="Fixture message" value={draft} onValue={setDraft} onSend={() => false} files={photos ? [
           { label: "Add a photo", scope: "simulator-media", accept: "image/*", sendFile: () => false },
           { label: "Send any file", scope: "simulator-media", sendFile: () => false },
         ] : [
-          { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: file => {
+          { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: async file => {
             if (file.name !== "Chat-check.pdf" || file.size !== 378870) return false;
+            const expected = await fetch("/papers/EBCP.pdf");
+            if (!expected.ok) return false;
+            const [actual, original] = await Promise.all([file.arrayBuffer(), expected.arrayBuffer()]);
+            const source = new Uint8Array(original);
+            if (actual.byteLength !== source.length || !new Uint8Array(actual).every((value, index) => value === source[index])) return false;
             setUploads(n => n + 1);
             return true;
           } },

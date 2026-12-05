@@ -209,11 +209,24 @@ final class ChatInteractionCheck: XCTestCase {
         let composer = app.textViews["Fixture message"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 8), app.debugDescription)
         composer.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         composer.typeText("Test draft")
-        XCTAssertEqual(composer.value as? String, "Test draft")
+        let complete = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Test draft"), object: composer)
+        XCTAssertEqual(XCTWaiter.wait(for: [complete], timeout: 10), .completed, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Draft stored: Test draft"].waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         let send = app.buttons.matching(identifier: "Send").allElementsBoundByIndex.filter { $0.isHittable }
         XCTAssertEqual(send.count, 1)
+        // Blur the UIKit field, cancel the attachment sheet, then check the full text again.
+        app.buttons["Add files"].firstMatch.tap()
+        guard let cancel = systemControl(["Cancel"], in: app) else { XCTFail("The attachment sheet did not open"); return }
+        cancel.tap()
+        composer.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(composer.value as? String, "Test draft")
+        composer.typeText(" again")
+        XCTAssertTrue(app.staticTexts["Draft stored: Test draft again"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(composer.value as? String, "Test draft again")
         let capture = XCTAttachment(screenshot: app.screenshot())
         capture.name = "Unsent draft in the paired iPhone chat"
         capture.lifetime = .keepAlways
