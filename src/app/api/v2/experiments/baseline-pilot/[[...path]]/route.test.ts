@@ -72,6 +72,7 @@ describe("the signed-in baseline transport", () => {
     const audio = await GET(request, { params: { path: audioPath } });
     expect(audio.status).toBe(206);
     expect(audio.headers.get("content-range")).toBe("bytes 0-2/42");
+    expect(audio.headers.get("content-length")).toBe("3");
     expect(await audio.text()).toBe("abc");
     expect(backend.call.mock.lastCall?.[1].headers).toEqual({ Range: "bytes=0-2" });
     backend.upstream = Response.json({ score: 123 }, { status: 404 });

@@ -100,6 +100,7 @@ export interface AppMenuProps {
   /** The account's name, when it has one; the email is shown under it. */
   userName?: string | null;
   above?: boolean;
+  inline?: boolean;
 }
 
 export default function AppMenu({
@@ -114,6 +115,7 @@ export default function AppMenu({
   dataConsentHref = null,
   userName = null,
   above = false,
+  inline = false,
 }: AppMenuProps) {
   const [open, setOpen] = useState(false);
   // In the iPhone app there is no website footer (backend N674 item 1): its
@@ -179,8 +181,8 @@ export default function AppMenu({
   };
 
   return (
-    <div className="relative flex shrink-0" ref={menuRef}>
-      <Button
+    <div className={inline ? "w-full" : "relative flex shrink-0"} ref={menuRef}>
+      {!inline && <Button
         ref={buttonRef}
         variant="outline"
         size="icon"
@@ -196,11 +198,11 @@ export default function AppMenu({
         className="h-10 w-10"
       >
         <Menu className="h-5 w-5" />
-      </Button>
-      {open && (
+      </Button>}
+      {(inline || open) && (
         <div
-          id={MENU_ID}
-          className={cn("absolute z-50 w-[280px] max-w-[calc(100vw-24px)] rounded-2xl border bg-card p-2 shadow-lg",
+          id={inline ? undefined : MENU_ID}
+          className={inline ? "w-full" : cn("absolute z-50 w-[280px] max-w-[calc(100vw-24px)] rounded-2xl border bg-card p-2 shadow-lg",
             above ? "bottom-full left-0 mb-2 max-h-[70dvh] overflow-y-auto" : "right-0 top-full mt-2")}
         >
           {signedIn ? (

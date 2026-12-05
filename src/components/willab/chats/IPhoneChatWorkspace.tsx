@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, Globe2, Search } from "lucide-react";
-import { DashboardAccountMenu } from "@/components/dashboard/DashboardHeader";
+import { AccountMenu } from "@/components/dashboard/DashboardHeader";
 import { useAppMenuData } from "@/hooks/useAppMenuData";
 import { useUiLocaleController } from "@/components/ui/UiLocaleProvider";
 import DumpPullBar from "../DumpPullBar";
@@ -56,7 +56,7 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
   const main = useRef<HTMLDivElement>(null);
   const [hit, setHit] = useState<MessageHit | null>(null);
   const clearHit = useCallback(() => setHit(null), []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const changed = last.current.opened !== opened || last.current.viewKey !== viewKey;
     last.current = { opened, viewKey };
     if (changed || suspended || direct) { setPage("thread"); setPanels([]); }
@@ -102,10 +102,7 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
       {panel === "settings" && <section className="iphone-panel">
         <IPhoneNavigation onBack={backPanel} backLabel={panels.includes("search") ? copy.search : copy.chats}/>
         <h1>{copy.settings}</h1>
-        <div className="flex items-center gap-3"><span className="iphone-profile" aria-hidden>{Array.from(name)[0]?.toLocaleUpperCase(locale)}</span>
-          <div className="min-w-0 flex-1"><strong className="block truncate">{name}</strong><span className="text-sm text-muted-foreground">{copy.profile}</span></div>
-          <DashboardAccountMenu />
-        </div>
+        <AccountMenu menu={account} inline />
         <h2 className="mt-7 flex items-center gap-2 text-sm font-semibold"><Globe2 size={16}/>{copy.language}</h2>
         <div role="group" aria-label={copy.language} className="mt-2 overflow-hidden rounded-2xl bg-muted">
           {(["en", "pl"] as const).map(lang => <button key={lang} type="button" lang={lang} aria-pressed={lang === locale}

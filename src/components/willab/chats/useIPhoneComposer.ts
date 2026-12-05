@@ -18,7 +18,10 @@ export function useIPhoneComposer(options: Options) {
   useEffect(() => {
     revision.current = 0;
     const root = form.current?.closest<HTMLElement>("[data-iphone-chat]");
-    return () => { root?.style.removeProperty("--iphone-keyboard-space"); };
+    return () => {
+      root?.style.removeProperty("--iphone-keyboard-space");
+      root?.removeAttribute("data-iphone-keyboard");
+    };
   }, [sidebar?.scope, options.enabled]);
   const latest = useRef(options);
   latest.current = options;
@@ -39,6 +42,7 @@ export function useIPhoneComposer(options: Options) {
     const scroller = Array.from(root?.querySelectorAll<HTMLElement>("[data-conversation-scroll]") ?? []).find(el => el.clientHeight > 0);
     if (e.action === "focus") { pinned.current = Boolean(scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48); return; }
     if (e.action === "keyboard" && root) {
+      root.toggleAttribute("data-iphone-keyboard", Boolean(e.value));
       if (e.value) root.style.setProperty("--iphone-keyboard-space", Math.max(0, Number(e.value) - root.getBoundingClientRect().top) + "px");
       else root.style.removeProperty("--iphone-keyboard-space");
       if (pinned.current && scroller) requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });

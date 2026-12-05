@@ -22,7 +22,7 @@
 import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { isWillVoice, keyLineWaiting, useKeyLineHear, WillVoiceBubble } from "./WillVoiceAnswer";
+import { keyLineWaiting, useKeyLineHear } from "./WillVoiceAnswer";
 import { followNewest, usePinThreadBottom } from "./usePinThreadBottom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,17 +37,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-});
-
-it("a spoken answer already given stays as my bubble with its words", () => {
-  const said = "The board, they decide the budget on Friday.";
-  const row = { role: "user" as const, body: said, metadata: { will_voice: true } };
-  expect(isWillVoice(row)).toBe(true);
-  expect(isWillVoice({ ...row, role: "bot" as const })).toBe(false);
-  act(() => root.render(createElement(WillVoiceBubble, { message: row })));
-  const bubble = host.querySelector("[data-will-voice]")!;
-  expect(bubble.getAttribute("data-row")).toBe("me");
-  expect(bubble.textContent).toBe(said);
 });
 
 it("after an answer the chat lands on the newest bubble", () => {

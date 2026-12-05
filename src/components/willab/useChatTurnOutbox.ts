@@ -7,7 +7,7 @@ import { dropNote, readChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
   newestStamp, stampLoungeMessage, type LoungeMessage, type LoungeMessageDraft,
 } from "@/services/api/loungeMessages";
-import { LOUNGE_LOCAL_TTL_MS, LOUNGE_THREAD_MERGED_EVENT } from "@/lib/funnel/loungeLocalThread";
+import { LOUNGE_LOCAL_TTL_MS, LOUNGE_THREAD_MERGED_EVENT, OWN_CHAT_TITLED_EVENT } from "@/lib/funnel/loungeLocalThread";
 import type { RecoverableAppend, UseLoungeThreadReturn } from "./useLoungeThread";
 
 import {
@@ -107,6 +107,7 @@ export function useChatTurnOutbox(thread: UseLoungeThreadReturn, userId: string 
         throw new Error(response.failure?.code ?? "Chat reply could not complete");
       }
       if (thread.signedIn && response.persisted !== true) throw new Error("Chat turn was not persisted");
+      if (response.own_chat_title) window.dispatchEvent(new Event(OWN_CHAT_TITLED_EVENT));
       if (current.current !== key) {
         // The server may have answered during navigation. The current view
         // reconciles from its own authenticated history.

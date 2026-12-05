@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
-import { Archive, Pencil, Plus } from "lucide-react";
+import { Archive, Database, LoaderCircle, Pencil, Plus } from "lucide-react";
+import ProjectsCard, { type ChatDataSelection } from "@/components/account/ProjectsCard";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText, uiTextWith, type UiLocale } from "@/lib/uiLocale";
 import type { TrainingArc } from "@/services/api/trainings";
@@ -16,7 +17,8 @@ import { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import ProjectRowMenu, { type RowMenuAction } from "../ProjectRowMenu";
 import type { ChangeStructure, ChatStructure } from "@/services/api/chatStructure";
 import type { Chat } from "@/services/api/chats";
-import { subscribeToProjectTrainings } from "@/lib/willab/projectTrainings";
+import { refreshProjectTrainings, subscribeToProjectTrainings } from "@/lib/willab/projectTrainings";
+import { LOUNGE_THREAD_MERGED_EVENT, OWN_CHAT_TITLED_EVENT } from "@/lib/funnel/loungeLocalThread";
 import { COACH_PANEL_COPY } from "@/lib/willab/coachPanelCopy";
 import type { PendingProjectTake } from "../usePendingProjectTakes";
 import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
@@ -71,9 +73,16 @@ export default function ProductHome({
   const [attempt, setAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
+  const [chatData, setChatData] = useState<ChatDataSelection | null>(null);
   const [ownChats, setOwnChats] = useState<OwnChat[] | null>(null);
   const edits = useRef(0);
   const [chatsFailed, setChatsFailed] = useState(false);
+  const [titleRevision, setTitleRevision] = useState(0);
+  useEffect(() => {
+    const refresh = () => setTitleRevision((revision) => revision + 1);
+    window.addEventListener(OWN_CHAT_TITLED_EVENT, refresh);
+    return () => window.removeEventListener(OWN_CHAT_TITLED_EVENT, refresh);
+  }, []);
   useEffect(() => {
     let live = true;
     const version = edits.current;
@@ -84,7 +93,7 @@ export default function ProductHome({
       else setChatsFailed(true);
     });
     return () => { live = false; };
-  }, [attempt, projects.length]);
+  }, [attempt, projects.length, titleRevision]);
   const editChats: typeof setOwnChats = (next) => {
     edits.current += 1;
     setOwnChats(next);
@@ -121,18 +130,7 @@ export default function ProductHome({
   const showOwn = title && layout?.builder === "active";
   const selectedProject = activeChat?.startsWith("project:") ? activeChat.slice("project:".length) : "";
   const selectedOwner = useOwnChatForProject(selectedProject);
-  const ownWithProject = ownChats?.map((chat) => selectedOwner === chat.id && selectedProject
-    ? { ...chat, arcId: selectedProject } : chat) ?? [];
-  const visibleOwnChats: SidebarChat[] = ownWithProject.filter((chat) =>
-    isActiveOwnChat(chat, projects, layout) || (!chat.archived && pendingProjects.some((take) => take.chatId === chat.id)));
-  if (ownChats) {
-    const linked = new Set(ownWithProject.map((chat) => chat.arcId));
-    for (const project of projects) {
-      if (!linked.has(project.arcId)) visibleOwnChats.push({
-        id: project.arcId, title: project.topic, arcId: project.arcId, section: null, lastUsedAt: null, unlinked: true,
-      });
-    }
-  }
+  const visibleOwnChats = sidebarOwnChats(ownChats, projects, pendingProjects, layout, selectedOwner, selectedProject);
   const pendingRows = unmatchedPendingProjects(pendingProjects, projects, ownChats);
   const pending = pendingRows.map((take) => (
     <HomeRow key={take.key} id={`pending:${take.key}`} title={take.topic}
@@ -148,14 +146,26 @@ export default function ProductHome({
     editChats((list) => [made, ...(list ?? []).filter((item) => item.id !== made.id)]);
     setOpenOwnChat(made.id);
     onOpenSpeaking();
+    window.dispatchEvent(new Event(LOUNGE_THREAD_MERGED_EVENT));
   };
 
-  const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded}
+  const addChat = <button type="button" data-new-chat onClick={() => void newChat()} disabled={creating || !ownChatsLoaded} aria-busy={creating || undefined}
     className={phone ? "flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground font-semibold text-background disabled:opacity-50" :
       "flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"}>
-    <Plus size={phone ? 19 : 16} aria-hidden />{uiText(locale, "newChat")}
+    {phone && creating ? <LoaderCircle size={19} className="motion-safe:animate-spin" aria-hidden /> : <Plus size={phone ? 19 : 16} aria-hidden />}
+    {uiText(locale, "newChat")}
   </button>;
   const failure = createFailed ? <p role="alert" className="px-2 text-sm text-record">{locale === "pl" ? "Nie udało się otworzyć nowego czatu." : "Couldn’t open a new chat."}</p> : null;
+
+  if (chatData) return <div data-chat-sidebar-content className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
+    <button type="button" className="min-h-11 px-2 text-left text-sm" onClick={() => setChatData(null)}>
+      {locale === "pl" ? "Wróć do czatów" : "Back to chats"}
+    </button>
+    <ProjectsCard selection={chatData} onChanged={() => {
+      setAttempt((value) => value + 1);
+      void refreshProjectTrainings();
+    }} />
+  </div>;
 
   return (
     <div data-product-home data-chat-sidebar-content className="flex min-h-0 flex-1 flex-col">
@@ -170,14 +180,18 @@ export default function ProductHome({
               activeChat={activeChat} locale={locale} onRemoveProject={onRemoveProject}
               resumeChat={resumeChat} resumeOwner={status === "loading" ? null : userId}
               pendingProjects={pendingProjects} onOpenPendingProject={onOpenPendingProject}
-              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} />
+              onOpenSpeaking={onOpenSpeaking} onOpenProject={onOpenProject} onChatData={setChatData} />
           ) : null}
           {onOpenPerson ? people.filter((chat) => !isRetiredSidebarChat(chat)).map((chat) => <HomeRow key={chat.id} id={chat.id} title={chat.title} person
             circle={<LetterCircle id={chat.id} name={chat.title} size={24} />}
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           {!phone && <>{addChat}{failure}</>}
       </nav>
-      {phone && <div className="px-[22px] py-3">{failure}{addChat}</div>}
+      {ownChatsLoaded ? <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
+        onClick={() => setChatData("archived")}><Archive size={16} aria-hidden />
+        {locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}
+      </button> : null}
+      {phone && <div className="iphone-new-chat">{failure}{addChat}</div>}
     </div>
   );
 }
@@ -186,6 +200,24 @@ const unavailableChange = async () => false;
 
 function isRetiredSidebarChat(chat: Chat): boolean {
   return /^(?:warm[\s\u2010-\u2015-]*up|rozgrzewka|tset)$/i.test(chat.title.trim());
+}
+
+function sidebarOwnChats(ownChats: OwnChat[] | null, projects: readonly TrainingArc[],
+  pendingProjects: readonly PendingProjectTake[], layout: ChatStructure | null, selectedOwner: string | null,
+  selectedProject: string): SidebarChat[] {
+  const ownWithProject = ownChats?.map((chat) => selectedOwner === chat.id && selectedProject
+    ? { ...chat, arcId: selectedProject } : chat) ?? [];
+  const visibleOwnChats: SidebarChat[] = ownWithProject.filter((chat) =>
+    isActiveOwnChat(chat, projects, layout) || (!chat.archived && pendingProjects.some((take) => take.chatId === chat.id)));
+  if (ownChats) {
+    const linked = new Set(ownWithProject.map((chat) => chat.arcId));
+    for (const project of projects) {
+      if (!linked.has(project.arcId)) visibleOwnChats.push({
+        id: project.arcId, title: project.topic, arcId: project.arcId, section: null, lastUsedAt: null, unlinked: true,
+      });
+    }
+  }
+  return visibleOwnChats;
 }
 
 function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout: ChatStructure | null): boolean {
@@ -239,7 +271,7 @@ function keepChatSelection(owner: string, chatId: string) {
 /** The speaker's own chats, one flat list (backend N700): every chat the
  *  same kind, a project chat among them; "New chat" at the end. */
 export function OwnChatList({ chats, setChats, projects, setProjects, activeChat, locale, onRemoveProject, onOpenSpeaking, onOpenProject,
-  pendingProjects = [], onOpenPendingProject, resumeChat, resumeOwner }: {
+  pendingProjects = [], onOpenPendingProject, resumeChat, resumeOwner, onChatData }: {
   chats: SidebarChat[];
   setChats: Dispatch<SetStateAction<OwnChat[] | null>>;
   projects: TrainingArc[];
@@ -253,6 +285,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
   onOpenPendingProject?: (take: PendingProjectTake) => void;
   resumeChat?: boolean;
   resumeOwner?: string | null;
+  onChatData?: (selection: ChatDataSelection) => void;
 }) {
   const open = useOpenOwnChat();
   const [editing, setEditing] = useState<{ id: string; value: string; status: RenameStatus } | null>(null);
@@ -340,6 +373,10 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
         },
       };
       const pending = pendingProjects.find((take) => take.chatId === chat.id);
+      const dataAction: RowMenuAction = {
+        label: locale === "pl" ? "Dane czatu" : "Chat data", icon: Database,
+        onRun: async () => { onChatData?.({ chatId: chat.id, arcId: chat.arcId }); return true; },
+      };
       const active = project ? activeChat === `project:${project.arcId}`
         : activeChat === "coach" && open === chat.id || Boolean(pending && activeChat === `pending:${pending.key}`);
       return <HomeRow key={chat.id} id={chat.id} title={title} section={chat.section ?? undefined} arc={chat.arcId ?? undefined}
@@ -348,9 +385,9 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
         active={active}
         subtitle={project?.deletion ? uiText(locale, "projectDeletionPending") : null}
         disabled={Boolean(project?.deletion)}
-        actions={project?.deletion ? null : <ProjectRowMenu label={title}
+        actions={!project?.deletion ? <ProjectRowMenu label={title}
           menuAriaLabel={uiTextWith(locale, "projectMoreOptions", { name: title })}
-          actions={[rename, archive]} />}
+          actions={[rename, archive, ...(onChatData ? [dataAction] : [])]} /> : null}
         onOpen={() => openChat(chat)} />;
   };
   return <div data-own-chats>{chats.map(renderChat)}</div>;

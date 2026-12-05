@@ -13,10 +13,16 @@ export default function IPhoneNavigation({ onBack, onProfile, profile, title, on
   const ref = useRef<HTMLElement>(null);
   const copy = PHONE_CHAT_COPY[useUiLocale()];
   const caption = backLabel ?? copy.chats;
-  useChatSurface(ref, "bar", !right && !subtitle, () => ({
-    branded, back: onBack ? caption : "", title: title ?? "", edits: Boolean(onTitle), profile: onProfile ? copy.profile : "",
-    initial: ref.current?.querySelector(".iphone-profile")?.textContent ?? "", dump: branded && canPullDump(),
-  }), e => {
+  useChatSurface(ref, "bar", !right && !subtitle, () => {
+    const header = ref.current;
+    if (!header) return null;
+    const style = getComputedStyle(header);
+    return {
+      branded, back: onBack ? caption : "", title: title ?? "", edits: Boolean(onTitle), profile: onProfile ? copy.profile : "",
+      initial: header.querySelector(".iphone-profile")?.textContent ?? "", dump: branded && canPullDump(),
+      leading: parseFloat(style.paddingInlineStart), trailing: parseFloat(style.paddingInlineEnd),
+    };
+  }, e => {
     if (e.action === "back") onBack?.();
     if (e.action === "profile") onProfile?.();
     if (e.action === "title") onTitle?.();

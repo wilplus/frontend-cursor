@@ -14,6 +14,8 @@ import { isLabOverlay, useWillabFlow, type WillabState } from "./useWillabFlow";
 import { countFirstVisit, type FirstVisitStep } from "@/lib/funnel/firstVisit";
 import { useSignedIn } from "./useSignedIn";
 import { usePendingSendHold } from "./usePendingSendHold";
+import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+import type { RecordingSource } from "./LabOverlay";
 import { useUserId } from "./useUserId";
 import { useUserEmail } from "./useUserEmail";
 import { MLC2_FOUNDER_CANARY_EMAIL } from "@/services/api/mlc2Consent";
@@ -48,10 +50,8 @@ import { answering, endAnswer, startAnswer, type AnswerFor } from "@/lib/willab/
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { afterChatBoot } from "@/lib/chatBoot";
 import {
-  beginSetupDraft,
   beginSetupDraftWithTopic,
   clearActiveSetupDraft,
-  resumeSetupDraft,
   type DraftPresentation,
   type TalkDraftDetails,
 } from "@/lib/willab/setupDraft";
@@ -75,7 +75,6 @@ export function cancelsPendingProjectRecording(state: WillabState | null): boole
 // The recording screens are not on first paint: they load after it (warmed
 // below), so a tap on Record finds them ready.
 const LabOverlay = dynamic(() => import("./LabOverlay"), { ssr: false });
-const ProjectPicker = dynamic(() => import("./ProjectPicker"), { ssr: false });
 
 function holdActiveChatCapture(): boolean {
   const capture = document.querySelector("[data-chat-main] [data-chat-capture]");
@@ -108,7 +107,7 @@ function chatCapturePlacement({ state, open, enabled, coachHeading, speaking, pr
   const capture = open && embedded && (state === "lab_recording" || state === "lab_processing");
   const takeover = open && !capture;
   return {
-    embedded, takeover, suspended: takeover || state === "lab_project_pick",
+    embedded, takeover, suspended: takeover,
     heading: capture && project ? <ProjectChatHeader project={project} /> : coachHeading,
     bodyClass: covered || capture ? "hidden" : "flex min-h-0 flex-1 flex-col",
   };
@@ -117,14 +116,17 @@ function chatCapturePlacement({ state, open, enabled, coachHeading, speaking, pr
 export default function WillabSurface({
   linkTake = null,
   coachLink = false,
+  initialProject = null,
 }: {
   /** `/chat?take=<session_id>` (backend N691 item 3): the Take the link
    *  names; the chat opens on its coach bubble. */
   linkTake?: string | null;
   /** The link asks for the coach's bubble: the Take's, else the newest. */
   coachLink?: boolean;
+  initialProject?: TrainingArc | null;
 }) {
   const flow = useWillabFlow();
+  const locale = useUiLocale();
   // The iPhone app has no welcome (founder 2026-11-02): it opens on the chats.
   // The welcome records no consent (Phase1AcceptanceGate does), so nothing is
   // skipped but the screen. `state` is null until after mount, so the native
@@ -139,7 +141,7 @@ export default function WillabSurface({
   // Founder 2026-07-27 — picking an EXISTING project from the picker opens
   // that project, which is its ideal text. Only "Start a new project" (or
   // resuming its draft) goes into the recording onboarding.
-  const [pickedProject, setPickedProject] = useState<TrainingArc | null>(null);
+  const [pickedProject, setPickedProject] = useState<TrainingArc | null>(initialProject);
   /** The Take the project chat opens on, with its Ideal Text or its feedback
    *  (backend N691 item 2): the one place a Take's text is read. */
   const [projectReview, setProjectReview] = useState<{ target: TakeReviewTarget; key: number } | null>(null);
@@ -148,11 +150,7 @@ export default function WillabSurface({
   const loungeDrafts = useRef<LoungeDrafts>(new Map());
   // The recorder hands the accepted Take back to its owning conversation.
   const [returnProject, setReturnProject] = useState<TrainingArc | null>(null);
-  const [recordingSource, setRecordingSource] = useState<{
-    chatId: string;
-    details?: TalkDraftDetails;
-    deck?: DraftPresentation;
-  }>();
+  const [recordingSource, setRecordingSource] = useState<RecordingSource>();
   const [handoffTake, setHandoffTake] = useState<string | null>(null);
   const projectOpenSequence = useRef(0);
   const pendingProjectHandoff = useRef<string | null>(null);
@@ -206,7 +204,6 @@ export default function WillabSurface({
     () =>
       afterChatBoot(() => {
         void import("./LabOverlay");
-        void import("./ProjectPicker");
       }),
     [],
   );
@@ -220,7 +217,7 @@ export default function WillabSurface({
   const openProject = useCallback((arcId: string | null, sessionId: string | null = null) => {
     const sequence = ++projectOpenSequence.current;
     if (!arcId) {
-      flow.startRecording();
+      if (!signedIn) flow.startRecording();
       return;
     }
     // A Take recorded in one of the speaker's own chats gives that chat its
@@ -232,7 +229,7 @@ export default function WillabSurface({
       if (sequence !== projectOpenSequence.current) return;
       const project = projects?.find((candidate) => candidate.arcId === arcId);
       if (!project) {
-        if (!sessionId) flow.startRecording();
+        if (!sessionId && !signedIn) flow.startRecording();
         return;
       }
       pendingProjectHandoff.current = null;
@@ -242,7 +239,7 @@ export default function WillabSurface({
       setHandoffTake(sessionId);
       flow.closeLab();
     });
-  }, [clearPendingTake, flow]);
+  }, [clearPendingTake, flow, signedIn]);
   /** A Take's Ideal Text, or its feedback, opens in its project chat (backend
    *  N691 item 2): never as a screen of its own. The Take is the one named,
    *  else the one at `takeIndex`, else the project's newest. */
@@ -343,18 +340,40 @@ export default function WillabSurface({
     if (holdActiveChatCapture()) return;
     (projectExit.current ?? ((next) => next()))(action);
   };
-  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string) => {
+  const startNewProject = (deck?: DraftPresentation, details?: TalkDraftDetails, chatId?: string, file?: File) => {
     clearExploreArc(userId);
-    if (chatId && details?.topic.trim()) {
-      setRecordingSource({ chatId, details, deck });
+    if (chatId) {
+      const topic = details?.topic.trim() || (locale === "pl" ? "Próba" : "Practice");
+      setRecordingSource({ chatId, details, deck, file, topic });
       clearActiveSetupDraft(userId);
       flow.startRecordingSetup(true);
       return;
     }
-    setRecordingSource(chatId ? { chatId } : undefined);
+    setRecordingSource(undefined);
     beginSetupDraftWithTopic(userId, details?.topic ?? null, deck, details);
     flow.startNewTopicSetup();
   };
+  function startProjectTake(project: TrainingArc, chatId?: string, file?: File, returnToProject = false) {
+    const active = readExploreArc(userId);
+    const cached = active?.arcId === project.arcId ? active : null;
+    const latest = project.takes.reduce<(typeof project.takes)[number] | undefined>(
+      (last, take) => !last || take.takeIndex > last.takeIndex ? take : last, undefined,
+    );
+    setRecordingSource({ chatId, file, topic: project.topic, project: {
+      arcId: project.arcId,
+      sessionId: latest?.sessionId ?? cached?.sessionId,
+      nextTakeIndex: Math.max(project.takeCount + 1, (latest?.takeIndex ?? 0) + 1, cached?.nextTakeIndex ?? 1),
+      deck: cached?.deck,
+    } });
+    if (returnToProject) {
+      setRecordingInProgress(true);
+      setHandoffTake(null);
+      setReturnProject(project);
+      setPickedProject(null);
+    }
+    clearActiveSetupDraft(userId);
+    flow.startRecordingSetup(Boolean(file || (returnToProject && chatId)));
+  }
   const chats = useChatsDoor(recordAnswer, {
     resumeChat: !linkTake && !coachLink,
     activeProject: projectTake.project,
@@ -393,19 +412,19 @@ export default function WillabSurface({
   function handoffProjectRecording(take: PendingProjectTake, keepWait: boolean): boolean {
     if (!chats.enabled || (!take.chatId && !chats.speakingActive && !returnProject)) return false;
     projectTake.remember(take);
+    const marker = readProcessingTake(userId);
+    if (marker && marker.sessionId === take.sessionId) {
+      writeProcessingTake(userId, { ...marker, projectChat: true });
+    }
     if (take.chatId && !returnProject) {
       setOpenOwnChat(take.chatId);
-      projectTake.openWait(keepWait ? take : null);
+      closeWait();
       return true;
     }
     openPendingProject(take);
     setPickedProject(returnProject ?? chats.projects.find((project) => project.arcId === take.projectId) ?? null);
     setReturnProject(null);
     projectTake.openWait(keepWait ? take : null);
-    const marker = readProcessingTake(userId);
-    if (marker && marker.sessionId === take.sessionId) {
-      writeProcessingTake(userId, { ...marker, projectChat: true });
-    }
     return true;
   }
 
@@ -520,10 +539,12 @@ export default function WillabSurface({
         chatDrafts={loungeDrafts.current}
         state={loungeState}
         onRecordAnswer={recordAnswer}
-        onStart={flow.startRecording}
+        onStart={() => { if (!signedIn) flow.startRecording(); }}
         onStartNewProject={startNewProject}
+        onStartProjectTake={startProjectTake}
         onStartInProject={() => {
           clearActiveSetupDraft(userId);
+          setRecordingSource(undefined);
           flow.startRecordingSetup();
         }}
         onOpenProject={openProject}
@@ -556,80 +577,6 @@ export default function WillabSurface({
       <div className={capture.bodyClass}>
         {chats.hosted ? chats.hosted(lounge) : lounge()}
       </div>
-      {/* Context-aware setup — WHICH project, asked before the Lab opens.
-          Picking a title seeds the arc so the setup form prefills from it and
-          the take continues that project's master document; "new project"
-          clears the seed so the blank flow is genuinely blank. */}
-      {flow.state === "lab_project_pick" && (
-        <ProjectPicker
-          ownerId={userId}
-          onNewTopic={() => {
-            clearExploreArc(userId);
-            // A fresh draft slot: the setup saves into it from the first
-            // answered question, so an interruption leaves it resumable.
-            beginSetupDraft(userId);
-            // The existing emotion check happens once, before Take 1. A
-            // continuation reuses the project without asking it again.
-            flow.startNewTopicSetup();
-          }}
-          onResumeDraft={(draft) => {
-            // A draft is a brand-new project that was interrupted — same
-            // entry as "Start a new project", with its answers restored.
-            clearExploreArc(userId);
-            resumeSetupDraft(userId, draft.id);
-            flow.startNewTopicSetup();
-          }}
-          onContinue={(arc) => {
-            clearActiveSetupDraft(userId);
-            // An EXISTING project opens the project itself — its ideal text —
-            // rather than dropping the user straight into another take. The
-            // arc is still seeded, so "Read it aloud" from inside the ideal
-            // text continues THIS project with its full setup restored.
-            //
-            // Seeding rules are unchanged. Already on this project
-            // (mid-sitting): the cached entry owns the real take index AND the
-            // deck, so never overwrite it with a thinner seed.
-            const cached = readExploreArc(userId);
-            if (cached?.arcId !== arc.arcId) {
-              // The LATEST take is what the setup restore reads: LabOverlay
-              // re-fetches that session and adopts its full setup (audience,
-              // target length, slides, the served PDF). Without a sessionId
-              // the restore never fires and the student would have to
-              // re-upload their deck.
-              const latest = [...(arc.takes ?? [])].sort(
-                (a, b) => (a.takeIndex ?? 0) - (b.takeIndex ?? 0)
-              ).pop();
-              writeExploreArc(
-                userId,
-                arc.arcId,
-                // Prefer the real last index; takeCount is the fallback.
-                (latest?.takeIndex ?? arc.takeCount ?? 0) + 1,
-                // NO deck literal (review R-pp1): LabOverlay seeds preloadDeck
-                // from initArc.deck and its restore effect bails when that is
-                // truthy — a thin {topic, slides: []} seed would BLOCK the
-                // very restore the sessionId exists to trigger, leaving the
-                // student with no slides and a stopwatch instead of their
-                // countdown. Undefined lets the restore adopt the FULL server
-                // setup, which is what the sibling seed sites rely on.
-                undefined,
-                latest?.sessionId
-              );
-            }
-            setHandoffTake(null);
-            openProjectChat(arc);
-            flow.closeLab(); // dismiss the picker; the project chat takes over
-          }}
-          // Nothing to choose (no projects, or the list is unreachable) →
-          // skip the question entirely rather than leave "Start a new project"
-          // as the only answer, which would WIPE a seeded arc (review R-pp7).
-          // Deliberately NOT onNewTopic: this must not clear the seed.
-          onSkip={() => {
-            clearActiveSetupDraft(userId);
-            flow.startRecordingSetup();
-          }}
-          onClose={flow.closeLab}
-        />
-      )}
       {/* An existing project opens its own conversation. Its two durable
           results reopen the source Feedback walk and Ideal Text; recording
           always starts from this project, never from Will. */}
@@ -646,35 +593,7 @@ export default function WillabSurface({
           pendingRecording={projectTake.pending.find((take) => take.projectId === pickedProject.arcId)}
           onOpenPendingRecording={projectTake.openWait}
           onBack={leaveProject}
-          onProjects={flow.startRecording}
-          onRecord={(arcId) => {
-            // Repeat/continue is allowed to arrive here from a remounted
-            // project chat. Seed the selected arc again at the recorder
-            // boundary so the Take cannot silently become a new project.
-            const cached = readExploreArc(userId);
-            const latest = [...(pickedProject.takes ?? [])]
-              .sort((a, b) => (a.takeIndex ?? 0) - (b.takeIndex ?? 0))
-              .pop();
-            const nextTakeIndex = (latest?.takeIndex ?? pickedProject.takeCount ?? 0) + 1;
-            if (
-              cached?.arcId !== arcId ||
-              (cached?.nextTakeIndex ?? 0) < nextTakeIndex ||
-              cached?.sessionId !== latest?.sessionId
-            ) {
-              writeExploreArc(
-                userId,
-                arcId,
-                Math.max(cached?.nextTakeIndex ?? 0, nextTakeIndex),
-                cached?.arcId === arcId ? cached.deck : undefined,
-                latest?.sessionId ?? cached?.sessionId,
-              );
-            }
-            setRecordingInProgress(true);
-            setHandoffTake(null);
-            setReturnProject(pickedProject);
-            setPickedProject(null);
-            flow.startRecordingSetup();
-          }}
+          onRecord={(project, file, chatId) => startProjectTake(project, chatId, file, true)}
           onRecordingSettled={() => {
             setRecordingInProgress(false);
             setHandoffTake(null);

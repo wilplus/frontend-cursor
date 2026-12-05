@@ -13,6 +13,24 @@ function savedDeadline(setup: unknown) {
   return raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
 }
 
+function deadlineHint(setup: unknown) {
+  if (!setup || typeof setup !== "object" || !("deadline_hint" in setup)) return {};
+  const raw = setup.deadline_hint;
+  return raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+}
+
+function suggestedDay(hint: Record<string, unknown>, today: Date): Date | null {
+  if (typeof hint.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(hint.day) && hint.day >= isoDay(today)) {
+    const date = new Date(`${hint.day}T12:00:00`);
+    if (Number.isFinite(date.getTime()) && isoDay(date) === hint.day) return date;
+  }
+  const offset = typeof hint.days_from_today === "number" && (hint.days_from_today === 0 || hint.days_from_today === 1)
+    ? hint.days_from_today
+    : typeof hint.weekday === "number" && Number.isInteger(hint.weekday) && hint.weekday >= 0 && hint.weekday <= 6
+      ? (hint.weekday + 1 - today.getDay() + 7) % 7 + (hint.next_week ? 7 : 0) : null;
+  return offset === null ? null : new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, 12);
+}
+
 export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
   onSave: (value: string) => void;
   disabled?: boolean;
@@ -21,12 +39,15 @@ export function SpeakingDeadlineAction({ onSave, disabled, setup }: {
   const locale = useUiLocale();
   const today = new Date();
   const saved = savedDeadline(setup);
-  const [open, setOpen] = useState(false);
+  const hint = deadlineHint(setup);
+  const proposedDay = suggestedDay(hint, today);
+  const [open, setOpen] = useState(Boolean(setup && typeof setup === "object" && "open_deadline" in setup && setup.open_deadline));
   const [day, setDay] = useState<Date | null>(() =>
-    typeof saved.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.day) && saved.day >= isoDay(today)
-      ? new Date(`${saved.day}T12:00:00`) : null);
+    proposedDay ?? (typeof saved.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.day) && saved.day >= isoDay(today)
+      ? new Date(`${saved.day}T12:00:00`) : null));
   const [month, setMonth] = useState(() => new Date((day ?? today).getFullYear(), (day ?? today).getMonth(), 1));
-  const [time, setTime] = useState(() => typeof saved.time === "string" ? saved.time : "");
+  const [time, setTime] = useState(() => typeof hint.time === "string" ? hint.time
+    : !proposedDay && typeof saved.time === "string" ? saved.time : "");
   const [zone, setZone] = useState(() =>
     typeof saved.zone === "string" ? saved.zone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const copy = locale === "pl"

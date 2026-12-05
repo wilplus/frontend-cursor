@@ -185,14 +185,19 @@ async function settled(key: string): Promise<void> {
 }
 
 describe("a Take kept on the device until the server has it (backend N556)", () => {
-  it("a Take whose answer never came is sent again at the next open, with the same key, and shows as processing", async () => {
+  it.each([
+    { reason: "a lost connection", answer: "offline" },
+    { reason: "a topic validation error", answer: { status: 422, body: { code: "INVALID_INPUT" } } },
+  ] satisfies { reason: string; answer: Answer }[])("retries the same Take after $reason", async ({ answer }) => {
     const take = finished();
     keepTakeAtFinish(take);
-    await sendTake(firstTry(take)); // the connection dropped: no answer
+    uploadAnswer = answer;
+    await sendTake(firstTry(take));
     await settled("key-1");
     expect(await keys()).toEqual(["key-1"]);
 
-    uploadAnswer = accepted("s-3");
+    const saved = accepted("s-3");
+    uploadAnswer = { ...saved, body: { ...saved.body, topic: "Library opening hours" } };
     const { deps, appended } = lounge();
     await resendKeptTakes(deps);
 
@@ -204,7 +209,7 @@ describe("a Take kept on the device until the server has it (backend N556)", () 
     expect(appended).toEqual([
       expect.objectContaining({
         kind: "recording_summary",
-        metadata: expect.objectContaining({ session_id: "s-3", arc_id: "p-1", take_index: 3 }),
+        metadata: expect.objectContaining({ session_id: "s-3", arc_id: "p-1", take_index: 3, topic: "Library opening hours" }),
       }),
     ]);
     await vi.waitFor(async () => expect(await keys()).toEqual([]));
