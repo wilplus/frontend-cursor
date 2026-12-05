@@ -2,6 +2,8 @@ import UIKit
 
 final class ChatDockView: UIView, UITextViewDelegate {
     private let action: ChatSurfaceAction
+    private weak var presenter: UIViewController?
+    private weak var attachmentSheet: UINavigationController?
     private let secondary = UIButton(type: .system)
     private let primary = UIButton(type: .system)
     private let stop = UIButton(type: .system)
@@ -9,13 +11,17 @@ final class ChatDockView: UIView, UITextViewDelegate {
     private let hint = UILabel()
     private let clock = UILabel()
     private let wave = UIStackView()
+    private var levels: [NSLayoutConstraint] = []
+    private let recordingDot = UIView()
     private let pill = UIStackView()
     private var placement: [NSLayoutConstraint] = []
     private var model: [String: Any] = [:]
+    private var attachmentOptions: [ChatAttachmentOption] = []
     private var revision = 0
     private var viewportTop: CGFloat = 0
 
-    init(action: @escaping ChatSurfaceAction) {
+    init(presenter: UIViewController?, action: @escaping ChatSurfaceAction) {
+        self.presenter = presenter
         self.action = action
         super.init(frame: .zero)
         backgroundColor = .systemBackground
@@ -57,12 +63,19 @@ final class ChatDockView: UIView, UITextViewDelegate {
         wave.axis = .horizontal
         wave.alignment = .center
         wave.spacing = 2
-        for height: CGFloat in [7, 13, 9, 18, 12, 21, 14, 8, 15, 11] {
+        recordingDot.backgroundColor = .systemRed
+        recordingDot.layer.cornerRadius = 4
+        wave.addArrangedSubview(recordingDot)
+        NSLayoutConstraint.activate([recordingDot.widthAnchor.constraint(equalToConstant: 8),
+                                     recordingDot.heightAnchor.constraint(equalToConstant: 8)])
+        for _ in 0..<10 {
             let bar = UIView()
             bar.backgroundColor = .secondaryLabel
             bar.layer.cornerRadius = 1.5
             wave.addArrangedSubview(bar)
-            NSLayoutConstraint.activate([bar.heightAnchor.constraint(equalToConstant: height), bar.widthAnchor.constraint(equalToConstant: 3)])
+            let height = bar.heightAnchor.constraint(equalToConstant: 2)
+            levels.append(height)
+            NSLayoutConstraint.activate([height, bar.widthAnchor.constraint(equalToConstant: 3)])
         }
         let space = UIView()
         wave.addArrangedSubview(space)
@@ -125,14 +138,62 @@ final class ChatDockView: UIView, UITextViewDelegate {
         if recording && input.isFirstResponder { input.resignFirstResponder() }
         input.isHidden = recording
         for item in [stop, wave, clock] as [UIView] { item.isHidden = !recording }
+        let samples = (data["levels"] as? [NSNumber] ?? []).suffix(levels.count)
+        recordingDot.isHidden = !samples.isEmpty
+        for (index, height) in levels.enumerated() {
+            let bar = wave.arrangedSubviews[index + 1]
+            bar.isHidden = index >= samples.count
+            if !bar.isHidden {
+                let level = CGFloat(truncating: samples[samples.startIndex + index])
+                height.constant = 2 + 19 * min(1, max(0, level))
+            }
+        }
         let time = data["elapsed"] as? Int ?? 0
         clock.text = String(format: "%d:%02d", time / 60, time % 60)
         setIcon(secondary, symbol: recording ? "trash" : "plus", label: recording ? "discard" : "fileLabel")
         secondary.isEnabled = recording || data["files"] as? Bool == true
+        let rawOptions = data["fileOptions"] as? [[String: Any]] ?? []
+        let options = !recording && secondary.isEnabled ? rawOptions.compactMap(ChatAttachmentOption.init) : []
+        if options != attachmentOptions {
+            attachmentOptions = options
+            attachmentSheet?.dismiss(animated: true)
+        }
         setIcon(stop, symbol: "stop.fill", label: "micLabel")
         stop.tintColor = .systemRed
         refreshPrimary()
     }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { attachmentSheet?.dismiss(animated: false) }
+    }
+
+    private func openAttachments() {
+        guard !attachmentOptions.isEmpty, let presenter, presenter.viewIfLoaded?.window != nil else {
+            action("files", [:])
+            return
+        }
+        guard presenter.presentedViewController == nil else { return }
+        let choices = ChatAttachmentSheet(options: attachmentOptions) { [weak self] option in
+            guard let self, self.window != nil, !self.recording, self.secondary.isEnabled,
+                  self.attachmentOptions.contains(option) else { return }
+            self.action("attachment", ["value": option.id])
+        }
+        choices.title = secondary.accessibilityLabel
+        let navigation = UINavigationController(rootViewController: choices)
+        navigation.modalPresentationStyle = .pageSheet
+        if let sheet = navigation.sheetPresentationController {
+            if #available(iOS 16.0, *) {
+                let optionHeight = CGFloat(attachmentOptions.count) * 54 + 104
+                sheet.detents = [.custom { context in min(optionHeight, context.maximumDetentValue) }, .large()]
+            } else {
+                sheet.detents = [.medium(), .large()]
+            }
+            sheet.prefersGrabberVisible = true
+        }
+        attachmentSheet = navigation
+        presenter.present(navigation, animated: true)
+    }
+
     private func setIcon(_ button: UIButton, symbol: String, label: String) {
         button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .medium)), for: .normal)
         button.accessibilityLabel = model[label] as? String
@@ -146,8 +207,12 @@ final class ChatDockView: UIView, UITextViewDelegate {
         hint.isHidden = !input.text.isEmpty || recording
     }
     @objc private func secondaryTapped() {
-        if !recording { input.resignFirstResponder() }
-        action(recording ? "discard" : "files", [:])
+        if recording {
+            action("discard", [:])
+        } else {
+            input.resignFirstResponder()
+            openAttachments()
+        }
     }
     @objc private func stopTapped() { action("mic", [:]) }
     @objc private func primaryTapped() {
@@ -164,5 +229,61 @@ final class ChatDockView: UIView, UITextViewDelegate {
     func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
         guard let limit = model["maxLength"] as? Int, limit >= 0 else { return true }
         return (textView.text as NSString).length - range.length + (text as NSString).length <= limit
+    }
+}
+
+private struct ChatAttachmentOption: Equatable {
+    let id: String
+    let title: String
+    let symbol: String?
+
+    init?(_ data: [String: Any]) {
+        guard let id = data["id"] as? String, let title = data["title"] as? String else { return nil }
+        self.id = id
+        self.title = title
+        symbol = data["symbol"] as? String
+    }
+}
+
+private final class ChatAttachmentSheet: UITableViewController {
+    private let options: [ChatAttachmentOption]
+    private let select: (ChatAttachmentOption) -> Void
+
+    init(options: [ChatAttachmentOption], select: @escaping (ChatAttachmentOption) -> Void) {
+        self.options = options
+        self.select = select
+        super.init(style: .insetGrouped)
+    }
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "attachment")
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 52
+        navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(close))
+    }
+
+    @objc private func close() { dismiss(animated: true) }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { options.count }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let option = options[indexPath.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: "attachment", for: indexPath)
+        var face = cell.defaultContentConfiguration()
+        face.text = option.title
+        face.textProperties.numberOfLines = 0
+        face.image = option.symbol.flatMap { UIImage(systemName: $0) }
+        face.imageProperties.tintColor = .label
+        cell.contentConfiguration = face
+        cell.accessibilityTraits.insert(.button)
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        let option = options[indexPath.row]
+        // Finish the system sheet's transition before WebKit opens Files or another chat control.
+        dismiss(animated: true) { [select] in select(option) }
     }
 }
