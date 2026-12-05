@@ -1,3 +1,4 @@
+import { readNativeFile } from "@/lib/phone/nativeFile";
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 /* -------------------------------------------------------------------------- */
@@ -67,27 +68,13 @@ export function nativeTakeAvailable(): boolean {
   }
 }
 
-const PIECE = 512 * 1024;
-
-function base64Bytes(data: string): Uint8Array<ArrayBuffer> {
-  const text = atob(data);
-  const out = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
-  return out;
-}
-
 /** The recording as one Blob, read across the bridge in pieces, then let go
  *  on the phone: from here the web outbox keeps it (N556), as a web Take. */
 export async function takeNativeRecording(
   stopped: NativeTakeStopped,
   plugin: Pick<TakeRecorderPlugin, "read" | "release"> = TakeRecorder,
 ): Promise<Blob> {
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  for (let offset = 0; offset < stopped.bytes; offset += PIECE) {
-    const { data } = await plugin.read({ path: stopped.path, offset, length: PIECE });
-    parts.push(base64Bytes(data));
-  }
-  const blob = new Blob(parts, { type: stopped.mimeType || "audio/mp4" });
+  const blob = await readNativeFile({ ...stopped, mimeType: stopped.mimeType || "audio/mp4" }, range => plugin.read(range));
   void plugin.release({ path: stopped.path }).catch(() => undefined);
   return blob;
 }

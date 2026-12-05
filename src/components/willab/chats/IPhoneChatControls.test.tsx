@@ -20,9 +20,10 @@ import { WorkspaceSidebar } from "./ChatWorkspace";
 import IPhoneChatActionButton from "./IPhoneChatActionButton";
 
 const bridge = vi.hoisted(() => ({
-  present: vi.fn<(options: { id: string; kind: string; model: { text?: string } }) => Promise<void | { labelWidth: number; labelHeight: number }>>(),
+  present: vi.fn<(options: { id: string; kind: string; model: { text?: string; stagedFile?: boolean; fileOptions?: { id: string; title: string }[] } }) => Promise<void | { labelWidth: number; labelHeight: number }>>(),
   remove: vi.fn().mockResolvedValue(undefined),
-  capabilities: vi.fn().mockResolvedValue({ buttons: true }),
+  capabilities: vi.fn().mockResolvedValue({ buttons: true, documentPicker: true, stagedAttachments: true }),
+  pickAttachment: vi.fn(), readAttachment: vi.fn(), releaseAttachment: vi.fn().mockResolvedValue(undefined),
   addListener: vi.fn<(name: string, handler: (event: ChatAction) => void) => Promise<{ remove(): void }>>(),
 }));
 vi.mock("@capacitor/core", () => ({
@@ -144,4 +145,38 @@ it("uses the measured full native title for the history link", async () => {
   const slot = host.querySelector<HTMLElement>("[data-iphone-chat-action]")!;
   expect(slot.style.getPropertyValue("--iphone-label-width")).toBe("225px");
   expect(slot.style.getPropertyValue("--iphone-label-height")).toBe("52px");
+});
+
+it("keeps the native editor for a cancelled picker and sends a selected document just once", async () => {
+  const sendFile = vi.fn().mockResolvedValue(true);
+  const onSend = vi.fn();
+  const file = { path: "selection", bytes: 3, mimeType: "application/pdf", name: "slides.pdf", lastModified: 1 };
+  bridge.pickAttachment.mockResolvedValueOnce({ cancelled: true }).mockResolvedValueOnce(file);
+  bridge.readAttachment.mockResolvedValue({ data: "UERG" });
+  await draw(<WorkspaceSidebar.Provider value={{ iphone: true, scope: "own", needsSpace: false, show: () => {} }}>
+    <ChatComposer phoneChat initialValue="My draft" onSend={onSend} files={[{ label: "Upload presentation", accept: ".pdf,application/pdf", sendFile }]} />
+  </WorkspaceSidebar.Provider>);
+  await paint();
+  const editor = bridge.present.mock.calls.at(-1)![0];
+  const option = editor.model.fileOptions![0];
+  const select = () => deliver({ id: editor.id, action: "attachment", value: option.id });
+  await act(async () => select());
+  await paint();
+  expect(host.querySelector("form")?.dataset.nativePresent).toBe("editor");
+  expect(host.textContent).not.toContain("slides.pdf");
+  await act(async () => select());
+  await paint();
+  expect(bridge.present.mock.calls.at(-1)![0].model.stagedFile).toBe(true);
+  expect(host.textContent).toContain("slides.pdf");
+  expect(bridge.remove).not.toHaveBeenCalled();
+  expect(sendFile).not.toHaveBeenCalled();
+  await act(async () => {
+    deliver({ id: editor.id, action: "send", value: "My draft" });
+    deliver({ id: editor.id, action: "send", value: "My draft" });
+  });
+  expect(sendFile).toHaveBeenCalledOnce();
+  expect(sendFile.mock.calls[0][0].name).toBe("slides.pdf");
+  expect(onSend).not.toHaveBeenCalled();
+  expect(host.querySelector("textarea")!.value).toBe("My draft");
+  expect(bridge.releaseAttachment).toHaveBeenCalledOnce();
 });

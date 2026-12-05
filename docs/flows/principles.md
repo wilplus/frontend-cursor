@@ -31,6 +31,8 @@ Life Panel.
 
 Strengths (N), life goals (M), your why (Q) and the Sunday note (L) are bubbles of the main chat, and the Sunday note is a principles bubble. Tapping one runs its script in the chat: Will's lines and the speaker's answers are chat bubbles at the end of the thread, the taps or the field take the composer's place until the script ends, with a ✕ beside them, and the conversation stays in the thread after it closes. The same calls save each answer. Where there is no chat (the Life Panel's pages), the lens keeps its own frame. `src/components/willab/chats/ChatLens.tsx`; preview `/dev/chat-lens`.
 
+The personal-chat paperclip offers **Add a principle** when the account can open Principles. The existing consent and setup flow handles first use. Saving explicitly keeps the person’s words in their private principles. Cancel returns to the chat draft (N763).
+
 ### A · What it is, and who has it
 
 0. **The note rests** (backend N483 item 7, founder 2026-11-04: "I am ready

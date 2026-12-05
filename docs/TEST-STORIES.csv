@@ -724,6 +724,9 @@ is read again (App Model MATCH-04; N518 item 1). The rating inside
 the answer waits for its prototype (N518 item 9) and is not built.","O1 -> ""Read it opens the Take's words under its player, one paragraph per slide""
 O2 -> ""no card follows Sent: the answer goes and nothing asks about it""","O2: founder, 5 November 2026, N518 item 1 (""No, never ask"") and item 9. O1: founder, the App Model of 9 November 2026, MATCH-13 (its Then: ""the Take's words open under its player, one paragraph per slide""); a voice's words are closed behind ""Read it"" (backend N331)."
 src/components/willab/chats/OwnChatDraft.test.ts,Story,An unsent first edit belongs to one chat.,O1  New chat protects the current draft while the first write is waiting.,"O1 -> protects the first unsent edit while the write is pending, including after clearing the field",
+src/components/willab/chats/PersonalChatComposer.test.tsx,Story,A speaker can keep a private principle from the chat attachment menu.,"O1  A speaker can cancel, retry or save a principle without sending the ordinary chat draft.
+O2  Accounts without the Principles feature see their usual attachments.","O1 -> saves the principle once and restores the ordinary draft
+O2 -> leaves the menu alone for accounts without Principles",
 src/components/willab/chats/ProductHome.test.tsx,Story,"As a speaker, I want one chat list with all my active projects, so I can keep and practise projects concurrently.","The home paints one New chat action immediately,
 then fills the stable project-index slot without blocking the shell.
 Polish app UI localises the fixed rows without translating project names.","Opening a project is a local navigation callback; it never archives
@@ -1445,7 +1448,7 @@ after the first read and two retries.
 O3  Take 1 has no helper words, does not read them, and starts at once.","O1 -> ""a good read shows the words on the first frame""
 O2 -> ""still starts within 1.5 s when the read fails every time""
 O3 -> ""Take 1 starts at once, without a read""","Build plan D-RC-4: the words used to land a moment after the first slide. The host is LabOverlay's wiring in miniature (real hook, real auto-start, real recording phase)."
-src/components/willab/loadEarlierMessages.test.tsx,Story,"As a speaker reading back through my chat, I want older messages to come in above what I am reading, so that ""Load earlier messages"" never throws me back to the bottom.","O1  Older messages put above the chat leave the bubble I was reading
+src/components/willab/loadEarlierMessages.test.tsx,Story,"As a speaker reading back through my chat, I want older messages to come in automatically above what I am reading without losing my place.","O1  Older messages put above the chat leave the bubble I was reading
 where I saw it; only a new message moves the chat to the bottom.
 O2  When my Take starts processing, the chat lands on its bubble, which
 is not a message, once per Take (founder 2026-11-09: closing the wait
@@ -1768,8 +1771,7 @@ shows the server's thread.
 O2  Opening the app with no answer from the server shows the wait, never
 an empty chat (a new speaker's hello), and my chat once a read again
 answers; the record bar is not held past that first read.
-O3  ""Load earlier messages"" with no answer keeps the button, so a tap
-asks again; answered, the older messages come in above.
+O3  An unanswered older-history request can be retried and an answered page appears above the reader.
 O4  In a host's chat that takes Takes (backend N648 item 8) the thread is
 that chat's rows alone, read with ?chat=; back in the Lounge, its own
 thread again. An older page still loading belongs to the chat that
@@ -1783,7 +1785,7 @@ quick answer cannot consume the optimistic new one during reconciliation.","O1 -
 O4 -> ""N648-8 a host's chat that takes Takes reads its own rows, and the Lounge its own again""
 O4 -> ""keeps a delayed older page in the chat that requested it""
 O2 -> ""an open with no answer waits and reads again, never an empty chat""
-O3 -> ""an older page with no answer keeps the button""
+O3 -> ""an unanswered older page can be retried""
 O5 -> ""N655 keeps a failed optimistic row retryable and reconciles the same client id once""
 O6 -> ""N655 keeps a short user turn beside a structured response until reconciliation""
 O7 -> ""keeps intentionally repeated identical sends as separate idempotent rows""

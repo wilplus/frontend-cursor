@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   appendLoungeMessages,
   clearLoungeThread,
@@ -53,6 +53,7 @@ export interface UseLoungeThreadReturn {
   unanswered: boolean;
   loadingOlder: boolean;
   hasMore: boolean;
+  olderCursor?: string | null;
   /** Append a message (stamped here) to whichever store is active. */
   append: (draft: LoungeMessageDraft) => Promise<LoungeMessage>;
   /** Put a message on screen synchronously and expose the durable write.
@@ -127,10 +128,12 @@ export async function withOwnBubble<T>(
  *  and at once when the network or the app comes back. */
 export const BOOT_RETRY_MS = [2_000, 5_000, 15_000, 30_000] as const;
 
-/** `chat`: a host's chat that takes Takes is open (backend N648 item 8):
- *  the thread is that chat's rows alone, read with ?chat=; null: the
- *  Lounge's own thread, as it was. */
-export function useLoungeThread(signedIn: boolean, chat: string | null = null, owner: string | null = null): UseLoungeThreadReturn {
+/** Hosted and personal conversations have distinct server filters and cursors. */
+export function useLoungeThread(signedIn: boolean, hosted: string | null = null, owner: string | null = null, personal: string | null = null): UseLoungeThreadReturn {
+  const personalRoom = !hosted && signedIn ? personal : null;
+  const chat = useMemo(() => hosted ? { chat: hosted } : personalRoom ? { own: personalRoom } : null, [hosted, personalRoom]);
+  const olderRequest = useRef<object | null>(null);
+  const expanded = useRef(false);
   const [messages, setMessages] = useState<LoungeMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [unanswered, setUnanswered] = useState(false);
@@ -192,6 +195,8 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     if (switched.current !== chat) {
       switched.current = chat;
       keptRef.current.clear();
+      olderRequest.current = null;
+      expanded.current = false;
       setMessages([]);
       setHasMore(false);
       setLoadingOlder(false);
@@ -221,7 +226,7 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
       clearTimeout(timer);
       const at = startRead();
       // Usually already in flight since mount (bootPrefetch.ts).
-      const page = chat ? await fetchLoungeHistory({ chat }) : await takeLoungeHistory();
+      const page = chat ? await fetchLoungeHistory(chat) : await takeLoungeHistory();
       reading = false;
       if (cancelled || chatRef.current !== chat) return;
       // The first read has come back, answered or not: the reads that
@@ -356,22 +361,27 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     if (!signedIn || !roomIsCurrent || loadingOlder || !hasMore) return;
     const readingRoom = chatRef.current;
     const cursor = oldestCursorRef.current;
-    if (!cursor) return;
+    if (!cursor || olderRequest.current) return;
+    const request = {};
+    olderRequest.current = request;
     setLoadingOlder(true);
     try {
-      const page = await fetchLoungeHistory({ before: cursor, chat: readingRoom });
-      // No answer says nothing about what is older: the button stays, and
-      // a tap asks again.
-      if (page.failed || chatRef.current !== readingRoom) return;
+      const page = await fetchLoungeHistory({ before: cursor, ...(readingRoom ?? { chat: null }) });
+      if (page.failed || chatRef.current !== readingRoom || olderRequest.current !== request || oldestCursorRef.current !== cursor) return;
+      expanded.current = true;
       announceDiscoveriesFromPersistedMessages(page.messages);
       if (page.messages.length > 0) beforePrepend?.();
       // Older page is ASC; prepend ahead of the current window.
       const ids = new Set(page.messages.map((m) => m.client_id));
       setMessages((prev) => [...page.messages, ...prev.filter((m) => !ids.has(m.client_id))]);
-      setHasMore(page.has_more);
-      oldestCursorRef.current = page.oldest_cursor;
+      const next = page.has_more && page.oldest_cursor !== cursor ? page.oldest_cursor : null;
+      oldestCursorRef.current = next;
+      setHasMore(Boolean(next));
     } finally {
-      if (chatRef.current === readingRoom) setLoadingOlder(false);
+      if (olderRequest.current === request) {
+        olderRequest.current = null;
+        setLoadingOlder(false);
+      }
     }
   }, [signedIn, roomIsCurrent, loadingOlder, hasMore]);
 
@@ -391,14 +401,22 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     if (!signedIn) return;
     const at = startRead();
     const readingChat = chatRef.current;
-    const page = await fetchLoungeHistory({ chat: readingChat });
+    const page = await fetchLoungeHistory(readingChat ?? { chat: null });
     // A failed read never wipes the chat: what is on screen stays.
     if (page.failed || chatRef.current !== readingChat || at < lastPage.current) return;
     lastPage.current = at;
     announceDiscoveriesFromPersistedMessages(page.messages);
-    setMessages(withKept(page.messages, at));
-    setHasMore(page.has_more);
-    oldestCursorRef.current = page.oldest_cursor;
+    const previous = messagesRef.current;
+    const start = page.messages[0]?.client_id;
+    const overlap = start ? previous.findIndex(message => message.client_id === start) : -1;
+    if (expanded.current && overlap >= 0) {
+      setMessages(withKept([...previous.slice(0, overlap), ...page.messages], at));
+    } else {
+      expanded.current = false;
+      setMessages(withKept(page.messages, at));
+      oldestCursorRef.current = page.oldest_cursor;
+      setHasMore(page.has_more);
+    }
   }, [signedIn, withKept]);
 
   useEffect(() => {
@@ -431,11 +449,11 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
 
   const mergeFromLocal = useCallback(async () => {
     await mergeLocalLoungeThreadToServer();
-    if (chatRef.current !== null) return;
-    // Rehydrate from the now-merged server thread (single source of truth).
+    const room = chatRef.current;
+    if (room?.chat) return;
     const at = startRead();
-    const page = await fetchLoungeHistory();
-    if (page.failed || chatRef.current !== null) return;
+    const page = await fetchLoungeHistory(room ?? undefined);
+    if (page.failed || chatRef.current !== room) return;
     announceDiscoveriesFromPersistedMessages(page.messages);
     setMessages(withKept(page.messages, at));
     setHasMore(page.has_more);
@@ -475,6 +493,7 @@ export function useLoungeThread(signedIn: boolean, chat: string | null = null, o
     unanswered: roomIsCurrent && unanswered,
     loadingOlder: roomIsCurrent && loadingOlder,
     hasMore: roomIsCurrent && hasMore,
+    olderCursor: roomIsCurrent && hasMore ? oldestCursorRef.current : null,
     append,
     appendRecoverable,
     appendLocalOnly,

@@ -35,6 +35,7 @@ vi.mock("@/services/api/projectArchive", () => ({ archiveProject: api.archive })
 vi.mock("../pdfSlides", () => ({ PdfPage: () => null }));
 
 import ProductHome from "./ProductHome";
+import { WorkspaceSidebar } from "./ChatWorkspace";
 import { askRenameOpenOwnChat, openOwnChatNow, setOpenOwnChat, shownIn, typedHint } from "./loungePlace";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -161,4 +162,15 @@ it("a tap on the open chat's name renames it", async () => {
   await act(async () => askRenameOpenOwnChat());
   const field = host.querySelector<HTMLInputElement>("[data-own-chats] input");
   expect(field?.value).toBe("Ideas");
+});
+
+it("keeps New chat below the iPhone list without an archive shortcut", async () => {
+  await act(async () => root.render(<WorkspaceSidebar.Provider value={{ iphone: true, needsSpace: false, show: vi.fn() }}>
+    <ProductHome onOpenSpeaking={vi.fn()} onOpenProject={vi.fn()} />
+  </WorkspaceSidebar.Provider>));
+  expect(row("Ideas")).toBeTruthy();
+  expect(host.querySelector(".iphone-new-chat")?.textContent).toContain("New chat");
+  expect(host.textContent).not.toContain("Archived chats");
+  expect(api.archive).not.toHaveBeenCalled();
+  expect(api.archiveChat).not.toHaveBeenCalled();
 });

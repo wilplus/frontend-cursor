@@ -10,8 +10,7 @@ OUTCOME
   O2  Opening the app with no answer from the server shows the wait, never
       an empty chat (a new speaker's hello), and my chat once a read again
       answers; the record bar is not held past that first read.
-  O3  "Load earlier messages" with no answer keeps the button, so a tap
-      asks again; answered, the older messages come in above.
+  O3  An unanswered older-history request can be retried and an answered page appears above the reader.
   O4  In a host's chat that takes Takes (backend N648 item 8) the thread is
       that chat's rows alone, read with ?chat=; back in the Lounge, its own
       thread again. An older page still loading belongs to the chat that
@@ -26,7 +25,7 @@ PROVES   O1 -> "a failed read again keeps the chat on screen, an answered one re
          O4 -> "N648-8 a host's chat that takes Takes reads its own rows, and the Lounge its own again"
          O4 -> "keeps a delayed older page in the chat that requested it"
          O2 -> "an open with no answer waits and reads again, never an empty chat"
-         O3 -> "an older page with no answer keeps the button"
+         O3 -> "an unanswered older page can be retried"
          O5 -> "N655 keeps a failed optimistic row retryable and reconciles the same client id once"
          O6 -> "N655 keeps a short user turn beside a structured response until reconciliation"
          O7 -> "keeps intentionally repeated identical sends as separate idempotent rows"
@@ -283,7 +282,7 @@ describe("the chat at open, and older messages (O2, O3)", () => {
     await act(async () => root.unmount());
   });
 
-  it("an older page with no answer keeps the button", async () => {
+  it("an unanswered older page can be retried", async () => {
     serve([async () => olderPage(true, "5", "6"), offline, async () => olderPage(false, "3", "4")]);
     const { box, root, ids } = await mountThread();
     expect(box.thread!.hasMore).toBe(true);
@@ -357,4 +356,28 @@ describe("a host's chat that takes Takes (N648 item 8)", () => {
     expect(beforePrepend).not.toHaveBeenCalled();
     await act(async () => root.unmount());
   });
+});
+
+it("pages the selected personal conversation and coalesces repeated requests", async () => {
+  const urls: URL[] = [];
+  let receive!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), "https://example.test");
+    urls.push(url);
+    if (url.searchParams.has("before")) return new Promise<Response>(resolve => { receive = resolve; });
+    return olderPage(true, "5", "6");
+  }));
+  let thread!: UseLoungeThreadReturn;
+  function Probe() { thread = useLoungeThread(true, null, "speaker", "personal"); return null; }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(createElement(Probe)));
+  let pending!: Promise<void>;
+  await act(async () => { pending = thread.loadOlder(); void thread.loadOlder(); });
+  expect(urls).toHaveLength(2);
+  expect(urls.every(url => url.searchParams.get("own") === "personal" && !url.searchParams.has("chat"))).toBe(true);
+  await act(async () => { receive(olderPage(false, "3", "4")); await pending; });
+  expect(thread.hasMore).toBe(false);
+  await act(async () => thread.reload());
+  expect(thread.messages.map(row => row.client_id)).toEqual(["3", "4", "5", "6"]);
+  await act(async () => root.unmount());
 });

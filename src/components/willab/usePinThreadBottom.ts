@@ -47,12 +47,18 @@ export function usePinThreadBottom(
       Array.from(el.children).forEach((child) => observer.observe(child));
     }
     const stop = () => {
+      el.removeEventListener("touchstart", stop);
+      el.removeEventListener("wheel", stop);
+      el.removeEventListener("keydown", stop);
       cancelAnimationFrame(frame);
       observer?.disconnect();
       clearTimeout(timer);
       if (stopRef.current === stop) stopRef.current = null;
     };
     const timer = setTimeout(stop, PIN_FOLLOW_MS);
+    el.addEventListener("touchstart", stop, { passive: true });
+    el.addEventListener("wheel", stop, { passive: true });
+    el.addEventListener("keydown", stop);
     stopRef.current = stop;
   }, [scrollRef]);
 
@@ -95,8 +101,15 @@ export function useKeepPlaceAbove(
   const markRef = useRef<{ node: Element; top: number } | null>(null);
   const before = useCallback(() => {
     const el = scrollRef.current;
-    const node = el?.querySelector(":scope > :not([data-load-older])") ?? null;
-    markRef.current = el && node ? { node, top: topIn(el, node) } : null;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    const anchors = el.querySelectorAll("[data-search-anchor] + :not([hidden]), [data-search-message], [data-project-take]");
+    const rows = anchors.length ? Array.from(anchors) : Array.from(el.children);
+    const node = Array.from(rows).find(row => {
+      const box = row.getBoundingClientRect();
+      return !row.matches("[hidden], [data-load-older]") && box.height > 0 && box.bottom > top;
+    });
+    markRef.current = node ? { node, top: topIn(el, node) } : null;
   }, [scrollRef]);
   useLayoutEffect(() => {
     const mark = markRef.current;
@@ -106,6 +119,43 @@ export function useKeepPlaceAbove(
     el.scrollTop += topIn(el, mark.node) - mark.top;
   }, [oldestId, scrollRef]);
   return before;
+}
+
+/** Prefetch one page near the top. An empty scan can still advance its cursor.
+ * A failed cursor waits for another gesture or reconnection before it is retried. */
+export function useEarlierChatMessages(
+  scrollRef: RefObject<HTMLDivElement | null>, cursor: string | null | undefined,
+  loadOlder: (before?: () => void) => Promise<void>, before: () => void, scope: string,
+) {
+  const latest = useRef({ loadOlder, before });
+  latest.current = { loadOlder, before };
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!cursor || !el) return;
+    let asked = false;
+    const nearTop = () => {
+      if (asked || !el.clientHeight || el.scrollTop > 120 || el.closest("[hidden], [inert]")) return;
+      asked = true;
+      void latest.current.loadOlder(latest.current.before).catch(() => undefined);
+    };
+    const retry = () => { asked = false; nearTop(); };
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(nearTop);
+    resize?.observe(el);
+    nearTop();
+    el.addEventListener("scroll", nearTop, { passive: true });
+    el.addEventListener("touchend", retry, { passive: true });
+    el.addEventListener("wheel", retry, { passive: true });
+    el.addEventListener("keyup", retry);
+    window.addEventListener("online", retry);
+    return () => {
+      resize?.disconnect();
+      el.removeEventListener("scroll", nearTop);
+      el.removeEventListener("touchend", retry);
+      el.removeEventListener("wheel", retry);
+      el.removeEventListener("keyup", retry);
+      window.removeEventListener("online", retry);
+    };
+  }, [scrollRef, cursor, scope]);
 }
 
 /** Where `node` sits in the thread's visible box, in pixels from its top. */

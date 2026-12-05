@@ -7,6 +7,7 @@ import {
 } from "./useLoungeThread";
 import LoadingState from "./LoadingState";
 import { useSignedIn } from "./useSignedIn";
+import { useOpenOwnChat } from "./chats/loungePlace";
 import { useUserId } from "./useUserId";
 
 /* -------------------------------------------------------------------------- */
@@ -70,7 +71,8 @@ function LoungeThreadInner({
   children: React.ReactNode;
 }) {
   // A host's chat that takes Takes reads its own rows (N648 item 8).
-  const thread = useLoungeThread(signedIn, room, owner);
+  const personal = useOpenOwnChat();
+  const thread = useLoungeThread(signedIn, room, owner, personal);
   return (
     <LoungeThreadCtx.Provider value={thread}>{children}</LoungeThreadCtx.Provider>
   );

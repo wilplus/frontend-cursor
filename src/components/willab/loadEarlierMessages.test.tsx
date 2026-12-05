@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /*
 STORY    As a speaker reading back through my chat, I want older messages to
-         come in above what I am reading, so that "Load earlier messages"
-         never throws me back to the bottom.
+         come in automatically above what I am reading without losing my place.
 OUTCOME
   O1  Older messages put above the chat leave the bubble I was reading
       where I saw it; only a new message moves the chat to the bottom.
@@ -18,7 +17,7 @@ WHY      Founder 2026-09-28: "Only a new message moves the thread; reading
 import { act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
+import { useEarlierChatMessages, useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -94,4 +93,28 @@ it("a Take's processing bubble is landed on once", () => {
   render({ status: "failed", serverState: null, sessionId: "take-2" }); // the failure note is its own
   render({ status: "analyzing", serverState: "processing", sessionId: "take-3" });
   expect(follow).toHaveBeenCalledTimes(2);
+});
+
+it("automatically loads at the top and stops at the end of this conversation", () => {
+  const older = vi.fn(async () => {});
+  let element!: HTMLDivElement;
+  function Thread({ cursor }: { cursor: string | null }) {
+    const ref = useRef<HTMLDivElement | null>(null);
+    useEarlierChatMessages(ref, cursor, older, () => {}, "own");
+    return createElement("div", { ref: (el: HTMLDivElement | null) => {
+      ref.current = el;
+      if (el) {
+        element = el;
+        Object.defineProperty(el, "clientHeight", { configurable: true, value: 400 });
+      }
+    } });
+  }
+  act(() => root.render(createElement(Thread, { cursor: "older" })));
+  expect(older).toHaveBeenCalledOnce();
+  act(() => element.dispatchEvent(new Event("scroll")));
+  expect(older).toHaveBeenCalledOnce();
+  act(() => root.render(createElement(Thread, { cursor: null })));
+  act(() => element.dispatchEvent(new Event("touchend")));
+  expect(older).toHaveBeenCalledOnce();
+  expect(host.querySelector("button")).toBeNull();
 });

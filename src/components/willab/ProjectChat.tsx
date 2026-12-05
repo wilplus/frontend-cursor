@@ -56,7 +56,7 @@ import { refreshLiveIdealDoc } from "./ReportCard";
 import { clearPracticeResume } from "@/lib/willab/practiceResume";
 import { keepNextTakeShare } from "@/lib/willab/nextTakeShare";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
-import { usePinThreadBottom } from "./usePinThreadBottom";
+import { useEarlierChatMessages, useKeepPlaceAbove, usePinThreadBottom } from "./usePinThreadBottom";
 import TakeReview, { InlineTakeIdealText, REVIEW_STEPS, type ReviewExit, type ReviewFocus, type TakeReviewTarget } from "./TakeReview";
 import { ConversationBubble, conversationBubbleClass, TakeConversation } from "./chats/TakeConversation";
 import { useComposerVoice } from "./chats/useComposerVoice";
@@ -652,6 +652,8 @@ export default function ProjectChat({
   useEffect(() => {
     if (freshReview) leavingReview(() => setTakeReview({ take: freshReview, focus: { step: "feedback" }, live: true }));
   }, [freshReview, leavingReview]);
+  const keepPlace = useKeepPlaceAbove(scrollRef, timeline[0]?.client_id ?? null);
+  useEarlierChatMessages(scrollRef, thread.olderCursor, thread.loadOlder, keepPlace, activeProject.arcId);
   const pinBottom = useProjectChatScroll(
     scrollRef,
     activeProject.arcId,
@@ -1066,7 +1068,7 @@ export default function ProjectChat({
           {chipLabel("finish_practice", locale)}
         </button>
       ) : null}
-      <ChatComposer phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
+      <ChatComposer personal phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
         above={askTarget ? <ProjectReviewContext target={askTarget} onClear={clearReplyContext} />
           : <ClipReplyContext messages={messages} enabled={!clipReply.cleared} onClear={clearReplyContext} />}

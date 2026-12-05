@@ -303,7 +303,7 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   expect(opening.textContent).toContain("What’s your next speaking challenge?");
   expect(host.textContent).not.toContain("What are you speaking about?");
   expect(host.textContent).not.toContain(QUESTION.body);
-  expect(host.querySelector("[data-load-older]")).not.toBeNull();
+  expect(host.querySelector("[data-load-older]")).toBeNull();
   expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
   const [upload, speak] = opening.querySelectorAll<HTMLButtonElement>("button");
   expect(upload.textContent).toBe("Upload presentation");
