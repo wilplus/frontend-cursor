@@ -13,6 +13,25 @@ export default function SimulatorCheck() {
   const [picked, setPicked] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [reviews, setReviews] = useState(0);
+  const [fileTrace, setFileTrace] = useState("");
+  useEffect(() => {
+    type NativeCall = (plugin: string, method: string, options: unknown) => Promise<unknown>;
+    const bridge = (window as unknown as { Capacitor?: { nativePromise?: NativeCall } }).Capacitor;
+    const original = bridge?.nativePromise;
+    if (!bridge || !original) return;
+    const trace = (value: string) => setFileTrace(previous => (previous + " " + value).trim());
+    const observe: NativeCall = (plugin, method, options) => {
+      if (plugin !== "ChatSurface" || !["pickAttachment", "readAttachment", "releaseAttachment"].includes(method)) {
+        return original.call(bridge, plugin, method, options);
+      }
+      trace(method);
+      const result = original.call(bridge, plugin, method, options);
+      void result.then(() => trace(method + " resolved"), () => trace(method + " rejected"));
+      return result;
+    };
+    bridge.nativePromise = observe;
+    return () => { if (bridge.nativePromise === observe) bridge.nativePromise = original; };
+  }, []);
   const [native, setNative] = useState({ editor: false, inline: false });
   useEffect(() => {
     const read = () => {
@@ -40,13 +59,14 @@ export default function SimulatorCheck() {
         <button type="button" className="self-start py-2 underline" onClick={() => setShowControls(true)}>Open conversation controls</button>
         <button type="button" className="self-start py-2" onClick={() => setPhotos(true)}>Open media conversation</button>
         {photos && <p>Media conversation active</p>}
+        {fileTrace && <p>{"File check: " + fileTrace}</p>}
         <div className="flex-1" />
         <ChatComposer key={String(photos)} phoneChat inputLabel="Fixture message" onSend={() => false} files={photos ? [
           { label: "Add a photo", scope: "simulator-media", accept: "image/*", sendFile: () => false },
           { label: "Send any file", scope: "simulator-media", sendFile: () => false },
         ] : [
           { label: "Upload presentation", scope: "simulator", accept: "application/pdf", sendFile: file => {
-            if (file.name !== "Chat-check.pdf" || file.size === 0) return false;
+            if (file.name !== "Chat-check.pdf" || file.size !== 378870) return false;
             setUploads(n => n + 1);
             return true;
           } },

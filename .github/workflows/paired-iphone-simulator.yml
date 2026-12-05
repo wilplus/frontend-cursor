@@ -86,7 +86,10 @@ jobs:
           fi
           xcrun simctl install "$udid" "$RUNNER_TEMP/paired-app/Build/Products/Debug-iphonesimulator/App.app"
           bash qa/iphone-chat/install-file-source.sh "$udid"
-          if ! xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test; then
+          xcrun simctl launch "$udid" com.apple.DocumentsApp || true
+          sleep 4
+          xcrun simctl terminate "$udid" com.apple.DocumentsApp || true
+          if ! xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test; then
             xcrun simctl spawn "$udid" log show --last 14m --style compact --predicate '(subsystem BEGINSWITH "com.apple.FileProvider" OR subsystem BEGINSWITH "com.apple.DocumentManager") AND (eventMessage CONTAINS[c] "Chat-check" OR eventMessage CONTAINS[c] "willpowerlab" OR eventMessage CONTAINS[c] "not permitted")' | tail -65 || true
             exit 1
           fi

@@ -32,7 +32,7 @@ final class ChatAttachmentPicker: NSObject, UIDocumentPickerDelegate, UIAdaptive
                 call.reject("The document picker is busy.", "BUSY")
                 return
             }
-            let picker = UIDocumentPickerViewController(forOpeningContentTypes: Self.types(for: call.getString("accept") ?? ""), asCopy: false)
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: Self.types(for: call.getString("accept") ?? ""), asCopy: true)
             picker.delegate = self
             picker.allowsMultipleSelection = false
             self.pending = call
@@ -87,16 +87,10 @@ final class ChatAttachmentPicker: NSObject, UIDocumentPickerDelegate, UIAdaptive
             let copy = self.folder.appendingPathComponent(token)
             do {
                 try FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
-                var coordinationError: NSError?
-                var copyError: Error?
-                NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: [], error: &coordinationError) { url in
-                    do { try FileManager.default.copyItem(at: url, to: copy) } catch { copyError = error }
-                }
-                if let error = coordinationError { throw error }
-                if let error = copyError { throw error }
+                let type = (try? source.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: source.pathExtension)
+                try self.storeImport(source, at: copy)
                 let info = try copy.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey])
                 guard info.isRegularFile == true, let size = info.fileSize else { throw CocoaError(.fileReadUnknown) }
-                let type = (try? source.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: source.pathExtension)
                 call.resolve(["path": token, "name": source.lastPathComponent, "bytes": size,
                               "mimeType": type?.preferredMIMEType ?? "application/octet-stream",
                               "lastModified": (info.contentModificationDate ?? Date()).timeIntervalSince1970 * 1000])
@@ -105,6 +99,24 @@ final class ChatAttachmentPicker: NSObject, UIDocumentPickerDelegate, UIAdaptive
                 call.reject("The selected file could not be opened.", "READ_FAILED")
             }
         }
+    }
+
+    private func storeImport(_ source: URL, at destination: URL) throws {
+        let manager = FileManager.default
+        let path = source.resolvingSymlinksInPath().standardizedFileURL.path
+        let temporary = manager.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL.path
+        // An imported file already in the app's private temporary directory is our copy.
+        if path.hasPrefix(temporary + "/") {
+            try manager.moveItem(at: source, to: destination)
+            return
+        }
+        var coordinationError: NSError?
+        var copyError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: source, options: [], error: &coordinationError) { url in
+            do { try manager.copyItem(at: url, to: destination) } catch { copyError = error }
+        }
+        if let error = coordinationError { throw error }
+        if let error = copyError { throw error }
     }
 
     private func file(_ call: CAPPluginCall) -> URL? {

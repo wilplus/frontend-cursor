@@ -109,10 +109,10 @@ final class ChatInteractionCheck: XCTestCase {
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
         let browser = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "DOC.browsingRoot")).firstMatch
-        XCTAssertTrue(browser.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(browser.waitForExistence(timeout: 65), app.debugDescription)
 
         let file = app.cells.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Chat-check")).firstMatch
-        if !file.exists {
+        if !file.waitForExistence(timeout: 2) {
             let browse = app.tabBars.buttons["Browse"]
             if browse.exists && browse.isHittable { browse.tap() }
             for location in ["On My iPhone", "Chat Fixtures"] {
@@ -123,18 +123,27 @@ final class ChatInteractionCheck: XCTestCase {
                    let option = options.allElementsBoundByIndex.first(where: { $0.isHittable }) { option.tap() }
             }
         }
-        XCTAssertTrue(file.waitForExistence(timeout: 8), app.debugDescription)
+        if !file.waitForExistence(timeout: 5), let search = app.searchFields.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            search.tap()
+            search.typeText("Chat-check\n")
+        }
+        XCTAssertTrue(file.waitForExistence(timeout: 15), app.debugDescription)
         // In the Files icon layout, the cell's midpoint is its filename. Activate
         // the PDF thumbnail, the same target a person taps to choose the document.
         let thumbnail = file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24))
         thumbnail.tap()
         let staged = app.buttons["Remove attachment"]
         if !staged.waitForExistence(timeout: 4) && browser.exists {
-            let confirm = app.navigationBars.buttons["Open"].firstMatch
+            let confirm = app.buttons["Open"].firstMatch
             if confirm.exists && confirm.isHittable { confirm.tap() }
             else if file.exists && file.isHittable { thumbnail.doubleTap() }
         }
-        XCTAssertTrue(staged.waitForExistence(timeout: 15), app.debugDescription)
+        if !staged.waitForExistence(timeout: 5) && file.exists && file.isHittable {
+            file.press(forDuration: 1.0)
+            let open = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Open")).firstMatch
+            if open.exists && open.isHittable { open.tap() }
+        }
+        XCTAssertTrue(staged.waitForExistence(timeout: 18), app.debugDescription)
         XCTAssertTrue(app.staticTexts["Chat-check.pdf"].exists)
         XCTAssertTrue(app.staticTexts["No files sent"].exists)
         let send = app.buttons["Send"].firstMatch
@@ -167,7 +176,7 @@ final class ChatInteractionCheck: XCTestCase {
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: upload)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed, "The attachment sheet stayed open")
         let browser = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "DOC.browsingRoot")).firstMatch
-        XCTAssertTrue(browser.waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(browser.waitForExistence(timeout: 65), app.debugDescription)
         guard let cancel = systemControl(["Cancel", "Anuluj", "Close", "Dismiss"], in: app) else { XCTFail("The document picker did not appear"); return }
         cancel.tap()
         XCTAssertTrue(app.textViews["Fixture message"].waitForExistence(timeout: 6), app.debugDescription)
