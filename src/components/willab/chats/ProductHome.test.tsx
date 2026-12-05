@@ -473,7 +473,7 @@ describe("Personal chat list", () => {
       ),
     ));
 
-    expect(host.querySelector('[aria-label="Use Polish"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector('[aria-label="Używaj języka polskiego"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(host.querySelector('[role="status"]')?.textContent).toBe("Wczytywanie");
     await flush();
     expect(host.textContent).toContain("Nowy czat");

@@ -41,11 +41,13 @@ describe("UI locale foundation", () => {
   });
 
   it("falls back to English when Polish copy is not approved yet", () => {
-    expect(uiText("pl", "footerAbout")).toBe("About us");
+    expect(uiText("pl", "footerBrand")).toBe("WillpowerLab 2026");
     expect(uiText("en", "footerPrivacy")).toBe("Privacy");
   });
 
   it("serves the founder-approved Polish project and setup UI", () => {
+    expect(uiText("pl", "footerAbout")).toBe("O nas");
+    expect(uiText("pl", "openMenu")).toBe("Otwórz menu");
     expect(uiText("pl", "startNewProject")).toBe("Rozpocznij nowy projekt");
     expect(uiText("pl", "setupTimeLimitQuestion")).toBe("Czy masz limit czasu?");
     expect(uiTextWith("pl", "samePresentationAsTake", { take: 5 })).toBe(
