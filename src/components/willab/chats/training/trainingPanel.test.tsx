@@ -426,6 +426,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
     exercise: { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null } };
   const reviews: { id: string; start_ms: number; end_ms: number; observation: { kind: string; description: unknown; words: string } }[] = [];
   let declined: object | undefined;
+  let reinforced: object | undefined;
   let firstCommand: unknown;
   vi.mocked(bffFetch).mockImplementation(async (path, request) => {
     const url = String(path);
@@ -439,10 +440,18 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
       if (request?.method === "POST") {
         const label = request.json as Record<string, unknown>;
         if (label.action === "approve") {
-          expect(label).toMatchObject({ action: "approve", guided: true, review_id: "review-0", version: 1,
-            intervention: { decision: "reject", reason: "There is no useful exercise for this draft." } });
-          declined = label;
-          return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { review_id: "review-0", version: 1 } };
+          if (label.review_id === "review-0") {
+            expect(label).toMatchObject({ guided: true, version: 1,
+              intervention: { decision: "reject", reason: "There is no useful exercise for this draft." } });
+            declined = label;
+          } else {
+            expect(label).toMatchObject({ guided: true, review_id: "review-1", version: 1,
+              stamps: { spot: "yes", exercise: "changed", note: "changed" },
+              intervention: { decision: "approve", exercise: { tool: "rehearse", direction: "say_it", line: passages[1],
+                instruction: "Keep the same pace and energy.", goal: "Repeat the delivery that helped the reason land." } } });
+            reinforced = label;
+          }
+          return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { review_id: label.review_id, version: 1 } };
         }
         if (!firstCommand) {
           firstCommand = label.command_id;
@@ -458,9 +467,12 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
       } else {
         const complete = reviews.length === moments.length;
         body = { take, words, review_moments: moments, blind_pass_complete: complete, better_takes: [],
-          reviews: reviews.map((item, index) => ({ ...item, nomination: null, proposal: complete ? proposal : null,
-            versions: index === 0 && declined ? [{ version: 1, approved: declined, better_take_id: null }] : [],
-            coaching: complete && ["error", "praise"].includes(item.observation.kind) ? { ...proposal, coaching_text: "Draft feedback." } : null })),
+          reviews: reviews.map((item, index) => {
+            const approval = [declined, reinforced][index];
+            return { ...item, nomination: null, proposal: complete ? proposal : null,
+              versions: approval ? [{ version: 1, approved: approval, better_take_id: null }] : [],
+              coaching: complete && ["error", "praise"].includes(item.observation.kind) ? { ...proposal, coaching_text: "Draft feedback." } : null };
+          }),
           playback: { url: "/take.wav", duration_ms: 18900 } };
       }
     }
@@ -545,6 +557,30 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(declined).toBeDefined();
   expect(host.textContent).toContain("Review coaching · 2 / 2");
   expect(host.textContent).not.toContain("Accepted in Library");
+
+  await change("Right spot?", "yes");
+  await press("Next");
+  await change("Right coaching text and wording?", "yes");
+  await press("Next");
+  expect(field("Exercise").value).toBe("none");
+  expect(field("Exercise").disabled).toBe(false);
+  await change("Exercise", "rehearse");
+  expect(field("Words to practice").value).toBe(passages[1]);
+  await change("Retry instruction", "Keep the same pace and energy.");
+  await change("What should improve?", "Repeat the delivery that helped the reason land.");
+  await change("Right exercise?", "changed");
+  await change("Right note?", "changed");
+  await press("Next");
+  await press("Next");
+  await press("Accept in Library");
+  expect(reinforced).toBeDefined();
+  expect(host.textContent).toContain("Accepted in Library");
+
+  await change("Saved reviews", "review-1");
+  await press("Back");
+  await press("Back");
+  expect(field("Exercise").value).toBe("rehearse");
+  expect(field("Retry instruction").value).toBe("Keep the same pace and energy.");
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {
