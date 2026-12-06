@@ -41,6 +41,7 @@ WHY      Backend N704: the founder's whole Training panel. Backend N722:
          and Act it's place. Backend N719: a dropped check says so, and
          Try again asks after the same recording.
 */
+import ReviewDemonstration from "./ReviewDemonstration";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -370,6 +371,42 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   const savedUrl = new URL(window.location.href);
   expect(Object.fromEntries(savedUrl.searchParams)).toMatchObject({ tab: "library", take: take.id, review: "r" });
   expect(host.textContent).toContain(observation.description);
+});
+
+
+it("revoices a saved coach recording with the written direction and keeps both players", async () => {
+  const demo = { source: "coach_recording" as const, audio: "Y29hY2g=", content_type: "audio/webm" };
+  const rendered = { source: "elevenlabs_coach" as const, audio: "c3BlYWtlcg==", content_type: "audio/mpeg",
+    receipt: "signed-render", coach_demo: demo, delivery_direction: "A more energetic delivery." };
+  const onExample = vi.fn();
+  const exercise = { tool: "rehearse" as const, direction: "say_it", line: "The deadline is Friday.",
+    instruction: "Give the deadline a moment.", goal: "Make the deadline clear.", pause_after: null };
+  vi.mocked(bffFetch).mockImplementation(async (_path, options) => {
+    const request = options?.json as Record<string, unknown>;
+    if (request.action === "read_example") {
+      expect(request.version).toBe(1);
+      return { kind: "response", ok: true, status: 200, headers: new Headers(), body: demo };
+    }
+    expect(request).toMatchObject({ action: "preview_coach_voice", review_id: "review", guided: true,
+      version: 1, exercise, delivery_direction: "A more energetic delivery." });
+    expect(request).not.toHaveProperty("example");
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body: rendered };
+  });
+  function mount(example: typeof rendered | null) {
+    return <ReviewDemonstration active locale="en" path="/take/review" reviewId="review" exercise={exercise}
+      exactLine={exercise.line} voxtral={false} example={example} onExample={onExample}
+      savedExample={1} video={undefined} onVideo={() => undefined} disabled={false} onBusy={() => undefined} />;
+  }
+  await act(async () => root.render(mount(null)));
+  await settle();
+  expect(host.querySelector('audio[aria-label="Coach audio"]')?.getAttribute("src")).toContain(demo.audio);
+  await change("Delivery direction (optional)", "A more energetic delivery.");
+  await press("Generate in the speaker’s voice");
+  expect(onExample).toHaveBeenCalledWith(rendered);
+  await act(async () => root.render(mount(rendered)));
+  await settle();
+  expect(host.querySelector('audio[aria-label="Coach audio"]')?.getAttribute("src")).toContain(demo.audio);
+  expect(host.querySelector('audio[aria-label="Coach-guided example in the speaker’s voice"]')?.getAttribute("src")).toContain(rendered.audio);
 });
 
 it("labels one uploaded Take moment at a time and resumes at the first unsaved passage", async () => {

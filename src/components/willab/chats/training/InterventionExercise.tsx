@@ -19,7 +19,9 @@ export type Exercise = {
   tool: keyof typeof TOOLS; direction: string; line: string; instruction: string; goal: string; pause_after: number | null;
 };
 export type Example = {
-  audio: string; content_type: string; receipt?: string; source?: "voxtral_fragment"; source_claim_id?: string;
+  audio: string; content_type: string; receipt?: string;
+  source?: "voxtral_fragment" | "coach_recording" | "elevenlabs_coach"; source_claim_id?: string;
+  coach_demo?: Example; delivery_direction?: string;
 };
 export type Intervention = {
   exercise: Exercise; decision: "approve" | "reject"; reason: string; has_example?: boolean;
