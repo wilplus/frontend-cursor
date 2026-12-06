@@ -110,19 +110,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/navigation" "$RUNNER_TEMP/attachments"
           if [[ -d "$RUNNER_TEMP/ChatCheck.xcresult" ]]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ChatCheck.xcresult" --output-path "$RUNNER_TEMP/attachments"
-            python3 - <<'PY'
-            import json, pathlib, os, shutil
-            root = pathlib.Path(os.environ["RUNNER_TEMP"])
-            store = root / "attachments"
-            manifest = store / "manifest.json"
-            if manifest.exists():
-                for test in json.loads(manifest.read_text()):
-                    for item in test.get("attachments", []):
-                        name = item.get("suggestedHumanReadableName", "")
-                        src = store / item["exportedFileName"]
-                        for title in ("Chat list", "Native keyboard and draft", "Conversation after dismissal"):
-                            if title in name and src.is_file(): shutil.copyfile(src, root / "navigation" / (title + ".png"))
-            PY
+            python3 qa/iphone-chat/export-shots.py
           fi
           for shot in "$RUNNER_TEMP/navigation/"*.png; do
             [[ -f "$shot" ]] || continue
@@ -131,6 +119,7 @@ jobs:
             label=$(basename "$shot" .png)
             echo "QA_IMAGE_START $label"
             base64 -i "$thumb" | fold -w 120
+            echo
             echo "QA_IMAGE_END"
           done
       - uses: actions/upload-artifact@v4
