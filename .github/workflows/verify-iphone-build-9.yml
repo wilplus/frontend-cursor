@@ -85,24 +85,12 @@ jobs:
           xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/app" build
           xcrun simctl install "$udid" "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app"
           mkdir -p "$RUNNER_TEMP/navigation"
-          (
-            while [[ ! -e "$RUNNER_TEMP/capture-launch" ]]; do sleep .15; done
-            sleep 1
-            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Launch.png"
-          ) &
-          launch_pid=$!
-          (
-            while [[ ! -e "$RUNNER_TEMP/capture-swipe" ]]; do sleep .05; done
-            rm "$RUNNER_TEMP/capture-swipe"
-            sleep .16
-            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Cancelled-swipe-in-progress.png"
-            while [[ ! -e "$RUNNER_TEMP/capture-swipe" ]]; do sleep .05; done
-            sleep .32
-            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Back-swipe-in-progress.png"
-          ) &
-          swipe_pid=$!
-          trap 'kill "$server_pid" "$launch_pid" "$swipe_pid" 2>/dev/null || true' EXIT
+          xcrun simctl io "$udid" recordVideo --codec=h264 --force "$RUNNER_TEMP/navigation.mov" > "$RUNNER_TEMP/video-capture.log" 2>&1 &
+          video_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; kill -INT "$video_pid" 2>/dev/null || true' EXIT
           xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test
+          kill -INT "$video_pid"
+          wait "$video_pid" || true
       - name: Collect the simulator screenshots
         if: always()
         shell: bash
@@ -111,6 +99,11 @@ jobs:
           if [[ -d "$RUNNER_TEMP/ChatCheck.xcresult" ]]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ChatCheck.xcresult" --output-path "$RUNNER_TEMP/attachments"
             python3 qa/iphone-chat/export-shots.py
+          fi
+          if [[ -s "$RUNNER_TEMP/navigation.mov" ]]; then
+            python3 -m venv "$RUNNER_TEMP/film-env"
+            "$RUNNER_TEMP/film-env/bin/pip" install --quiet pillow numpy opencv-python-headless imageio-ffmpeg
+            "$RUNNER_TEMP/film-env/bin/python" qa/iphone-chat/check-swipe-frames.py
           fi
           for shot in "$RUNNER_TEMP/navigation/"*.png; do
             [[ -f "$shot" ]] || continue
