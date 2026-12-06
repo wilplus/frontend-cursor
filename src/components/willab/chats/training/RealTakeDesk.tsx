@@ -621,7 +621,7 @@ function useCoachingPackage(review: Review, draft: NonNullable<Review["coaching"
   const latest = review.versions.at(-1);
   const previous = latest?.approved.intervention;
   const praise = review.observation.kind === "praise";
-  const [exercise, setExercise] = useState(praise ? NO_EXERCISE : previous?.exercise ?? draft.exercise);
+  const [exercise, setExercise] = useState(previous?.exercise ?? (praise ? NO_EXERCISE : draft.exercise));
   const [coachingText, setCoachingText] = useState(latest?.approved.coaching_text ?? draft.coaching_text);
   const [rewrite, setRewrite] = useState(praise ? "" : latest?.approved.rewrite ?? draft.rewrite);
   const [textStamp, setTextStamp] = useState<Stamps["note"]>(latest?.approved.coaching_text_stamp ?? "");
@@ -671,7 +671,7 @@ function CoachingFields({ step, locale, path, review, tokens, targets, editor, l
   </>;
   if (step === 2) return <>
     <InterventionExercise locale={locale} path={path} reviewId={review.id} words={tokens} exercise={exercise}
-      fieldsOnly forceNoExercise={praise} targets={targets} onBusy={onBusy} disabled={locked}
+      fieldsOnly targets={targets} onBusy={onBusy} disabled={locked}
       onChange={editor.updateExercise} onPreview={editor.setExample} />
     <StampChoice locale={locale} label="exercise" value={training.stamps.exercise} disabled={locked} onChange={(value) => training.setStamp("exercise", value)} />
     {training.noteApplies && <StampChoice locale={locale} label="note" value={training.stamps.note} disabled={locked} onChange={(value) => training.setStamp("note", value)} />}
