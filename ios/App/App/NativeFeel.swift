@@ -26,6 +26,8 @@ public class NavigationPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setSwipeBack", returnType: CAPPluginReturnPromise),
     ]
 
+    private let chatBack = ChatPageBack()
+
     public override func load() {
         // The page at the standard size (N745): no zoom from the text size.
         DispatchQueue.main.async {
@@ -37,8 +39,12 @@ public class NavigationPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func setSwipeBack(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? false
+        let page = call.getString("chatPage").flatMap { ["list", "thread", "search"].contains($0) ? $0 : nil }
         DispatchQueue.main.async {
-            self.bridge?.webView?.allowsBackForwardNavigationGestures = enabled
+            if let web = self.bridge?.webView {
+                let surfaces = self.bridge?.plugin(withName: "ChatSurface") as? ChatSurfacePlugin
+                self.chatBack.configure(web: web, controls: surfaces?.controls, enabled: enabled, page: page)
+            }
             call.resolve()
         }
     }
