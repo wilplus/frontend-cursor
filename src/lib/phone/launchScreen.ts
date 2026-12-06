@@ -8,12 +8,10 @@ import { Capacitor } from "@capacitor/core";
  * an app version without the plugin have no launch screen to hide: nothing
  * runs for them. */
 
-/** The full-screen wait's mark (LoadingState, placement "viewport"). */
-export const VIEWPORT_WAIT = "[data-viewport-wait]";
+const STARTUP_WAITS = "[data-viewport-wait], [data-loading-surface='generic'], [data-chat-list-loading]";
 
-/** How long the site keeps watching for the page to draw. The app's own
- *  limit has passed by then, so there is nothing left to hide. */
-export const WATCH_MS = 8000;
+/** A slow or interrupted load must eventually expose the page's recovery controls. */
+export const WATCH_MS = 12000;
 
 let hidden = false;
 
@@ -25,9 +23,16 @@ function inAppWithLaunchScreen(): boolean {
   }
 }
 
-/** Is the page on screen, and not a full-screen wait? */
+/** Only the visible destination can hold launch. The iPhone keeps its other
+ *  chat panels mounted for Back, including their independent loading states. */
 export function pageHasDrawn(doc: Document): boolean {
-  return doc.querySelector(VIEWPORT_WAIT) === null;
+  const content = doc.querySelector("[data-app-content]") ?? doc.body;
+  if (!content.firstElementChild) return false;
+  return !Array.from(content.querySelectorAll<HTMLElement>(STARTUP_WAITS)).some(wait => {
+    if (wait.closest("[hidden]") || wait.checkVisibility?.() === false) return false;
+    const list = wait.closest("[data-chat-list]");
+    return !list?.querySelector("[data-chat-row]:not(:disabled)");
+  });
 }
 
 /** Hide the launch screen, once. Never throws. */
@@ -42,7 +47,12 @@ export function hideLaunchScreen(): void {
 /** Watch the page and hide the launch screen when it has drawn. Returns the
  *  function that stops watching. */
 export function watchLaunchScreen(doc: Document, win: Window): () => void {
-  if (hidden || !inAppWithLaunchScreen()) return () => undefined;
+  const root = doc.documentElement;
+  if (hidden || !inAppWithLaunchScreen()) {
+    delete root.dataset.iphoneLaunching;
+    return () => undefined;
+  }
+  if (root.hasAttribute("data-iphone-launching")) root.dataset.iphoneLaunching = "waiting";
   let frame = 0;
   let stopped = false;
   const stop = () => {
@@ -51,6 +61,11 @@ export function watchLaunchScreen(doc: Document, win: Window): () => void {
     win.clearTimeout(limit);
     if (frame) win.cancelAnimationFrame(frame);
   };
+  const reveal = () => {
+    delete root.dataset.iphoneLaunching;
+    hideLaunchScreen();
+    stop();
+  };
   // After the next paint, so the page is on screen before the mark leaves.
   const check = () => {
     if (stopped || frame) return;
@@ -58,14 +73,13 @@ export function watchLaunchScreen(doc: Document, win: Window): () => void {
       frame = win.requestAnimationFrame(() => {
         frame = 0;
         if (stopped || !pageHasDrawn(doc)) return;
-        hideLaunchScreen();
-        stop();
+        reveal();
       });
     });
   };
   const observer = new MutationObserver(check);
-  observer.observe(doc.body, { childList: true, subtree: true });
-  const limit = win.setTimeout(stop, WATCH_MS);
+  observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class", "disabled"] });
+  const limit = win.setTimeout(reveal, WATCH_MS);
   check();
   return stop;
 }

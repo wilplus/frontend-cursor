@@ -74,9 +74,9 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
     if (navigate) navigate(open); else open();
   }, [navigate]);
   const backPanel = () => setPanels(old => old.slice(0, -1));
-  useBackDismiss(showList, undefined, page === "thread" && !suspended);
-  useBackDismiss(backPanel, undefined, panels.includes("search") && !suspended);
-  useBackDismiss(backPanel, undefined, panels.includes("settings") && !suspended);
+  useBackDismiss(showList, undefined, page === "thread" && !suspended, "list");
+  useBackDismiss(backPanel, undefined, panels.includes("search") && !suspended, "list");
+  useBackDismiss(backPanel, undefined, panels.includes("settings") && !suspended, panels.includes("search") ? "search" : page);
   const openSettings = (language: boolean) => {
     setFocusLanguage(language);
     setPanels(old => old.at(-1) === "settings" ? old : [...old, "settings"]);
@@ -88,21 +88,21 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
   const inThread = page === "thread" || Boolean(suspended);
   const threadFront = inThread && !panel;
   useRevealMessage(main, hit, threadFront, clearHit);
-  return <WorkspaceSidebar.Provider value={{ iphone: true, needsSpace: false, show: showList, settings, profile, scope: viewKey + "/" + (own ?? "") }}>
+  return <WorkspaceSidebar.Provider value={{ iphone: true, threadVisible: threadFront, needsSpace: false, show: showList, settings, profile, scope: viewKey + "/" + (own ?? "") }}>
     <div data-chat-workspace data-iphone-chat className="relative flex h-full min-h-0 flex-1 flex-col bg-background">
-      {!suspended && threadFront && <div className="iphone-thread-nav">
+      {!suspended && <div data-iphone-page="thread" hidden={!threadFront} className="iphone-thread-nav">
         <button type="button" className="iphone-back" onClick={showList}><ChevronLeft size={22} />{copy.chats}</button>
         {profile}
       </div>}
-      <div ref={main} data-chat-main className="relative flex min-h-0 min-w-0 flex-1 flex-col" hidden={!threadFront}>
+      <div ref={main} data-iphone-page="thread" data-chat-main className="relative flex min-h-0 min-w-0 flex-1 flex-col" hidden={!threadFront}>
         <IPhoneSearchTarget.Provider value={threadFront ? hit : null}><ChatArtifactScope.Provider value={viewKey}>{children}</ChatArtifactScope.Provider></IPhoneSearchTarget.Provider>
       </div>
-      <div ref={list} data-iphone-list hidden={inThread || Boolean(panel)} className="min-h-0 flex-1 flex-col">
+      <div ref={list} data-iphone-page="list" data-iphone-list hidden={inThread || Boolean(panel)} className="min-h-0 flex-1 flex-col">
         <DumpPullBar><IPhoneNavigation branded onProfile={settings} profile={profile}/></DumpPullBar>
         <button type="button" className="iphone-search-button" onClick={() => setPanels(["search"])}><Search size={18}/>{copy.search}</button>
         {sidebar}
       </div>
-      {panels.includes("search") && <section hidden={panel !== "search"} className="iphone-panel">
+      {panels.includes("search") && <section data-iphone-page="search" hidden={panel !== "search"} className="iphone-panel">
         <IPhoneNavigation onBack={backPanel}/>
         <IPhoneChatSearch list={list} onSettings={openSettings} onOpen={(id, selected) => {
           const row = Array.from(list.current?.querySelectorAll<HTMLButtonElement>("[data-chat-row]") ?? []).find(el => el.dataset.chatRow === id);
@@ -111,7 +111,7 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
           row.click();
         }} />
       </section>}
-      {panel === "settings" && <section className="iphone-panel">
+      {panel === "settings" && <section data-iphone-page="settings" className="iphone-panel">
         <IPhoneNavigation onBack={backPanel} backLabel={panels.includes("search") ? copy.search : copy.chats}/>
         <h1>{copy.settings}</h1>
         <AccountMenu menu={account} inline />

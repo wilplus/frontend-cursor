@@ -73,3 +73,14 @@
 .chat-wait-logo { display: none; }
 html[data-app="native"] .chat-wait-logo { display: inline-flex; }
 html[data-app="native"] .chat-wait-spinner { display: none; }
+
+/* During an interactive Back gesture UIKit moves a snapshot of the foreground.
+   The mounted destination supplies the preview, including its web controls. */
+[data-iphone-chat][data-iphone-preview] { max-height: 100%; }
+[data-iphone-chat][data-iphone-preview] > [data-iphone-page] { display: none !important; }
+[data-iphone-chat][data-iphone-preview="list"] > [data-iphone-page="list"],
+[data-iphone-chat][data-iphone-preview="thread"] > [data-iphone-page="thread"],
+[data-iphone-chat][data-iphone-preview="search"] > [data-iphone-page="search"] { display: flex !important; }
+[data-iphone-chat][data-iphone-preview="thread"]:has([data-iphone-thread-header]) > .iphone-thread-nav { display: none !important; }
+[data-iphone-preview] [data-native-present] { opacity: 1 !important; }
+[data-iphone-preview] [data-native-present] > * { visibility: visible; }

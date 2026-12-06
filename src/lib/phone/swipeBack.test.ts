@@ -26,12 +26,14 @@ describe("the iPhone's edge swipe back", () => {
 
     noteSwipeBack({ topClosesOnBack: true });
     noteSwipeBack({ topClosesOnBack: true }); // unchanged: not sent again
+    noteSwipeBack({ chatPage: "list" });
     noteSwipeBack({ takeAtRisk: true });
     noteSwipeBack({ takeAtRisk: false });
     expect(plugin.setSwipeBack.mock.calls).toEqual([
       [{ enabled: true }],
+      [{ enabled: true, chatPage: "list" }],
       [{ enabled: false }],
-      [{ enabled: true }],
+      [{ enabled: true, chatPage: "list" }],
     ]);
   });
 });

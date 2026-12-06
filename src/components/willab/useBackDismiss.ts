@@ -1,4 +1,4 @@
-import { noteSwipeBack } from "@/lib/phone/swipeBack";
+import { noteSwipeBack, type ChatBackPage } from "@/lib/phone/swipeBack";
 import { useEffect, useRef } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -43,11 +43,12 @@ const dismissStack: symbol[] = [];
 /** The overlays that use Back for their own steps (an onBack handler): the
  *  iPhone's edge swipe stays off while one of them is on top (N681). */
 const stepsOnBack = new Set<symbol>();
+const chatDestinations = new Map<symbol, ChatBackPage>();
 
 /** Tells the app whether its edge swipe may go back (backend N681 item 2). */
 function noteTop(): void {
   const top = dismissStack[dismissStack.length - 1];
-  noteSwipeBack({ topClosesOnBack: top !== undefined && !stepsOnBack.has(top) });
+  noteSwipeBack({ topClosesOnBack: top !== undefined && !stepsOnBack.has(top), chatPage: top && chatDestinations.get(top) });
 }
 
 /** How many throwaway entries this module currently has on the history stack.
@@ -66,6 +67,7 @@ function removeFromStack(token: symbol): void {
   const i = dismissStack.lastIndexOf(token);
   if (i >= 0) dismissStack.splice(i, 1);
   stepsOnBack.delete(token);
+  chatDestinations.delete(token);
   noteTop();
 }
 
@@ -73,6 +75,7 @@ export function useBackDismiss(
   onClose: () => void,
   onBack?: () => boolean,
   enabled = true,
+  chatPage?: ChatBackPage,
 ): () => void {
   // Keep the latest callbacks without re-running the effect (a new closure each
   // render must NOT push a fresh history entry).
@@ -93,6 +96,7 @@ export function useBackDismiss(
     const token = Symbol("backDismiss");
     dismissStack.push(token);
     if (onBackRef.current) stepsOnBack.add(token);
+    if (chatPage) chatDestinations.set(token, chatPage);
     noteTop();
     // True once a Back/swipe (popstate) has already popped an entry for us. The
     // unmount cleanup must then NOT call back() again — a second pop would walk
@@ -151,7 +155,7 @@ export function useBackDismiss(
         window.history.go(-n);
       });
     };
-  }, [enabled]);
+  }, [enabled, chatPage]);
 
   // Call this immediately before triggering a forward navigation that will
   // unmount the overlay (e.g. router.push("/signup")), so the unmount cleanup

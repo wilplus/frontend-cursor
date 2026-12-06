@@ -36,13 +36,22 @@ describe("the iPhone app's launch screen", () => {
   });
 
   it("the launch screen stays through a full-screen wait and leaves when the page has drawn", async () => {
+    document.documentElement.dataset.iphoneLaunching = "boot";
     document.body.innerHTML = '<div data-viewport-wait=""></div>';
     const stop = watchLaunchScreen(document, window);
     await drawn();
     expect(hide).not.toHaveBeenCalled();
 
-    document.body.innerHTML = "<main>The chats</main>";
+    document.body.innerHTML = '<main data-loading-surface="generic"></main>';
     await drawn();
+    expect(hide).not.toHaveBeenCalled();
+    document.body.innerHTML = '<section hidden><div data-loading-surface="generic"></div></section><nav data-chat-list><div data-chat-list-loading></div></nav>';
+    await drawn();
+    expect(document.documentElement.dataset.iphoneLaunching).toBe("waiting");
+    expect(hide).not.toHaveBeenCalled();
+    document.querySelector("nav")!.innerHTML = "<button data-chat-row>My chat</button>";
+    await drawn();
+    expect(document.documentElement.hasAttribute("data-iphone-launching")).toBe(false);
     expect(hide).toHaveBeenCalledTimes(1);
     stop();
   });

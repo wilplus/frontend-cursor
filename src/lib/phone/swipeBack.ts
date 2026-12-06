@@ -12,14 +12,16 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 /*  back. The website and an app without the plugin: nothing.                 */
 /* -------------------------------------------------------------------------- */
 
+export type ChatBackPage = "list" | "thread" | "search";
+
 interface NavigationPlugin {
-  setSwipeBack(options: { enabled: boolean }): Promise<void>;
+  setSwipeBack(options: { enabled: boolean; chatPage?: ChatBackPage }): Promise<void>;
 }
 
 const Navigation = registerPlugin<NavigationPlugin>("Navigation");
 
-const state = { topClosesOnBack: false, takeAtRisk: false };
-let sent: boolean | null = null;
+const state = { topClosesOnBack: false, takeAtRisk: false, chatPage: undefined as ChatBackPage | undefined };
+let sent: string | null = null;
 
 function available(): boolean {
   try {
@@ -39,9 +41,11 @@ export function noteSwipeBack(part: Partial<typeof state>): void {
   Object.assign(state, part);
   if (!available()) return;
   const enabled = swipeBackAllowed(state);
-  if (enabled === sent) return;
-  sent = enabled;
-  void Navigation.setSwipeBack({ enabled }).catch(() => {
+  const chatPage = enabled ? state.chatPage : undefined;
+  const key = String(enabled) + (chatPage ?? "");
+  if (key === sent) return;
+  sent = key;
+  void Navigation.setSwipeBack({ enabled, ...(chatPage && { chatPage }) }).catch(() => {
     sent = null;
   });
 }
