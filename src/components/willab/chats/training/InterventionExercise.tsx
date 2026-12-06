@@ -98,7 +98,7 @@ export default function InterventionExercise({ locale, path, reviewId, words, ex
   const title = say("Feedforward example", "Przykład do powtórzenia");
   const change = (patch: Partial<Exercise>) => {
     const next = { ...exercise, ...patch };
-    if (!sameExerciseTarget(next, exercise)) {
+    if (!sameExerciseTarget(next, exercise) || next.line !== exercise.line) {
       next.instruction = "";
       next.goal = "";
     }
