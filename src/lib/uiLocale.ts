@@ -35,6 +35,11 @@ export type UiCopyKey =
   | "startOwnChat"
   | "editOwnChat"
   | "startNewProject"
+  | "newChat"
+  | "typeYourAnswer"
+  | "messageWill"
+  | "writeHere"
+  | "messageAboutProject"
   | "createNewProject"
   | "startFirstProject"
   | "startFirstRecording"
@@ -120,6 +125,11 @@ const UI_COPY: Record<UiLocale, Partial<Record<UiCopyKey, string>>> = {
     startOwnChat: "Start your own chat",
     editOwnChat: "Edit your chat",
     startNewProject: "Start a new project",
+    newChat: "New chat",
+    typeYourAnswer: "Type your answer",
+    messageWill: "Message Will",
+    writeHere: "Write here",
+    messageAboutProject: "Message about this project",
     createNewProject: "Create new project",
     startFirstProject: "Start your first project",
     startFirstRecording: "Start your first recording",
@@ -191,6 +201,11 @@ const UI_COPY: Record<UiLocale, Partial<Record<UiCopyKey, string>>> = {
     startOwnChat: "Utwórz własny czat",
     editOwnChat: "Edytuj swój czat",
     startNewProject: "Rozpocznij nowy projekt",
+    newChat: "Nowy czat",
+    typeYourAnswer: "Wpisz odpowiedź",
+    messageWill: "Napisz do Willa",
+    writeHere: "Napisz tutaj",
+    messageAboutProject: "Napisz o tym projekcie",
     createNewProject: "Utwórz nowy projekt",
     startFirstProject: "Rozpocznij pierwszy projekt",
     startFirstRecording: "Rozpocznij pierwsze nagranie",

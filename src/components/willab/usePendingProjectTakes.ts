@@ -9,6 +9,7 @@ import { readyForReview } from "@/lib/willab/takeExchange";
 export interface PendingProjectTake {
   key: string;
   ownerId: string;
+  chatId?: string;
   projectId: string | null;
   topic: string;
   takeIndex: number;
@@ -104,7 +105,7 @@ export function useProjectTakeHandoff(
   ownerId: string | null,
   pickedProject: TrainingArc | null,
   returnProject: TrainingArc | null,
-  openAccepted: (project: TrainingArc, sessionId: string) => void,
+  openAccepted: (project: TrainingArc, sessionId: string, originChatId?: string) => void,
 ) {
   const [key, setKey] = useState<string | null>(null);
   const [wait, openWait] = useState<PendingProjectTake | null>(null);
@@ -115,7 +116,7 @@ export function useProjectTakeHandoff(
   }, []);
   const takes = usePendingProjectTakes(ownerId, (pending, project, take) => {
     if (key === pending.key || pickedProject?.arcId === project.arcId) {
-      openAccepted(project, take.sessionId);
+      openAccepted(project, take.sessionId, pending.chatId);
       setKey(null);
     }
     openWait((current) => {

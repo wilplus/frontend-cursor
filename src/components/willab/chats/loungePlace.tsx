@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { isSpeakingCoachFeature } from "@/lib/willab/projectChat";
-import { TYPE_YOUR_ANSWER } from "../WillQuestion";
+import { uiText, type UiLocale } from "@/lib/uiLocale";
 
 /* -------------------------------------------------------------------------- */
 /*  Three chats over the one Lounge thread (backend N635, N636 items 1 to 5), */
@@ -65,6 +65,13 @@ export function inPlace(message: Placed, place: LoungePlace): boolean {
  *  a host's chat that takes Takes (`chat`), every row read for it, since
  *  the read itself is that chat's (?chat=, N648 item 8). */
 export function shownIn(message: Placed, place: LoungePlace | null, chat: string | null = null): boolean {
+  // One of the speaker's own chats is open (backend N700): its rows, as the
+  // backend labels them, and the rows typed here since.
+  const openOwnChat = openOwnChatNow();
+  if (openOwnChat && !chat) {
+    const labelled = ownChatOfRow(message);
+    if (labelled !== undefined) return labelled === openOwnChat;
+  }
   if (isSpeakingCoachFeature(message)) return !chat && (!place || place === "speaking");
   const own = chatOfRow(message);
   if (chat) return own === null || own === chat;
@@ -106,8 +113,9 @@ export function withHint<T extends { metadata?: Record<string, unknown> | null }
  *  stays visible in the shared thread. Never an `offer`: a row with one is
  *  drawn as Will's offer, never as one's own words. */
 export function typedHint(place: LoungePlace | null, arcId: string | null | undefined, chat: string | null = null): Record<string, unknown> | null {
-  if (!place) return null;
-  const here = chat ? { chat } : {};
+  const own = openOwnChatNow();
+  if (!place) return own ? { chat_id: own } : null;
+  const here = { ...(chat ? { chat } : {}), ...(own ? { chat_id: own } : {}) };
   if (place === "speaking" && arcId) return { place, arc_id: arcId, ...here };
   return { place, ...here };
 }
@@ -132,51 +140,81 @@ export function useOpenPlace(): LoungePlace | null {
   return useSyncExternalStore(subscribe, () => open, () => null);
 }
 
-/* A host's chat that takes Takes (backend N648 item 8): the Lounge is drawn
- * as the speaking chat, its rows read for that chat alone (?chat=). */
+// ── One of the speaker's own chats (backend N700) ──────────────────────
+let openOwn: string | null = null;
+let openOwnProject: string | null = null;
+const ownListeners = new Set<() => void>();
+
+/** The speaker's own chat open now (null: none, or before the list is read). */
+export function setOpenOwnChat(id: string | null, project: string | null = null): void {
+  if (openOwn === id && openOwnProject === project) return;
+  openOwn = id;
+  openOwnProject = project;
+  ownListeners.forEach((listen) => listen());
+}
+
+export function openOwnChatNow(): string | null {
+  return openOwn;
+}
+
+function subscribeOwnChat(listen: () => void) {
+  ownListeners.add(listen);
+  return () => { ownListeners.delete(listen); };
+}
+
+export function useOpenOwnChat(): string | null {
+  return useSyncExternalStore(subscribeOwnChat, () => openOwn, () => null);
+}
+
+export function useOwnChatForProject(project: string): string | null {
+  return useSyncExternalStore(subscribeOwnChat, () => project === openOwnProject ? openOwn : null, () => null);
+}
+
+// The open own chat's name, for its header; and a tap on that name, which
+// opens the rename in the list (founder, N700 item 4).
+let openOwnTitle: string | null = null;
+let renameAsk = 0;
+export function setOpenOwnChatTitle(title: string | null): void {
+  if (openOwnTitle === title) return;
+  openOwnTitle = title;
+  ownListeners.forEach((listen) => listen());
+}
+
+export function useOpenOwnChatTitle(): string | null {
+  return useSyncExternalStore((listen) => {
+    ownListeners.add(listen);
+    return () => ownListeners.delete(listen);
+  }, () => openOwnTitle, () => null);
+}
+
+export function askRenameOpenOwnChat(): void {
+  renameAsk += 1;
+  ownListeners.forEach((listen) => listen());
+}
+
+export function useRenameAsk(): number {
+  return useSyncExternalStore((listen) => {
+    ownListeners.add(listen);
+    return () => ownListeners.delete(listen);
+  }, () => renameAsk, () => 0);
+}
+
+/** The own chat a row belongs to: the backend's label, else the chat it was
+ *  typed in; undefined when neither says (the row is placed by its section). */
+export function ownChatOfRow(message: Placed): string | null | undefined {
+  const row = message as Placed & { own_chat_id?: unknown };
+  if (typeof row.own_chat_id === "string") return row.own_chat_id;
+  if (row.own_chat_id === null) return null;
+  const typed = (message.metadata as Record<string, unknown> | null | undefined)?.chat_id;
+  return typeof typed === "string" ? typed : undefined;
+}
+
+// The recorder reads the active hosted chat when it keeps a finished Take.
 let openChat: string | null = null;
-let openChatName = "";
-const chatListeners = new Set<() => void>();
-
-/** The door: the host's chat the Lounge is drawn for (null: none), and its
- *  name, for the chat's own messages drawn there. */
-export function setOpenChat(chat: string | null, name = ""): void {
-  if (openChat === chat && openChatName === name) return;
+export function setOpenChat(chat: string | null): void {
   openChat = chat;
-  openChatName = chat ? name : "";
-  chatListeners.forEach((listen) => listen());
 }
 
-/** The open host's chat's name ("" with none). */
-export function useOpenChatName(): string {
-  return useSyncExternalStore(subscribeChat, () => openChatName, () => "");
-}
-
-function subscribeChat(listen: () => void): () => void {
-  chatListeners.add(listen);
-  return () => chatListeners.delete(listen);
-}
-
-/** The host's chat whose Takes the Lounge draws now; null: none. */
-export function useOpenChat(): string | null {
-  return useSyncExternalStore(subscribeChat, () => openChat, () => null);
-}
-
-const askedThread = new Set<() => void>();
-
-/** From a host's chat that takes Takes: open the chat as it is today, with
- *  its bar, its answers and its "+" (N648 item 8); Back comes back here. */
-export function askForChatThread(): void {
-  askedThread.forEach((open) => open());
-}
-
-/** The door's ear for askForChatThread; returns the unsubscribe. */
-export function onAskedChatThread(open: () => void): () => void {
-  askedThread.add(open);
-  return () => askedThread.delete(open);
-}
-
-/** The same, read once (a recording just made, N648 item 8). */
 export function openChatNow(): string | null {
   return openChat;
 }
@@ -204,10 +242,10 @@ export function emptyHelloIn(place: LoungePlace | null, threadEmpty: boolean): b
 /** The text field's words (backend N640): "Message Will" in Will's chat,
  *  "Write here" in Principles; else the field's own, "Type your answer"
  *  (the speaking chat's, and everyone's without the ring). */
-export function placeholderIn(place: LoungePlace | null): string {
-  if (place === "will") return "Message Will";
-  if (place === "principles") return "Write here";
-  return TYPE_YOUR_ANSWER;
+export function placeholderIn(place: LoungePlace | null, locale: UiLocale = "en"): string {
+  if (place === "will") return uiText(locale, "messageWill");
+  if (place === "principles") return uiText(locale, "writeHere");
+  return uiText(locale, "typeYourAnswer");
 }
 
 const asked = new Set<(place: LoungePlace) => void>();

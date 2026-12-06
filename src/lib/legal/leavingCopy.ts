@@ -29,9 +29,8 @@ export const ACCOUNT_DELETION_CANCEL_ENABLED = true;
 
 /** Q17 A. The project delete's confirm states the 7-day window and a pending
  *  project shows its date. Its words are signed (W4 A); it goes on together
- *  with project Delete (PROJECT_DELETE_ENABLED in projectDeletionCopy.ts),
- *  which stays off until a project deletion can finish (S1 A). */
-export const PROJECT_DELETION_WINDOW_ENABLED = false;
+ *  with project Delete (PROJECT_DELETE_ENABLED in projectDeletionCopy.ts). */
+export const PROJECT_DELETION_WINDOW_ENABLED = true;
 
 export const LEAVING_COPY = {
   /** The ended state, while an account deletion with a future date is

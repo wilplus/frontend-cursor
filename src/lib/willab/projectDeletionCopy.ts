@@ -6,15 +6,11 @@
 /*  already trained stays." (leavingCopy.ts) to whichever body shows.         */
 /*                                                                            */
 /*  Delete lives in Data & consent's project list (N14, 2026-09-26), never    */
-/*  on the project picker. PROJECT_DELETE_ENABLED keeps it off until a        */
-/*  deletion can actually finish: the confirm promises "We'll finish within   */
-/*  7 days", and today a real one stops for review (N14.3; the founder kept   */
-/*  the four append-only feedback records as they are). Since N48.4 Q17 A a   */
-/*  project deletion completes by itself after a 7-day window; the window's   */
-/*  words are signed (W4 A, leavingCopy.ts) and go on with Delete itself.     */
+/*  on the project picker or chat sidebar. The request keeps the existing     */
+/*  seven-day cancellation window and completion job (N48.4 Q17 A).          */
 /* -------------------------------------------------------------------------- */
 
-export const PROJECT_DELETE_ENABLED = false;
+export const PROJECT_DELETE_ENABLED = true;
 
 export const PROJECT_DELETION_COPY = {
   title: (name: string) => `Delete "${name}"?`,

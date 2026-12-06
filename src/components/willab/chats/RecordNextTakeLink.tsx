@@ -1,16 +1,12 @@
 "use client";
 
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
+import { offersNextTake, type RecordingOffer } from "@/lib/willab/projectChat";
 import { ChatLink, ChatLinks } from "../WillQuestion";
 
-type RecordingOffer = {
-  suggested_action?: unknown;
-  suggested_actions?: unknown;
-};
-
-export function offersNextTake(offer?: RecordingOffer | null): boolean {
-  return offer?.suggested_action === "record_again" ||
-    (Array.isArray(offer?.suggested_actions) && offer.suggested_actions.includes("record_again"));
+/** The words of the link, also the project chat's "+" item. */
+export function recordNextTakeLabel(locale: string) {
+  return locale === "pl" ? "Nagraj kolejne podejście" : "Record the next take";
 }
 
 export default function RecordNextTakeLink({ offer, onRecord }: {
@@ -20,6 +16,6 @@ export default function RecordNextTakeLink({ offer, onRecord }: {
   const locale = useUiLocale();
   if (!offersNextTake(offer)) return null;
   return <ChatLinks>
-    <ChatLink label={locale === "pl" ? "Nagraj kolejne podejście" : "Record the next take"} onClick={onRecord} />
+    <ChatLink label={recordNextTakeLabel(locale)} onClick={onRecord} />
   </ChatLinks>;
 }

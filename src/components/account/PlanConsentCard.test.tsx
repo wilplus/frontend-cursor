@@ -71,18 +71,10 @@ describe("the plan's own yes in Data & consent", () => {
     expect(api.setPlanConsent).not.toHaveBeenCalled();
   });
 
-  it("off by default, and Turn on sends the yes", async () => {
+  it("has no grant action for a speaker with no saved consent", async () => {
     await render(ok(true, "unanswered"));
-    expect(container.textContent).toContain(COPY.planTitle);
-    expect(container.textContent).toContain(COPY.planOff);
-    expect(button(COPY.turnOn)?.getAttribute("aria-checked")).toBe("false");
-
-    api.setPlanConsent.mockResolvedValue(ok(true, "granted"));
-    await act(async () => button(COPY.turnOn)?.click());
-    await flush();
-    expect(api.setPlanConsent).toHaveBeenCalledWith(true);
-    expect(container.textContent).toContain(COPY.planOn);
-    expect(container.textContent).not.toContain(COPY.planOffDone);
+    expect(container.innerHTML).toBe("");
+    expect(api.setPlanConsent).not.toHaveBeenCalled();
   });
 
   it("asks first, and says deleted only after it is", async () => {
@@ -97,7 +89,6 @@ describe("the plan's own yes in Data & consent", () => {
     await act(async () => button(COPY.turnOff, group)?.click());
     await flush();
     expect(api.setPlanConsent).toHaveBeenCalledWith(false);
-    expect(container.textContent).toContain(COPY.planOff);
     expect(container.querySelector('[role="status"]')?.textContent).toBe(COPY.planOffDone);
   });
 

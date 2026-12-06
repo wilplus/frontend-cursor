@@ -45,6 +45,10 @@ CLAUDE.md points here.
    switch is off: Skip is not remembered and it asks again before the next
    Take; Yes turns it on and it is never asked again.
 
+### Your projects
+
+Open **Your projects** from Settings (N735, N737). The list includes archived personal chats and projects. An archived chat without a project offers **Request deletion**. Confirming sends a request for scoped review. The row stays archived and shows **Deletion requested** after the request is saved. **Cancel deletion** withdraws the pending request. A linked project uses the existing signed confirmation, seven-day cancellation window and deletion process.
+
 ### How it scrolls (the reason for the lock)
 
 - Every step scrolls from its true top to its last button on any phone. A
@@ -216,6 +220,7 @@ The founder in the Claude Code chat: "in the hamburger change the data & consent
 page's title and the recording screen's line, "yes change it to “Settings”". Written in the present tense.
 
 - The ☰ menu's row for this page reads **Settings**, orange on light orange while you are on it.
+- In iPhone chat, Profile shows this same **Settings** link directly above the language section with the other account actions (N756).
 - The page's title reads **Settings**, and so does the link to it on the screen for an account being deleted.
 - The recording screen's line after the consent was withdrawn reads "Recording is off because you withdrew your
   consent. You can turn it back on in Settings."
@@ -236,23 +241,7 @@ tense.
 Approved on the clickable prototype <https://claude.ai/artifact/3GtUo7eVdf9SAhZQCDsTR7>:
 "approved as drawn".
 
-- A card on Data & consent, **Personal answers in your plan**, between Help
-  improve WillpowerLab and WhatsApp (after AI version of your voice when that
-  card shows). On: "Will asks how stressed and how ready you feel, what
-  worries you, and how you feel before each Take. Your coach and Will use the
-  answers to shape your plan." and **Turn off**, which asks first, in the shape
-  of the training card's turn-off question: **Turn off personal answers?** /
-  "We stop asking, and delete the personal answers you have given. Your plan
-  stays." The outcome line, only once the answers are deleted: "Off. We
-  deleted your personal answers." Off: "Off. Turn it on and Will asks how
-  stressed and how ready you feel, what worries you, and how you feel before
-  each Take." and **Turn on**.
-- Hidden for anyone the backend answers `enabled: false` (the switch
-  `PLAN_CONSENT_ENABLED`, off until Privacy 3.9 is published, or the plan's
-  ring).
-- Will's own ask for the same yes, in the Lounge, with **Read more** (Privacy
-  section 4e in a window, **Continue** to close), is the plan's rule D5:
-  [`the-plan.md`](the-plan.md).
+- N739 retired the practice Plan and its consent prompt. **Saved personal answers** remains available in Data & consent for speakers with a prior grant. Its confirmation deletes the stored personal answers through the existing withdrawal flow. The confirmation appears after successful deletion.
 
 ### Amended 2026-10-27: WhatsApp as a way in (backend N214)
 
@@ -491,6 +480,8 @@ Every prototype link in §1, in the order it first appears:
 - <https://claude.ai/artifact/CKYJznNCva7EPmHtCkNQMS>
 
 ## 6. Changes
+
+- 2026-11-25 · Isolated local baseline prototype (N697) · `Phase1AcceptanceFlow` accepts an explicit local transport while retaining its existing production actions by default. The local entry shows the same stored policy bytes, country choice and independent recording-consent tick, sends the same hashes through the normal processing-authorization endpoints, and rereads authorization before mounting the recording flow. The development bridge holds only the isolated founder test profile's credential on the server. The signed-in pilot entry checks the backend grant before mounting this same consent flow and uses the ordinary signed-in transport (N703). Founder-Approved: baseline app prototype requested in the valence recogniser chat and relayed to general design, 25 November 2026.
 
 One line each, newest first: `date · N · what changed · PR`.
 

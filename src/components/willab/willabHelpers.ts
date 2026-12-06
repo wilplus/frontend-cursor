@@ -13,6 +13,14 @@ import { speakingCoachMessages } from "@/lib/willab/projectChat";
 /** Bot history window (turns) the Lounge passes to /v2/chat/query (§3/§7). */
 export const LOUNGE_HISTORY_TURNS = 20;
 
+export function isRetiredCoachScheduling(
+  message: Pick<LoungeMessage, "role" | "metadata">
+): boolean {
+  const handoff = message.metadata?.human_coach_handoff as { book?: unknown; send?: unknown } | undefined;
+  return message.role === "bot" && (typeof message.metadata?.plan === "string" ||
+    (handoff?.book === true && handoff.send !== true));
+}
+
 /** Founder-approved presentation retirements. Stored rows remain available for
  * audit/recovery; only exact server-authored metadata discriminators are
  * omitted from the visible Lounge thread. Keep these checks strict so malformed
@@ -20,7 +28,7 @@ export const LOUNGE_HISTORY_TURNS = 20;
 export function isRetiredLoungeMessage(
   message: Pick<LoungeMessage, "role" | "kind" | "metadata">
 ): boolean {
-  return (
+  return isRetiredCoachScheduling(message) || (
     message.role === "bot" &&
     ((message.kind === "cadence" && message.metadata?.beat === 0) ||
       (message.kind === "text" && message.metadata?.note === "human_check") ||
@@ -40,7 +48,9 @@ export function isRetiredLoungeMessage(
         message.metadata?.note === "feedback_digest") ||
       // Best Presentation is retired (L1; second plan, 2026-10-05): the
       // server no longer posts its card, and the ones already written hide.
-      message.kind === "best_presentation_ready")
+      message.kind === "best_presentation_ready" ||
+      Boolean(message.metadata?.vv_setup_receipt || message.metadata?.vv_warmup ||
+        message.metadata?.baseline_clip))
   );
 }
 

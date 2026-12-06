@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   beginSetupDraft,
+  beginSetupDraftWithTopic,
   listSetupDrafts,
   readActiveSetupDraft,
   saveSetupDraft,
@@ -50,5 +51,12 @@ describe("setup drafts", () => {
     saveSetupDraft("u1", activeId("u1"), { ...BLANK, topic: "mine" });
     expect(listSetupDrafts("u2")).toEqual([]);
     expect(listSetupDrafts(null)).toEqual([]);
+  });
+
+  it("keeps a deck uploaded from the chat before the first setup answer", () => {
+    const deck = { presentationRef: "/files/slides.pdf", slides: [{ title: "Pilot", body: "Approve the pilot" }] };
+    beginSetupDraftWithTopic("u1", null, deck);
+    expect(readActiveSetupDraft("u1")?.draft).toMatchObject({ topic: "", ...deck });
+    expect(readActiveSetupDraft("u2")).toBeNull();
   });
 });

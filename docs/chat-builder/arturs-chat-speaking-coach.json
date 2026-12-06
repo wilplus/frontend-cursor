@@ -57,9 +57,6 @@
     "publicLink": "hardcoded_will",
     "invite": "Tell me what you'd like to do, and I'll show you where.",
     "subtitle": "You run this chat.",
-    "historyCard": {
-      "showProgress": true
-    },
     "questions": []
   },
   "will": {
@@ -286,7 +283,6 @@
             "Processing your recording",
             "Transcribing your take",
             "Building your Ideal Text",
-            "Finding feedback moments",
             "Finding your anchors"
           ]
         }
