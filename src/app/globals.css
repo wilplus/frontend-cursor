@@ -884,3 +884,28 @@ html[data-app="native"] :is([data-loading-bubble], [data-typing-glyph])::before 
   }
 }
 @keyframes iphone-logo-pulse { from { opacity: .6; } to { opacity: 1; } }
+
+/* iOS can time out its storyboard before the first network read returns. The
+   matching web frame is already painted beneath it, including on cold launch. */
+[data-iphone-launch-cover] { display: none; }
+html[data-iphone-launching] [data-iphone-launch-cover] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: #fff;
+}
+html.dark[data-iphone-launching] [data-iphone-launch-cover] { background: #000; color: #fff; }
+[data-iphone-launch-cover]::after {
+  content: "";
+  width: 64px;
+  height: 64px;
+  background-color: #000;
+  -webkit-mask: url("/brand/willpowerlab-mark.svg") center / contain no-repeat;
+  mask: url("/brand/willpowerlab-mark.svg") center / contain no-repeat;
+}
+html.dark [data-iphone-launch-cover]::after { background-color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-iphone-launch-cover]::after { animation: iphone-logo-pulse .6s ease-in-out infinite alternate; }
+}

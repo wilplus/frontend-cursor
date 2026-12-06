@@ -48,19 +48,22 @@ it("opens another personal chat even when its screen key is the same and Back re
   const root = createRoot(host);
   const render = (opened: number) => act(async () => root.render(<UiLocaleProvider initialLocale="en">
     <IPhoneChatWorkspace sidebar={<button>My conversation</button>} viewKey="coach" opened={opened}>
-      <div>Conversation history</div>
+      <ChatComposer phoneChat onSend={async () => true} />
     </IPhoneChatWorkspace>
   </UiLocaleProvider>));
   try {
     await render(0);
     const list = host.querySelector<HTMLElement>("[data-iphone-list]")!;
     expect(list.hidden).toBe(false);
+    expect(input.action).toBeUndefined();
     expect(list.querySelector("h1")).toBeNull();
     await render(1);
     expect(list.hidden).toBe(true);
+    expect(input.action).toBeTypeOf("function");
     const back = host.querySelector<HTMLButtonElement>(".iphone-thread-nav .iphone-back")!;
     await act(async () => back.click());
     expect(list.hidden).toBe(false);
+    expect(input.action).toBeUndefined();
     await render(2);
     expect(list.hidden).toBe(true);
     expect(host.querySelector<HTMLElement>("[data-chat-main]")!.hidden).toBe(false);

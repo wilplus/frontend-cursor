@@ -8,6 +8,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
+        // Use the last resolved app appearance until the current account and system answer.
+        window?.overrideUserInterfaceStyle = AppearancePlugin.launchStyle
+        window?.backgroundColor = .systemBackground
         // Ours, not Capacitor's plain one: it registers the app's native
         // plugins (WillpowerLabBridge.swift). The storyboard is not used here.
         window?.rootViewController = WillpowerLabViewController()

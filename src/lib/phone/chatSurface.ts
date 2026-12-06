@@ -63,7 +63,7 @@ export function boxOf(element: Element): NativeBox {
   return { x, y, width, height };
 }
 function exposed(element: HTMLElement, box: NativeBox, decorative: boolean) {
-  if (!element.isConnected || !box.width || !box.height || document.hidden || element.parentElement?.closest("[data-native-present]")) return false;
+  if (!element.isConnected || element.closest("[hidden]") || !box.width || !box.height || document.hidden || element.parentElement?.closest("[data-native-present]")) return false;
   const x = box.x + box.width / 2;
   const top = Math.max(box.y + 2, 1);
   const bottom = Math.min(box.y + box.height - 2, window.innerHeight - 1);
@@ -155,7 +155,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       }
     };
     const update = () => {
-      if (!active) return;
+      if (!active || element.closest("[data-iphone-preview]")) return;
       const box = boxOf(element);
       const data = hasIPhoneChat() && exposed(element, box, kind === "mark") ? latest.current.model() : null;
       if (!data) { if (last) { last = ""; remove(); } return; }

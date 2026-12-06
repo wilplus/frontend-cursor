@@ -28,7 +28,7 @@ export function useIPhoneComposer(options: Options) {
   }, [sidebar?.scope, options.enabled]);
   const latest = useRef(options);
   latest.current = options;
-  useChatSurface(form, "editor", Boolean(options.enabled && sidebar?.iphone && !options.fallback.some(Boolean)), () => {
+  useChatSurface(form, "editor", Boolean(options.enabled && sidebar?.iphone && sidebar.threadVisible !== false && !options.fallback.some(Boolean)), () => {
     const node = form.current;
     if (!node || node.querySelector('[aria-expanded="true"]:not([data-chat-files])') || document.querySelector('[role="dialog"], [aria-modal="true"]')) return null;
     const mic = node.querySelector<HTMLButtonElement>("[data-chat-mic]");

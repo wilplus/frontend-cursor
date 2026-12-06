@@ -10,7 +10,7 @@ import { uiText } from "@/lib/uiLocale";
 import DumpPullBar from "../DumpPullBar";
 import { ChatArtifactScope } from "./ChatArtifact";
 
-export const WorkspaceSidebar = createContext<{ needsSpace: boolean; show: () => void; iphone?: boolean; profile?: ReactNode; settings?: () => void; scope?: string } | null>(null);
+export const WorkspaceSidebar = createContext<{ needsSpace: boolean; show: () => void; iphone?: boolean; threadVisible?: boolean; profile?: ReactNode; settings?: () => void; scope?: string } | null>(null);
 
 /** Whether the workspace header needs room for its top-left sidebar icon. */
 export function useWorkspaceSidebar() {

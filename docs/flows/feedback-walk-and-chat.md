@@ -2640,6 +2640,8 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-06 · N768 · The iPhone keyboard dismisses on a background tap, a downward drag, or leaving the conversation. Back moves the header, messages and composer together and can be cancelled. Cold launch uses the monochrome mark until the first usable screen.
+
 - 2026-12-06 · N767 · "On stage tomorrow" is read as a stage, so the next question asks who is in the audience. The question about who is listening is asked once, and the next message is kept. No new words. The retired warm-up lines stay off the screen.
 - 2026-12-05 · N765 · The iPhone renders its chat layout from the first paint. Its row menu runs the existing Edit and Archive actions; its attachment menu keeps the editor in place. Conversation rows have space between them and waits use the monochrome mark. On earlier iPhone builds, leaving the conversation also dismisses its attachment menu.
 
