@@ -26,6 +26,13 @@ afterEach(() => {
   document.documentElement.lang = "en";
 });
 
+it("keeps the recovery reason and its reference in Polish", async () => {
+  const { recoveryText } = await import("./processingCopy");
+  expect(recoveryText("pl", "Analysis failed (HTTP 503). Try again in a moment. (Reference: abc123)"))
+    .toBe("Analiza nie powiodła się (HTTP 503). Spróbuj ponownie za chwilę. (Numer zgłoszenia: abc123)");
+  expect(recoveryText("pl", "Your saved title")).toBe("Your saved title");
+});
+
 describe("the Take processing wait", () => {
   it("keeps the three-dot mark, starts at 1%, and explains the safe close", () => {
     mount(
