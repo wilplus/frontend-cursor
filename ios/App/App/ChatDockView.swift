@@ -17,6 +17,7 @@ final class ChatDockView: UIView, UITextViewDelegate {
     private var attachmentOptions: [ChatMenuItem] = []
     private var revision = 0
     private var viewportTop: CGFloat = 0
+    var isEditing: Bool { input.isFirstResponder }
 
     init(action: @escaping ChatSurfaceAction) {
         self.action = action
@@ -193,7 +194,11 @@ final class ChatDockView: UIView, UITextViewDelegate {
     @objc private func stopTapped() { action("mic", [:]) }
     @objc private func primaryTapped() {
         if recording { action("finish", [:]); return }
-        if hasWords || hasAttachment { action("send", ["value": input.text ?? "", "revision": revision]); return }
+        if hasWords || hasAttachment {
+            input.resignFirstResponder()
+            action("send", ["value": input.text ?? "", "revision": revision])
+            return
+        }
         input.resignFirstResponder()
         action("mic", [:])
     }

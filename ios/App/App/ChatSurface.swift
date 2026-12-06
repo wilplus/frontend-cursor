@@ -5,7 +5,7 @@ import WebKit
 // React owns the authenticated conversation and its actions. Native views exist
 // only while their corresponding controls are visible in the web view.
 @objc(ChatSurfacePlugin)
-public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
+public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin, UIGestureRecognizerDelegate {
     public let identifier = "ChatSurfacePlugin"
     public let jsName = "ChatSurface"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -16,6 +16,9 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "readAttachment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "releaseAttachment", returnType: CAPPluginReturnPromise)
     ]
+    let controls = ChatControlsContainer()
+    private let backgroundTap = UITapGestureRecognizer()
+    private let downwardDrag = UIPanGestureRecognizer()
     private let attachments = ChatAttachmentPicker()
     private var slots: [String: UIView] = [:]
     private var navigation: NSKeyValueObservation?
@@ -29,6 +32,13 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func releaseAttachment(_ call: CAPPluginCall) { attachments.release(call) }
 
     public override func load() {
+        for gesture in [backgroundTap, downwardDrag] {
+            gesture.cancelsTouchesInView = false
+            gesture.delaysTouchesEnded = false
+            gesture.delegate = self
+        }
+        backgroundTap.addTarget(self, action: #selector(dismissKeyboard))
+        downwardDrag.addTarget(self, action: #selector(dragged(_:)))
         navigation = bridge?.webView?.observe(\.url, options: [.old, .new]) { [weak self] _, change in
             // Fragment navigation belongs to the mounted conversation. A fresh document
             // installs new slots after the old page releases its own during pagehide.
@@ -37,6 +47,7 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
             guard previous != next else { return }
             DispatchQueue.main.async {
                 guard let self, !self.slots.isEmpty else { return }
+                self.controls.endEditing(true)
                 self.slots.values.forEach { $0.removeFromSuperview() }
                 self.slots.removeAll()
                 self.bridge?.triggerWindowJSEvent(eventName: "willabChatSurfacesReset")
@@ -46,17 +57,29 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func remove(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            if let id = call.getString("id") { self.slots.removeValue(forKey: id)?.removeFromSuperview() }
+            if let id = call.getString("id"), let slot = self.slots.removeValue(forKey: id) {
+                slot.endEditing(true)
+                slot.removeFromSuperview()
+            }
             call.resolve()
         }
     }
 
     @objc func present(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            guard let web = self.bridge?.webView, let host = web.superview, web.window != nil,
+            guard let web = self.bridge?.webView, let parent = web.superview, web.window != nil,
                   let id = call.getString("id"), let kind = call.getString("kind"),
                   let rect = chatBox(call.options["box"]), let model = call.options["model"] as? [String: Any] else {
                 call.reject("Chat surface unavailable"); return
+            }
+            let host = self.controls
+            if host.superview !== parent {
+                host.frame = parent.bounds
+                host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                parent.insertSubview(host, aboveSubview: web)
+                parent.addGestureRecognizer(self.backgroundTap)
+                parent.addGestureRecognizer(self.downwardDrag)
+                web.scrollView.keyboardDismissMode = .interactive
             }
             let origin = web.scrollView.contentOffset
             let inset = web.scrollView.adjustedContentInset
@@ -116,11 +139,49 @@ public final class ChatSurfacePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc private func dismissKeyboard() { controls.endEditing(true) }
+
+    @objc private func dragged(_ gesture: UIPanGestureRecognizer) {
+        if gesture.state == .began { dismissKeyboard() }
+    }
+
+    public func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        guard gesture === downwardDrag else { return true }
+        let v = downwardDrag.velocity(in: controls)
+        return v.y > abs(v.x)
+    }
+
+    public func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard !controls.isHidden, let touched = touch.view,
+              slots.values.contains(where: { ($0 as? ChatDockView)?.isEditing == true ||
+                                              ($0 as? UISearchBar)?.searchTextField.isFirstResponder == true })
+        else { return false }
+        // Let typing, selection handles, attachment menus and native buttons own their touches.
+        var ancestor: UIView? = touched
+        while let view = ancestor {
+            if view is UIControl || view is UITextView || view is UISearchBar || view is ChatDockView { return false }
+            if view === controls || view === bridge?.webView { return true }
+            ancestor = view.superview
+        }
+        return false
+    }
+
+    public func gestureRecognizer(_ gesture: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
     private func install(_ view: UIView, id: String, host: UIView) {
         guard slots[id] !== view || view.superview !== host else { return }
         slots[id]?.removeFromSuperview()
         slots[id] = view
         host.addSubview(view)
+    }
+}
+
+// Only controls intercept touches. The live conversation still receives its own scrolls and taps.
+final class ChatControlsContainer: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let target = super.hitTest(point, with: event)
+        return target === self ? nil : target
     }
 }
 
@@ -164,6 +225,7 @@ private final class ChatRowsView: UITableView, UITableViewDataSource, UITableVie
         super.init(frame: .zero, style: .plain)
         dataSource = self
         delegate = self
+        keyboardDismissMode = .interactive
         rowHeight = 64
         delaysContentTouches = false
         estimatedRowHeight = 0
@@ -354,9 +416,9 @@ private final class ChatNavigationBar: UIView {
     }
     required init?(coder: NSCoder) { nil }
 
-    @objc private func goBack() { action("back", [:]) }
+    @objc private func goBack() { window?.endEditing(true); action("back", [:]) }
     @objc private func openTitle() { action("title", [:]) }
-    @objc private func openProfile() { action("profile", [:]) }
+    @objc private func openProfile() { window?.endEditing(true); action("profile", [:]) }
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard gesture === pull else { return super.gestureRecognizerShouldBegin(gesture) }
         let v = pull.velocity(in: self)
