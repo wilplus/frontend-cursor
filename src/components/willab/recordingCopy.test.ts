@@ -53,10 +53,18 @@ describe("RECORDING_COPY", () => {
     expect(recordingWhere(2, 0, 3, null, "pl")).toBe("Nagranie 2 · Slajd 1 z 3");
     expect(answerWhere("Marta", 1, 3, "pl")).toBe("Marta · Slajd 2 z 3");
 
-    expect(recordingSlidesInLocale(DEFAULT_DECK, "pl")[0]).toMatchObject({
-      title: "Początek",
-      body: "O czym opowiesz — w jednym zdaniu.",
-    });
+    const contents = (locale: "en" | "pl") => recordingSlidesInLocale(DEFAULT_DECK, locale)
+      .map(({ title, body }) => [title, body]);
+    expect(contents("en")).toEqual([
+      ["Opening", "What you'll talk about, in one line."],
+      ["Main points", "1\n2\n3"],
+      ["Summary", "What you said, and what's next."],
+    ]);
+    expect(contents("pl")).toEqual([
+      ["Początek", "O czym opowiesz — w jednym zdaniu."],
+      ["Główne punkty", "1\n2\n3"],
+      ["Podsumowanie", "Co zostało powiedziane i co dalej."],
+    ]);
     const speakerSlide = [{ title: "Opening", body: "My English customer story" }];
     expect(recordingSlidesInLocale(speakerSlide, "pl")).toEqual(speakerSlide);
   });

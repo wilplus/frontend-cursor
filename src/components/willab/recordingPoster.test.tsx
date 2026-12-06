@@ -88,6 +88,7 @@ describe("the slide on the recording screen", () => {
     show([...DEFAULT_DECK]);
     expect(poster()?.hasAttribute("data-slide-tall")).toBe(true);
     expect(poster()?.querySelector("h3")?.textContent).toBe("Opening");
+    expect(poster()?.textContent).toContain("What you'll talk about, in one line.");
 
     show([...DEFAULT_DECK], [{ slideIndex: 0, text: "Start with who pays" }]);
     expect(poster()).not.toBeNull();
