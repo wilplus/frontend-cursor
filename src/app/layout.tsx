@@ -118,7 +118,7 @@ export default function RootLayout({
 
   return (
     <html data-app={nativeApp ? "native" : undefined} lang={uiLocale} data-ui-locale={uiLocale} suppressHydrationWarning className={dmSerifDisplay.variable}>
-      {nativeApp && <head><script dangerouslySetInnerHTML={{ __html:
+      {nativeApp && <head><script nonce={requestHeaders.get("x-nonce") ?? undefined} dangerouslySetInnerHTML={{ __html:
         'if(window.matchMedia("(prefers-color-scheme: dark)").matches&&window.Capacitor?.isPluginAvailable?.("Appearance"))document.documentElement.classList.add("dark");if(location.pathname==="/chat"){const el=document.documentElement;el.dataset.iphoneLaunching="boot";setTimeout(()=>{if(el.dataset.iphoneLaunching==="boot")delete el.dataset.iphoneLaunching},12000)}',
       }} /></head>}
       {/*
