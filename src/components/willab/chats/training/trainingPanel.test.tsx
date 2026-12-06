@@ -375,8 +375,11 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
 it("labels one uploaded Take moment at a time and resumes at the first unsaved passage", async () => {
   const base = "/api/v2/user/speaking-patterns/real-takes";
   const take = { id: "whole-upload", take_index: 1, created_at: "2026-12-05T10:00:00Z" };
-  const moments = [{ start_ms: 500, end_ms: 5700 }, { start_ms: 6100, end_ms: 11600 }, { start_ms: 12000, end_ms: 15500 }];
-  const passages = ["Our deadline is Friday.", "Here's the reason.", "That's the plan."];
+  const moments = [
+    { start_ms: 500, end_ms: 5700 }, { start_ms: 6100, end_ms: 11600 },
+    { start_ms: 12000, end_ms: 15500 }, { start_ms: 16000, end_ms: 18500 },
+  ];
+  const passages = ["Our deadline is Friday.", "Here's the reason.", "That's the plan.", "Can you hear this?"];
   const words = moments.flatMap(({ start_ms, end_ms }, index) => {
     const tokens = passages[index].split(" ");
     const boundary = (wordIndex: number) => start_ms + Math.round((end_ms - start_ms) * wordIndex / tokens.length);
@@ -411,7 +414,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         const index = reviews.length;
         if (!index) expect(label.command_id).toBe(firstCommand);
         expect(label).toMatchObject({ action: "observe", blind: true, guided: true, ...moments[index],
-          kind: ["error", "praise", "control"][index], description: ["Give the deadline a beat.", "The reason lands.", "Leave it alone."][index] });
+          kind: ["error", "praise", "control", "unsure"][index], description: ["Give the deadline a beat.", "The reason lands.", "", ""][index] });
         const id = "review-" + index;
         reviews.push({ ...moments[index], id, observation: { kind: String(label.kind), description: label.description, words: passages[index] } });
         body = { review_id: id, version: 0 };
@@ -420,8 +423,8 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         body = { take, words, review_moments: moments, blind_pass_complete: complete, better_takes: [],
           reviews: reviews.map((item, index) => ({ ...item, nomination: null, proposal: complete ? proposal : null,
             versions: index === 0 && declined ? [{ version: 1, approved: declined, better_take_id: null }] : [],
-            coaching: complete && item.observation.kind !== "control" ? { ...proposal, coaching_text: "Draft feedback." } : null })),
-          playback: { url: "/take.wav", duration_ms: 15800 } };
+            coaching: complete && ["error", "praise"].includes(item.observation.kind) ? { ...proposal, coaching_text: "Draft feedback." } : null })),
+          playback: { url: "/take.wav", duration_ms: 18900 } };
       }
     }
     return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
@@ -442,6 +445,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await openTake();
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
   const passageAudio = () => host.querySelector<HTMLAudioElement>("form > [data-compact-player] audio")!;
+  const observationForm = () => field("Your judgment").form!;
   expect(passageAudio().getAttribute("src")).toBe("/take.wav");
   expect(passageAudio().currentTime).toBe(0.5);
   await press("Choose a fragment");
@@ -456,7 +460,11 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).not.toContain(passages[1]);
   expect(() => field("First word")).toThrow();
   expect(field("Your judgment").value).toBe("");
+  expect(field("What did you hear?").value).toBe("");
 
+  await change("Your judgment", "error");
+  expect(field("What did you hear?").required).toBe(true);
+  expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   await hear("error", "Give the deadline a beat.");
   expect(host.textContent).toContain("Couldn’t open or save this review");
   expect(field("Your judgment").value).toBe("error");
@@ -468,7 +476,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
 
   await press("Back");
   await openTake();
-  expect(host.textContent).toContain("First pass · 1 / 3");
+  expect(host.textContent).toContain("First pass · 1 / 4");
   expect(passageAudio().currentTime).toBe(6.1);
   await hear("praise", "The reason lands.");
   await press("Choose a fragment");
@@ -477,7 +485,18 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.querySelector("form p")?.textContent).toBe(passages[2]);
   await press("Back");
   expect(host.textContent).toContain(passages[2]);
-  await hear("control", "Leave it alone.");
+  for (const kind of ["control", "unsure"]) {
+    await change("Your judgment", kind);
+    const optionalNote = field("What did you hear? (optional)");
+    expect(optionalNote.value).toBe("");
+    expect(optionalNote.required).toBe(false);
+    expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    await press("Save observation");
+    if (kind === "control") {
+      expect(host.textContent).toContain("First pass · 3 / 4");
+      expect(host.textContent).not.toContain("Original Picker suggestion");
+    }
+  }
   expect(host.textContent).toContain("Review coaching · 1 / 2");
   expect(host.textContent).not.toContain("Save observation");
   expect(host.textContent).toContain("Give the deadline a beat.");

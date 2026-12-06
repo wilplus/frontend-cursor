@@ -40,6 +40,7 @@ const COPY = {
   first: ["First word", "Pierwsze słowo"],
   last: ["Last word", "Ostatnie słowo"],
   description: ["What did you hear?", "Co słyszysz?"],
+  optionalDescription: ["What did you hear? (optional)", "Co słyszysz? (opcjonalnie)"],
   judgement: ["Your judgment", "Twoja ocena"],
   chooseJudgment: ["Choose a judgment", "Wybierz ocenę"],
   error: ["Needs feedback", "Wymaga informacji zwrotnej"],
@@ -450,7 +451,8 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
   const start = moment?.start_ms ?? words[first].start_ms;
   const end = moment?.end_ms ?? words[last].end_ms;
   const selected = words.filter((word) => word.end_ms > start && word.start_ms < end);
-  const ready = kind && (description.trim() || (guided && (kind === "control" || kind === "unsure")));
+  const noteOptional = guided === true && (kind === "control" || kind === "unsure");
+  const ready = kind !== "" && (noteOptional || description.trim() !== "");
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (ready) void onSave({ action: "observe", blind: true, ...(guided ? { guided } : {}), start_ms: start, end_ms: end, kind, description });
@@ -486,9 +488,9 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
           <option key={name} value={name}>{say(locale, name)}</option>)}
       </select>
     </label>
-    <label className="flex flex-col gap-1">{say(locale, "description")}
-      <textarea className={patternInput} disabled={busy} value={description} maxLength={2000}
-        onChange={(e) => setDescription(e.target.value)} />
+    <label className="flex flex-col gap-1">{say(locale, noteOptional ? "optionalDescription" : "description")}
+      <textarea className={patternInput} disabled={busy} required={kind !== "" && !noteOptional}
+        value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
     </label>
     <button className={action(true)} disabled={busy || !ready} type="submit">{say(locale, busy ? "savingObservation" : "save")}</button>
   </form>;
