@@ -12,20 +12,22 @@ const labels = {
   mistral_coaching_writer: "Mistral",
 };
 type Component = keyof typeof labels;
-type Row = { component: Component; task?: string; source?: { snippet_id?: string; review_id?: string } } & Record<string, unknown>;
+type Row = { component: Component; task?: string; source?: { review_id?: string }; target?: { decision?: string } } & Record<string, unknown>;
 type Preview = {
   approval_version: number | null; split: string | null; fingerprint: string; rows: Row[]; missing: Component[];
   speaker_code?: string | null; whole_take_negative_count?: number;
+  manifest?: { coverage: "partial" | "complete"; purpose: "coach_pilot" } & Record<string, unknown>;
 };
+type Download = { jsonl: string; filename: string };
 
-function saveRows(rows: Row[]) {
-  const text = rows.map((row) => JSON.stringify(row)).join("\n") + "\n";
-  const url = URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" }));
+function saveDownload({ jsonl, filename }: Download) {
+  const blobUrls = URL;
+  const url = blobUrls.createObjectURL(new Blob([jsonl], { type: "application/x-ndjson" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "take-training-data.jsonl";
+  link.download = filename;
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => blobUrls.revokeObjectURL(url), 1000);
 }
 
 export default function TrainingDataPreview({ pl, reference, disabled }: {
@@ -40,12 +42,13 @@ export default function TrainingDataPreview({ pl, reference, disabled }: {
     setBusy(true); setError("");
     if (action === "preview") setPreview(undefined);
     try {
-      const current = await patternRequest<Preview>(founderChatPath + "/training", "POST", {
+      const current = await patternRequest<Preview | Download>(founderChatPath + "/training", "POST", {
         action, take_id: reference.takeId, ...(reference.reviewId ? { review_id: reference.reviewId } : { scope: "take" }),
-        fingerprint: preview?.fingerprint,
+        fingerprint: preview?.fingerprint, format: "pilot-jsonl-v1", frontend_build: process.env.NEXT_PUBLIC_BUILD_ID,
       });
-      setPreview(current);
-      if (action === "export") saveRows(current.rows);
+      if (action === "preview" && "manifest" in current) setPreview(current);
+      else if (action === "export" && "jsonl" in current && current.jsonl && current.filename) saveDownload(current);
+      else throw new Error(pl ? "Odśwież stronę, aby pobrać dane pilotażowe." : "Refresh the workbench to download pilot data.");
     } catch (issue) {
       setError(issue instanceof Error ? issue.message
         : (pl ? "Nie udało się odczytać danych treningowych." : "Couldn’t read the training data."));
@@ -76,8 +79,13 @@ function TrainingRows({ pl, preview, locked, download }: {
     ? { train: "trening", validation: "walidacja", test: "test" }
     : { train: "training", validation: "validation", test: "test" };
   const split = preview.split ? splits[preview.split] : undefined;
-  const identityMissing = preview.split === null || preview.speaker_code === null;
+  const identityMissing = !split || !preview.speaker_code;
+  const pilot = preview.manifest?.purpose === "coach_pilot";
+  const partial = preview.manifest?.coverage === "partial";
   return <>
+    {pilot && <p className="m-0 font-medium">
+      {pl ? "Dane pilotażowe" : "Pilot data"}{partial && (pl ? " · Częściowy eksport" : " · Partial export")}
+    </p>}
     <p className="m-0 text-muted-foreground">
       {preview.approval_version !== null && <>{pl ? "Wersja" : "Version"} {preview.approval_version} · </>}
       {preview.rows.length} {pl ? "wiersze" : "rows"}
@@ -87,10 +95,10 @@ function TrainingRows({ pl, preview, locked, download }: {
     {preview.whole_take_negative_count ? <p className="m-0 text-muted-foreground">
       {preview.whole_take_negative_count} {pl ? "fragmenty bez zmian po sprawdzeniu całości" : "passages needing no change after the whole-Take review"}
     </p> : null}
-    {preview.rows.map((row) => <details key={[row.component, row.source?.review_id, row.source?.snippet_id, row.task].join("/")}
+    {preview.rows.map((row) => <details key={[row.component, row.source?.review_id, row.task].join("/")}
       className="border-t border-border pt-2">
       <summary className="cursor-pointer font-medium">
-        {labels[row.component]}{row.source?.snippet_id && (pl ? " · Bez zmian" : " · Nothing needed")}
+        {labels[row.component]}{row.target?.decision === "leave_alone" && (pl ? " · Bez zmian" : " · Nothing needed")}
         {row.task === "coaching_text" && (pl ? " · Tekst coachingu" : " · Coaching text")}
       </summary>
       <pre className="mb-0 mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-xs">
@@ -103,8 +111,14 @@ function TrainingRows({ pl, preview, locked, download }: {
     {identityMissing && <p className="m-0 text-muted-foreground">
       {pl ? "Eksport wymaga przypisania mówcy do zbioru." : "Export needs a dataset split for this speaker."}
     </p>}
+    {pilot && <details className="border-t border-border pt-2">
+      <summary className="cursor-pointer font-medium">{pl ? "Metryka eksportu" : "Export manifest"}</summary>
+      <pre className="mb-0 mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words bg-muted p-3 text-xs">
+        {JSON.stringify(preview.manifest, null, 2)}
+      </pre>
+    </details>}
     <button type="button" className={choiceBubble(true)} onClick={download}
-      disabled={locked || identityMissing || preview.rows.length === 0}>
+      disabled={locked || !pilot || identityMissing || preview.rows.length === 0}>
       {pl ? "Pobierz JSONL" : "Download JSONL"}
     </button>
   </>;

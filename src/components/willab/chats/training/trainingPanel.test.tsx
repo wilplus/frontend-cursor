@@ -254,6 +254,9 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   const proposal = { rewrite: "The decision is made.", delivery: "", appraisal: "", version: "picker-1",
     exercise: { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null } };
   const coaching = { ...proposal, coaching_text: "Give the decision room to register." };
+  const manifest = { type: "manifest", purpose: "coach_pilot", coverage: "partial" };
+  const row = { component: "moment_picker", target: { decision: "coach", observation: observation.description } };
+  const jsonl = [manifest, row].map((line) => JSON.stringify(line)).join("\n") + "\n";
   let reviewed = false;
   let approved: object | undefined;
   vi.mocked(bffFetch).mockImplementation(async (input, request) => {
@@ -261,10 +264,14 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
     let body: object = { clip, messages: [], can_ask: true, take_approval_version: approved ? 1 : null };
     if (url.endsWith("/founder-chat/training")) {
       expect(approved).toBeTruthy();
-      expect(request?.json).toMatchObject({ action: "preview", take_id: take.id, scope: "take" });
-      body = { approval_version: null, split: "train", fingerprint: "preview-id",
-        rows: [{ component: "moment_picker", target: { decision: "coach", observation: observation.description } }],
-        missing: ["intervention_picker", "mistral_coaching_writer"] };
+      expect(request?.json).toMatchObject({ take_id: take.id, scope: "take", format: "pilot-jsonl-v1" });
+      if ((request?.json as { action?: string }).action === "export") {
+        expect(request?.json).toMatchObject({ fingerprint: "preview-id" });
+        body = { filename: "take-training-pilot-partial.jsonl", jsonl };
+      } else {
+        body = { approval_version: null, split: "train", speaker_code: "spk_fixture", fingerprint: "preview-id",
+          rows: [row], manifest, missing: ["intervention_picker", "mistral_coaching_writer"] };
+      }
     }
     if (url.startsWith(path + "?")) {
       const library = url.includes("room=library");
@@ -325,9 +332,35 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
   expect(host.querySelector<HTMLAnchorElement>('a[href*="tab=library"]')?.textContent).toBe("Open saved example in Library");
   await press("Preview training data");
+  expect(host.textContent).toContain("Pilot data · Partial export");
   expect(host.querySelector("pre")?.textContent).toContain(observation.description);
   expect(host.textContent).toContain("Waiting for a usable judgment · Intervention Picker, Mistral");
   expect([...host.querySelectorAll("button")].find((item) => item.textContent === "Download JSONL")?.disabled).toBe(false);
+  const createObjectURL = vi.fn((_file: Blob) => "blob:pilot-export");
+  const clicked: HTMLAnchorElement[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push(this);
+  });
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = createObjectURL;
+    static revokeObjectURL = vi.fn();
+  });
+  try {
+    await press("Download JSONL");
+    const [download] = clicked;
+    expect(download.download).toBe("take-training-pilot-partial.jsonl");
+    const [blob] = createObjectURL.mock.calls[0];
+    expect(blob.type).toBe("application/x-ndjson");
+    const content = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.readAsText(blob);
+    });
+    expect(content).toBe(jsonl);
+  } finally {
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
 
   await press("Library");
   expect(host.textContent).not.toContain("The library is empty.");
@@ -352,6 +385,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   const proposal = { rewrite: "Picker wording.", delivery: "", appraisal: "", version: "picker-1",
     exercise: { tool: "none", direction: "none", line: "", instruction: "", goal: "", pause_after: null } };
   const reviews: { id: string; start_ms: number; end_ms: number; observation: { kind: string; description: unknown; words: string } }[] = [];
+  let declined: object | undefined;
   let firstCommand: unknown;
   vi.mocked(bffFetch).mockImplementation(async (path, request) => {
     const url = String(path);
@@ -364,6 +398,12 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
     if (url.split("?")[0] === base + "/" + take.id) {
       if (request?.method === "POST") {
         const label = request.json as Record<string, unknown>;
+        if (label.action === "approve") {
+          expect(label).toMatchObject({ action: "approve", guided: true, review_id: "review-0", version: 1,
+            intervention: { decision: "reject", reason: "There is no useful exercise for this draft." } });
+          declined = label;
+          return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { review_id: "review-0", version: 1 } };
+        }
         if (!firstCommand) {
           firstCommand = label.command_id;
           return { kind: "response", ok: false, status: 503, headers: new Headers(), body: {} };
@@ -378,7 +418,8 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
       } else {
         const complete = reviews.length === moments.length;
         body = { take, words, review_moments: moments, blind_pass_complete: complete, better_takes: [],
-          reviews: reviews.map((item) => ({ ...item, nomination: null, versions: [], proposal: complete ? proposal : null,
+          reviews: reviews.map((item, index) => ({ ...item, nomination: null, proposal: complete ? proposal : null,
+            versions: index === 0 && declined ? [{ version: 1, approved: declined, better_take_id: null }] : [],
             coaching: complete && item.observation.kind !== "control" ? { ...proposal, coaching_text: "Draft feedback." } : null })),
           playback: { url: "/take.wav", duration_ms: 15800 } };
       }
@@ -400,6 +441,9 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await settle();
   await openTake();
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
+  const passageAudio = () => host.querySelector<HTMLAudioElement>("form > [data-compact-player] audio")!;
+  expect(passageAudio().getAttribute("src")).toBe("/take.wav");
+  expect(passageAudio().currentTime).toBe(0.5);
   await press("Choose a fragment");
   expect(field("First word").value).toBe("0");
   expect(field("Last word").value).toBe("3");
@@ -425,6 +469,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await press("Back");
   await openTake();
   expect(host.textContent).toContain("First pass · 1 / 3");
+  expect(passageAudio().currentTime).toBe(6.1);
   await hear("praise", "The reason lands.");
   await press("Choose a fragment");
   expect(field("First word").value).toBe("7");
@@ -439,6 +484,11 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain("Original Picker suggestion");
   expect(host.textContent).toContain(proposal.rewrite);
   expect(host.textContent).not.toContain("Accept in Library");
+  await change("Review note", "There is no useful exercise for this draft.");
+  await press("Reject proposal");
+  expect(declined).toBeDefined();
+  expect(host.textContent).toContain("Review coaching · 2 / 2");
+  expect(host.textContent).not.toContain("Accepted in Library");
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {

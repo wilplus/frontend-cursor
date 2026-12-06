@@ -284,7 +284,7 @@ function useTakeReview(reference: OpenRealTake, withinChat?: boolean, onApproved
     setBusy(true); setError(false);
     try {
       const response = await patternRequest<{ review_id: string; version: number }>(path, "POST", {
-        ...values, command_id: command.current.id,
+        ...values, command_id: command.current.id, frontend_build: process.env.NEXT_PUBLIC_BUILD_ID,
       }, values.action === "observe" && values.guided ? 45_000 : undefined);
       const fresh = await load();
       setDetail(fresh);
@@ -293,10 +293,14 @@ function useTakeReview(reference: OpenRealTake, withinChat?: boolean, onApproved
       if (advance) setManual(false);
       command.current = null;
       const saved = fresh.reviews.find((item) => item.id === response.review_id)?.versions.at(-1);
-      if (values.action === "approve" && saved?.version === response.version && saved.approved.intervention?.decision !== "reject") {
+      if (values.action === "approve" && saved?.version === response.version) {
         const savedReference = { takeId: reference.takeId, reviewId: response.review_id };
-        if (advance) setAccepted(savedReference);
-        onApproved?.(savedReference);
+        if (saved.approved.intervention?.decision === "reject") {
+          setAccepted((current) => current?.reviewId === response.review_id ? undefined : current);
+        } else {
+          if (advance) setAccepted(savedReference);
+          onApproved?.(savedReference);
+        }
       }
     } catch {
       setError(true);
@@ -708,6 +712,7 @@ function GuidedCoachingReview({ locale, path, words, review, draft, playback, ta
   const editor = useCoachingPackage(review, draft);
   const { latest, previous, training, exercise, textStamp, coachingText, example, video } = editor;
   const [step, setStep] = useState(latest?.approved.coaching_text_stamp ? 4 : 0);
+  const [rejectReason, setRejectReason] = useState("");
   const locked = busy || previewing;
   const valid = isValidExercise(exercise);
   const textReady = textStamp === "skip" || Boolean(textStamp && coachingText.trim());
@@ -719,14 +724,25 @@ function GuidedCoachingReview({ locale, path, words, review, draft, playback, ta
     {position && <p className="m-0 text-sm text-muted-foreground">
       {say(locale, "coachingPass")} · {position.current} / {position.total}
     </p>}
-    {latest && previous?.decision !== "reject" && <p role="status" className="m-0 text-sm">
-      {say(locale, "saved")} · {say(locale, "version")} {latest.version}
+    {latest && <p role="status" className="m-0 text-sm">
+      {say(locale, previous?.decision === "reject" ? "rejected" : "saved")} · {say(locale, "version")} {latest.version}
     </p>}
     <p className="m-0 break-words">{review.observation.words}</p>
     <SelectedClip playback={playback} window={review} onError={onAudioError} label={say(locale, "clip")} />
     <Bubble>{say(locale, "observation")} · {say(locale, review.observation.kind)}{"\n"}{review.observation.description}</Bubble>
     <CoachingFields step={step} locale={locale} path={path} review={review} tokens={tokens} targets={targets}
       editor={editor} locked={locked} onChat={onChat} onBusy={onBusy} />
+    {step === 0 && <details className="text-sm">
+      <summary className="cursor-pointer">{say(locale, "reject")}</summary>
+      <label className="my-2 flex flex-col gap-1">{say(locale, "reason")}
+        <textarea className={patternInput} value={rejectReason} maxLength={1200} disabled={locked}
+          onChange={(event) => setRejectReason(event.target.value)} />
+      </label>
+      <button type="button" className={action()} disabled={locked || !rejectReason.trim()} onClick={() => void onSave({
+        action: "approve", guided: true, review_id: review.id, version: (latest?.version ?? 0) + 1,
+        intervention: { exercise: draft.exercise, decision: "reject", reason: rejectReason },
+      })}>{say(locale, "reject")}</button>
+    </details>}
     <ReviewDemonstration active={step === 3 || (step === 4 && Boolean(latest))} locale={locale} path={path} reviewId={review.id}
       exercise={exercise} exactLine={tokens.join(" ")} voxtral={step === 3 && Boolean(review.voxtral_example)}
       example={example} onExample={editor.setExample} savedExample={savedExample} video={video} onVideo={editor.setVideo}
