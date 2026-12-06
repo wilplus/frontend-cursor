@@ -107,8 +107,10 @@ for the screens below.
      little above the middle; the hint quiet under it; no orange line. It
      fills the slide's space down to the controls, a mark for each slide under
      it, when the Take has no helper words; with helper words it keeps the
-     16:9 box, so they keep their place. An uploaded deck is drawn as
-     itself. Was: the question at the bottom with the orange line (N449),
+     16:9 box, so they keep their place. A full Take in a personal chat uses
+     the uploaded PDF or the built-in slides (N757). The Introduction topic
+     and transcript stay in the chat. Was: the question at the bottom with
+     the orange line (N449),
      the default deck on its colour artwork, an answer's small line.
    - Capture uses the [shared composer](feedback-walk-and-chat.md#shared-composer-n667).
      The middle shows the clock and target progress, with discard alongside.
@@ -653,6 +655,8 @@ warnings a locale-aware contract; the frontend does not guess translations for
 unknown server text.
 
 ## 6. Changes
+
+- 2026-12-06 · N757 · Full Takes without a PDF show the built-in Opening and Summary prompts and the three numbered Main points tiles, including in chats with older Introduction data.
 
 - 2026-12-05 · N765 · The iPhone keeps its editor in place when opening attachment options. A cancelled document selection retains the draft and a selected recording or presentation follows the existing send and retry path.
 

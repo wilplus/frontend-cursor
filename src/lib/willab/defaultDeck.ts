@@ -17,8 +17,8 @@
 /*  the same shape the uploaded-deck path produces. Nothing downstream needs   */
 /*  to know which kind of deck it was.                                        */
 /*                                                                            */
-/*  The headings (founder 2026-10-13, the demo deck): Opening (blue), Main    */
-/*  points (orange, three numbered tiles), Summary (green). Minimum text.     */
+/*  These rows are the saved slide context. The recorder displays the short */
+/*  headings in recordingCopy.ts.                                            */
 /* -------------------------------------------------------------------------- */
 
 export interface DeckSlide {
@@ -58,17 +58,14 @@ export const DEFAULT_DECK: readonly DeckSlide[] = [
  * nothing to read about the deck. The three slides still carry the rules
  * themselves, in their own bodies. */
 
-/** The deck to record against: the speaker's own if they uploaded one, else
- *  the default.
- *
- *  A served PDF is authoritative even when text extraction returned blank
- *  pages. Those pages are still the presentation the speaker sees, and their
- *  positions still define the word→slide buckets. Without a PDF, blank manual
- *  rows are not a usable deck and the structural default remains the fallback.
- *  Pure. */
+/** A served PDF is the speaker's deck even when extraction returned blank
+ * pages. A regular Take without a PDF uses the structural deck; saved text
+ * rows can be the topic or a transcript. Only guided recording flows supply
+ * their own question slides without a PDF. */
 export function deckForRecording(
   slides: readonly DeckSlide[] | null | undefined,
-  presentationRef?: string | null
+  presentationRef?: string | null,
+  { showPromptSlides = false }: { showPromptSlides?: boolean } = {},
 ): { slides: readonly DeckSlide[]; isDefault: boolean } {
   const supplied = slides ?? [];
   if (presentationRef) {
@@ -81,12 +78,11 @@ export function deckForRecording(
       isDefault: false,
     };
   }
-  const own = supplied.filter(
-    (s) => s && (s.title.trim().length > 0 || s.body.trim().length > 0)
-  );
-  return own.length > 0 && !isDefaultDeckText(own)
-    ? { slides: own, isDefault: false }
-    : { slides: DEFAULT_DECK, isDefault: true };
+  if (showPromptSlides) {
+    const prompts = supplied.filter((slide) => slide && (slide.title.trim() || slide.body.trim()));
+    if (prompts.length > 0) return { slides: prompts, isDefault: false };
+  }
+  return { slides: DEFAULT_DECK, isDefault: true };
 }
 
 /** The stand-in deck, recognised by its own words. A deckless Take ships the

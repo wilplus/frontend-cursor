@@ -91,8 +91,8 @@ export default function RecordingRoadmap({
     [currentSlide, roots]
   );
   const displaySlides = useMemo(
-    () => recordingSlidesInLocale(slides, locale),
-    [locale, slides],
+    () => presentationRef ? slides : recordingSlidesInLocale(slides, locale),
+    [locale, presentationRef, slides],
   );
 
   // A slide arriving forward opens at the top of its words; one arriving

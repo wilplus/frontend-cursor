@@ -59,7 +59,7 @@ import { ROOTS_WAIT_CAP_MS, useRecordingRoots } from "./useRecordingRoots";
 import { SavedCoachWording, useSavedCoachWording } from "./CoachWordingCard";
 import type { CoachWording } from "@/services/api/coachWording";
 import { continuedTakeDeck, deckOf } from "@/lib/willab/labEntryHandover";
-import { keepRealTalkSlides, realTalkPending } from "@/lib/willab/firstTake";
+import { isFirstTakeDeck, keepRealTalkSlides, realTalkPending } from "@/lib/willab/firstTake";
 import { answerWhere, recordingText, recordingWhere } from "./recordingCopy";
 import {
   clearExploreArc,
@@ -286,10 +286,12 @@ export default function LabOverlay({
   // deck. Derived rather than written into `context`, so the stored setup
   // keeps saying truthfully that this speaker uploaded nothing — the
   // default is what they PRESENTED, not what they own.
-  const recordingDeck = useMemo(
-    () => deckForRecording(context?.slides, context?.presentationRef),
-    [context?.slides, context?.presentationRef],
-  );
+  const personalChat = Boolean(recordingSource?.chatId);
+  const recordingDeck = useMemo(() => {
+    const showPromptSlides = Boolean(answer && !answer.asks) ||
+      (!personalChat && isFirstTakeDeck(context?.slides ?? []));
+    return deckForRecording(context?.slides, context?.presentationRef, { showPromptSlides });
+  }, [answer, context, personalChat]);
   // A mutable copy in the shared slide type: the module is pure and returns
   // readonly, while the recorder and the upload both take PresentationSlide[].
   const recordingSlides = useMemo<PresentationSlide[]>(

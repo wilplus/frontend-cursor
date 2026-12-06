@@ -2251,12 +2251,12 @@ O2 -> ""a SERVER LOCK is the only thing that reaches locked""
 O3 -> ""the fourth paragraph can never manufacture Slide 4 in a three-slide deck""","Founder 2026-08-15: ""accepted"" is not ""locked""."
 src/lib/willab/deckScroll.test.ts,Story,"As a speaker, I want Next in the deck to go chunk by chunk and move to the next slide only after its last chunk, so that I never skip a paragraph.","O1  From a slide's last chunk, Next lands on the next slide's first chunk.
 O2  From any other chunk, Next stays on the same slide, one chunk on.","O1, O2 -> ""bubbles to the next slide ONLY from the final chunk""","SPEC §11.3 (founder 2026-08-14): the chunk is the step, the slide the section."
-src/lib/willab/defaultDeck.test.ts,Story,"As a speaker with no slides, I want to record against a default deck, so that my Take is still split into slide paragraphs.","O1  An empty, null or undefined deck gives the default deck, flagged
-isDefault. Never-3: record -> Ideal Text never breaks for lack of slides.
-O2  My own deck is used unchanged, flagged not default.
+src/lib/willab/defaultDeck.test.ts,Story,"As a speaker with no slides, I want to record against a default deck, so that my Take is still split into slide paragraphs.","O1  A regular Take without a PDF uses the default deck even when old setup
+data contains a topic or transcript in its slide rows.
+O2  My uploaded deck is used unchanged, including image-only slides.
 O3  The default deck handed back by the project's setup for Take 2 is still
-the default deck; a served PDF is always my own presentation.","O1 -> ""a deckless speaker records against the default""
-O2 -> ""a speaker's own deck is kept as it is""
+the default deck. A guided answer can still show its question.","O1 -> ""a deckless speaker records against the default""
+O2 -> ""a speaker's uploaded deck is kept as it is""
 O3 -> ""the stand-in deck handed back by the project's setup ...""",
 src/lib/willab/documentParts.test.ts,Story,"As a speaker, I want my paragraph locks kept when a new Take or a coach rewrites the text, so that I don't lose choices on paragraphs nobody touched.","O1  A paragraph that did not change keeps its identity after a rewrite.
 O2  Paragraphs moved into a new order keep their identities.","O1 -> an untouched paragraph keeps its id
