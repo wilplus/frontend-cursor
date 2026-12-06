@@ -1,0 +1,141 @@
+name: Verify iPhone build 9 navigation
+on:
+  push:
+    branches: [qa/iphone-build-9-navigation]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:9
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run the release layout with a local test conversation
+        run: |
+          cp qa/iphone-chat/NavigationFixture.tsx src/app/chat/page.tsx
+          mkdir -p src/app/navigation-qa-capture
+          cp qa/iphone-chat/NavigationCapture.ts src/app/navigation-qa-capture/route.ts
+          python3 - <<'PY'
+          from pathlib import Path
+          file = Path("src/middleware.ts")
+          before = file.read_text()
+          anchor = "  applyCsp(res, cspDirectives);\n"
+          assert before.count(anchor) == 1
+          file.write_text(before.replace(anchor, anchor + '  if (pathname === "/chat") return res;\n'))
+          PY
+          npm run build
+      - run: npx cap sync ios
+      - name: Start the iPhone simulator
+        shell: bash
+        run: |
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/simulators.json"
+          udid=$(python3 - "$RUNNER_TEMP/simulators.json" <<'PY'
+          import json, sys
+          groups = json.load(open(sys.argv[1]))["devices"]
+          for runtime, devices in sorted(groups.items(), reverse=True):
+              for device in devices:
+                  if ".iOS-" in runtime and device["name"].startswith("iPhone") and device.get("isAvailable"):
+                      print(f"Testing {device['name']} on {runtime}", file=sys.stderr)
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No iPhone simulator runtime is installed")
+          PY
+          )
+          echo "IPHONE_QA_UDID=$udid" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool NO
+          xcrun simctl boot "$udid"
+      - name: Exercise the release controls on the iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, plistlib
+          p = pathlib.Path("ios/App/App/capacitor.config.json")
+          cfg = json.loads(p.read_text())
+          cfg["server"] = {"url":"http://localhost:3127","appStartPath":"chat","cleartext":True}
+          p.write_text(json.dumps(cfg))
+          p = pathlib.Path("ios/App/App/Info.plist")
+          with p.open("rb") as f: info = plistlib.load(f)
+          info.setdefault("NSAppTransportSecurity", {})["NSAllowsLocalNetworking"] = True
+          with p.open("wb") as f: plistlib.dump(info, f)
+          PY
+          npm run start -- --hostname localhost --port 3127 > "$RUNNER_TEMP/fixture-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS -A WillpowerLabApp http://localhost:3127/chat -o "$RUNNER_TEMP/chat.html"; then break; fi
+            sleep 1
+          done
+          python3 - <<'PY'
+          import os, pathlib, re
+          html = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "chat.html").read_text()
+          assert re.search(r'<script[^>]+nonce="[^"]+"[^>]*>[^<]*iphoneLaunching', html), "Native launch script is missing its request nonce"
+          PY
+          udid="$IPHONE_QA_UDID"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time "9:41" || true
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/app" build
+          xcrun simctl install "$udid" "$RUNNER_TEMP/app/Build/Products/Debug-iphonesimulator/App.app"
+          mkdir -p "$RUNNER_TEMP/navigation"
+          (
+            while [[ ! -e "$RUNNER_TEMP/capture-launch" ]]; do sleep .15; done
+            sleep 1
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Launch.png"
+          ) &
+          launch_pid=$!
+          (
+            while [[ ! -e "$RUNNER_TEMP/capture-swipe" ]]; do sleep .05; done
+            rm "$RUNNER_TEMP/capture-swipe"
+            sleep .16
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Cancelled-swipe-in-progress.png"
+            while [[ ! -e "$RUNNER_TEMP/capture-swipe" ]]; do sleep .05; done
+            sleep .32
+            xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/navigation/Back-swipe-in-progress.png"
+          ) &
+          swipe_pid=$!
+          trap 'kill "$server_pid" "$launch_pid" "$swipe_pid" 2>/dev/null || true' EXIT
+          xcodebuild -project qa/iphone-chat/ChatInteractionCheck.xcodeproj -scheme ChatInteractionCheck -destination "id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/ChatCheck.xcresult" test
+      - name: Collect the simulator screenshots
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/navigation" "$RUNNER_TEMP/attachments"
+          if [[ -d "$RUNNER_TEMP/ChatCheck.xcresult" ]]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ChatCheck.xcresult" --output-path "$RUNNER_TEMP/attachments"
+            python3 - <<'PY'
+            import json, pathlib, os, shutil
+            root = pathlib.Path(os.environ["RUNNER_TEMP"])
+            store = root / "attachments"
+            manifest = store / "manifest.json"
+            if manifest.exists():
+                for test in json.loads(manifest.read_text()):
+                    for item in test.get("attachments", []):
+                        name = item.get("suggestedHumanReadableName", "")
+                        src = store / item["exportedFileName"]
+                        for title in ("Chat list", "Native keyboard and draft", "Conversation after dismissal"):
+                            if title in name and src.is_file(): shutil.copyfile(src, root / "navigation" / (title + ".png"))
+            PY
+          fi
+          for shot in "$RUNNER_TEMP/navigation/"*.png; do
+            [[ -f "$shot" ]] || continue
+            thumb="$RUNNER_TEMP/small.jpg"
+            sips -s format jpeg -s formatOptions 75 --resampleWidth 330 "$shot" --out "$thumb" >/dev/null
+            label=$(basename "$shot" .png)
+            echo "QA_IMAGE_START $label"
+            base64 -i "$thumb" | fold -w 120
+            echo "QA_IMAGE_END"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: WillpowerLab-build-9-navigation
+          path: ${{ runner.temp }}/navigation/
+          retention-days: 7
