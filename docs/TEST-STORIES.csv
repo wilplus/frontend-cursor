@@ -713,10 +713,12 @@ O3 -> opens the presentation picker from the native action and keeps it availabl
 src/components/willab/chats/IPhoneChatWorkspace.test.tsx,Story,A speaker can switch between personal chats on iPhone and return to the flat list.,"O1  A successful open shows the selected thread even when its screen key is shared. Back restores the list.
 O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
 O3  Profile opens the account actions directly above Language.
-O4  Search keeps local matches available while history loads and focuses the selected language controls.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list
+O4  Search keeps local matches available while history loads and focuses the selected language controls.
+O5  In the original iPhone shell a background touch keeps the draft and Back moves the whole chat once.","O1 -> opens another personal chat even when its screen key is the same and Back restores the list
 O2 -> keeps the native draft visible above the keyboard and sends its final edit
 O3 -> opens the account actions above Language without a second menu
-O4 -> shows local results during a slow search and takes Language to its choices",
+O4 -> shows local results during a slow search and takes Language to its choices
+O5 -> dismisses the web keyboard and returns one complete page in the original iPhone shell",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words
 closed; ""Read it"" opens them under the player, one paragraph per

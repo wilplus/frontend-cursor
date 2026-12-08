@@ -28,7 +28,7 @@ import { uiText } from "@/lib/uiLocale";
 export default function Footer() {
   const locale = useUiLocale();
   return (
-    <footer className="flex flex-row justify-between items-center shrink-0 px-4 py-2 border-t border-border text-[11px] sm:text-xs text-muted-foreground gap-3 app:px-[26px] app:pb-0 app:pt-1 sm:px-6 sm:py-3">
+    <footer className="flex flex-row justify-between items-center shrink-0 px-4 py-2 border-t border-border text-[11px] sm:text-xs text-muted-foreground gap-3 app:hidden sm:px-6 sm:py-3">
       <span>{uiText(locale, "footerBrand")}</span>
       <div className="flex gap-3 items-center sm:gap-4">
         <LocaleSwitcher />

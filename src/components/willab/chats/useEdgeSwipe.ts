@@ -21,11 +21,15 @@ export function useEdgeSwipe(
   onMove: (dx: number) => void,
   onEnd: (go: boolean) => void,
   from: "left" | "right" = "left",
+  canStart?: (event: TouchEvent) => boolean,
 ): void {
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
   const endRef = useRef(onEnd);
   endRef.current = onEnd;
+
+  const startRef = useRef(canStart);
+  startRef.current = canStart;
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
@@ -40,12 +44,18 @@ export function useEdgeSwipe(
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
       const atEdge = t && (from === "left" ? t.clientX <= EDGE_PX : t.clientX >= window.innerWidth - EDGE_PX);
-      if (e.touches.length !== 1 || !t || !atEdge) return;
+      if (dragging) endRef.current(false);
+      stop();
+      if (e.touches.length !== 1 || !t || !atEdge || startRef.current?.(e) === false) return;
       start = { x: t.clientX, y: t.clientY, at: Date.now() };
     };
     const onTouchMove = (e: TouchEvent) => {
       const t = e.touches[0];
       if (!start || !t) return;
+      if (e.touches.length !== 1) {
+        if (dragging) endRef.current(false);
+        return stop();
+      }
       dx = Math.max(0, from === "left" ? t.clientX - start.x : start.x - t.clientX);
       if (!dragging) {
         // Up or down first: a scroll, not a swipe.
@@ -53,7 +63,7 @@ export function useEdgeSwipe(
         if (dx < DECIDE_PX) return;
         dragging = true;
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       moveRef.current(dx);
     };
     const onFinish = (e: TouchEvent) => {

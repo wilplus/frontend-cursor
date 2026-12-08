@@ -3,7 +3,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 /* -------------------------------------------------------------------------- */
 /*  The iPhone's edge swipe back, in the app (backend N681 item 2).           */
 /*                                                                            */
-/*  The app's Navigation plugin (app 1.1, ios/App/App/Navigation.swift) turns */
+/*  The app's Navigation plugin (app 1.1, ios/App/App/NativeFeel.swift) turns */
 /*  the web view's own back swipe on or off. It is on only where Back simply  */
 /*  closes the screen on top: a full-screen overlay is open (useBackDismiss), */
 /*  that overlay does not use Back for its own steps (the walk), and no Take  */
@@ -34,6 +34,15 @@ function available(): boolean {
 /** Whether the swipe may go back now. */
 export function swipeBackAllowed(s: { topClosesOnBack: boolean; takeAtRisk: boolean }): boolean {
   return s.topClosesOnBack && !s.takeAtRisk;
+}
+
+/** Only old iPhone binaries need the web gesture. Safari and the UIKit handler own theirs. */
+export function usesLegacyIPhoneBack(): boolean {
+  return Capacitor.getPlatform() === "ios" && !Capacitor.isPluginAvailable("Navigation");
+}
+
+export function legacyChatBackPage(): ChatBackPage | undefined {
+  return swipeBackAllowed(state) ? state.chatPage : undefined;
 }
 
 /** Called by useBackDismiss and labLeaveGuard when their part changes. */

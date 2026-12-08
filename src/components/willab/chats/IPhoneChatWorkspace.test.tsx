@@ -6,12 +6,17 @@ OUTCOME
   O2  Opening the keyboard reserves space once. A failed send keeps the latest native draft available for retry.
   O3  Profile opens the account actions directly above Language.
   O4  Search keeps local matches available while history loads and focuses the selected language controls.
+  O5  In the original iPhone shell a background touch keeps the draft and Back moves the whole chat once.
 PROVES   O1 -> opens another personal chat even when its screen key is the same and Back restores the list
          O2 -> keeps the native draft visible above the keyboard and sends its final edit
          O3 -> opens the account actions above Language without a second menu
          O4 -> shows local results during a slow search and takes Language to its choices
+         O5 -> dismisses the web keyboard and returns one complete page in the original iPhone shell
 */
 import { act } from "react";
+import { Capacitor } from "@capacitor/core";
+import { noteSwipeBack } from "@/lib/phone/swipeBack";
+import NativeKeyboard from "@/components/pwa/NativeKeyboard";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import UiLocaleProvider from "@/components/ui/UiLocaleProvider";
@@ -154,4 +159,71 @@ it("shows local results during a slow search and takes Language to its choices",
     await act(async () => buttons().find(b => b.textContent === "Język")!.click());
     expect(document.activeElement).toBe(host.querySelector('[role="group"][aria-label="Język"]'));
   } finally { act(() => root.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it("dismisses the web keyboard and returns one complete page in the original iPhone shell", async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  const platform = vi.spyOn(Capacitor, "getPlatform").mockReturnValue("ios");
+  const plugins = vi.spyOn(Capacitor, "isPluginAvailable").mockReturnValue(false);
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  const back = vi.spyOn(window.history, "back").mockImplementation(() => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const touch = (target: HTMLElement, type: string, x: number, y = 80) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(event, { touches: type === "touchend" || type === "touchcancel" ? [] : [{ clientX: x, clientY: y }] });
+    target.dispatchEvent(event);
+  };
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(<UiLocaleProvider initialLocale="en">
+      <NativeKeyboard />
+      <IPhoneChatWorkspace sidebar={<button>My chat</button>} viewKey="project">
+        <p>My message</p><textarea defaultValue="Unsent draft" />
+      </IPhoneChatWorkspace>
+    </UiLocaleProvider>));
+    const thread = host.querySelector<HTMLElement>('[data-iphone-page="thread"]')!;
+    const list = host.querySelector<HTMLElement>("[data-iphone-list]")!;
+    const field = thread.querySelector("textarea")!;
+    const message = thread.querySelector("p")!;
+    expect(thread.querySelector(".iphone-back")).toBeTruthy();
+    field.focus();
+    message.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(document.activeElement).not.toBe(field);
+    expect(field.value).toBe("Unsent draft");
+
+    const drag = () => { touch(message, "touchstart", 3); touch(message, "touchmove", 400); };
+    noteSwipeBack({ takeAtRisk: true });
+    drag();
+    expect(list.hasAttribute("data-back-underlay")).toBe(false);
+    touch(message, "touchend", 400);
+    noteSwipeBack({ takeAtRisk: false });
+    touch(message, "touchstart", 3); touch(message, "touchmove", 10, 170);
+    expect(list.hasAttribute("data-back-underlay")).toBe(false);
+
+    drag();
+    expect(list.hasAttribute("data-back-underlay")).toBe(true);
+    expect(list.hasAttribute("inert")).toBe(true);
+    touch(message, "touchcancel", 400);
+    await act(async () => { vi.advanceTimersByTime(200); });
+    expect(back).not.toHaveBeenCalled();
+    expect(thread.hidden).toBe(false);
+    drag();
+    touch(message, "touchend", 400);
+    await act(async () => { vi.advanceTimersByTime(200); });
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(list.hidden).toBe(false);
+    expect(list.hasAttribute("inert")).toBe(false);
+    expect(thread.hidden).toBe(true);
+    expect(field.value).toBe("Unsent draft");
+    touch(list, "touchstart", 3); touch(list, "touchmove", 400); touch(list, "touchend", 400);
+    vi.advanceTimersByTime(500);
+    expect(back).toHaveBeenCalledTimes(1);
+  } finally {
+    noteSwipeBack({ takeAtRisk: false });
+    act(() => root.unmount()); host.remove();
+    vi.useRealTimers(); back.mockRestore(); platform.mockRestore(); plugins.mockRestore();
+  }
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 
 /* The keyboard in the iPhone app (backend N561 item 2). The keyboard plugin
@@ -8,16 +9,22 @@ import { isNativeApp } from "@/lib/auth/nativeSignIn";
  * arrows and "Done", and shrinks the page to the space above the keyboard,
  * so the text box sits on it. No script of the plugin is loaded here.
  *
- * What this adds: while the keyboard is up, <html data-keyboard="open">, and
- * the footer goes behind the keyboard (globals.css), as an app's tab bar
- * does, rather than riding up between the text box and the keyboard. The
- * plugin tells the page with its own window events. When it goes down, the
- * page is put back at its top-left. Builds without the
- * plugin send none, and on the web nothing happens. Renders nothing. */
+ * Older shells have no UIKit composer. Tapping or starting a scroll in the
+ * conversation releases the web editor while React retains the draft. */
 export default function NativeKeyboard() {
   useEffect(() => {
     if (!isNativeApp()) return;
     const root = document.documentElement;
+    const webKeyboard = Capacitor.getPlatform() === "ios" && !Capacitor.isPluginAvailable("ChatSurface");
+    const dismissOnBackground = (event: PointerEvent) => {
+      const field = document.activeElement;
+      if (!(field instanceof HTMLElement) || !field.matches("textarea,input,[contenteditable=true]")) return;
+      const chat = field.closest("[data-iphone-chat]");
+      const target = event.target;
+      if (!chat || !(target instanceof Element) || !chat.contains(target)) return;
+      if (!target.closest("textarea,input,button,a,label,select,[contenteditable=true],[role=button]")) field.blur();
+    };
+    if (webKeyboard) document.addEventListener("pointerdown", dismissOnBackground, true);
     const shown = () => {
       root.dataset.keyboard = "open";
     };
@@ -32,6 +39,7 @@ export default function NativeKeyboard() {
     window.addEventListener("keyboardWillShow", shown);
     window.addEventListener("keyboardWillHide", hidden);
     return () => {
+      document.removeEventListener("pointerdown", dismissOnBackground, true);
       window.removeEventListener("keyboardWillShow", shown);
       window.removeEventListener("keyboardWillHide", hidden);
       hidden();

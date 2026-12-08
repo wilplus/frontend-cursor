@@ -14,7 +14,7 @@
 [data-iphone-list] [data-home-row] { padding: 0 14px 0 22px; border-radius: 0; background: transparent; height: 64px; }
 [data-iphone-list] [data-chat-row] { padding: 0; height: 64px; gap: 12px; font-size: 16px; }
 .iphone-panel { padding: 0 var(--chat-inset-right) 12px var(--chat-inset-left); min-height: 0; flex: 1; overflow: auto; }
-[data-iphone-chat]:has([data-iphone-thread-header]) > .iphone-thread-nav { display: none; }
+[data-iphone-page="thread"]:has([data-iphone-thread-header]) > .iphone-thread-nav { display: none; }
 .iphone-search-group { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: hsl(var(--muted-foreground)); }
 .iphone-hit { display: flex; flex-direction: column; justify-content: center; min-height: 48px; flex-shrink: 0; text-align: left; padding-block: 4px; }
 .iphone-panel h1 { font-size: 37px; font-weight: 700; line-height: 1.14; letter-spacing: -.05em; margin: 9px 0 15px; }
@@ -81,6 +81,28 @@ html[data-app="native"] .chat-wait-spinner { display: none; }
 [data-iphone-chat][data-iphone-preview="list"] > [data-iphone-page="list"],
 [data-iphone-chat][data-iphone-preview="thread"] > [data-iphone-page="thread"],
 [data-iphone-chat][data-iphone-preview="search"] > [data-iphone-page="search"] { display: flex !important; }
-[data-iphone-chat][data-iphone-preview="thread"]:has([data-iphone-thread-header]) > .iphone-thread-nav { display: none !important; }
 [data-iphone-preview] [data-native-present] { opacity: 1 !important; }
 [data-iphone-preview] [data-native-present] > * { visibility: visible; }
+
+/* Older shells move the complete page in WebKit. Keep the mounted destination
+   underneath so the header and composer follow the same finger as the thread. */
+[data-iphone-chat][data-web-back] { overflow: clip; isolation: isolate; }
+[data-iphone-chat][data-web-back] > [data-iphone-page]:not([hidden]) {
+  position: relative;
+  z-index: 1;
+  background: hsl(var(--background));
+  transform: translate3d(var(--back-x, 0px), 0, 0);
+}
+[data-iphone-chat][data-web-back] > [data-back-underlay] {
+  display: flex !important;
+  flex-direction: column;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+[data-iphone-chat][data-web-back="settling"] > [data-iphone-page]:not([hidden]) {
+  transition: transform 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-iphone-chat][data-web-back="settling"] > [data-iphone-page] { transition: none; }
+}

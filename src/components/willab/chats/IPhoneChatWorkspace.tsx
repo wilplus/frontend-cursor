@@ -13,6 +13,7 @@ import { useOpenOwnChat } from "./loungePlace";
 import { PHONE_CHAT_COPY } from "./iPhoneChatCopy";
 import IPhoneChatSearch from "./IPhoneChatSearch";
 import IPhoneNavigation from "./IPhoneNavigation";
+import { useLegacyChatBack } from "./useLegacyChatBack";
 import { IPhoneSearchTarget, type MessageHit } from "./IPhoneSearchTarget";
 import "./iPhoneChat.css";
 
@@ -87,15 +88,19 @@ export default function IPhoneChatWorkspace({ sidebar, viewKey, opened = 0, susp
   </button>;
   const inThread = page === "thread" || Boolean(suspended);
   const threadFront = inThread && !panel;
+  const workspace = useRef<HTMLDivElement>(null);
+  useLegacyChatBack(workspace, panel ?? page, !suspended);
   useRevealMessage(main, hit, threadFront, clearHit);
   return <WorkspaceSidebar.Provider value={{ iphone: true, threadVisible: threadFront, needsSpace: false, show: showList, settings, profile, scope: viewKey + "/" + (own ?? "") }}>
-    <div data-chat-workspace data-iphone-chat className="relative flex h-full min-h-0 flex-1 flex-col bg-background">
-      {!suspended && <div data-iphone-page="thread" hidden={!threadFront} className="iphone-thread-nav">
-        <button type="button" className="iphone-back" onClick={showList}><ChevronLeft size={22} />{copy.chats}</button>
-        {profile}
-      </div>}
-      <div ref={main} data-iphone-page="thread" data-chat-main className="relative flex min-h-0 min-w-0 flex-1 flex-col" hidden={!threadFront}>
-        <IPhoneSearchTarget.Provider value={threadFront ? hit : null}><ChatArtifactScope.Provider value={viewKey}>{children}</ChatArtifactScope.Provider></IPhoneSearchTarget.Provider>
+    <div ref={workspace} data-chat-workspace data-iphone-chat className="relative flex h-full min-h-0 flex-1 flex-col bg-background">
+      <div data-iphone-page="thread" hidden={!threadFront} className="relative flex min-h-0 flex-1 flex-col">
+        {!suspended && <div className="iphone-thread-nav">
+          <button type="button" className="iphone-back" onClick={showList}><ChevronLeft size={22} />{copy.chats}</button>
+          {profile}
+        </div>}
+        <div ref={main} data-chat-main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <IPhoneSearchTarget.Provider value={threadFront ? hit : null}><ChatArtifactScope.Provider value={viewKey}>{children}</ChatArtifactScope.Provider></IPhoneSearchTarget.Provider>
+        </div>
       </div>
       <div ref={list} data-iphone-page="list" data-iphone-list hidden={inThread || Boolean(panel)} className="min-h-0 flex-1 flex-col">
         <DumpPullBar><IPhoneNavigation branded onProfile={settings} profile={profile}/></DumpPullBar>
