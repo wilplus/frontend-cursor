@@ -42,6 +42,7 @@ const COPY = {
   first: ["First word", "Pierwsze słowo"],
   last: ["Last word", "Ostatnie słowo"],
   description: ["What did you hear?", "Co słyszysz?"],
+  optionalDescription: ["What did you hear? (optional)", "Co słyszysz? (opcjonalnie)"],
   judgement: ["Your judgment", "Twoja ocena"],
   chooseJudgment: ["Choose a judgment", "Wybierz ocenę"],
   error: ["Needs feedback", "Wymaga informacji zwrotnej"],
@@ -467,13 +468,12 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
   const start = moment?.start_ms ?? words[first].start_ms;
   const end = moment?.end_ms ?? words[last].end_ms;
   const selected = words.filter((word) => word.end_ms > start && word.start_ms < end);
-  const noteOptional = guided === true && (kind === "control" || kind === "unsure");
   const showNote = !guided || kind === "error" || kind === "praise";
-  const ready = kind !== "" && (noteOptional || description.trim() !== "");
+  const ready = kind !== "" && (guided || description.trim() !== "");
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (ready) void onSave({ action: "observe", blind: true, ...(guided ? { guided } : {}), start_ms: start, end_ms: end,
-      kind, description: noteOptional ? "" : description });
+      kind, description: showNote ? description : "" });
   };
   return <form className={guided ? reviewLayout : "flex flex-col gap-3"} onSubmit={submit}>
     <div className={`${guided ? `${reviewCard} bg-muted/30` : ""} flex flex-col gap-3`}>
@@ -509,8 +509,8 @@ function BlindReview({ locale, detail, busy, onSave, onAudioError, moment, initi
           <option key={name} value={name}>{say(locale, name)}</option>)}
       </select>
     </label>
-    {showNote && <label className="flex flex-col gap-2">{say(locale, "description")}
-      <textarea className={guided ? textEditor : patternInput} disabled={busy} required={kind !== "" && !noteOptional}
+    {showNote && <label className="flex flex-col gap-2">{say(locale, guided ? "optionalDescription" : "description")}
+      <textarea className={guided ? textEditor : patternInput} disabled={busy} required={!guided && kind !== ""}
         value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} />
     </label>}
     <button className={action(true)} disabled={busy || !ready} type="submit">{say(locale, busy ? "savingObservation" : "save")}</button>
