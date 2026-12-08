@@ -132,8 +132,9 @@ export function useSpeakingPractice(
   return useChatPractice(rows, scope);
 }
 
-export function ChatPracticeReply({ plan, reference, replyId, project }: {
+export function ChatPracticeReply({ plan, reference, replyId, project, onJumpToMoment }: {
   plan: ChatPractice; reference: CoachMomentReference; replyId: string; project?: string;
+  onJumpToMoment?: Parameters<typeof CoachMoment>[0]["onJumpToMoment"];
 }) {
   const capture = useContext(ChatPracticeContext);
   const audioReady = capture?.audioReady;
@@ -144,6 +145,15 @@ export function ChatPracticeReply({ plan, reference, replyId, project }: {
   }, [audioReady, replyId]);
   const listening = capture?.listening === replyId;
   const clipOnly = useMemo(() => ({ ...reference, practise: false, intervention: undefined }), [reference]);
+  const inChat = useMemo(() => ({ ...reference, practise: true, intervention: "ai_audio" as const }), [reference]);
+  if (plan.tool === "ai_audio" && reference.playback === true && onJumpToMoment) {
+    return <CoachMoment reference={inChat} project={project} onJumpToMoment={onJumpToMoment}
+      example={<>
+        <p data-practice-words className="whitespace-pre-wrap">{plan.words}</p>
+        {playable && plan.guidance ? <p>{plan.guidance}</p> : null}
+        <RequestedAiAudio reference={reference} chatRetryId={plan.retryId} replyId={replyId} onPlayable={onPlayable} />
+      </>} />;
+  }
   return (
     <div data-coach-intervention={plan.tool} className="min-w-0 space-y-2">
       {plan.tool === "sniper" ? (

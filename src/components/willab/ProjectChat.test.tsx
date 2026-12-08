@@ -24,6 +24,9 @@ OUTCOME  O1  The Take's own conversation contains its Ideal Text.
              and a failed history refresh.
          O12 A reply can cite and explain a fragment from another Take without
              putting that fragment's identifier in the current Take's next request.
+         O13 A Take has one bubble with its own transcript and waveform.
+         O14 The mic is ready for the coach's exact line. Reviewing the quote
+             jumps to its source Take. Finish practice releases the mic for a new reply.
 PROVES   O10 -> "saves the proposed wording and shows it when the project reopens"
          O1 -> "keeps the Ideal Text in the same chat scroll"
          O2 -> "keeps the contextual exchange in human order"
@@ -36,6 +39,8 @@ PROVES   O10 -> "saves the proposed wording and shows it when the project reopen
          O9 -> "opens feedback on the published strength and keeps practice on the selected fix"
          O11 -> "keeps a fresh recording offer after Ideal Text even when history refresh fails"
          O12 -> "shows the coach's cited fragment and keeps the next turn in the active Take"
+         O13 -> "shows the exact Take transcript and audio in one bubble"
+         O14 -> "jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat"
 WHY      Founder lock, 2026-11-16: no bespoke project-chat chrome or pills;
          release-blocking chat audit, 2026-11-17.
 */
@@ -49,6 +54,7 @@ import {
   type LoungeMessageDraft,
 } from "@/services/api/loungeMessages";
 import type { TrainingArc } from "@/services/api/trainings";
+import { mapReadoutPayload } from "./readout";
 import { setOpenOwnChat } from "./chats/loungePlace";
 
 const state = vi.hoisted(() => ({
@@ -152,8 +158,8 @@ vi.mock("@/services/api/arcSetup", () => ({
 vi.mock("@/services/api/trainings", () => ({
   fetchTrainings: trainingApi.fetchTrainings,
 }));
-const fetchTakeTranscript = vi.hoisted(() => vi.fn(async (sessionId: string) => `raw transcript for ${sessionId}`));
-vi.mock("@/services/api/takeTranscript", () => ({ fetchTakeTranscript }));
+const readSession = vi.hoisted(() => vi.fn());
+vi.mock("@/services/api/sessionReadout", () => ({ fetchSessionReadout: readSession }));
 vi.mock("./IdealTextCard", () => ({
   default: ({ onOpen }: { onOpen: () => void }) =>
     createElement("button", { "data-testid": "ideal", onClick: onOpen }, "Ideal Text"),
@@ -270,6 +276,12 @@ beforeEach(() => {
   reviewApi.notes.mockReset().mockResolvedValue({ revision: 0, document: {} });
   reviewApi.runs.mockReset().mockResolvedValue({});
   reviewApi.steps.mockReset().mockResolvedValue([]);
+  readSession.mockReset().mockImplementation(async (sessionId: string) => ({
+    state: "done", readout: mapReadoutPayload({
+      parent_audio_ref: `https://example.test/${sessionId}.wav`,
+      full_transcript_chunks: [{ index: 0, transcript: `raw transcript for ${sessionId}` }],
+    }), setup: null,
+  }));
   momentApi.clip.mockReset().mockResolvedValue(null);
   momentApi.prepare.mockReset().mockResolvedValue({ ok: false });
   momentApi.readVoice.mockReset().mockResolvedValue({ ok: false });
@@ -733,15 +745,86 @@ describe("project conversation", () => {
     }
   });
 
-  it("opens the raw transcript for the exact project Take", async () => {
+  it("shows the exact Take transcript and audio in one bubble", async () => {
     render();
-    act(() => (Array.from(host.querySelectorAll("[data-project-recording='take-a'] button")).find((button) => button.textContent?.includes("Open transcript")) as HTMLButtonElement).click());
-    expect(fetchTakeTranscript).toHaveBeenCalledWith("take-a");
     await act(async () => undefined);
-    const dialog = host.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain("Board meeting · Take 1");
-    expect(dialog?.textContent).toContain("raw transcript for take-a");
-    expect(dialog?.querySelector("input, select, details, audio")).toBeNull();
+    const bubble = host.querySelector('[data-project-recording="take-a"]')?.closest("[data-bubble]");
+    expect(readSession).toHaveBeenCalledWith("take-a");
+    expect(bubble?.querySelector("[data-take-transcript]")?.textContent).toBe("raw transcript for take-a");
+    expect(bubble?.querySelector("audio")?.src).toBe("https://example.test/take-a.wav");
+    expect(bubble?.querySelectorAll("audio")).toHaveLength(1);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat", async () => {
+    setOpenOwnChat("practice-chat", "arc-a");
+    const quotedLine = "We need a decision by Friday.";
+    const src = "https://example.test/take-a.wav";
+    const source = { arc_id: "arc-a", take_session_id: "take-a", snippet_id: "friday", practise: true,
+      playback: true, intervention: "ai_audio" };
+    momentApi.clip.mockResolvedValue({ src, startOffsetMs: 5000, durationMs: 2709, takeIndex: 1 });
+    state.messages = [
+      message("introduction", "Tap the mic to record.", "bot", { take_exchange: false, speaking_setup: { coaching_started: true, step: "practice" } }),
+      message("older-fragment", "Give Friday a beat of its own.", "bot", { take_exchange: false, coach_moment: source }),
+    ];
+    readSession.mockImplementation(async (sessionId: string) => ({
+      state: "done", setup: null, readout: mapReadoutPayload({
+        parent_audio_ref: `https://example.test/${sessionId}.wav`,
+        full_transcript_chunks: [{ index: 0, transcript: sessionId === "take-a" ? `Here is the decision. ${quotedLine}` : "Another take." }],
+        snippets: sessionId === "take-a" ? [{ id: "friday", transcript: quotedLine, start_offset_ms: 5000, duration_ms: 2709 }] : [],
+      }),
+    }));
+    render({ ...project, takeCount: 2, takes: [...project.takes, { ...project.takes[0], sessionId: "take-b", takeIndex: 2 }] });
+    await act(async () => undefined);
+    const finish = [...host.querySelectorAll("button")].find((button) => button.textContent === "Finish practice")!;
+    expect(before(finish, host.querySelector("[data-project-question-composer]")!)).toBe(true);
+
+    const mic = host.querySelector<HTMLButtonElement>('button[aria-label="Record a try"]');
+    expect(mic?.textContent).toBe("Record a try");
+    expect(mic?.hasAttribute("data-practice-ready")).toBe(true);
+    expect(host.querySelector('button[aria-label="Clear review context"], [data-practiced-context]')).toBeNull();
+    expect(host.textContent).not.toContain("Practice this moment");
+    expect(host.querySelector("[data-practiced-line]")).toBeNull();
+    const quoteButton = host.querySelector<HTMLButtonElement>('button[aria-label="Go to the practiced moment"]');
+    expect(quoteButton?.textContent).toContain(quotedLine);
+    await act(async () => quoteButton!.click());
+    const recording = host.querySelector('[data-project-recording="take-a"]')!;
+    expect(recording.querySelector("mark")?.textContent).toBe(quotedLine);
+    expect(recording.querySelector("[data-practiced-range]")?.textContent).toBe("0:05–0:08");
+    expect(host.querySelector('[data-project-recording="take-b"] mark')).toBeNull();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Play Take 1");
+    expect(recording.querySelector("audio")?.paused).toBe(true);
+    expect(host.querySelector('[data-chat-mic][data-practice-ready]')).toBe(mic);
+    state.chatQuery.mockResolvedValueOnce({ answer: "Try it again when you’re ready.", persisted: true, persisted_client_id: "scoped-retry-answer" });
+    await act(async () => mic!.click());
+    expect(state.transcribeChatAnswer).toHaveBeenCalledWith(expect.any(Blob), 1800,
+      { arcId: "arc-a", takeId: "take-a" }, expect.objectContaining({ snippetId: "friday" }));
+    expect(state.chatQuery).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: "arc-a",
+      sessionId: "take-a",
+      presentationContext: expect.objectContaining({
+        review_focus: { step: "practise", snippet_id: "friday" }, take_exchange: false,
+      }),
+    }));
+    expect(host.querySelector("[data-chat-voice]")?.closest("[data-bubble]")?.textContent).toContain("That was my intention.");
+
+    state.chatQuery.mockResolvedValueOnce({
+      answer: "How ready do you feel to give this talk right now?", persisted: true, persisted_client_id: "readiness-question",
+      row_metadata: { speaking_setup: { coaching_started: true, step: "readiness_after" } },
+    });
+    await clickText(host, "Finish practice");
+    expect(state.chatQuery).toHaveBeenLastCalledWith(expect.objectContaining({
+      question: "Finish practice", projectId: "arc-a", sessionId: undefined,
+      presentationContext: expect.not.objectContaining({ review_focus: expect.anything() }),
+    }));
+    expect(host.querySelector("[data-practiced-line], [data-chat-mic][data-practice-ready]")).toBeNull();
+    expect(host.textContent).toContain("How ready do you feel to give this talk right now?");
+
+    const normalMic = host.querySelector<HTMLButtonElement>('button[aria-label="Record your answer"]');
+    expect(normalMic).not.toBeNull();
+    await act(async () => normalMic!.click());
+    expect(state.transcribeChatAnswer).toHaveBeenLastCalledWith(expect.any(Blob), 1800,
+      { arcId: "arc-a", takeId: "take-b" }, expect.objectContaining({ snippetId: undefined }));
   });
 
   it("keeps the Ideal Text in the same chat scroll", async () => {

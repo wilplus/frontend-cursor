@@ -586,7 +586,10 @@ keeps one copy in this project and it can be opened again.
 O11 A new recording offer after Ideal Text survives earlier wording
 and a failed history refresh.
 O12 A reply can cite and explain a fragment from another Take without
-putting that fragment's identifier in the current Take's next request.","O10 -> ""saves the proposed wording and shows it when the project reopens""
+putting that fragment's identifier in the current Take's next request.
+O13 A Take has one bubble with its own transcript and waveform.
+O14 The mic is ready for the coach's exact line. Reviewing the quote
+jumps to its source Take. Finish practice releases the mic for a new reply.","O10 -> ""saves the proposed wording and shows it when the project reopens""
 O1 -> ""keeps the Ideal Text in the same chat scroll""
 O2 -> ""keeps the contextual exchange in human order""
 O3 -> ""uses the locked chat bar and answer controls""
@@ -597,7 +600,9 @@ O7 -> ""keeps a refused quick choice once with one recoverable error""
 O8 -> ""sends the voice reply on stop and keeps progress in chat"", ""shows the sent text and plays the recording in this app session with a transcription-only response""
 O9 -> ""opens feedback on the published strength and keeps practice on the selected fix""
 O11 -> ""keeps a fresh recording offer after Ideal Text even when history refresh fails""
-O12 -> ""shows the coach's cited fragment and keeps the next turn in the active Take""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
+O12 -> ""shows the coach's cited fragment and keeps the next turn in the active Take""
+O13 -> ""shows the exact Take transcript and audio in one bubble""
+O14 -> ""jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
 src/components/willab/ProjectPicker.archive.test.tsx,Story,"As a speaker, I can archive a project from its chat row.","O1  The chat menu offers Archive and keeps deletion in Chat data.
 O2  Archiving removes just that project from the active list.
 O3  A failed archive keeps the row and shows the error.

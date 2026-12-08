@@ -2088,7 +2088,7 @@ export default function Lounge({
   // was scrolled up, and See next steps lands on the newest one. Only a new
   // message moves the thread; reading history otherwise stays where it is:
   // "Load earlier messages" puts them above the bubble being read.
-  const pinBottom = usePinThreadBottom(scrollRef, newestMessage, thread.loading, didInitScrollRef);
+  const { pin: pinBottom } = usePinThreadBottom(scrollRef, newestMessage, thread.loading, didInitScrollRef);
   const keepPlace = useKeepPlaceAbove(scrollRef, ends.oldest);
   useEarlierChatMessages(scrollRef, thread.olderCursor, thread.loadOlder, keepPlace, composerScope);
   // THE CHAT FOLLOWS THE NEWEST BUBBLE AFTER AN ANSWER (founder 2026-11-01,
@@ -2650,8 +2650,10 @@ export default function Lounge({
     return (
       <div className="peer-[:not(:empty)]:hidden">
         {canFinishPractice && !botThinking && !reviewVoice.recording && !pendingPersonalTake ? (
-          <button type="button" className="mb-1 px-2 text-sm text-muted-foreground underline"
-            onClick={() => onChip("finish_practice")}>{chipLabel("finish_practice", uiLocale)}</button>
+          <div className={WILLAB_CONTENT_RAIL + " mb-1 flex justify-end px-2"} data-practice-actions>
+            <button type="button" className={chatActionClass}
+              onClick={() => onChip("finish_practice")}>{chipLabel("finish_practice", uiLocale)}</button>
+          </div>
         ) : null}
         {hasPresentation && !recordingWithSlides ? <p className="px-2 text-xs text-muted-foreground" data-chat-presentation>
           {uiLocale === "pl" ? "Prezentacja dodana" : "Presentation attached"}

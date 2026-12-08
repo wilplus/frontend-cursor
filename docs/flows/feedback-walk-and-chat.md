@@ -238,9 +238,11 @@ and [Chat Builder](../chat-builder/flow.md).
 
 #### Speaking Coach Setup (N746)
 
-When a first Take is uploaded from a personal chat, the upload uses its saved topic and links the new project to that chat before sending the audio. The Setup exchange and the Take stay in the same conversation after reload. The raw transcript opens directly as text in recording order (N747). If the speaker is unsure which moment to revisit during Take feedback, the coach picks a playable clip from that Take and offers it in the reply (N748).
+When a first Take is uploaded from a personal chat, the upload uses its saved topic and links the new project to that chat before sending the audio. The Setup exchange and the Take stay in the same conversation after reload. The Take bubble shows the raw transcript in recording order above the same waveform player used for mic replies. Longer transcripts expand inside that bubble (N747 and N773). If the speaker is unsure which moment to revisit during Take feedback, the coach picks a playable clip from that Take and offers it in the reply (N748).
 
 Click a coach message with a recording fragment to reply to that exact clip. The composer close button clears a selected or suggested fragment. The next message can name another fragment or ask a general question. If the speaker still asks about an unspecified fragment, ask which one they mean (N750).
+
+For the current in-chat practice cue, the highlighted composer mic says Record a try and sends the retry against that cue’s exact Take and fragment. The quote opens the exact words and timestamp in their source Take, with playback focused. Original and AI example share one player. Finish practice sits above the composer, clears the guided cue and opens the readiness question. The ordinary mic is available for a new reply in the same chat (N773).
 
 An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. Chat uses the approved Voxtral revision once the coach has corrected and approved the example in the workbench (N751).
 

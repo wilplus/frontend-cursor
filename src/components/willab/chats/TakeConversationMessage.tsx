@@ -12,6 +12,7 @@ import { chatVoiceFocus, chatVoicePath, fetchChatVoice } from "@/services/api/wi
 import { readChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import { withoutCoachTranscriptFooter } from "../willabHelpers";
 import CoachMoment from "../CoachMoment";
+import { offersInChatMoment } from "../loungePrompts";
 import CoachWordingCard from "../CoachWordingCard";
 import CoachVideo from "../CoachVideo";
 import Linkified from "../Linkified";
@@ -27,7 +28,7 @@ import HumanCoachHandoff from "./HumanCoachHandoff";
 import { chatPractice, ChatPracticeReply } from "./ChatPractice";
 
 export default function TakeConversationMessage({
-  message, project, recordingDock, footer, replayOnly, onRefer, standalone = false, wordingSaved = false, onWordingSaved, children,
+  message, project, recordingDock, footer, replayOnly, onRefer, onJumpToMoment, standalone = false, wordingSaved = false, onWordingSaved, children,
 }: {
   message: LoungeMessage;
   project?: string;
@@ -35,6 +36,7 @@ export default function TakeConversationMessage({
   footer?: ReactNode;
   replayOnly?: boolean;
   onRefer?: (snippet: string, words: string) => void;
+  onJumpToMoment?: Parameters<typeof CoachMoment>[0]["onJumpToMoment"];
   /** This reply is outside a Take recap and owns its own practice playback. */
   standalone?: boolean;
   wordingSaved?: boolean;
@@ -54,7 +56,7 @@ export default function TakeConversationMessage({
     artifact?.intervention, artifact?.output, handoff, wording, children].some(Boolean);
   if (!showBubble && !document && !footer) return null;
   const example = takeMessageExample(message.client_id, video, ai);
-  const refer = canRefer ? onRefer : undefined;
+  const refer = captionCanRefer(canRefer, Boolean(onJumpToMoment), reference, message) ? onRefer : undefined;
   return <>
     <div {...marker} className="contents">
       {showBubble ? <ConversationBubble speaker={own}>
@@ -65,7 +67,7 @@ export default function TakeConversationMessage({
           durationMs={typeof clip?.duration_ms === "number" ? clip.duration_ms : null} /> : null}
         {focusedAudio ? <ChatVoicePlayer key={focusedAudio} turn={focusedAudio} stored label="Recording" /> : null}
         <ReplyPractice message={message} replayOnly={replayOnly} reference={reference} example={example} artifact={artifact}
-          project={project} recordingDock={recordingDock} includeHistory={standalone} />
+          project={project} recordingDock={recordingDock} includeHistory={standalone} onJumpToMoment={onJumpToMoment} />
         {wording ? <CoachWordingCard message={message} project={project} recordingDock={recordingDock}
           savedReply={wordingSaved} onSaved={onWordingSaved} /> : null}
         {handoff ? <HumanCoachHandoff offer={handoff} insideProject={Boolean(project)} /> : null}
@@ -77,11 +79,19 @@ export default function TakeConversationMessage({
   </>;
 }
 
+function captionCanRefer(allowed: boolean, inChat: boolean, reference: ReturnType<typeof coachMomentFromMetadata>,
+  message: LoungeMessage,
+) {
+  const aiPractice = reference?.playback === true && chatPractice(message)?.tool === "ai_audio";
+  return allowed && !(inChat && (offersInChatMoment(reference) || aiPractice));
+}
+
 function ReplyPractice({ message, ...moment }: { message: LoungeMessage } & Parameters<typeof CoachMoment>[0]) {
   const { reference, project } = moment;
   const practice = chatPractice(message);
   if (practice && reference && (!project || reference.arc_id === project)) {
-    return <ChatPracticeReply plan={practice} reference={reference} replyId={message.client_id} project={project} />;
+    return <ChatPracticeReply plan={practice} reference={reference} replyId={message.client_id}
+      project={project} onJumpToMoment={moment.onJumpToMoment} />;
   }
   return <CoachMoment {...moment} />;
 }

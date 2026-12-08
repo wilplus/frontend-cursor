@@ -36,6 +36,7 @@ export type ComposerMic = {
   label?: string;
   disabled?: boolean;
   ready?: boolean;
+  showLabel?: boolean;
   attrs?: Partial<Record<`data-${string}`, string>>;
 };
 
@@ -538,16 +539,17 @@ function MicSlot({ mic, recording, required, submitting }: {
   const label = recording ? recording.stopLabel ?? copy.stop : mic?.label ?? copy.start;
   const disabled = recording ? !recording.stop : !mic || mic.disabled || submitting;
   const ready = !recording && mic?.ready && !disabled;
+  const showLabel = recording ? recording.showStopLabel : mic?.showLabel;
   return (
     <button {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
       data-recording={recording ? "" : undefined} disabled={disabled}
       data-practice-ready={ready ? "" : undefined}
       onClick={recording ? recording.stop : mic?.start}
-      className={cn(CONTROL, recording?.showStopLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold", recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
+      className={cn(CONTROL, showLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold", recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
         required && mic ? "bg-foreground text-background hover:bg-foreground/90 disabled:bg-muted" :
           ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined)}>
       {recording ? <Square className="size-4 fill-current" aria-hidden /> : <Mic className="size-5" aria-hidden />}
-      {recording?.showStopLabel && recording.stop ? label : null}
+      {showLabel && (!recording || recording.stop) ? label : null}
     </button>
   );
 }
