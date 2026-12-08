@@ -1769,6 +1769,7 @@ Will's line ""New slides ready for Take 5."" and the message box comes
 back. Cancel brings the message box back with nothing sent.","O1 -> ""the ⋯ item says Add slides without a deck and Update slides with one""
 O2 -> ""a chosen PDF becomes the project's deck and the next Take's""
 O3 -> ""the chat's card stands in for the message box until the upload or Cancel""","Founder 2026-10-29, backend N257; prototype https://claude.ai/artifact/8heRv4BC6fGg7EzuzuTo4A."
+src/components/willab/useAutomaticTakeFeedback.test.ts,Story,A speaker gets playback-backed feedback on the Take they just recorded.,The chat can identify a moment that worked and a different passage to work on.,Each observation belongs to the recorded Take and carries its exact passage.,Feedback should never use audio or words from an unrelated fragment.
 src/components/willab/useFailedTakeRecheck.test.ts,Story,"As a speaker, I want a ""failed"" note under my Take cleared when the server says the Take actually finished, and never a failure claimed without asking the server, so that I am not told a done Take failed and can go on to my Ideal Text and the next Take.","O1  While a failed note is on screen the hook asks the server at once and
 reports ""recovered"" when the Take is done.
 O2  The server cannot be reached: ""unknown"", never a verdict.

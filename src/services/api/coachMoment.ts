@@ -34,13 +34,14 @@ export function prepareCoachMomentAudio({ arc_id, take_session_id, snippet_id }:
   );
 }
 
-export async function prepareVoxtralMoment({ arc_id, take_session_id, snippet_id }: CoachMomentReference) {
+export async function prepareVoxtralMoment({ arc_id, take_session_id, snippet_id }: CoachMomentReference, verbatim = false) {
   const [arc, take, snippet] = [arc_id, take_session_id, snippet_id].map(encodeURIComponent);
   const path = `/api/v2/user/lounge/moment/${snippet}/voxtral/${arc}/${take}`;
-  const response = await bffFetch(path, { method: "POST", cache: "no-store" });
+  const query = verbatim ? "?verbatim=1" : "";
+  const response = await bffFetch(path + query, { method: "POST", cache: "no-store" });
   if (response.kind !== "response" || !response.ok || !response.body) return { state: "unavailable" } as const;
   const { state } = response.body as { state?: string };
-  if (state === "ready") return { state, src: path + "/audio" } as const;
+  if (state === "ready") return { state, src: path + "/audio" + query } as const;
   return { state: state === "pending" ? state : "unavailable" } as const;
 }
 
@@ -52,15 +53,20 @@ export async function fetchCoachMoment(moment: CoachMomentReference) {
     `/api/v2/user/lounge/moment/${snippet}?take_session_id=${take}${choice}`, { cache: "no-store" },
   );
   if (response.kind !== "response" || !response.ok || !response.body) return null;
-  const { arc_id, take_index, audio_url, start_offset_ms, duration_ms, practice_id } = response.body as {
-    arc_id?: string; take_index?: number; audio_url?: string; start_offset_ms?: number; duration_ms?: number; practice_id?: string;
+  const { arc_id, take_session_id, snippet_id, transcript, take_index, audio_url, start_offset_ms, duration_ms,
+    practice_id } = response.body as {
+    arc_id?: string; take_session_id?: string; snippet_id?: string; transcript?: string;
+    take_index?: number; audio_url?: string; start_offset_ms?: number; duration_ms?: number; practice_id?: string;
   };
+  if ((take_session_id !== undefined && take_session_id !== moment.take_session_id) ||
+      (snippet_id !== undefined && snippet_id !== moment.snippet_id)) return null;
   if (arc_id !== moment.arc_id || typeof audio_url !== "string" || !/^https?:\/\//.test(audio_url) ||
       typeof start_offset_ms !== "number" || !Number.isInteger(start_offset_ms) || start_offset_ms < 0 ||
       typeof duration_ms !== "number" || !Number.isInteger(duration_ms) || duration_ms <= 0) return null;
   return {
     src: audio_url, startOffsetMs: start_offset_ms, durationMs: duration_ms,
     takeIndex: typeof take_index === "number" ? take_index : null,
+    ...(typeof transcript === "string" && transcript.trim() ? { quote: transcript.trim() } : {}),
     practiceId: typeof practice_id === "string" && practice_id ? practice_id : null,
   };
 }

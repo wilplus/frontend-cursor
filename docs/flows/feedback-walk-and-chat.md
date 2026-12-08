@@ -246,9 +246,11 @@ On iPhone, open **Review moment** from a Take to hear its exact original passage
 
 For the current in-chat practice cue, the highlighted composer mic says Record a try and sends the retry against that cue’s exact Take and fragment. The quote opens the exact words and timestamp in their source Take, with playback focused. Original and AI example share one player. Finish practice sits above the composer, clears the guided cue and opens the readiness question. The ordinary mic is available for a new reply in the same chat (N773).
 
-An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. Chat uses the approved Voxtral revision once the coach has corrected and approved the example in the workbench (N751).
+An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. The workbench review can play the approved Voxtral revision (N751). The in-chat Original and AI example use the same spoken words.
 
 Each new personal chat starts in Introduction. Describe the talk by typing, through the composer mic, or by adding slides. The first useful description or slide text supplies an untitled chat’s short name automatically. The name uses up to four words. The existing rename action lets the speaker edit it. Keep the full description and ask one natural follow-up about a missing detail. The shared calendar accepts a date with an optional time and zone. Completing Introduction opens Coaching in this chat and retains the setup summary. The shared mic becomes Start Take. Recording starts when the speaker taps it (N757, N772).
+
+The Introduction handoff names the official Take and the feedback that follows it. The composer shows the Start Take label on its mic. A saved Take stays in the originating chat while the project list catches up. The chat starts feedback with a supported moment that worked and offers one supported moment to try when available. Each moment's words, playback, and retry refer to its own passage. The in-chat AI example uses those spoken words.
 
 Sending a file from Upload a recording starts Take analysis in the same personal chat, including during Introduction. Use the talk details already saved in that chat. The composer mic and typed replies still answer Introduction questions.
 

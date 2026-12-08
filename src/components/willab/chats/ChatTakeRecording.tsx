@@ -21,13 +21,17 @@ type LoadReadout = (sessionId: string, refresh?: boolean) => Promise<SessionRead
 const ChatTakeReadouts = createContext<LoadReadout>(fetchSessionReadout);
 
 /** One authorized read per visible Take. The bubble and its cited replies share it while this chat is open. */
+function readoutIsProcessing(session: SessionReadout | null) {
+  return session?.state === "processing";
+}
+
 function createChatTakeReadouts(): LoadReadout {
   const reads = new Map<string, ReturnType<LoadReadout>>();
   return (sessionId, refresh = false) => {
     const previous = reads.get(sessionId);
     if (previous && !refresh) return previous;
     const request = fetchSessionReadout(sessionId).catch(() => null).then((session) => {
-      if (!session && reads.get(sessionId) === request) reads.delete(sessionId);
+      if ((!session || readoutIsProcessing(session)) && reads.get(sessionId) === request) reads.delete(sessionId);
       return session;
     });
     reads.set(sessionId, request);
@@ -83,10 +87,18 @@ function useRecordingReadout(sessionId: string, requested: boolean, bubble: RefO
   useEffect(() => {
     if (!enabled) return;
     let current = true;
-    void load(sessionId, retry > 0).catch(() => null).then((session) => {
-      if (current) setResult({ session });
-    });
-    return () => { current = false; };
+    let timer: number | undefined;
+    async function read(refresh: boolean) {
+      const session = await load(sessionId, refresh).catch(() => null);
+      if (!current) return;
+      if (readoutIsProcessing(session)) {
+        timer = window.setTimeout(() => void read(false), 2_000);
+      } else {
+        setResult({ session });
+      }
+    }
+    void read(retry > 0);
+    return () => { current = false; window.clearTimeout(timer); };
   }, [sessionId, enabled, retry, load]);
 
   return { result, reload };
@@ -132,7 +144,7 @@ export default function ChatTakeRecording({ take, moment }: {
   const expanded = expandedFor === moment;
   const readout = result?.session?.readout;
   const transcript = readout ? takeTranscriptText(readout) : "";
-  const quote = moment ? readoutMomentQuote(result?.session, moment.reference.snippet_id) ?? moment.quote : undefined;
+  const quote = moment ? moment.quote ?? readoutMomentQuote(result?.session, moment.reference.snippet_id) : undefined;
   const match = quote ? findQuote(transcript, quote) : null;
   const canExpand = match ? match.before.length > 72 || match.after.length > 72
     : quote ? Boolean(transcript && quote !== transcript) : transcript.length > PREVIEW_LENGTH;

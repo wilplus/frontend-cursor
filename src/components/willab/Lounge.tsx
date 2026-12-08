@@ -146,6 +146,7 @@ import {
   setupVisibleActions,
   takeMicIsReady,
   takeInvitationMic,
+  introductionCompletionBody,
   type ChipAction,
 } from "./loungePrompts";
 import {
@@ -615,8 +616,11 @@ function isSavedIntroductionOpening(message: LoungeMessage) {
     && !setup.topic && message.body === introductionTopicQuestion(setup.language === "pl" ? "pl" : "en", false);
 }
 
-function introductionOpeningMessage(message: LoungeMessage, withSlides: boolean): LoungeMessage {
-  if (!isSavedIntroductionOpening(message)) return message;
+function introductionMessage(message: LoungeMessage, withSlides: boolean, uiLocale: "en" | "pl"): LoungeMessage {
+  if (!isSavedIntroductionOpening(message)) {
+    const body = introductionCompletionBody(message, uiLocale);
+    return body === message.body ? message : { ...message, body };
+  }
   const setup = message.metadata?.speaking_setup as Record<string, unknown>;
   const locale = setup.language === "pl" ? "pl" : "en";
   return { ...message, body: withSlides ? introductionTopicQuestion(locale, true) : introductionStartQuestion(locale) };
@@ -2618,7 +2622,7 @@ export default function Lounge({
     ) : (
       <Bubble
         key={item.reactKey}
-        message={introductionOpeningMessage(item.message, introductionWithSlides)}
+        message={introductionMessage(item.message, introductionWithSlides, uiLocale)}
         showTakeArtifacts={showTakeArtifacts}
         recordingDock={recordingDock}
         onReplyToClip={speakingCoach ? selectClip : undefined}

@@ -199,14 +199,16 @@ function InterventionUnavailable({ tool }: { tool: NonNullable<CoachMomentRefere
   return <p role="status" className="text-sm text-muted-foreground">{INTERVENTION_UNAVAILABLE[tool][useUiLocale()]}</p>;
 }
 
-function VoxtralMoment({ reference, showLabel = true }: { reference: CoachMomentReference; showLabel?: boolean }) {
+function VoxtralMoment({ reference, showLabel = true, verbatim = false }: {
+  reference: CoachMomentReference; showLabel?: boolean; verbatim?: boolean;
+}) {
   const locale = useUiLocale();
   const [example, setExample] = useState<Awaited<ReturnType<typeof prepareVoxtralMoment>>>({ state: "pending" });
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function read(remaining: number) {
-      const state = await prepareVoxtralMoment(reference).catch(() => ({ state: "unavailable" as const }));
+      const state = await prepareVoxtralMoment(reference, verbatim).catch(() => ({ state: "unavailable" as const }));
       if (!active) return;
       setExample(remaining > 0 || state.state !== "pending" ? state : { state: "unavailable" });
       if (state.state === "pending" && remaining > 0) timer = setTimeout(() => void read(remaining - 1), 2000);
@@ -218,7 +220,7 @@ function VoxtralMoment({ reference, showLabel = true }: { reference: CoachMoment
       else setExample({ state: "unavailable" });
     });
     return () => { active = false; clearTimeout(timer); };
-  }, [reference]);
+  }, [reference, verbatim]);
   if (example.state === "pending") return <p role="status" className="text-sm text-muted-foreground">
     {locale === "pl" ? "Przygotowujemy przykład AI…" : "Preparing the AI example…"}
   </p>;
@@ -426,7 +428,9 @@ function InChatMoment({ moment, refresh, attachment, example, onJump }: {
   const [active, setActive] = useState<"original" | "example">("original");
   const controls = useRef<HTMLDivElement>(null);
   const { clip, reference } = moment;
-  const quote = useInChatMomentQuote(reference);
+  const readoutQuote = useInChatMomentQuote(reference);
+  const quote = clip.quote ?? readoutQuote;
+  const canShowExample = Boolean(quote && offersInChatMoment(reference));
   const originalLabel = pl ? "Oryginał" : "Original";
   const exampleLabel = pl ? "Przykład AI" : "AI example";
 
@@ -436,7 +440,7 @@ function InChatMoment({ moment, refresh, attachment, example, onJump }: {
     setActive(next);
   }
 
-  return <div ref={controls} data-coach-moment data-in-chat-practice className="min-w-0 space-y-2">
+  return <div ref={controls} data-coach-moment data-in-chat-practice={canShowExample ? "" : undefined} className="min-w-0 space-y-2">
     <button type="button" data-moment-source onClick={() => onJump({ ...moment, quote })}
       aria-label={pl ? "Przejdź do ćwiczonego fragmentu" : "Go to the practiced moment"}
       className="block min-h-11 max-w-full border-l border-border py-1 pl-3 text-left text-sm hover:underline
@@ -448,21 +452,21 @@ function InChatMoment({ moment, refresh, attachment, example, onJump }: {
     </button>
     {quote ? null : <ArtifactText text={attachment?.moment} />}
     <ArtifactText text={attachment?.intervention} />
-    <div role="group" aria-label={pl ? "Wybierz nagranie" : "Choose a recording"} className="flex flex-wrap items-center gap-1">
+    {canShowExample ? <div role="group" aria-label={pl ? "Wybierz nagranie" : "Choose a recording"} className="flex flex-wrap items-center gap-1">
       <button type="button" aria-pressed={active === "original"} className={chatActionClass}
         onClick={() => choose("original")}>{originalLabel}</button>
       <button type="button" aria-pressed={active === "example"} className={chatActionClass}
         onClick={() => choose("example")}>{exampleLabel}</button>
-    </div>
-    <div hidden={active !== "original"}>
+    </div> : null}
+    <div hidden={active !== "original" && canShowExample}>
       <MediaRefreshProvider payload={clip} refresh={refresh}>
         <WalkPlayer seed={reference.snippet_id} src={clip.src} startOffsetMs={clip.startOffsetMs}
           durationMs={clip.durationMs} label={pl ? "Oryginalny fragment" : "Original moment"} look="bare" />
       </MediaRefreshProvider>
     </div>
-    <div hidden={active !== "example"}>
-      {example ?? <VoxtralMoment reference={reference} showLabel={false} />}
-    </div>
+    {canShowExample && active === "example" ? <div>
+      {example ?? <VoxtralMoment reference={reference} showLabel={false} verbatim />}
+    </div> : null}
     <ArtifactText text={attachment?.output} />
   </div>;
 }
@@ -477,15 +481,17 @@ function CoachMomentCard({ reference, recordingDock, attachment, example, includ
   const [clip, setClip] = useState<Awaited<ReturnType<typeof fetchCoachMoment>>>(null);
   const refresh = useCallback(async () => setClip(await fetchCoachMoment(reference).catch(() => null)), [reference]);
   useEffect(() => { void refresh(); }, [refresh]);
-  if (!clip) return <StructuredReplyArtifact inline content={attachment} example={example} />;
+  if (!clip) return <StructuredReplyArtifact inline content={attachment} example={onJumpToMoment ? undefined : example} />;
   if (openIPhoneMoment && (onJumpToMoment || !reference.practise || replayOnly || cue || attachment?.intervention)) {
     return <IPhoneMomentEntry moment={{ reference: { ...reference, practise: reference.practise && !replayOnly }, clip,
       feedback: feedback || attachment?.moment || attachment?.intervention, cue: cue || attachment?.intervention,
       start: reference.practise && !replayOnly ? "prepare" : "moment", replyId,
       onViewSource: onJumpToMoment ? quote => onJumpToMoment({ reference, clip, quote }) : undefined,
-      example: example ?? (!replayOnly && reference.intervention === "ai_audio" ? <VoxtralMoment reference={reference} /> : undefined) }} />;
+      example: example ?? (!replayOnly && reference.intervention === "ai_audio"
+        ? <VoxtralMoment reference={reference} verbatim={Boolean(onJumpToMoment)} /> : undefined) }} />;
   }
-  if (onJumpToMoment && offersInChatMoment(reference)) {
+  if (onJumpToMoment && (reference.playback === true || offersInChatMoment(reference)) &&
+      (!reference.intervention || reference.intervention === "ai_audio")) {
     return <InChatMoment moment={{ reference, clip }} refresh={refresh} attachment={attachment}
       example={example} onJump={onJumpToMoment} />;
   }

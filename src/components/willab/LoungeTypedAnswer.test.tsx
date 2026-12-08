@@ -400,9 +400,10 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   expect(host.querySelector("[data-introduction-outcome]")?.textContent).toContain(topic);
   expect(action("Choose date")).toBeUndefined();
   expect(action("Change speaking date")).toBeUndefined();
-  expect(action("Start Take")).toBeUndefined();
+  expect(host.textContent).toContain("Your next recording is the official practice Take.");
   const recordTake = host.querySelector<HTMLButtonElement>('[data-chat-mic][data-practice-ready][aria-label="Start Take"]');
   expect(recordTake).not.toBeNull();
+  expect(recordTake?.textContent).toBe("Start Take");
   await act(async () => recordTake!.click());
   expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
     topic, audience: "Board", desiredCallToAction: "Approve the pilot",
