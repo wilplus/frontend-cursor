@@ -42,6 +42,8 @@ WHY      Backend N704: the founder's whole Training panel. Backend N722:
          Try again asks after the same recording.
 */
 import ReviewDemonstration from "./ReviewDemonstration";
+import FeedforwardExperiment from "./FeedforwardExperiment";
+import { NO_EXERCISE } from "./InterventionExercise";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -288,7 +290,9 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
         body = { review_id: "r", version: 0 };
       } else if (json?.action === "approve") {
         expect(reviewed).toBe(true);
-        expect(json).toMatchObject({ stamps: { spot: "yes", exercise: "skip", note: "skip" }, coaching_text_stamp: "yes" });
+        expect(json).toMatchObject({ stamps: { spot: "changed", exercise: "skip", note: "skip" },
+          coaching_text: coaching.coaching_text, coaching_text_stamp: "yes", rewrite: "", rewrite_stamp: "keep_original",
+          feedforward_skipped: true, intervention: { exercise: { tool: "none" }, decision: "approve" } });
         approved = json;
         body = { review_id: "r", version: 1 };
       } else {
@@ -309,25 +313,28 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   await settle();
   expect(host.textContent).not.toContain("Proposed fragments");
   expect(host.textContent).not.toContain(proposal.rewrite);
-  await change("What did you hear?", observation.description);
+  expect(() => field("What did you hear?")).toThrow();
   expect(field("Your judgment").value).toBe("");
   await press("Save observation");
   expect(reviewed).toBe(false);
   await change("Your judgment", "error");
+  await change("What did you hear?", observation.description);
   await press("Save observation");
   await press("Discuss in Chat");
   expect(new URL(window.location.href).searchParams.get("review")).toBe("r");
   expect(host.textContent).not.toContain("Preview training data");
   await press("Edit review");
   expect(approved).toBeUndefined();
-  await change("Right spot?", "yes");
-  await press("Next");
+  expect(field("Coaching text").value).toBe(observation.description);
+  expect(() => field("Right coaching text and wording?")).toThrow();
+  await press("Use suggestion");
   expect(field("Coaching text").value).toBe(coaching.coaching_text);
-  await change("Right coaching text and wording?", "yes");
   await press("Next");
-  await change("Right exercise?", "skip");
+  expect(field("Rephrasing").value).toBe(proposal.rewrite);
+  await press("Keep original");
+  expect(field("Rephrasing").value).toBe(observation.words);
   await press("Next");
-  await press("Next");
+  await press("Skip");
   await press("Accept in Library");
   expect(approved).toBeTruthy();
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
@@ -370,7 +377,8 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   await settle();
   const savedUrl = new URL(window.location.href);
   expect(Object.fromEntries(savedUrl.searchParams)).toMatchObject({ tab: "library", take: take.id, review: "r" });
-  expect(host.textContent).toContain(observation.description);
+  await press("Edit coaching");
+  expect(field("Coaching text").value).toBe(coaching.coaching_text);
 });
 
 
@@ -395,11 +403,15 @@ it("revoices a saved coach recording with the written direction and keeps both p
   function mount(example: typeof rendered | null) {
     return <ReviewDemonstration active locale="en" path="/take/review" reviewId="review" exercise={exercise}
       exactLine={exercise.line} voxtral={false} example={example} onExample={onExample}
-      savedExample={1} video={undefined} onVideo={() => undefined} disabled={false} onBusy={() => undefined} />;
+      savedExample={1} video={undefined} onVideo={() => undefined} disabled={false} onBusy={() => undefined} compactReview />;
   }
   await act(async () => root.render(mount(null)));
   await settle();
   expect(host.querySelector('audio[aria-label="Coach audio"]')?.getAttribute("src")).toContain(demo.audio);
+  const directionDisclosure = host.querySelector<HTMLDetailsElement>("details");
+  expect(directionDisclosure?.open).toBe(false);
+  await act(async () => directionDisclosure?.querySelector("summary")?.click());
+  expect(directionDisclosure?.open).toBe(true);
   await change("Delivery direction (optional)", "A more energetic delivery.");
   await press("Generate in the speaker’s voice");
   expect(onExample).toHaveBeenCalledWith(rendered);
@@ -407,6 +419,73 @@ it("revoices a saved coach recording with the written direction and keeps both p
   await settle();
   expect(host.querySelector('audio[aria-label="Coach audio"]')?.getAttribute("src")).toContain(demo.audio);
   expect(host.querySelector('audio[aria-label="Coach-guided example in the speaker’s voice"]')?.getAttribute("src")).toContain(rendered.audio);
+});
+
+it("uses one recording and one direction for six shuffled clips and reveals the labels after review", async () => {
+  const demo = { source: "coach_recording" as const, audio: "Y29hY2g=", content_type: "audio/webm" };
+  const media = { audio: "c3BlYWtlcg==", content_type: "audio/mpeg" };
+  const direction = "Read the passage slightly slower than the original.";
+  const received: Record<string, unknown>[] = [];
+  vi.mocked(bffFetch).mockImplementation(async (_path, options) => {
+    const input = options?.json as Record<string, unknown>;
+    received.push(input);
+    let body: object = demo;
+    if (input.action === "prepare_feedforward") {
+      body = { run: input.blind ? "sealed-batch" : "sealed-preview", direction, count: input.blind ? 6 : 1 };
+    } else if (input.action === "render_feedforward") {
+      body = input.run === "sealed-batch" && input.index === 2 ? { attempt: "failed-2" }
+        : { attempt: `attempt-${input.index}`, media };
+    } else if (input.action === "reveal_feedforward") {
+      const judgments = input.judgments as { status: string; scores?: number[] }[];
+      body = { results: judgments.map((judgment, index) => ({
+        provider: index < 3 ? "elevenlabs" : "voxtral", guidance: ["recording", "written", "both"][index % 3],
+        model: "synthetic-model", status: judgment.status, scores: judgment.scores, error: null,
+      })) };
+    }
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
+  });
+  const onExample = vi.fn();
+  await act(async () => root.render(<FeedforwardExperiment active locale="en" path="/take/review" reviewId="review"
+    original={<span>Original Take player</span>} exercise={NO_EXERCISE} savedVersion={1} voxtral disabled={false}
+    onBusy={vi.fn()} onBlind={vi.fn()} onExample={onExample} />));
+  await settle();
+  const preparations = () => received.filter((request) => request.action === "prepare_feedforward");
+  expect(preparations()).toEqual([expect.objectContaining({ automatic: true, providers: ["voxtral"], guidance: "written" })]);
+  expect(host.querySelector<HTMLInputElement>('[aria-label="Use written instructions"]')?.checked).toBe(false);
+  expect(host.querySelector<HTMLInputElement>('[aria-label="Use coach demonstration"]')?.checked).toBe(true);
+  expect(host.querySelector('audio[aria-label="Play ElevenLabs feedforward"]')).toBeNull();
+  await press("Generate with ElevenLabs");
+  expect(preparations().at(-1)).toMatchObject({ providers: ["elevenlabs"], direction, guidance: "written" });
+  await press("Generate selected");
+  expect(preparations().at(-1)).toMatchObject({ providers: ["voxtral"], demo, guidance: "recording", direction: "" });
+  await press("Run all six");
+  expect(preparations().at(-1)).toMatchObject({ blind: true, direction, demo });
+  expect(received.filter((request) => request.action === "render_feedforward" && request.run === "sealed-batch")
+    .map(({ index, demo: snapshot }) => ({ index, snapshot }))).toEqual(
+    Array.from({ length: 6 }, (_, index) => ({ index, snapshot: demo })));
+  expect(host.textContent).toContain("Blind listening");
+  expect(host.textContent).toContain("Original Take player");
+  expect(host.textContent).not.toMatch(/ElevenLabs|Voxtral|synthetic-model/);
+  expect(host.querySelector('audio[aria-label="Play clip A"]')).not.toBeNull();
+  expect(host.textContent).not.toContain("Reveal results");
+  for (const fieldset of host.querySelectorAll("fieldset")) {
+    await act(async () => fieldset.querySelector<HTMLInputElement>('input[value="4"]')?.click());
+  }
+  await press("Save and next");
+  await press("Flag changed words");
+  for (let i = 0; i < 3; i++) await press("Skip clip");
+  await press("Reveal results");
+  expect(received.at(-1)).toMatchObject({ action: "reveal_feedforward", judgments: [
+    { status: "rated", scores: [4, 4, 4] }, { status: "changed_words" }, { status: "failed" },
+    { status: "skipped" }, { status: "skipped" }, { status: "skipped" },
+  ] });
+  expect(host.textContent).toContain("ElevenLabs · Recording only");
+  expect(host.textContent).toContain("Voxtral · Written and recording");
+  expect(host.querySelectorAll("audio")).toHaveLength(5);
+  expect(onExample).not.toHaveBeenCalled();
+  await press("Back to demonstration");
+  await press("Listen blind");
+  expect(host.textContent).toContain("Comparison results");
 });
 
 it("labels one uploaded Take moment at a time and resumes at the first unsaved passage", async () => {
@@ -442,13 +521,14 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         if (label.action === "approve") {
           if (label.review_id === "review-0") {
             expect(label).toMatchObject({ guided: true, version: 1,
-              intervention: { decision: "reject", reason: "There is no useful exercise for this draft." } });
+              intervention: { decision: "reject", reason: "Review this in its wider context." } });
             declined = label;
           } else {
             expect(label).toMatchObject({ guided: true, review_id: "review-1", version: 1,
-              stamps: { spot: "yes", exercise: "changed", note: "changed" },
-              intervention: { decision: "approve", exercise: { tool: "rehearse", direction: "say_it", line: passages[1],
-                instruction: "Keep the same pace and energy.", goal: "Repeat the delivery that helped the reason land." } } });
+              stamps: { spot: "changed", exercise: "skip", note: "skip" },
+              coaching_text: "Keep the reason firm and steady.", coaching_text_stamp: "changed",
+              rewrite: "", rewrite_stamp: "skip", feedforward_skipped: true,
+              intervention: { decision: "approve", exercise: { tool: "none" } } });
             reinforced = label;
           }
           return { kind: "response", ok: true, status: 200, headers: new Headers(), body: { review_id: label.review_id, version: 1 } };
@@ -493,7 +573,8 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   await settle();
   await openTake();
   expect(host.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Chat");
-  const passageAudio = () => host.querySelector<HTMLAudioElement>("form > [data-compact-player] audio")!;
+  const passageAudio = () => [...host.querySelectorAll<HTMLAudioElement>("form [data-compact-player] audio")]
+    .find((audio) => !audio.closest("details"))!;
   const observationForm = () => field("Your judgment").form!;
   expect(passageAudio().getAttribute("src")).toBe("/take.wav");
   expect(passageAudio().currentTime).toBe(0.5);
@@ -509,7 +590,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).not.toContain(passages[1]);
   expect(() => field("First word")).toThrow();
   expect(field("Your judgment").value).toBe("");
-  expect(field("What did you hear?").value).toBe("");
+  expect(() => field("What did you hear?")).toThrow();
 
   await change("Your judgment", "error");
   expect(field("What did you hear?").required).toBe(true);
@@ -521,7 +602,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain(passages[1]);
   expect(host.textContent).not.toContain("Original Picker suggestion");
   expect(field("Your judgment").value).toBe("");
-  expect(field("What did you hear?").value).toBe("");
+  expect(() => field("What did you hear?")).toThrow();
 
   await press("Back");
   await openTake();
@@ -536,9 +617,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain(passages[2]);
   for (const kind of ["control", "unsure"]) {
     await change("Your judgment", kind);
-    const optionalNote = field("What did you hear? (optional)");
-    expect(optionalNote.value).toBe("");
-    expect(optionalNote.required).toBe(false);
+    expect(() => field("What did you hear?")).toThrow();
     expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
     await press("Save observation");
     if (kind === "control") {
@@ -546,41 +625,32 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
       expect(host.textContent).not.toContain("Original Picker suggestion");
     }
   }
-  expect(host.textContent).toContain("Review coaching · 1 / 2");
+  expect(host.querySelector('[aria-label="Review coaching"]')?.textContent).toMatch(/1\s*\/\s*2/);
   expect(host.textContent).not.toContain("Save observation");
-  expect(host.textContent).toContain("Give the deadline a beat.");
+  expect(field("Coaching text").value).toBe("Give the deadline a beat.");
   expect(host.textContent).toContain("Original Picker suggestion");
-  expect(host.textContent).toContain(proposal.rewrite);
   expect(host.textContent).not.toContain("Accept in Library");
-  await change("Review note", "There is no useful exercise for this draft.");
+  await change("Review note", "Review this in its wider context.");
   await press("Reject proposal");
   expect(declined).toBeDefined();
-  expect(host.textContent).toContain("Review coaching · 2 / 2");
+  expect(host.querySelector('[aria-label="Review coaching"]')?.textContent).toMatch(/2\s*\/\s*2/);
   expect(host.textContent).not.toContain("Accepted in Library");
 
-  await change("Right spot?", "yes");
+  expect(field("Praise text").value).toBe("The reason lands.");
+  await change("Praise text", "Keep the reason firm and steady.");
   await press("Next");
-  await change("Right coaching text and wording?", "yes");
-  await press("Next");
-  expect(field("Exercise").value).toBe("none");
-  expect(field("Exercise").disabled).toBe(false);
-  await change("Exercise", "rehearse");
-  expect(field("Words to practice").value).toBe(passages[1]);
-  await change("Retry instruction", "Keep the same pace and energy.");
-  await change("What should improve?", "Repeat the delivery that helped the reason land.");
-  await change("Right exercise?", "changed");
-  await change("Right note?", "changed");
-  await press("Next");
-  await press("Next");
+  expect(field("Rephrasing").value).toBe(proposal.rewrite);
+  await press("Skip");
+  expect(() => field("Exercise")).toThrow();
+  await press("Skip");
   await press("Accept in Library");
   expect(reinforced).toBeDefined();
   expect(host.textContent).toContain("Accepted in Library");
 
   await change("Saved reviews", "review-1");
-  await press("Back");
-  await press("Back");
-  expect(field("Exercise").value).toBe("rehearse");
-  expect(field("Retry instruction").value).toBe("Keep the same pace and energy.");
+  expect(host.textContent).toContain("Feedforward skipped");
+  await press("Edit coaching");
+  expect(field("Praise text").value).toBe("Keep the reason firm and steady.");
 });
 
 it("keeps Act it in Recorded examples and shows the Real Take review and collection counts", async () => {

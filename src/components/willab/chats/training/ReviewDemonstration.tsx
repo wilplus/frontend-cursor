@@ -13,7 +13,7 @@ const MAX_VIDEO_BYTES = 2_340_000;
 const button = (primary = false) => `${choiceBubble(primary)} self-start`;
 const wording = (pl: boolean) => (en: string, polish: string) => pl ? polish : en;
 
-function ReviewVideo({ locale, path, reviewId, video, onVideo, savedVersion, disabled, onBusy }: {
+export function ReviewVideo({ locale, path, reviewId, video, onVideo, savedVersion, disabled, onBusy }: {
   locale: string; path: string; reviewId: string; video: CoachVideo | null | undefined;
   onVideo: (media: CoachVideo | null) => void; savedVersion?: number; disabled: boolean; onBusy: (busy: boolean) => void;
 }) {
@@ -91,14 +91,15 @@ function separateAudio(audio?: Example, initial?: Example) {
   return { coached, demo, starting };
 }
 
-function AudioActions({ locale, audio, canClone, canProcess, failure, loading, locked, mic, preview }: {
+function AudioActions({ locale, audio, canClone, canProcess, failure, loading, locked, mic, preview, compactReview }: {
   locale: string; audio?: Example; canClone: boolean; canProcess: boolean; failure?: "voxtral" | "media";
   loading: boolean; locked: boolean; mic: ReturnType<typeof useRecorder>; preview: (kind: PreviewKind) => Promise<void>;
+  compactReview: boolean;
 }) {
   const say = wording(locale === "pl");
   return <>
     {loading && <p role="status" className="m-0 text-sm">{say("Preparing the example…", "Przygotowuję przykład…")}</p>}
-    {failure === "voxtral" || (!canClone && !audio) ? <p className="m-0 text-sm text-muted-foreground">
+    {!compactReview && (failure === "voxtral" || (!canClone && !audio)) ? <p className="m-0 text-sm text-muted-foreground">
       {say("A Voxtral example is unavailable for this passage or target. You can record your own.", "Przykład Voxtral jest niedostępny dla tego fragmentu lub celu. Możesz nagrać własny.")}
     </p> : null}
     {failure === "media" || mic.denied ? <p role="alert" className="m-0 text-sm">
@@ -106,7 +107,7 @@ function AudioActions({ locale, audio, canClone, canProcess, failure, loading, l
     </p> : null}
     {mic.recording ? <RecordingBar elapsedMs={mic.elapsedMs} onStop={mic.stop} onTrash={mic.discard} /> : <div className="flex flex-wrap gap-2">
       <button type="button" className={button()} disabled={locked} onClick={() => void mic.start()}>
-        {say("Record coach audio", "Nagraj głos trenera")}
+        {compactReview ? say("Record demonstration", "Nagraj demonstrację") : say("Record coach audio", "Nagraj głos trenera")}
       </button>
       {canProcess && !audio && <button type="button" className={button()} disabled={locked} onClick={() => void preview("transform")}>
         {say("Generate audio preview", "Wygeneruj podgląd audio")}
@@ -119,30 +120,45 @@ function AudioActions({ locale, audio, canClone, canProcess, failure, loading, l
 }
 
 function FeedforwardPlayers({ locale, starting, demo, coached, canRevoice, direction, locked, error,
-  onDirection, onGenerate }: {
+  onDirection, onGenerate, compactReview }: {
   locale: string; starting?: Example; demo?: Example; coached?: Example;
-  canRevoice: boolean; direction: string; locked: boolean; error: string;
+  canRevoice: boolean; direction: string; locked: boolean; error: string; compactReview: boolean;
   onDirection: (value: string) => void; onGenerate: () => void;
 }) {
   const say = wording(locale === "pl");
+  const localPreview = demo?.local_preview === true;
+  const previewReady = localPreview && demo.delivery_direction === direction.trim();
+  const directionInput = <label className="flex flex-col gap-1 text-sm">
+    {say("Delivery direction (optional)", "Wskazówka dotycząca sposobu mówienia (opcjonalnie)")}
+    <textarea value={direction} maxLength={500} rows={2} disabled={locked}
+      placeholder={say("A little slower, with a lower pitch at the end.", "Trochę wolniej, z niższym tonem na końcu.")}
+      className={patternInput} onChange={(event) => onDirection(event.target.value)} />
+  </label>;
   return <>
-    {starting && <AudioPreview audio={starting} title={starting.source === "voxtral_fragment"
+    {starting && <AudioPreview audio={starting} title={starting.local_preview ? say("Sample demonstration", "Przykładowa demonstracja")
+      : compactReview ? say("Suggested demonstration", "Proponowana demonstracja") : starting.source === "voxtral_fragment"
       ? say("AI example in the speaker’s voice", "Przykład AI głosem mówcy")
       : say("Audio preview", "Podgląd audio")} />}
     {demo && <AudioPreview audio={demo} title={say("Coach audio", "Nagranie trenera")} />}
     {canRevoice && <div className="flex flex-col gap-2">
-      <label className="flex flex-col gap-1">
-        {say("Delivery direction (optional)", "Wskazówka dotycząca sposobu mówienia (opcjonalnie)")}
-        <textarea value={direction} maxLength={500} disabled={locked} className={patternInput}
-          onChange={(event) => onDirection(event.target.value)} />
-      </label>
+      {compactReview ? <details className="text-sm">
+        <summary className="w-fit cursor-pointer py-2 font-medium">
+          {direction.trim() ? say("Edit delivery direction", "Edytuj wskazówkę") : say("Add delivery direction", "Dodaj wskazówkę")}
+        </summary>
+        <div className="pb-2">{directionInput}</div>
+      </details> : directionInput}
       <button type="button" className={button(true)} disabled={locked} onClick={onGenerate}>
-        {say("Generate in the speaker’s voice", "Wygeneruj głosem mówcy")}
+        {localPreview ? say("Preview delivery", "Sprawdź sposób mówienia")
+          : say("Generate in the speaker’s voice", "Wygeneruj głosem mówcy")}
       </button>
-      <p className="m-0 text-sm text-muted-foreground">
+      {localPreview ? <p role="status" className="m-0 text-sm text-muted-foreground">
+        {previewReady ? say("Preview ready. Play your coach recording above.", "Podgląd jest gotowy. Odtwórz nagranie trenera powyżej.")
+          : say("This preview uses coach audio. Voice conversion needs a connected Take.",
+            "Podgląd korzysta z nagrania trenera. Zmiana głosu wymaga połączonego ujęcia.")}
+      </p> : !compactReview && <p className="m-0 text-sm text-muted-foreground">
         {say("Uses your delivery with the speaker’s AI voice in ElevenLabs.",
           "Wykorzystuje sposób mówienia trenera i głos AI mówcy w ElevenLabs.")}
-      </p>
+      </p>}
     </div>}
     {coached && <AudioPreview audio={coached}
       title={say("Coach-guided example in the speaker’s voice", "Przykład głosem mówcy według nagrania trenera")} />}
@@ -164,12 +180,21 @@ async function exampleRequest(kind: PreviewKind, exercise: Exercise, audio: Exam
   };
 }
 
+function demonstrationOptions(exercise: Exercise, exactLine: string, voxtral: boolean, audio?: Example, savedExample?: number) {
+  const exact = exercise.line.trim() === exactLine;
+  return {
+    canClone: voxtral && canUseVoxtral(exercise) && (exercise.tool !== "pause" || exact),
+    canProcess: exercise.tool !== "none" && exercise.tool !== "rehearse" && exact,
+    canRevoice: Boolean(audio?.receipt || savedExample) && (exercise.tool === "none" || exact),
+  };
+}
+
 export default function ReviewDemonstration({ active, locale, path, reviewId, exercise, exactLine, voxtral,
-  example, onExample, savedExample, video, onVideo, savedVideo, disabled, onBusy }: {
+  example, onExample, suggested, savedExample, video, onVideo, savedVideo, disabled, onBusy, compactReview = false }: {
   active: boolean; locale: string; path: string; reviewId: string; exercise: Exercise; exactLine: string;
-  voxtral: boolean; example: Example | null; onExample: (media: Example) => void; savedExample?: number;
+  voxtral: boolean; example: Example | null; onExample: (media: Example) => void; suggested?: Example; savedExample?: number;
   video: CoachVideo | null | undefined; onVideo: (media: CoachVideo | null) => void; savedVideo?: number;
-  disabled: boolean; onBusy: (busy: boolean) => void;
+  disabled: boolean; onBusy: (busy: boolean) => void; compactReview?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
@@ -180,13 +205,10 @@ export default function ReviewDemonstration({ active, locale, path, reviewId, ex
   const [voiceError, setVoiceError] = useState("");
   const attempted = useRef<string | undefined>(undefined);
   const key = audioKey(exercise);
-  const canClone = voxtral && canUseVoxtral(exercise) && (exercise.tool !== "pause" || exercise.line.trim() === exactLine);
-  const canProcess = exercise.tool !== "none" && exercise.tool !== "rehearse" && exercise.line.trim() === exactLine;
   const audio = example ?? (available?.key === key ? available.example : undefined);
-  const { coached, demo, starting } = separateAudio(audio, initial?.key === key ? initial.example : undefined);
-  const direction = (written?.key === key ? written.direction : coached?.delivery_direction) ?? "";
-  const canRevoice = Boolean(demo && (audio?.receipt || savedExample)
-    && (exercise.tool === "none" || exercise.line.trim() === exactLine));
+  const { canClone, canProcess, canRevoice } = demonstrationOptions(exercise, exactLine, voxtral, audio, savedExample);
+  const { coached, demo, starting } = separateAudio(audio, initial?.key === key ? initial.example : suggested);
+  const direction = (written?.key === key ? written.direction : audio?.delivery_direction) ?? "";
 
   async function preview(kind: PreviewKind, blob?: Blob) {
     setLoading(true); setFailure(undefined); setVoiceError("");
@@ -221,13 +243,15 @@ export default function ReviewDemonstration({ active, locale, path, reviewId, ex
   const say = wording(locale === "pl");
   const locked = disabled || audioBusy || videoBusy;
   return <section hidden={!active} className={active ? "flex flex-col gap-3" : undefined}>
-    <h3 className="m-0 font-semibold">{say("Feedforward example", "Przykład do powtórzenia")}</h3>
-    <FeedforwardPlayers locale={locale} starting={starting} demo={demo} coached={coached} canRevoice={canRevoice}
-      direction={direction} locked={locked} error={voiceError}
+    <h3 className={compactReview ? "m-0 text-lg font-semibold tracking-tight" : "m-0 font-semibold"}>
+      {compactReview ? say("Demonstration", "Demonstracja") : say("Feedforward example", "Przykład do powtórzenia")}
+    </h3>
+    <FeedforwardPlayers locale={locale} starting={starting} demo={demo} coached={coached} canRevoice={Boolean(demo) && canRevoice}
+      direction={direction} locked={locked} error={voiceError} compactReview={compactReview}
       onDirection={(value) => setWritten({ key, direction: value })} onGenerate={() => void preview("revoice")} />
     <AudioActions locale={locale} audio={audio} canClone={canClone} canProcess={canProcess} failure={failure}
-      loading={loading} locked={locked} mic={mic} preview={preview} />
-    {exercise.tool === "none" && <ReviewVideo locale={locale} path={path} reviewId={reviewId}
+      loading={loading} locked={locked} mic={mic} preview={preview} compactReview={compactReview} />
+    {exercise.tool === "none" && (!compactReview || savedVideo || video) && <ReviewVideo locale={locale} path={path} reviewId={reviewId}
       video={video} onVideo={onVideo} savedVersion={savedVideo} disabled={disabled || audioBusy} onBusy={setVideoBusy} />}
   </section>;
 }

@@ -21,7 +21,7 @@ export type Exercise = {
 export type Example = {
   audio: string; content_type: string; receipt?: string;
   source?: "voxtral_fragment" | "coach_recording" | "elevenlabs_coach"; source_claim_id?: string;
-  coach_demo?: Example; delivery_direction?: string;
+  coach_demo?: Example; delivery_direction?: string; local_preview?: true;
 };
 export type Intervention = {
   exercise: Exercise; decision: "approve" | "reject"; reason: string; has_example?: boolean;

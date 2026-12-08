@@ -100,6 +100,7 @@ function TrainingRows({ pl, preview, locked, download }: {
       <summary className="cursor-pointer font-medium">
         {labels[row.component]}{row.target?.decision === "leave_alone" && (pl ? " · Bez zmian" : " · Nothing needed")}
         {row.task === "coaching_text" && (pl ? " · Tekst coachingu" : " · Coaching text")}
+        {row.task === "rephrasing" && (pl ? " · Przeformułowanie" : " · Rephrasing")}
       </summary>
       <pre className="mb-0 mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-xs">
         {JSON.stringify(row, null, 2)}
