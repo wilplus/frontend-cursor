@@ -139,6 +139,18 @@ function finishedIntroduction(setup: unknown): boolean {
     && "step" in setup && setup.step === "ready" && !("coaching_started" in setup && setup.coaching_started === true);
 }
 
+export function introductionCompletionBody(message: LoungeMessage, locale: UiLocale): string {
+  const meta = message.metadata;
+  if (message.role !== "bot" || (meta?.introduction_completed !== true && !finishedIntroduction(meta?.speaking_setup))) {
+    return message.body;
+  }
+  const setup = meta?.speaking_setup as { language?: unknown } | undefined;
+  const language = setup?.language === "en" || setup?.language === "pl" ? setup.language : locale;
+  return language === "pl"
+    ? "Krótkie pytania są już za nami. Następne nagranie to oficjalna próba treningowa. Po niej otrzymasz informację zwrotną."
+    : "The short questions are complete. Your next recording is the official practice Take. Feedback follows it.";
+}
+
 export function activeSpeakingSetup(setup: Record<string, unknown> | undefined) {
   return finishedIntroduction(setup) ? { ...setup, step: "practice", coaching_started: true } : setup;
 }
@@ -181,7 +193,7 @@ export function takeInvitationMic(mic: ComposerMic | undefined, start: (() => vo
   awaitingTake = false) {
   if (!mic || !start) return mic;
   return { ...mic, start: () => start(), label: chipLabel("start_first_recording", locale, true),
-    ready: true, disabled: mic.disabled || awaitingTake,
+    ready: true, showLabel: true, disabled: mic.disabled || awaitingTake,
     attrs: { ...mic.attrs, "data-take-mic": "" } } satisfies ComposerMic;
 }
 

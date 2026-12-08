@@ -43,12 +43,16 @@ export default function TakeConversationMessage({
   onWordingSaved?: () => void;
   children?: ReactNode;
 }) {
-  const { own, clip, audio, video, ai, text, artifact, document, reference, snippet, handoff, wording, focusedAudio, canRefer } = useMemo(() => takeMessageParts(message), [message]);
+  const inline = Boolean(onJumpToMoment);
+  const playback = useMemo(() => replyPlayback(message, project, inline), [message, project, inline]);
+  const { own, clip, audio, video, ai, text, artifact, document, reference, snippet, handoff, wording, focusedAudio,
+    canRefer, legacyAi } = playback;
   useMomentReached({ own, reference, clip, video });
-  const marker = { "data-project-message": project ? message.client_id : undefined };
+  const marker = { "data-project-message": project ? message.client_id : undefined,
+    "data-automatic-take-feedback": message.metadata?.automatic_take_feedback as string | undefined };
   if (isSavedPracticeAttempt(message)) return <div {...marker} className={WILLAB_CONTENT_RAIL}><PastAttempt row={message} /></div>;
-  if (ai && message.kind === "walk_step" && !audio && !video && !reference && !artifact) return <div {...marker} className={WILLAB_CONTENT_RAIL}>
-    <LoungeAiVoiceBubble body={text} practiceId={ai.practiceId} then={ai.then} fallback={ai.fallback}
+  if (legacyAi) return <div {...marker} className={WILLAB_CONTENT_RAIL}>
+    <LoungeAiVoiceBubble body={text} practiceId={legacyAi.practiceId} then={legacyAi.then} fallback={legacyAi.fallback}
       seed={message.client_id} avatar={null} />
   </div>;
   const voice = isSpokenReply(message);
@@ -56,7 +60,7 @@ export default function TakeConversationMessage({
     artifact?.intervention, artifact?.output, handoff, wording, children].some(Boolean);
   if (!showBubble && !document && !footer) return null;
   const example = takeMessageExample(message.client_id, video, ai);
-  const refer = captionCanRefer(canRefer, Boolean(onJumpToMoment), reference, message) ? onRefer : undefined;
+  const refer = captionCanRefer(canRefer, inline, reference, message) ? onRefer : undefined;
   return <>
     <div {...marker} className="contents">
       {showBubble ? <ConversationBubble speaker={own}>
@@ -79,11 +83,22 @@ export default function TakeConversationMessage({
   </>;
 }
 
+function replyPlayback(message: LoungeMessage, project: string | undefined, inline: boolean) {
+  const parts = takeMessageParts(message);
+  const { reference, ai, audio, video, artifact } = parts;
+  if (!inline) return { ...parts, legacyAi: message.kind === "walk_step" && !audio && !video && !reference && !artifact ? ai : null };
+  // A stored voice id does not identify recorded words. Generate an example
+  // through the exact citation and keep historical unscoped ids out of playback.
+  const exact = ai && reference && reference.arc_id === project && reference.playback !== false && !reference.intervention
+    ? { ...reference, practise: true, intervention: "ai_audio" as const } : reference;
+  return { ...parts, reference: exact, ai: null, audio: exact ? null : audio, legacyAi: null };
+}
+
 function captionCanRefer(allowed: boolean, inChat: boolean, reference: ReturnType<typeof coachMomentFromMetadata>,
   message: LoungeMessage,
 ) {
   const aiPractice = reference?.playback === true && chatPractice(message)?.tool === "ai_audio";
-  return allowed && !(inChat && (offersInChatMoment(reference) || aiPractice));
+  return allowed && !(inChat && (reference?.playback === true || offersInChatMoment(reference) || aiPractice));
 }
 
 function ReplyPractice({ message, ...moment }: { message: LoungeMessage } & Parameters<typeof CoachMoment>[0]) {

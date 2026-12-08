@@ -1,4 +1,4 @@
-import type { TrainingTake } from "@/services/api/trainings";
+import type { TrainingArc, TrainingTake } from "@/services/api/trainings";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import type { ChatHistoryEntry, ChatQueryResponse } from "@/services/api/chatQuery";
 import { afterTakeOrder } from "@/components/willab/afterTake";
@@ -142,9 +142,27 @@ export function typedProjectErrorMetadata({
 export function messagesForProject(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
   return messages.filter((message) => {
     const project = projectIdOf(message);
-    const fromSetupChat = !project && ownChatId && message.metadata?.chat_id === ownChatId && message.kind === "text";
+    const fromSetupChat = !project && ownChatId && message.metadata?.chat_id === ownChatId &&
+      (message.kind === "text" || message.kind === "recording_summary");
     return Boolean(project === arcId || fromSetupChat) && !isSpeakingCoachFeature(message);
   });
+}
+
+/** The same saved recording can reach the chat before the trainings projection catches up. */
+export function includeSavedRecordingTakes(project: TrainingArc, scopedMessages: readonly LoungeMessage[]): TrainingArc {
+  const takes = new Map(project.takes.map((take) => [take.sessionId, take]));
+  for (const row of scopedMessages) {
+    const { take_session_id, session_id, take_index, deck } = row.metadata ?? {};
+    const id = take_session_id ?? session_id;
+    if (row.kind !== "recording_summary" || typeof id !== "string" || !id || takes.has(id)) continue;
+    const index = typeof take_index === "number" && Number.isInteger(take_index) && take_index > 0
+      ? take_index : Math.max(project.takeCount, ...[...takes.values()].map((take) => take.takeIndex)) + 1;
+    takes.set(id, { sessionId: id, takeIndex: index, createdAt: row.client_created_at,
+      hasSlides: Boolean(deck), feedbackAvailable: false });
+  }
+  if (takes.size === project.takes.length) return project;
+  return { ...project, takes: [...takes.values()].sort((a, b) => a.takeIndex - b.takeIndex),
+    takeCount: Math.max(project.takeCount, ...[...takes.values()].map((take) => take.takeIndex)) };
 }
 
 /** The model reads the project conversation in the same order as the person.

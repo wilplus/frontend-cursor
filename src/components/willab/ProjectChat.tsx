@@ -3,8 +3,9 @@
 import { recoveryText } from "./processingCopy";
 
 import { chatActionClass } from "./chats/chatAction";
-import { activeSpeakingSetup, chipLabel, coerceSuggestedActions, offersInChatMoment, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
+import { activeSpeakingSetup, chipLabel, coerceSuggestedActions, introductionCompletionBody, offersInChatMoment, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
+import { fetchSessionReadout } from "@/services/api/sessionReadout";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
 import {
@@ -18,6 +19,8 @@ import type { ChatQueryResponse } from "@/services/api/chatQuery";
 import { postWillQuestion, transcribeChatAnswer, type SpokenChatAnswer } from "@/services/api/willQuestion";
 import {
   CHAT_FAILURE_BODY,
+  includeSavedRecordingTakes,
+  messagesForProject,
   isPersistedTerminalReplay,
   isReplayedTerminalReply,
   offersNextTake,
@@ -45,6 +48,7 @@ import ChatTakeRecording, { ChatTakeReadoutProvider, type ChatPracticeMoment } f
 import TypingDots, { ChatRecordingStatus } from "./TypingDots";
 import { PendingRecordingBubbles, RecordingProcessingBubble } from "./ProjectRecordingBubbles";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
+import { automaticFeedbackRows, useAutomaticTakeFeedback } from "./useAutomaticTakeFeedback";
 import type { PendingProjectTake } from "./usePendingProjectTakes";
 import WillQuestionBubble, { SOMETHING_ELSE } from "./WillQuestion";
 import { LetterCircle } from "./chats/ChatList";
@@ -172,8 +176,28 @@ function projectVersion(project: TrainingArc): string {
   return JSON.stringify([project.takeCount, project.takes, project.practiceCoverage]);
 }
 
+/** Protect the Take that just settled from an out-of-order project list response. */
+function keepSettledTake(incoming: TrainingArc, current: TrainingArc, session: string | null): TrainingArc {
+  if (!session || incoming.arcId !== current.arcId) return incoming;
+  const kept = current.takes.find((take) => take.sessionId === session && readyForReview(take));
+  const listed = incoming.takes.find((take) => take.sessionId === session);
+  if (!kept || (listed && readyForReview(listed))) return incoming;
+  const takes = [...incoming.takes.filter((take) => take.sessionId !== session),
+    listed ? { ...kept, ...listed, reviewAvailable: true } : kept].sort((a, b) => a.takeIndex - b.takeIndex);
+  return { ...incoming, takes, takeCount: Math.max(incoming.takeCount, kept.takeIndex, takes.length) };
+}
+
+async function readSavedTake(project: TrainingArc, expected: string | null, messages: readonly LoungeMessage[]) {
+  const saved = project.takes.find((take) => take.sessionId === expected);
+  if (!saved || !messages.some((row) => row.kind === "recording_summary" && takeSessionOf(row) === expected)) return null;
+  const result = await fetchSessionReadout(saved.sessionId);
+  return result?.state && ["readout_ready", "review_pending", "insights_ready"].includes(result.state)
+    ? { ...saved, reviewAvailable: true } : null;
+}
+
 function useProjectRecordingLifecycle({
   project,
+  ownChatId,
   userId,
   thread,
   recordingInProgress,
@@ -181,6 +205,7 @@ function useProjectRecordingLifecycle({
   onRecordingSettled,
 }: {
   project: TrainingArc;
+  ownChatId: string | null;
   userId: string | null;
   thread: ReturnType<typeof useLoungeThreadCtx>;
   recordingInProgress: boolean;
@@ -193,14 +218,20 @@ function useProjectRecordingLifecycle({
   const [processingMarker, setProcessingMarker] = useState<ProcessingTake | null>(null);
   const [retrying, setRetrying] = useState(false);
   const threadRef = useRef(thread);
+  const settledCallback = useRef(onRecordingSettled);
+  settledCallback.current = onRecordingSettled;
   const candidateSessionRef = useRef<string | null>(null);
   const settledSession = useRef<string | null>(null);
   const returnToReview = useRef(recordingInProgress || handoffTake !== null);
   threadRef.current = thread;
-  const activeProject = liveProject.arcId === project.arcId ? liveProject : project;
+  const snapshot = liveProject.arcId === project.arcId ? liveProject : project;
+  const activeProject = useMemo(() => includeSavedRecordingTakes(snapshot,
+    messagesForProject(thread.messages, snapshot.arcId, ownChatId)), [snapshot, thread.messages, ownChatId]);
+  const projectRef = useRef(activeProject);
+  projectRef.current = activeProject;
 
   useEffect(() => {
-    setLiveProject(project);
+    setLiveProject((current) => keepSettledTake(project, current, settledSession.current));
   }, [project]);
 
   useEffect(() => {
@@ -237,46 +268,47 @@ function useProjectRecordingLifecycle({
       return;
     }
     let active = true;
-    const refresh = async () => {
-      // This is a live processing read, not initial boot data: it must see a
-      // newly completed Take while still sharing any concurrent refresh.
-      const list = await fetchTrainings({ force: true });
-      if (!active || !list) return;
-      const next = list.find((candidate) => candidate.arcId === activeProject.arcId);
-      if (!next) return;
-      const previousLatest = activeProject.takes.at(-1)?.sessionId ?? null;
-      const latest = next.takes.at(-1) ?? null;
-      if (
-        !candidateSessionRef.current &&
-        latest &&
-        latest.sessionId !== previousLatest
-      ) {
-        candidateSessionRef.current = latest.sessionId;
+    let reading = false;
+    async function refresh() {
+      const project = projectRef.current;
+      const next = (await fetchTrainings({ force: true }))?.find((candidate) => candidate.arcId === project.arcId);
+      if (!active) return;
+      const latest = next?.takes.at(-1);
+      if (latest && !project.takes.some((take) => take.sessionId === latest.sessionId)) {
+        candidateSessionRef.current ??= latest.sessionId;
       }
-      setLiveProject((current) =>
-        projectVersion(current) === projectVersion(next) ? current : next,
-      );
-      const expectedSession = handoffTake ?? processingMarker?.sessionId ?? candidateSessionRef.current;
-      const completed = next.takes.find((take) => take.sessionId === expectedSession && readyForReview(take));
-      if (completed && completed.sessionId !== settledSession.current) {
-        settledSession.current = completed.sessionId;
-        if (returnToReview.current) setFreshReview(completed);
-        returnToReview.current = false;
-        clearProcessingTake(userId, completed.sessionId);
-        setRecordingActive(false);
-        setProcessingMarker(null);
-        refreshLiveIdealDoc(activeProject.arcId);
-        onRecordingSettled?.();
-        await Promise.resolve(threadRef.current.reload()).catch(() => undefined);
-      }
-    };
-    void refresh();
-    const id = window.setInterval(() => void refresh(), 2_000);
+      if (next) setLiveProject((current) => {
+        const merged = keepSettledTake(next, current, settledSession.current);
+        return projectVersion(current) === projectVersion(merged) ? current : merged;
+      });
+
+      const expected = handoffTake ?? processingMarker?.sessionId ?? candidateSessionRef.current;
+      const completed = next?.takes.find((take) => take.sessionId === expected && readyForReview(take))
+        ?? await readSavedTake(project, expected, threadRef.current.messages);
+      if (!active || !completed || completed.sessionId === settledSession.current) return;
+      settledSession.current = completed.sessionId;
+      setLiveProject((current) => keepSettledTake(current, { ...project, takes: [completed] }, completed.sessionId));
+      if (returnToReview.current) setFreshReview(completed);
+      returnToReview.current = false;
+      clearProcessingTake(userId, completed.sessionId);
+      setRecordingActive(false);
+      setProcessingMarker(null);
+      refreshLiveIdealDoc(project.arcId);
+      settledCallback.current?.();
+      await Promise.resolve(threadRef.current.reload()).catch(() => undefined);
+    }
+    function poll() {
+      if (reading) return;
+      reading = true;
+      void refresh().catch(() => undefined).finally(() => { reading = false; });
+    }
+    poll();
+    const id = window.setInterval(poll, 2_000);
     return () => {
       active = false;
       window.clearInterval(id);
     };
-  }, [activeProject, handoffTake, onRecordingSettled, processingMarker?.sessionId, recordingActive, userId]);
+  }, [activeProject.arcId, handoffTake, processingMarker?.sessionId, recordingActive, userId]);
 
   const failed =
     recordingActive &&
@@ -396,6 +428,7 @@ function practiceForComposer(practice: ReturnType<typeof useChatPractice>, clear
 
 function guidedPracticeCue(messages: readonly LoungeMessage[], project: TrainingArc) {
   const reply = messages.findLast((row) => row.role === "bot" && row.metadata?.live_opening !== true &&
+    row.metadata?.automatic_take_feedback !== "strength" &&
     (row.kind === "text" || (row.kind === "walk_step" && row.metadata?.live_take_feedback === true)));
   if (!reply) return null;
   const newestTakeAt = project.takes.at(-1)?.createdAt;
@@ -414,6 +447,11 @@ function projectPracticeControls(
   const canFinishPractice = Boolean(ownChatId && setup?.coaching_started === true && setup.step === "practice" &&
     !Object.hasOwn(setup, "readiness_after") && project.takeCount > 0);
   return { canFinishPractice, cue: canFinishPractice && !cuePaused ? guidedPracticeCue(messages, project) : null };
+}
+
+function ordinaryTimeline(timeline: readonly LoungeMessage[], reviewedTakes: ReadonlySet<string>) {
+  return timeline.filter((row) => !row.metadata?.automatic_take_feedback &&
+    (!isTakeExchangeMessage(row) || !reviewedTakes.has(takeSessionOf(row) ?? "")));
 }
 
 function questionInTakeView(
@@ -527,6 +565,7 @@ export default function ProjectChat({
   useBackDismiss(back);
   const userId = useUserId();
   const thread = useLoungeThreadCtx();
+  const ownChatId = useOwnChatForProject(project.arcId);
   const {
     activeProject,
     freshReview,
@@ -538,6 +577,7 @@ export default function ProjectChat({
     startRecording,
   } = useProjectRecordingLifecycle({
     project,
+    ownChatId,
     userId,
     thread,
     recordingInProgress,
@@ -573,7 +613,6 @@ export default function ProjectChat({
   const sendingRef = useRef(false);
   const [pendingTap, setPendingTap] = useState<PendingTapTurn | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const ownChatId = useOwnChatForProject(activeProject.arcId);
   const messages = useMemo(
     () => withProjectChatPlacement(orderedProjectMessages(outbox.messages, activeProject.arcId, ownChatId)).filter(
       (message) => !isRetiredCoachScheduling(message) && !isPersistedTerminalReplay(message, thread.messages),
@@ -640,18 +679,24 @@ export default function ProjectChat({
     ? orderedProjectMessages([...visibleMessages, ...humanCoachRows]
         .sort((a, b) => a.client_created_at.localeCompare(b.client_created_at)), activeProject.arcId, ownChatId)
     : visibleMessages;
-  const ordinaryMessages = timeline.filter((message) =>
-    !isTakeExchangeMessage(message) || !reviewedTakeIds.has(takeSessionOf(message) ?? ""));
+  const ordinaryMessages = ordinaryTimeline(timeline, reviewedTakeIds);
+  async function rememberOpening(draft: LoungeMessageDraft) {
+    if (!userId || (await outboxOwner())?.id !== userId || !outbox.isCurrent()) return;
+    const pending = thread.appendRecoverable(draft);
+    if (!await pending.stored && !await pending.retry()) throw new Error("Take feedback could not be saved");
+  }
+  useAutomaticTakeFeedback(activeProject, recordingTakes.at(-1), messages, rememberOpening,
+    Boolean(ownChatId) && !thread.loading, recordingActive);
   useEffect(() => {
-    if (freshReview) leavingReview(() => setTakeReview({ take: freshReview, focus: { step: "feedback" }, live: true }));
-  }, [freshReview, leavingReview]);
+    if (freshReview && !ownChatId) leavingReview(() => setTakeReview({ take: freshReview, focus: { step: "feedback" }, live: true }));
+  }, [freshReview, leavingReview, ownChatId]);
   const keepPlace = useKeepPlaceAbove(scrollRef, timeline[0]?.client_id ?? null);
   useEarlierChatMessages(scrollRef, thread.olderCursor, thread.loadOlder, keepPlace, activeProject.arcId);
   const { pin: pinBottom, unpin } = useProjectChatScroll(
     scrollRef,
     activeProject.arcId,
     [projectTurnKey(timeline, pendingAnswer, pendingTyped, sending),
-      recordingTakes.at(-1)?.sessionId, freshReview?.sessionId].join(":"),
+      recordingTakes.at(-1)?.sessionId, freshReview?.sessionId, messages.findLast((row) => row.metadata?.automatic_take_feedback)?.client_id].join(":"),
   );
 
 
@@ -829,11 +874,6 @@ export default function ProjectChat({
     if (live && takeReview?.replay) setTakeReview({ ...takeReview, replay: false, live: true });
   }
 
-  async function rememberLiveOpening(draft: LoungeMessageDraft) {
-    if (!userId || (await outboxOwner())?.id !== userId || !outbox.isCurrent()) return;
-    await thread.append(draft);
-  }
-
   function finishReview() {
     const closed = takeReview?.take.sessionId;
     setTakeReview(null);
@@ -961,6 +1001,7 @@ export default function ProjectChat({
     return <div key={take.sessionId} data-project-take={take.sessionId} className="flex flex-col gap-2">
       <ChatTakeRecording take={take}
         moment={reviewedMoment?.reference.take_session_id === take.sessionId ? reviewedMoment : null} />
+      {automaticFeedbackRows(messages, take.sessionId).map(renderOrdinaryMessage)}
       {selected || readyForReview(take) ? <TakeConversation title={`Take ${take.takeIndex} · Feedback walk`}
         preview={preview} expanded={Boolean(selected)} showPreview={Boolean(selected?.replay)}
         onExpandedChange={(open) => {
@@ -971,7 +1012,7 @@ export default function ProjectChat({
         runs={runs[take.sessionId] ?? []} messages={forTake} recordingDock={recordingDock} exitRef={reviewExit} focusRef={reviewFocusRef}
         onAsk={selectReplyContext} onJumpToMoment={ownChatId ? jumpToMoment : undefined}
         hasInlineMoment={Boolean(ownChatId) && forTake.some((message) => offersInChatMoment(coachMomentFromMetadata(message.metadata?.coach_moment)))}
-        onClose={() => leavingReview(finishReview)} rememberOpening={rememberLiveOpening}
+        onClose={() => leavingReview(finishReview)} rememberOpening={ownChatId ? undefined : rememberOpening}
         onPracticeEnded={() => { refreshRuns(); void thread.reload(); }}
         savedWordings={linkedWording} onWordingSaved={() => { void thread.reload(); }}
         renderFooter={(message) => {
@@ -1017,7 +1058,7 @@ export default function ProjectChat({
               className={`max-w-[86%] empty:hidden ${message.role === "user" ? "ml-auto" : "mr-auto"} ${conversationBubbleClass(message.role === "user")}`}
             >
               {message.metadata?.human_coach_author === "Artur" && <p className="mb-1 text-[13px] font-medium text-muted-foreground">Artur · Speaking coach</p>}
-              {message.role === "bot" ? withoutCoachTranscriptFooter(message.body) : message.body}
+              {message.role === "bot" ? withoutCoachTranscriptFooter(introductionCompletionBody(message, locale)) : message.body}
               {link}
             </div>
           )}
