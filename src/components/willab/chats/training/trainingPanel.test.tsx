@@ -313,12 +313,12 @@ it("reviews a Take blind from Chat and keeps the approved passage in Chat", asyn
   await settle();
   expect(host.textContent).not.toContain("Proposed fragments");
   expect(host.textContent).not.toContain(proposal.rewrite);
-  expect(() => field("What did you hear?")).toThrow();
+  expect(() => field("What did you hear? (optional)")).toThrow();
   expect(field("Your judgment").value).toBe("");
   await press("Save observation");
   expect(reviewed).toBe(false);
   await change("Your judgment", "error");
-  await change("What did you hear?", observation.description);
+  await change("What did you hear? (optional)", observation.description);
   await press("Save observation");
   await press("Discuss in Chat");
   expect(new URL(window.location.href).searchParams.get("review")).toBe("r");
@@ -540,7 +540,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
         const index = reviews.length;
         if (!index) expect(label.command_id).toBe(firstCommand);
         expect(label).toMatchObject({ action: "observe", blind: true, guided: true, ...moments[index],
-          kind: ["error", "praise", "control", "unsure"][index], description: ["Give the deadline a beat.", "The reason lands.", "", ""][index] });
+          kind: ["error", "praise", "control", "unsure"][index], description: ["", "The reason lands.", "", ""][index] });
         const id = "review-" + index;
         reviews.push({ ...moments[index], id, observation: { kind: String(label.kind), description: label.description, words: passages[index] } });
         body = { review_id: id, version: 0 };
@@ -565,7 +565,9 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   };
   const hear = async (label: string, note: string) => {
     await change("Your judgment", label);
-    await change("What did you hear?", note);
+    expect(field("What did you hear? (optional)").required).toBe(false);
+    expect(field("Your judgment").form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    await change("What did you hear? (optional)", note);
     await press("Save observation");
   };
 
@@ -590,19 +592,19 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).not.toContain(passages[1]);
   expect(() => field("First word")).toThrow();
   expect(field("Your judgment").value).toBe("");
-  expect(() => field("What did you hear?")).toThrow();
+  expect(() => field("What did you hear? (optional)")).toThrow();
 
   await change("Your judgment", "error");
-  expect(field("What did you hear?").required).toBe(true);
-  expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-  await hear("error", "Give the deadline a beat.");
+  expect(field("What did you hear? (optional)").required).toBe(false);
+  expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+  await press("Save observation");
   expect(host.textContent).toContain("Couldn’t open or save this review");
   expect(field("Your judgment").value).toBe("error");
   await press("Save observation");
   expect(host.textContent).toContain(passages[1]);
   expect(host.textContent).not.toContain("Original Picker suggestion");
   expect(field("Your judgment").value).toBe("");
-  expect(() => field("What did you hear?")).toThrow();
+  expect(() => field("What did you hear? (optional)")).toThrow();
 
   await press("Back");
   await openTake();
@@ -617,7 +619,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   expect(host.textContent).toContain(passages[2]);
   for (const kind of ["control", "unsure"]) {
     await change("Your judgment", kind);
-    expect(() => field("What did you hear?")).toThrow();
+    expect(() => field("What did you hear? (optional)")).toThrow();
     expect(observationForm().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
     await press("Save observation");
     if (kind === "control") {
@@ -627,7 +629,7 @@ it("labels one uploaded Take moment at a time and resumes at the first unsaved p
   }
   expect(host.querySelector('[aria-label="Review coaching"]')?.textContent).toMatch(/1\s*\/\s*2/);
   expect(host.textContent).not.toContain("Save observation");
-  expect(field("Coaching text").value).toBe("Give the deadline a beat.");
+  expect(field("Coaching text").value).toBe("Draft feedback.");
   expect(host.textContent).toContain("Original Picker suggestion");
   expect(host.textContent).not.toContain("Accept in Library");
   await change("Review note", "Review this in its wider context.");
