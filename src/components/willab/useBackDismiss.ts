@@ -51,11 +51,23 @@ function noteTop(): void {
   noteSwipeBack({ topClosesOnBack: top !== undefined && !stepsOnBack.has(top), chatPage: top && chatDestinations.get(top) });
 }
 
-/** How many throwaway entries this module currently has on the history stack.
- *  Needed because a HAND-OFF can leave more than one outstanding (see the
- *  deferred cleanup below), and they must all come off in a single go(-n)
- *  rather than one dead Back press per stray. */
-let outstandingEntries = 0;
+/** Each entry records how many consecutive overlay entries lead back to
+ *  the page beneath it. A new route starts with its own history state, and
+ *  Back restores the count for the chat it returns to. */
+function overlayEntryDepth(pathname: string): number {
+  const state = window.history.state;
+  if (state?.__willabOverlay !== true || state.__willabOverlayPath !== pathname) return 0;
+  const depth = state.__willabOverlayDepth;
+  return Number.isSafeInteger(depth) && depth > 0 ? depth : 0;
+}
+
+function pushOverlayEntry(pathname: string): void {
+  window.history.pushState({
+    __willabOverlay: true,
+    __willabOverlayPath: pathname,
+    __willabOverlayDepth: overlayEntryDepth(pathname) + 1,
+  }, "");
+}
 
 /** How many overlays are open, one over another. A chat's own swipe acts
  *  only when the chat is the top one (backend N378 item 3). */
@@ -93,6 +105,7 @@ export function useBackDismiss(
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
+    const pathname = window.location.pathname;
     const token = Symbol("backDismiss");
     dismissStack.push(token);
     if (onBackRef.current) stepsOnBack.add(token);
@@ -102,20 +115,18 @@ export function useBackDismiss(
     // unmount cleanup must then NOT call back() again — a second pop would walk
     // PAST /chat (e.g. to /login, which can sit in the stack).
     let closedByPopstate = false;
-    window.history.pushState({ __willabOverlay: true }, "");
-    outstandingEntries++;
+    pushOverlayEntry(pathname);
     const onPop = () => {
       // Not the top overlay → not our pop. The top one closes; we stay put
       // (rule 1 — this is what stops one pop collapsing the whole stack).
-      if (dismissStack[dismissStack.length - 1] !== token) return;
+      if (window.location.pathname !== pathname || dismissStack[dismissStack.length - 1] !== token) return;
       // Give the overlay a chance to step its own internal layout state back.
       if (onBackRef.current && onBackRef.current()) {
         // Consumed → re-arm an entry so the next Back is still interceptable.
-        window.history.pushState({ __willabOverlay: true }, "");
+        pushOverlayEntry(pathname);
         return;
       }
       closedByPopstate = true;
-      outstandingEntries = Math.max(0, outstandingEntries - 1);
       removeFromStack(token);
       onCloseRef.current();
     };
@@ -131,7 +142,7 @@ export function useBackDismiss(
       // Skip after a Back-close (the browser already popped) and when
       // navigating FORWARD (the suppressor — else we'd cancel that very
       // navigation).
-      if (closedByPopstate || navigatingAwayRef.current) return;
+      if (closedByPopstate || navigatingAwayRef.current || dismissStack.length > 0) return;
 
       // DEFERRED ON PURPOSE. One overlay HANDING OFF to another — the project
       // picker unmounting as the Lab mounts — is a single React commit: this
@@ -142,17 +153,13 @@ export function useBackDismiss(
       // that reads as "I picked a project and nothing happened", which is the
       // whole record flow.
       //
-      // A microtask runs after React has flushed the commit's effects, so by
-      // then the incoming overlay is on the stack and we correctly leave the
-      // history alone. Its own entry is then one too many, which is what
-      // outstandingEntries tracks: whoever is genuinely last takes them all off
-      // in one go(-n), so a hand-off never strands a dead Back press either.
+      // Wait until React has mounted any successor. A route push such as
+      // Settings has its own history entry by the time the chat unmounts.
+      // Only rewind the departing chat's own overlay entries.
       queueMicrotask(() => {
-        if (dismissStack.length > 0) return; // handed off — not our business
-        if (outstandingEntries <= 0) return;
-        const n = outstandingEntries;
-        outstandingEntries = 0;
-        window.history.go(-n);
+        if (dismissStack.length > 0 || window.location.pathname !== pathname || navigatingAwayRef.current) return;
+        const depth = overlayEntryDepth(pathname);
+        if (depth > 0) window.history.go(-depth);
       });
     };
   }, [enabled, chatPage]);
@@ -190,8 +197,11 @@ function onStopOrAbove(): boolean {
 export function useBackStop(active: boolean): void {
   useEffect(() => {
     if (!active || typeof window === "undefined") return;
+    const pathname = window.location.pathname;
     const arm = () => {
-      if (!onStopOrAbove()) window.history.pushState({ [STOP_KEY]: true }, "");
+      if (window.location.pathname === pathname && !onStopOrAbove()) {
+        window.history.pushState({ [STOP_KEY]: true }, "");
+      }
     };
     arm();
     window.addEventListener("popstate", arm);

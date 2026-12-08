@@ -314,8 +314,10 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     if (resumeChat && !resumeOwner) return;
     if (resumeChat && resumeOwner && restored.current !== resumeOwner) {
       restored.current = resumeOwner;
-      const previous = activeChat === "coach" && !open ? readChatSelection(resumeOwner, chats) : undefined;
-      if (previous) { openChat(previous); return; }
+      const previous = activeChat === "coach" ? readChatSelection(resumeOwner, chats) : undefined;
+      // A client-side return from Settings can keep the chat ID in memory
+      // even though the conversation pane has been remounted in its default state.
+      if (previous && (!open || open === previous.id)) { openChat(previous); return; }
     }
     const arc = activeChat?.startsWith("project:") ? activeChat.slice("project:".length) : null;
     const mine = chats.find((chat) => arc ? chat.arcId === arc : chat.id === open);
