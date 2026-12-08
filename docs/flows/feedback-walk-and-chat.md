@@ -2642,6 +2642,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-08 · N674, N681 and N768 · The original App Store build detects the iPhone bridge before drawing the site footer. Its chat can swipe back one screen, with the header and composer attached, while the newer build uses UIKit. Both respect the recording guard.
 - 2026-12-06 · N768 · The iPhone keyboard dismisses on a background tap, a downward drag, or leaving the conversation. Back moves the header, messages and composer together and can be cancelled. Cold launch uses the monochrome mark until the first usable screen.
 
 - 2026-12-06 · N767 · "On stage tomorrow" is read as a stage, so the next question asks who is in the audience. The question about who is listening is asked once, and the next message is kept. No new words. The retired warm-up lines stay off the screen.
