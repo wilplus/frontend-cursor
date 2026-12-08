@@ -132,6 +132,16 @@ export function coerceSuggestedActions(raw: unknown): ChipAction[] {
     .filter((value, index, all) => all.indexOf(value) === index);
 }
 
+/** Interpret completed historical Introductions without sending a new chat turn on open. */
+function finishedIntroduction(setup: unknown): boolean {
+  return typeof setup === "object" && setup !== null && "introduction" in setup && setup.introduction === true
+    && "step" in setup && setup.step === "ready" && !("coaching_started" in setup && setup.coaching_started === true);
+}
+
+export function activeSpeakingSetup(setup: Record<string, unknown> | undefined) {
+  return finishedIntroduction(setup) ? { ...setup, step: "practice", coaching_started: true } : setup;
+}
+
 /** Old Setup replies can still have multiple actions in stored chat history. */
 export function setupVisibleActions(actions: readonly ChipAction[], setup: unknown): readonly ChipAction[] {
   if (!setup || typeof setup !== "object" || !("step" in setup)) return actions;
@@ -146,7 +156,7 @@ export function setupVisibleActions(actions: readonly ChipAction[], setup: unkno
     case "deadline":
       return actions.filter((action) => action === "pick_talk_deadline");
     case "ready":
-      return actions.filter((action) => action === "continue_to_practice");
+      return finishedIntroduction(setup) ? [] : actions.filter((action) => action === "continue_to_practice");
     case "practice":
       return actions.includes("start_first_recording") ? [] : actions.filter((action) => action === "edit_talk_setup");
     default:
@@ -160,7 +170,7 @@ export function takeMicIsReady(messages: readonly LoungeMessage[], newestTakeAt?
   if (!last || last.kind !== "text" || last.role !== "bot") return false;
   if (newestTakeAt && Date.parse(newestTakeAt) >= Date.parse(last.client_created_at)) return false;
   const meta = last.metadata;
-  if (meta?.chat_recording_ready === "take") return true;
+  if (meta?.chat_recording_ready === "take" || finishedIntroduction(meta?.speaking_setup)) return true;
   // A Practice reply already saved by an older backend still opens a Take.
   const setup = meta?.speaking_setup as { step?: unknown } | undefined;
   return setup?.step === "practice" && coerceSuggestedActions(meta?.suggested_actions).includes("start_first_recording");

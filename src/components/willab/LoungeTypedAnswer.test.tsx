@@ -320,13 +320,9 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
       answer: "When will you speak?", suggested_actions: ["pick_talk_deadline", "continue_to_practice"],
       row_metadata: { speaking_setup_chat: "new-personal-chat",
         speaking_setup: { introduction: true, introduced_with_slides: true, step: "deadline" } } })
-    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-ready",
-      answer: "Introduction complete.", suggested_actions: ["continue_to_practice"],
-      row_metadata: { speaking_setup_chat: "new-personal-chat",
-        speaking_setup: { introduction: true, step: "ready", topic: description, topic_label: topic } } })
     .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-start",
-      answer: "You’re ready to practise.", suggested_actions: ["start_first_recording", "edit_talk_setup"],
-      row_metadata: { speaking_setup_chat: "new-personal-chat",
+      answer: "Introduction complete. You’re ready to practise.", suggested_actions: ["start_first_recording"],
+      row_metadata: { speaking_setup_chat: "new-personal-chat", introduction_completed: true, chat_recording_ready: "take",
         speaking_setup: { introduction: true, coaching_started: true, step: "practice", topic: description,
           topic_label: topic, audience: "Board", goal: "Approve the pilot" } } });
   await act(async () => root.render(
@@ -398,10 +394,11 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
     question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   }));
-  expect(action("Continue to Coaching")).toBeDefined();
+  expect(action("Continue to Coaching")).toBeUndefined();
+  expect(harness.query).toHaveBeenCalledTimes(2);
+  expect(startSetup).not.toHaveBeenCalled();
   expect(host.querySelector("[data-introduction-outcome]")?.textContent).toContain(topic);
   expect(action("Choose date")).toBeUndefined();
-  await act(async () => action("Continue to Coaching")?.click());
   expect(action("Change speaking date")).toBeUndefined();
   expect(action("Start Take")).toBeUndefined();
   const recordTake = host.querySelector<HTMLButtonElement>('[data-chat-mic][data-practice-ready][aria-label="Start Take"]');

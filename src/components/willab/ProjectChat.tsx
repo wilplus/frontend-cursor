@@ -3,7 +3,7 @@
 import { recoveryText } from "./processingCopy";
 
 import { chatActionClass } from "./chats/chatAction";
-import { chipLabel, coerceSuggestedActions, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
+import { activeSpeakingSetup, chipLabel, coerceSuggestedActions, setupVisibleActions, takeInvitationMic, takeMicIsReady } from "./loungePrompts";
 import { coachMomentFromMetadata } from "@/services/api/coachMoment";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
@@ -73,7 +73,7 @@ import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
 import { validateAudioUpload } from "./audioUploadValidation";
 import { useUpdateSlides } from "./UpdateSlides";
 import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
-import { SpeakingIntroChoices } from "./SpeakingIntroChoices";
+import { IntroductionOutcome, SpeakingIntroChoices } from "./SpeakingIntroChoices";
 import { ChatScroll, useWorkspaceSidebar } from "./chats/ChatWorkspace";
 import { scrollWithinProject } from "./walk/InlineWalkHost";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
@@ -595,7 +595,7 @@ export default function ProjectChat({
   const latestSetupMessage = messages.findLast((message) =>
     message.role === "bot" && message.metadata?.speaking_setup);
   const latestSetupPrompt = latestSetupMessage?.client_id;
-  const latestSetup = latestSetupMessage?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  const latestSetup = activeSpeakingSetup(latestSetupMessage?.metadata?.speaking_setup as Record<string, unknown> | undefined);
   const linkedWording = linkedSavedWordings(messages);
   const chatPractice = useChatPractice(messages, activeProject.arcId);
   const visibleMessages = messages.filter(
@@ -900,7 +900,10 @@ export default function ProjectChat({
 
   function replyActions(message: LoungeMessage, inReview = false) {
     if (message.role !== "bot") return null;
-    if (message.metadata?.speaking_setup && message.client_id !== latestSetupPrompt) return null;
+    const setup = message.metadata?.speaking_setup as Record<string, unknown> | undefined;
+    const summary = setup?.introduction === true
+      ? <IntroductionOutcome setup={setup} completed={message.metadata?.introduction_completed} locale={locale} /> : null;
+    if (setup && message.client_id !== latestSetupPrompt) return summary;
     const destination = inReview && message.metadata?.review_destination ? reviewLink(message) : null;
     const offer = recordOffer(message);
     const actions = setupVisibleActions(coerceSuggestedActions(message.metadata?.suggested_actions), message.metadata?.speaking_setup)
@@ -909,8 +912,8 @@ export default function ProjectChat({
         || action === "calendar15_rehearsal");
     const send = (value: string) => void answerText(undefined, undefined, turnTarget(), value);
     const choices = message.metadata?.speaking_choices;
-    if (!destination && !offer && !actions.length && !choices) return null;
-    return <>{destination}{offer}<SpeakingIntroChoices setup={latestSetup} options={choices}
+    if (!destination && !offer && !actions.length && !choices) return summary;
+    return <>{summary}{destination}{offer}<SpeakingIntroChoices setup={latestSetup} options={choices}
       disabled={sending} onAnswer={send} />{actions.map((action) => {
       if (action === "pick_talk_deadline") return <SpeakingDeadlineAction key={action} setup={message.metadata?.speaking_setup}
         disabled={sending} onSave={send} />;

@@ -35,6 +35,8 @@ and slide layout inside the Take exchange and from a direct open.
 
 ## 1. The rules
 
+On iPhone, the document menu and editor actions can draw their buttons with UIKit. Explicit Cancel discards the edit, including a blank draft. Save still waits for confirmation, and Copy retains the existing clipboard formats (N762, N772).
+
 Ask coach from a Take review returns to the scoped project and uses the [shared composer](feedback-walk-and-chat.md#shared-composer-n667). The Ideal Text menu keeps its document actions. An offer to record a new Take appears in the chat.
 
 ### One place for the Ideal Text (N691 item 2)
