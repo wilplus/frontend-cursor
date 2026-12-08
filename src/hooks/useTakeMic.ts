@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { loadRingState } from "@/services/api/rings";
 import { NATIVE_TAKE_FEATURE, nativeTakeAvailable } from "@/lib/willab/nativeTakeRecorder";
 import { useDualCaptureMic, type DualCaptureMic } from "./useDualCaptureMic";
@@ -31,15 +31,19 @@ export function useTakeMic(): DualCaptureMic {
   const activeRef = useRef<DualCaptureMic>(web);
   activeRef.current = useNative ? native : web;
 
+  const generation = useRef(0);
+  useEffect(() => () => { generation.current++; }, []);
   const start = useCallback(async () => {
+    const request = ++generation.current;
     const nativeNow = await recordsNatively();
+    if (generation.current !== request) return;
     setUseNative(nativeNow);
     const { web: w, native: n } = recordersRef.current;
     activeRef.current = nativeNow ? n : w;
     await activeRef.current.start();
   }, []);
   const stop = useCallback(() => activeRef.current.stop(), []);
-  const cancel = useCallback(() => activeRef.current.cancel(), []);
+  const cancel = useCallback(() => { generation.current++; activeRef.current.cancel(); }, []);
   const getAudioStartedAt = useCallback(() => activeRef.current.getAudioStartedAt(), []);
   const getPausedMs = useCallback(() => activeRef.current.getPausedMs(), []);
 

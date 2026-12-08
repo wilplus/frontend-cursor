@@ -1,5 +1,6 @@
 "use client";
 
+import { IPhoneMomentEntry, useOpenIPhoneMoment } from "./chats/IPhoneMomentHost";
 import { chatActionClass } from "./chats/chatAction";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { fetchArcFeedback, type FeedbackKeyMoment } from "@/services/api/arcFeedback";
@@ -343,6 +344,7 @@ export default function TakeReview({
   onWordingSaved?: () => void;
 }) {
   const { take } = target;
+  const openIPhoneMoment = useOpenIPhoneMoment();
   const [artifact, setArtifact] = useState<Artifact | null>(null);
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -453,11 +455,14 @@ export default function TakeReview({
     draft={draft?.ideal_sections} saveMessage={saveMessage} savingEdit={savingEdit} onPracticeEnded={onPracticeEnded}
     onEdit={(sections) => setDraft({ ideal_sections: sections })} onSave={() => void exit()} />;
 
+  const phoneReview = phoneReviewEntry(openIPhoneMoment, target, project.arcId, artifact, openingMoment, opening, hasInlineMoment);
+
   if (inConversation) {
     const rows = liveFeedbackRows(history, hasInlineMoment);
     const followUp = idealOffer?.metadata?.after_ideal_text;
     return <div ref={article} tabIndex={-1} data-take-review data-live-take-feedback
       className="flex w-full min-w-0 flex-col gap-2 outline-none">
+      {phoneReview.live}
       {rows.map((message) => message === idealOffer ? <div key={message.client_id} className="contents">
         {row(message, null)}
         {document}
@@ -482,19 +487,41 @@ export default function TakeReview({
     <div className={WILLAB_CONTENT_RAIL}>
       <TakeReviewStatus project={project} take={take} replay={target.replay} loading={!artifact} failed={failed} onRetry={() => setRefresh((v) => v + 1)} />
     </div>
-    {!seenWalk && !practising ? <ReviewOpening moment={openingMoment} text={copy?.document.feedback ?? opening} onRefer={refer} /> : null}
+    {reviewOpening(phoneReview.entry, seenWalk, practising, openingMoment, copy, opening, refer)}
     {practising ? <div className={WILLAB_CONTENT_RAIL} data-review-section="practise">
       <ReviewPractice arc={project.arcId} take={take} evidence={artifact?.evidence}
         recordingDock={recordingDock} savedSteps={history.filter((message) => message.kind === "walk_step")} onClose={closePractice} />
     </div> : before.map((message) => row(message))}
-    {!practising ? <ReviewPracticeOffer evidence={artifact?.evidence} target={target} seenWalk={seenWalk}
-      onTry={() => setPractising(true)} /> : null}
+    {phoneReview.entry || practising ? null : <ReviewPracticeOffer evidence={artifact?.evidence} target={target} seenWalk={seenWalk}
+      onTry={() => setPractising(true)} />}
     {!practising ? undrawnRuns.map((run) => <ConversationBubble key={run.id} speaker>
       {run.kind === "tempo" ? "Sniper" : "Voice practice"} · <time dateTime={run.at}>{new Date(run.at).toLocaleString()}</time>
     </ConversationBubble>) : null}
     {!practising ? document : null}
     {!practising ? after.map((message) => row(message)) : null}
   </div>;
+}
+
+function phoneReviewEntry(open: ReturnType<typeof useOpenIPhoneMoment>, target: TakeReviewTarget, project: string,
+  artifact: Artifact | null, openingMoment: FeedbackKeyMoment | null, opening: string, hasInlineMoment: boolean) {
+  const practiceFirst = target.focus.step === "practise" && !target.replay;
+  const moment = artifact?.evidence.moment;
+  const selected = practiceFirst ? moment : openingMoment;
+  if (!open || !selected || target.focus.step === "ideal" || target.focus.snippet_id && target.focus.snippet_id !== selected.snippetId) return { entry: null, live: null };
+  const entry = <div className={WILLAB_CONTENT_RAIL}><IPhoneMomentEntry moment={{
+    reference: { arc_id: project, take_session_id: target.take.sessionId, snippet_id: selected.snippetId,
+      practise: Boolean(artifact?.live || !target.replay) },
+    quote: selected.transcript, takeIndex: target.take.takeIndex, feedback: selected === openingMoment ? opening : selected.commentText,
+    cue: selected === moment ? artifact?.evidence.instruction : undefined, start: practiceFirst ? "prepare" : "moment",
+  }} /></div>;
+  return { entry, live: hasInlineMoment ? null : entry };
+}
+
+function reviewOpening(entry: ReactNode, seen: boolean, practising: boolean, moment: FeedbackKeyMoment | null,
+  copy: ReviewRevision | null, opening: string, refer: (focus: ReviewFocus, quote: string) => void) {
+  if (entry) return entry;
+  if (seen || practising) return null;
+  return <ReviewOpening moment={moment} text={copy?.document.feedback ?? opening} onRefer={refer} />;
 }
 
 function ReviewOpening({ moment, text, onRefer }: {

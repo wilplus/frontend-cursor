@@ -719,6 +719,11 @@ O2 -> keeps the native draft visible above the keyboard and sends its final edit
 O3 -> opens the account actions above Language without a second menu
 O4 -> shows local results during a slow search and takes Language to its choices
 O5 -> dismisses the web keyboard and returns one complete page in the original iPhone shell",
+src/components/willab/chats/IPhoneMomentReview.test.tsx,Story,An iPhone speaker reviews an exact Take moment and records one retry in the same chat.,"O1 The original stops at the selected boundary and leads to the served feedback.
+O2 A retry keeps its audio and identity until the chat confirms the save.
+O3 A read-only moment or withdrawn practice permission never opens a microphone.","O1 -> plays the selected slice then shows its feedback
+O2 -> keeps one attempt on a failed save and records the exact source
+O3 -> keeps read-only and consent-withdrawn review available without recording",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words
 closed; ""Read it"" opens them under the player, one paragraph per

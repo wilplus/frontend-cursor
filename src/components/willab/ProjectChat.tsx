@@ -60,6 +60,7 @@ import TakeReview, { InlineTakeIdealText, REVIEW_STEPS, type ReviewExit, type Re
 import { ConversationBubble, conversationBubbleClass, TakeConversation } from "./chats/TakeConversation";
 import { useComposerVoice } from "./chats/useComposerVoice";
 import { chatPractice as practicePlan, ChatPracticeContext, useChatPractice } from "./chats/ChatPractice";
+import IPhoneMomentHost, { hearMomentTry, type SaveMomentTry } from "./chats/IPhoneMomentHost";
 import type { CoachMomentReference } from "@/services/api/coachMoment";
 import RecordNextTakeLink, { recordNextTakeLabel } from "./chats/RecordNextTakeLink";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -767,6 +768,7 @@ export default function ProjectChat({
             ...(exchange === undefined ? {} : { take_exchange: exchange }) } };
       });
       if (result && outbox.isCurrent()) await refreshAfterReply(result.reply);
+      return Boolean(result);
     } catch {
       if (outbox.isPending(turn)) {
         if (!turn.user.metadata?.will_voice) setDraft((current) => current || turn.draft);
@@ -800,6 +802,17 @@ export default function ProjectChat({
     }
     return true;
   }
+
+  const saveMomentTry: SaveMomentTry = async (moment, attempt) => {
+    if (!userId || !outbox.ready || !outbox.isCurrent() || sendingRef.current ||
+        moment.reference.arc_id !== activeProject.arcId) return false;
+    const pending = outbox.turns.find(turn => turn.user.client_id === attempt.id);
+    if (pending) return Boolean(await deliverTypedTurn(pending));
+    const spoken = await hearMomentTry(moment, attempt, userId, outbox.isCurrent);
+    if (!spoken || !outbox.isCurrent()) return false;
+    const target = turnTarget(undefined, undefined, moment.reference);
+    return Boolean(await deliverTypedTurn(beginTypedTurn(spoken.text, target, spoken, true)));
+  };
 
   function refreshAfterReply(reply: LoungeMessage) {
     if (offersIdealText(reply)) {
@@ -1101,6 +1114,8 @@ export default function ProjectChat({
   return (
     <ChatPracticeContext.Provider value={chatPractice}>
     <ChatTakeReadoutProvider key={JSON.stringify([userId, activeProject.arcId])}>
+    <IPhoneMomentHost scope={JSON.stringify([userId, activeProject.arcId])} held={[recordingActive, voice.recording, voice.sending, sending].some(Boolean)}
+      onSave={saveMomentTry}>
     <div data-project-chat className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
       <ProjectChatHeader project={activeProject} onBack={workspace ? undefined : back} />
 
@@ -1124,6 +1139,7 @@ export default function ProjectChat({
       {renderComposer()}
       {slides.layer}
     </div>
+    </IPhoneMomentHost>
     </ChatTakeReadoutProvider>
     </ChatPracticeContext.Provider>
   );

@@ -91,9 +91,9 @@ function ReplyPractice({ message, ...moment }: { message: LoungeMessage } & Para
   const practice = chatPractice(message);
   if (practice && reference && (!project || reference.arc_id === project)) {
     return <ChatPracticeReply plan={practice} reference={reference} replyId={message.client_id}
-      project={project} onJumpToMoment={moment.onJumpToMoment} />;
+      project={project} onJumpToMoment={moment.onJumpToMoment} replayOnly={moment.replayOnly} />;
   }
-  return <CoachMoment {...moment} />;
+  return <CoachMoment {...moment} feedback={message.body} />;
 }
 
 function takeMessageExample(id: string, video: string | null, ai: ReturnType<typeof aiVoiceOfMeta>) {
