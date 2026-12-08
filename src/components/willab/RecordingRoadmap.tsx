@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useCallback, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import { ENTER_OFFSET_PX, type Dir } from "@/lib/willab/recordingGesture";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
@@ -231,23 +232,23 @@ export default function RecordingRoadmap({
       >
         <div className="flex gap-2.5 px-2">
           {lastSlide > first ? (
-            <button
+            <IPhoneInlineButton appearance="tinted" symbol="chevron.backward"
               type="button"
               onClick={press(currentSlide - 1)}
               disabled={currentSlide === first}
               className="flex h-12 flex-1 items-center justify-center rounded-2xl border-[1.5px] border-border bg-background text-[15px] font-semibold text-foreground disabled:opacity-35"
             >
               {copy.back}
-            </button>
+            </IPhoneInlineButton>
           ) : null}
           {last ? null : (
-            <button
+            <IPhoneInlineButton appearance="filled" symbol="chevron.forward"
               type="button"
               onClick={press(currentSlide + 1)}
               className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-foreground text-[15px] font-semibold text-background"
             >
               {copy.nextSlide}
-            </button>
+            </IPhoneInlineButton>
           )}
         </div>
         {composer}

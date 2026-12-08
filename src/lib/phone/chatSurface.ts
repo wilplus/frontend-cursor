@@ -6,8 +6,8 @@ import "./chatSurface.css";
 
 export type NativeBox = { x: number; y: number; width: number; height: number };
 export type ChatAction = { id: string; action: string; value?: string; row?: string; revision?: number };
-type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button"; box: NativeBox; model: object };
-type ChatCapabilities = { buttons?: boolean; documentPicker?: boolean; stagedAttachments?: boolean; anchoredMenus?: boolean };
+type Options = { id: string; kind: "rows" | "editor" | "mark" | "bar" | "search" | "button" | "inline"; box: NativeBox; model: object };
+type ChatCapabilities = { buttons?: boolean; inlineControls?: boolean; documentPicker?: boolean; stagedAttachments?: boolean; anchoredMenus?: boolean };
 type ChatSurfacePlugin = {
   capabilities(): Promise<ChatCapabilities>;
   pickAttachment(options: { accept: string }): Promise<{ cancelled: true } | (NativeFileReference & { name: string; lastModified: number })>;
@@ -110,7 +110,7 @@ function watch(update: () => void, node: HTMLElement) {
   if (!release) {
     const observer = new MutationObserver(refreshChatSurfaces);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
-    const events = ["scroll", "resize", "animationend", "transitionend", "visibilitychange", "popstate", "hashchange"];
+    const events = ["pointerdown", "pointerup", "pointercancel", "scroll", "resize", "animationend", "transitionend", "visibilitychange", "popstate", "hashchange"];
     events.forEach(e => window.addEventListener(e, refreshChatSurfaces, true));
     window.visualViewport?.addEventListener("resize", refreshChatSurfaces);
     release = () => {
@@ -141,6 +141,7 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
     let presented = false;
     let generation = 0;
     let stop: (() => void) | undefined;
+    const inline = kind === "inline";
     const originalAria = element.getAttribute("aria-hidden");
     const remove = (nativeAlreadyRemoved = false) => {
       generation++;
@@ -151,7 +152,9 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       }
       if (element.hasAttribute("data-native-present")) {
         element.removeAttribute("data-native-present");
-        if (originalAria === null) element.removeAttribute("aria-hidden"); else element.setAttribute("aria-hidden", originalAria);
+        if (!inline) {
+          if (originalAria === null) element.removeAttribute("aria-hidden"); else element.setAttribute("aria-hidden", originalAria);
+        }
       }
     };
     const update = () => {
@@ -172,16 +175,34 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
         // The first acknowledgement owns the slot even if a newer draft or frame is in flight.
         if (active && generation === requestGeneration && !element.hasAttribute("data-native-present")) {
           element.setAttribute("data-native-present", kind);
-          element.setAttribute("aria-hidden", "true");
+          if (!inline) element.setAttribute("aria-hidden", "true");
         }
       }).catch(() => { if (active && generation === requestGeneration && last === next) { last = ""; remove(); } });
     };
-    const subscription = kind === "mark" ? undefined : listenToChat(id, event => {
+    const subscription = kind === "mark" || inline ? undefined : listenToChat(id, event => {
       if (presented && element.isConnected && !element.closest("[hidden]")) latest.current.onAction?.(event);
     });
     const start = async () => {
       if (kind === "button" && !(await chatCapabilities()).buttons) return;
-      if (active) stop = watch(update, element);
+      if (inline && !(await chatCapabilities()).inlineControls) return;
+      if (!active) return;
+      if (!inline || typeof IntersectionObserver === "undefined") {
+        stop = watch(update, element);
+        return;
+      }
+      let unwatch: (() => void) | undefined;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (!active) return;
+        if (entry?.isIntersecting) {
+          unwatch ??= watch(update, element);
+        } else {
+          unwatch?.();
+          unwatch = undefined;
+          if (last) { last = ""; remove(); }
+        }
+      });
+      observer.observe(element);
+      stop = () => { observer.disconnect(); unwatch?.(); };
     };
     if (subscription) void subscription.ready.then(start).catch(() => undefined);
     else start();

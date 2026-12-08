@@ -118,7 +118,7 @@ import { extractPresentation } from "@/services/api/presentationExtract";
 import { SlideRender } from "./pdfSlides";
 import { beginSetupDraftWithTopic, deleteSetupDraft, readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
 import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
-import { SpeakingIntroChoices } from "./SpeakingIntroChoices";
+import { IntroductionOutcome, SpeakingIntroChoices } from "./SpeakingIntroChoices";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
 import NoticeBar from "./NoticeBar";
 import {
@@ -138,6 +138,7 @@ import {
 } from "./loungeOffers";
 import { screenHistory } from "./loungeScreen";
 import {
+  activeSpeakingSetup,
   chipLabel,
   coerceSuggestedAction,
   coerceSuggestedActions,
@@ -572,9 +573,8 @@ function savedTalkDetails(messages: readonly LoungeMessage[], chatId: string): T
 }
 
 function savedTalkIntroduction(messages: readonly LoungeMessage[], chatId: string) {
-  return messages.findLast(({ role, metadata }) =>
-    role === "bot" && metadata?.speaking_setup_chat === chatId
-    && metadata?.speaking_setup)?.metadata?.speaking_setup as Record<string, unknown> | undefined;
+  const row = messages.findLast(({ role, metadata }) => role === "bot" && metadata?.speaking_setup_chat === chatId && metadata?.speaking_setup);
+  return activeSpeakingSetup(row?.metadata?.speaking_setup as Record<string, unknown> | undefined);
 }
 
 function personalIntroduction(shownMessages: readonly LoungeMessage[], personalChat: string | null, ready: boolean,
@@ -3104,7 +3104,7 @@ function BotWays({
   const ways = actions.filter((action) => !["feedback_skip", "trainings", "create_new_project"].includes(action));
   return (
     <>
-      {introduction && setup?.step === "ready" ? <IntroductionOutcome setup={setup} locale={uiLocale} /> : null}
+      <IntroductionOutcome setup={setup} completed={metadata?.introduction_completed} locale={uiLocale} />
       {onChip ? <SpeakingIntroChoices setup={setup} options={metadata?.speaking_choices}
         onAnswer={(choice) => onChip("answer_introduction", choice)} /> : null}
       {/* Ways to go are links on Will's side, one per line; "Skip" is a
@@ -3134,40 +3134,6 @@ function BotWays({
       ) : null}
     </>
   );
-}
-
-function IntroductionOutcome({ setup, locale }: { setup: Record<string, unknown>; locale: "en" | "pl" }) {
-  const text = (field: string) => typeof setup[field] === "string" ? setup[field] : "";
-  const where: Record<string, string> = locale === "pl"
-    ? { stage: "Na scenie", online: "Online", consultation: "Konsultacja", one_on_one: "Rozmowa w cztery oczy", solo: "Próba w pojedynkę" }
-    : { stage: "On stage", online: "Online", consultation: "Consultation", one_on_one: "One-on-one", solo: "Practising alone" };
-  const date = setup.deadline && typeof setup.deadline === "object" && "day" in setup.deadline ? setup.deadline : null;
-  const when = date ? [date.day, "time" in date ? date.time : null, "zone" in date ? date.zone : null].filter(Boolean).join(" ")
-    : locale === "pl" ? "Do ustalenia" : "To be decided";
-  const duration = setup.duration as { min_seconds?: unknown; max_seconds?: unknown } | null | undefined;
-  const minutes = new Intl.NumberFormat(locale, { style: "unit", unit: "minute", maximumFractionDigits: 1 });
-  const time = typeof duration?.min_seconds === "number" && typeof duration.max_seconds === "number"
-    ? duration.min_seconds === duration.max_seconds ? minutes.format(duration.max_seconds / 60)
-      : minutes.formatRange(duration.min_seconds / 60, duration.max_seconds / 60)
-    : setup.no_duration_limit ? (locale === "pl" ? "Bez limitu czasu" : "No fixed time") : "";
-  const setting = text("setting");
-  const audienceAndSetting = setting === "solo" ? where.solo
-    : [text("audience"), where[setting] ?? setting].filter(Boolean).join(" · ");
-  const rows = [
-    [locale === "pl" ? "Temat" : "Topic", text("topic_label") || text("topic")],
-    [locale === "pl" ? "Słuchacze i sytuacja" : "Audience and setting", audienceAndSetting],
-    [locale === "pl" ? "Cel" : "Goal", text("goal")],
-    [locale === "pl" ? "Rodzaj wystąpienia" : "Format", text("format")],
-    [locale === "pl" ? "Czas na wypowiedź" : "Speaking time", time],
-    [locale === "pl" ? "Jak się teraz czujesz" : "How it feels now", text("feeling")],
-    [locale === "pl" ? "Termin" : "Speaking date", when],
-  ];
-  return <dl data-introduction-outcome className="mr-auto grid max-w-[86%] gap-1 px-2 py-1 text-[13px] leading-relaxed">
-    {rows.filter(([, detail]) => Boolean(detail)).map(([label, detail]) => <div key={String(label)} className="flex min-w-0 flex-wrap gap-x-2">
-      <dt className="font-medium"><span aria-hidden="true">✓ </span>{label}</dt>
-      <dd className="min-w-0 break-words text-muted-foreground">{detail}</dd>
-    </div>)}
-  </dl>;
 }
 
 /** U3 — render a bot message's split chunks. A freshly-arrived reply

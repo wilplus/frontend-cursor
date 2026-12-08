@@ -1,5 +1,6 @@
 "use client";
 
+import IPhoneInlineButton from "@/components/willab/chats/IPhoneInlineButton";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
@@ -78,7 +79,7 @@ export default function IdealTextEditor({
       aria-label="Edit ideal text"
     >
       <TopNavbar contentClassName="flex items-center gap-3 px-4 py-2.5">
-        <button
+        <IPhoneInlineButton appearance="icon" symbol="chevron.backward"
           type="button"
           aria-label="Back to ideal text"
           disabled={saving}
@@ -86,7 +87,7 @@ export default function IdealTextEditor({
           className={`${OVERLAY_ICON_BUTTON_CLASS} disabled:opacity-50`}
         >
           <ChevronLeft className={OVERLAY_ICON_CLASS} aria-hidden />
-        </button>
+        </IPhoneInlineButton>
         <div className="flex min-w-0 flex-1 flex-col">
           <h2 className="text-[17px] font-semibold text-foreground">Edit the text</h2>
           <p className="text-[11px] leading-snug text-muted-foreground">Ideal text</p>
@@ -113,15 +114,15 @@ export default function IdealTextEditor({
       </div>
       <div className="bar-space shrink-0 border-t border-border">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-0.5">
-          <button
+          <IPhoneInlineButton appearance="filled"
             type="button"
             disabled={saving || empty}
             onClick={() => void save()}
             className="flex min-h-[54px] w-full items-center justify-center rounded-full bg-foreground px-5 text-[16px] font-semibold text-background transition-colors hover:bg-foreground/90 disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save"}
-          </button>
-          <button
+          </IPhoneInlineButton>
+          <IPhoneInlineButton appearance="plain"
             type="button"
             onClick={onCancel}
             disabled={saving}
@@ -129,7 +130,7 @@ export default function IdealTextEditor({
             className="flex min-h-[48px] w-full items-center justify-center text-[16px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
           >
             Cancel
-          </button>
+          </IPhoneInlineButton>
         </div>
       </div>
     </div>

@@ -18,6 +18,8 @@ backend repo unless they start with `src/`. Rewriting §1 in the present tense i
 
 ## 1. The rules
 
+On iPhone, Back and Next slide follow the recorder’s existing slide timing. When finishing is available, show the existing Finish take label in the standalone recorder as well as the embedded recorder (N772).
+
 The chat composer records answers in its own conversation. In a Take exchange, `record_again` supplies the **Record the next take** link. The link opens that project's recording flow. (Founder, 23 November 2026, N682.)
 
 

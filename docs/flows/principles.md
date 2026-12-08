@@ -27,6 +27,8 @@ Life Panel.
 
 ## 1. The rules
 
+On iPhone, the bug choices and Sunday note actions use the native button appearance when supported. The reflection field uses the question shown in that conversation as its accessible name (N772).
+
 ### The lenses run in the chat (N691 item 5)
 
 Strengths (N), life goals (M), your why (Q) and the Sunday note (L) are bubbles of the main chat, and the Sunday note is a principles bubble. Tapping one runs its script in the chat: Will's lines and the speaker's answers are chat bubbles at the end of the thread, the taps or the field take the composer's place until the script ends, with a ✕ beside them, and the conversation stays in the thread after it closes. The same calls save each answer. Where there is no chat (the Life Panel's pages), the lens keeps its own frame. `src/components/willab/chats/ChatLens.tsx`; preview `/dev/chat-lens`.

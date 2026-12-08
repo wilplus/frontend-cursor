@@ -1,5 +1,6 @@
 "use client";
 
+import { isIPhoneApp } from "@/lib/phone/chatSurface";
 import { recoveryText } from "./processingCopy";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -2005,7 +2006,7 @@ export function RecordingPhase({
       stop: canFinish ? onStop : undefined,
       discard: onDiscard,
       stopLabel,
-      showStopLabel: embedded,
+      showStopLabel: embedded || isIPhoneApp(),
       attrs: { "data-finish-take": "" },
     }} />
   );
