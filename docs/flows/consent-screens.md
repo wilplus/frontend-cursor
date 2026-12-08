@@ -223,6 +223,7 @@ page's title and the recording screen's line, "yes change it to “Settings”".
 
 - The ☰ menu's row for this page reads **Settings**, orange on light orange while you are on it.
 - In iPhone chat, Profile shows this same **Settings** link directly above the language section with the other account actions (N756).
+- Opening **Settings** from an open conversation keeps the page in view. Browser Back returns to the conversation.
 - The page's title reads **Settings**, and so does the link to it on the screen for an account being deleted.
 - The recording screen's line after the consent was withdrawn reads "Recording is off because you withdrew your
   consent. You can turn it back on in Settings."

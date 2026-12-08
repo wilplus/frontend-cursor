@@ -47,7 +47,8 @@ vi.mock("../pdfSlides", () => ({
   },
 }));
 
-import ProductHome from "./ProductHome";
+import ProductHome, { OwnChatList } from "./ProductHome";
+import { setOpenOwnChat } from "./loungePlace";
 import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 
 const arc = (
@@ -139,6 +140,26 @@ async function renderHome(projects: TrainingArc[]) {
 }
 
 describe("Personal chat list", () => {
+  it("reopens the selected conversation when the chat workspace remounts", async () => {
+    const project = arc("board-pitch", "Board pitch");
+    const chat = { id: "board-chat", title: project.topic, section: null, arcId: project.arcId, archived: false, lastUsedAt: null };
+    const selectionKey = "willab.selected-personal-chat:speaker";
+    const openProject = vi.fn();
+    sessionStorage.setItem(selectionKey, chat.id);
+    setOpenOwnChat(chat.id, project.arcId);
+    try {
+      await act(async () => root.render(createElement(OwnChatList, {
+        chats: [chat], setChats: vi.fn(), projects: [project], setProjects: vi.fn(), activeChat: "coach",
+        locale: "en", resumeChat: true, resumeOwner: "speaker", onOpenSpeaking: vi.fn(), onOpenProject: openProject,
+      })));
+      expect(openProject).toHaveBeenCalledExactlyOnceWith(project);
+    } finally {
+      await act(async () => root.render(null));
+      setOpenOwnChat(null);
+      sessionStorage.removeItem(selectionKey);
+    }
+  });
+
   it("keeps one new-chat action and hides retired Warm-up and Tset conversations", async () => {
     api.fetchTrainings.mockResolvedValue([]);
     await act(async () => root.render(createElement(ProductHome, {
