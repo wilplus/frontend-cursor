@@ -137,6 +137,24 @@ it("shows the supplied exercise without original playback when the coach suppres
     .toEqual({ practise: true, take: "take-2", snippet: "moment", practiceKey: "exVideo:land-the-stop:1" });
 });
 
+it.each([false, true])("quotes and plays the same confident passage (inline: %s)", async (inline) => {
+  const strength = { ...reference, practise: false, playback: true };
+  api.clip.mockResolvedValue({ kind: "response", ok: true, body: {
+    arc_id: strength.arc_id, take_session_id: strength.take_session_id, snippet_id: strength.snippet_id,
+    transcript: words, audio_url: recordingUrl, start_offset_ms: 1000, duration_ms: 3000, take_index: 2,
+  } });
+  await act(async () => root.render(<TakeConversationMessage standalone project="project"
+    onJumpToMoment={inline ? vi.fn() : undefined} message={{
+      role: "bot", kind: "text", body: "You make the decision easy to hear.", client_id: "strength", client_created_at: "",
+      metadata: { coach_moment: strength },
+    }} />));
+  const bubble = container.querySelector("[data-bubble]");
+  expect(bubble?.textContent).toContain(`“${words}”`);
+  expect(Array.from(bubble?.querySelectorAll("audio") ?? [], (audio) => audio.src)).toEqual([recordingUrl]);
+  expect(button("AI example")).toBeUndefined();
+  expect(button("Practise")).toBeUndefined();
+});
+
 it("keeps a wording correction actionable without replaying its source", async () => {
   const proposed = "Please approve the pilot by Friday.";
   await act(async () => root.render(<TakeConversationMessage project="project" message={{
