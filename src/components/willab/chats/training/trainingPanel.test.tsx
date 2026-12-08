@@ -129,7 +129,9 @@ async function press(text: string, at = 0) {
   await settle();
 }
 const field = (label: string) => {
-  const control = [...host.querySelectorAll("label")].find((item) => item.textContent?.startsWith(label))
+  const controls = host.querySelectorAll<HTMLSelectElement | HTMLTextAreaElement>("select[aria-label],textarea[aria-label]");
+  const control = [...controls].find((item) => item.getAttribute("aria-label") === label)
+    ?? [...host.querySelectorAll("label")].find((item) => item.textContent?.startsWith(label))
     ?.querySelector<HTMLSelectElement | HTMLTextAreaElement>("select,textarea");
   if (!control) throw Error("Missing " + label);
   return control;
@@ -419,6 +421,62 @@ it("revoices a saved coach recording with the written direction and keeps both p
   await settle();
   expect(host.querySelector('audio[aria-label="Coach audio"]')?.getAttribute("src")).toContain(demo.audio);
   expect(host.querySelector('audio[aria-label="Coach-guided example in the speaker’s voice"]')?.getAttribute("src")).toContain(rendered.audio);
+});
+
+it("shows the suggested delivery while audio renders and keeps it available for retry", async () => {
+  const draft = "Pause just before the deadline.";
+  const edited = "Leave a short beat before the deadline.";
+  let finishFirstRender!: (body: object) => void;
+  const firstRender = new Promise<object>((resolve) => { finishFirstRender = resolve; });
+  const calls: Record<string, unknown>[] = [];
+  vi.mocked(bffFetch).mockImplementation(async (_path, options) => {
+    const input = options?.json as Record<string, unknown>;
+    calls.push(input);
+    const body = input.action === "prepare_feedforward"
+      ? { run: String(input.direction || "first"), direction: input.direction || draft, count: 1 }
+      : input.run === "first" ? await firstRender : { media: { audio: "c3BlYWtlcg==", content_type: "audio/mpeg" } };
+    return { kind: "response", ok: true, status: 200, headers: new Headers(), body };
+  });
+  await act(async () => root.render(<FeedforwardExperiment active locale="en" path="/take/review" reviewId="review"
+    original={<span>Original Take player</span>} exercise={NO_EXERCISE} voxtral disabled={false}
+    onBusy={vi.fn()} onBlind={vi.fn()} onExample={vi.fn()} />));
+  await settle();
+  expect(field("Voxtral delivery instructions").value).toBe(draft);
+  expect(field("ElevenLabs delivery instructions").value).toBe(draft);
+  expect(host.querySelector('audio[aria-label="Play Voxtral feedforward"]')).toBeNull();
+  expect(host.querySelector('[aria-label="Voxtral"] [role="status"]')?.textContent).toContain("Preparing audio");
+  await change("Voxtral delivery instructions", edited);
+  await act(async () => finishFirstRender({ error: "COACH_VOICE_CHECK_FAILED" }));
+  expect(host.querySelector('[aria-label="Voxtral"] [role="alert"]')?.textContent).toContain("audio check");
+  expect(field("Voxtral delivery instructions").value).toBe(edited);
+  await press("Generate with Voxtral");
+  expect(calls.at(-2)).toMatchObject({ action: "prepare_feedforward", providers: ["voxtral"], direction: edited });
+  expect(host.querySelector('audio[aria-label="Play Voxtral feedforward"]')).not.toBeNull();
+});
+
+it("can generate an on-demand ElevenLabs preview when automatic drafting failed", async () => {
+  const draft = "Read the original words at an even pace.";
+  vi.mocked(bffFetch).mockImplementation(async (_path, options) => {
+    const input = options?.json as Record<string, unknown>;
+    const headers = new Headers();
+    const providers = input.providers as string[] | undefined;
+    if (providers?.includes("voxtral")) {
+      return { kind: "response", ok: false, status: 503, headers, body: { error: "Could not draft instructions." } };
+    }
+    const body = input.action === "prepare_feedforward"
+      ? { run: "eleven", direction: draft, count: 1 }
+      : { media: { audio: "c3BlYWtlcg==", content_type: "audio/mpeg" } };
+    return { kind: "response", ok: true, status: 200, headers, body };
+  });
+  await act(async () => root.render(<FeedforwardExperiment active locale="en" path="/take/review" reviewId="review"
+    original={null} exercise={NO_EXERCISE} voxtral={false} disabled={false}
+    onBusy={vi.fn()} onBlind={vi.fn()} onExample={vi.fn()} />));
+  await settle();
+  expect(field("ElevenLabs delivery instructions").value).toBe("");
+  await press("Generate with ElevenLabs");
+  expect(vi.mocked(bffFetch).mock.calls[1][1]?.json).toMatchObject({ automatic: true, providers: ["elevenlabs"] });
+  expect(field("ElevenLabs delivery instructions").value).toBe(draft);
+  expect(host.querySelector('audio[aria-label="Play ElevenLabs feedforward"]')).not.toBeNull();
 });
 
 it("uses one recording and one direction for six shuffled clips and reveals the labels after review", async () => {

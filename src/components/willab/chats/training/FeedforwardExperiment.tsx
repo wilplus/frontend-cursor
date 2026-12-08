@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import RecordingBar from "@/components/willab/RecordingBar";
 import FeedforwardBlindReview, {
-  guidanceName, providerName, type Clip, type Guidance, type Judgment, type Provider, type Revealed,
+  feedforwardIssue, guidanceName, providerName, type Clip, type Guidance, type Judgment, type Provider, type Revealed,
 } from "./FeedforwardBlindReview";
 import { encodeRecording, ExamplePlayer, type Example, type Exercise } from "./InterventionExercise";
 import { useRecorder } from "./ShapeFix";
@@ -14,6 +14,7 @@ type Prepared = { run: string; direction: string; count: number };
 type Batch = Prepared & { clips: Clip[] };
 type NamedClip = Clip & { provider: Provider; guidance: Guidance; direction: string };
 type Directions = Record<Provider | "shared", string>;
+type Operation = Provider | "comparison" | "recording";
 type Say = (en: string, pl: string) => string;
 const providers: Provider[] = ["voxtral", "elevenlabs"];
 const section = "grid min-w-0 gap-2.5 border-t border-border pt-4";
@@ -31,10 +32,7 @@ function Preview({ clip, label, say, disabled, onUse }: {
 }) {
   const media = clip.media;
   if (!media) {
-    return <p role="status" className="m-0 text-sm text-muted-foreground">
-      {clip.error === "SPEAKER_VOICE_UNAVAILABLE" ? say("The speaker’s AI voice is unavailable.", "Głos AI mówcy jest niedostępny.")
-        : say("This audio could not be generated.", "Nie udało się wygenerować nagrania.")}
-    </p>;
+    return <p role="status" className="m-0 text-sm text-muted-foreground">{feedforwardIssue(clip.error, say)}</p>;
   }
   return <div className="grid min-w-0 gap-1.5">
     <ExamplePlayer example={media} title={label} />
@@ -50,8 +48,9 @@ type ExperimentProps = {
   onBlind: (blind: boolean) => void; onExample: (media: Example) => void; initialExample?: Example;
 };
 
-function ProviderPreview({ provider, direction, clip, saved, canGenerate, locked, say, onChange, onGenerate, onUse }: {
-  provider: Provider; direction: string; clip?: NamedClip; saved?: Example; canGenerate: boolean; locked: boolean; say: Say;
+function ProviderPreview({ provider, direction, clip, saved, canGenerate, locked, disabled, working, failure, say, onChange, onGenerate, onUse }: {
+  provider: Provider; direction: string; clip?: NamedClip; saved?: Example; canGenerate: boolean; locked: boolean;
+  disabled: boolean; working: boolean; failure?: string; say: Say;
   onChange: (value: string) => void; onGenerate: () => void; onUse: (example: Example) => void;
 }) {
   const name = providerName(provider);
@@ -63,18 +62,44 @@ function ProviderPreview({ provider, direction, clip, saved, canGenerate, locked
     </div>
     <label className="grid gap-1 text-sm font-medium">{say("Delivery instructions", "Instrukcje wykonania")}
       <DirectionInput label={say(`${name} delivery instructions`, `Instrukcje dla ${name}`)}
-        value={direction} disabled={locked} onChange={onChange} />
+        value={direction} disabled={disabled} onChange={onChange} />
     </label>
     {clip ? <Preview clip={clip} label={say(`Play ${name} feedforward`, `Odtwórz przykład ${name}`)}
       say={say} disabled={locked} onUse={onUse} />
       : saved && <ExamplePlayer example={saved} title={say("Saved Voxtral example", "Zapisany przykład Voxtral")} />}
     {clip?.media && clip.direction !== direction.trim() &&
       <p className="m-0 text-xs text-muted-foreground">{say("Audio uses the previous direction.", "Nagranie używa poprzedniej wskazówki.")}</p>}
+    {working && <p role="status" className="m-0 text-sm text-muted-foreground">{direction.trim()
+      ? say("Preparing audio…", "Przygotowuję nagranie…")
+      : say("Drafting delivery instructions…", "Przygotowuję instrukcje wykonania…")}</p>}
+    {failure && <p role="alert" className="m-0 text-sm">{failure}</p>}
+    {!canGenerate && <p className="m-0 text-sm text-muted-foreground">
+      {say("Choose a fragment within one original Chat passage for Voxtral.", "Dla Voxtral wybierz fragment jednej oryginalnej wypowiedzi z czatu.")}
+    </p>}
     <button type="button" className={`${choiceBubble(false)} justify-self-start`}
-      disabled={locked || !canGenerate || !direction.trim()} onClick={onGenerate}>
-      {voxtral ? say("Regenerate audio", "Wygeneruj nagranie ponownie") : say("Generate with ElevenLabs", "Wygeneruj przez ElevenLabs")}
+      disabled={locked || !canGenerate} onClick={onGenerate}>
+      {voxtral ? clip || saved ? say("Regenerate audio", "Wygeneruj nagranie ponownie") : say("Generate with Voxtral", "Wygeneruj przez Voxtral")
+        : say("Generate with ElevenLabs", "Wygeneruj przez ElevenLabs")}
     </button>
   </section>;
+}
+
+function BlindComparisonActions({ ready, hasResults, disabled, say, onListen, onRun }: {
+  ready: boolean; hasResults: boolean; disabled: boolean; say: Say; onListen: () => void; onRun: () => void;
+}) {
+  return <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 p-3">
+    <div>
+      <p className="m-0 text-sm font-semibold">{say("Blind comparison", "Porównanie w ciemno")}</p>
+      {!ready && <p className="m-0 text-xs text-muted-foreground">{say("Add instructions and record the selected words to run all six.",
+        "Dodaj instrukcje i nagraj zaznaczone słowa, aby uruchomić wszystkie sześć.")}</p>}
+    </div>
+    <div className="flex flex-wrap gap-2">
+      {hasResults && <button type="button" className={choiceBubble(false)} disabled={disabled}
+        onClick={onListen}>{say("Listen blind", "Słuchaj w ciemno")}</button>}
+      <button type="button" className={choiceBubble(true)} disabled={disabled || !ready}
+        onClick={onRun}>{say("Run all six", "Wygeneruj wszystkie sześć")}</button>
+    </div>
+  </div>;
 }
 
 function useFeedforwardExperiment({
@@ -92,8 +117,8 @@ function useFeedforwardExperiment({
   const [batch, setBatch] = useState<Batch>();
   const [showBlind, setShowBlind] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number }>();
-  const [operation, setOperation] = useState(false);
-  const [failure, setFailure] = useState("");
+  const [operation, setOperation] = useState<Operation>();
+  const [failures, setFailures] = useState<Partial<Record<Operation, string>>>({});
   const running = useRef(false);
   const initialized = useRef(false);
   const mounted = useRef(false);
@@ -104,7 +129,7 @@ function useFeedforwardExperiment({
   const guidance: Guidance | undefined = useWritten ? (useDemo ? "both" : "written") : useDemo ? "recording" : undefined;
   const readyForSelected = Boolean(guidance && selection.length && (!useWritten || directions.shared.trim()) && (!useDemo || demo));
   const mic = useRecorder(15, (blob) => void capture(blob));
-  const localBusy = operation || mic.recording || mic.requesting;
+  const localBusy = Boolean(operation) || mic.recording || mic.requesting;
   const locked = disabled || localBusy;
   useEffect(() => onBusy(localBusy), [localBusy, onBusy]);
   useEffect(() => {
@@ -121,23 +146,30 @@ function useFeedforwardExperiment({
     setDirections((prior) => ({ ...prior, [field]: value }));
   }
 
-  async function perform(task: () => Promise<void>) {
+  function report(area: Operation, message: string) {
+    setFailures((prior) => ({ ...prior, [area]: message }));
+  }
+
+  async function perform(area: Operation, task: () => Promise<void>) {
     if (running.current) return;
     running.current = true;
-    setOperation(true);
-    setFailure("");
+    setOperation(area);
+    report(area, "");
     try {
       await task();
     } catch (error) {
-      if (mounted.current) setFailure(error instanceof Error ? error.message : say("Couldn’t prepare the audio.", "Nie udało się przygotować nagrania."));
+      if (mounted.current) report(area, error instanceof Error ? error.message : feedforwardIssue(undefined, say));
     } finally {
       running.current = false;
-      if (mounted.current) { setOperation(false); setProgress(undefined); }
+      if (mounted.current) { setOperation(undefined); setProgress(undefined); }
     }
   }
 
-  async function generate(options: Record<string, unknown>, recording?: Example) {
-    const prepared = await api<Prepared>({ action: "prepare_feedforward", locale, ...options, ...(recording && { demo: recording }) });
+  function prepare(options: Record<string, unknown>, recording?: Example) {
+    return api<Prepared>({ action: "prepare_feedforward", locale, ...options, ...(recording && { demo: recording }) });
+  }
+
+  async function renderClips(prepared: Prepared, recording?: Example) {
     const clips: Clip[] = [];
     for (let index = 0; index < prepared.count; index++) {
       if (!mounted.current) break;
@@ -148,25 +180,37 @@ function useFeedforwardExperiment({
         clips.push({ error: error instanceof Error ? error.message : "NO_RESPONSE" });
       }
     }
-    return { ...prepared, clips };
+    return clips;
   }
 
-  async function generateWritten(provider: Provider, automatic = false) {
-    const run = await generate({ providers: [provider], guidance: "written", automatic,
-      direction: automatic ? "" : directions[provider] });
+  async function generateWritten(provider: Provider, initial = false) {
+    const direction = initial ? "" : directions[provider].trim();
+    const prepared = await prepare({ providers: [provider], guidance: "written", automatic: !direction, direction });
     if (!mounted.current) return;
-    const result = { ...run.clips[0], direction: run.direction, provider, guidance: "written" as const };
-    setQuick((prior) => ({ ...prior, [provider]: result }));
-    if (automatic) {
-      setDirections((prior) => ({ voxtral: run.direction, elevenlabs: prior.elevenlabs || run.direction, shared: prior.shared || run.direction }));
-      if (!savedVersion && result.media?.receipt) onExample(result.media);
+    if (!direction) {
+      setDirections((prior) => ({
+        voxtral: prior.voxtral || prepared.direction,
+        elevenlabs: prior.elevenlabs || prepared.direction,
+        shared: prior.shared || prepared.direction,
+      }));
     }
+    // The draft is useful in ElevenLabs and the comparison even when the
+    // selected Chat fragment cannot be rendered by Voxtral.
+    if (provider === "voxtral" && !voxtral) return;
+    const [clip] = await renderClips(prepared);
+    if (!mounted.current || !clip) return;
+    if (!clip.media) {
+      report(provider, feedforwardIssue(clip.error, say));
+      return;
+    }
+    setQuick((prior) => ({ ...prior, [provider]: { ...clip, direction: prepared.direction, provider, guidance: "written" } }));
+    if (initial && !savedVersion && clip.media.receipt) onExample(clip.media);
   }
 
   useEffect(() => {
     if (!active || disabled || initialized.current) return;
     initialized.current = true;
-    void perform(async () => {
+    void perform("voxtral", async () => {
       if (savedVersion) {
         try {
           const media = await api<Example>({ action: "read_example", version: savedVersion });
@@ -175,17 +219,17 @@ function useFeedforwardExperiment({
           const recording = media.coach_demo ?? (media.source === "coach_recording" ? media : undefined);
           if (recording) { setDemo(recording); setUseDemo(true); }
         } catch {
-          if (mounted.current) setFailure(say("The saved example could not be loaded.", "Nie udało się wczytać zapisanego przykładu."));
+          if (mounted.current) report("recording", say("The saved example could not be loaded.", "Nie udało się wczytać zapisanego przykładu."));
         }
       }
-      if (mounted.current && voxtral) await generateWritten("voxtral", true);
+      if (mounted.current) await generateWritten("voxtral", true);
     });
     // Each exact review has one automatic draft and first preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, disabled, savedVersion, voxtral]);
 
   async function capture(blob: Blob) {
-    await perform(async () => {
+    await perform("recording", async () => {
       const media = await api<Example>({ action: "preview_example", exercise, example: await encodeRecording(blob) });
       if (mounted.current) { setDemo(media); setUseDemo(true); }
     });
@@ -195,10 +239,11 @@ function useFeedforwardExperiment({
     if (!readyForSelected || !guidance) return;
     const request = { providers: [...selection], guidance, direction: useWritten ? directions.shared.trim() : "" };
     const recording = guidance === "written" ? undefined : demo;
-    await perform(async () => {
-      const run = await generate(request, recording);
-      if (mounted.current) setSelected(run.clips.map((clip, index) => ({
-        ...clip, provider: request.providers[index], guidance: request.guidance, direction: run.direction,
+    await perform("comparison", async () => {
+      const prepared = await prepare(request, recording);
+      const clips = await renderClips(prepared, recording);
+      if (mounted.current) setSelected(clips.map((clip, index) => ({
+        ...clip, provider: request.providers[index], guidance: request.guidance, direction: prepared.direction,
       })));
     });
   }
@@ -207,10 +252,11 @@ function useFeedforwardExperiment({
     if (!readyForAll) return;
     const direction = directions.shared.trim();
     const recording = demo;
-    await perform(async () => {
-      const run = await generate({ blind: true, direction }, recording);
-      if (mounted.current && run.clips.length === run.count && run.count === 6) {
-        setBatch(run);
+    await perform("comparison", async () => {
+      const prepared = await prepare({ blind: true, direction }, recording);
+      const clips = await renderClips(prepared, recording);
+      if (mounted.current && clips.length === prepared.count && prepared.count === 6) {
+        setBatch({ ...prepared, clips });
         openBlind(true);
       }
     });
@@ -221,19 +267,19 @@ function useFeedforwardExperiment({
 
   return {
     say, locked, directions, selection, useWritten, setUseWritten, useDemo, setUseDemo, demo, saved, quick, selected,
-    batch, showBlind, progress, operation, failure, readyForAll, readyForSelected, mic, api,
+    batch, showBlind, progress, operation, failures, readyForAll, readyForSelected, mic, api,
     openBlind, changeDirection, toggleProvider, generateWritten, generateSelected, runAll, perform,
   };
 }
 
 export default function FeedforwardExperiment(props: ExperimentProps) {
-  const { active, original, voxtral, onExample, initialExample } = props;
+  const { active, original, voxtral, disabled, onExample, initialExample } = props;
   const {
     say, locked, directions, selection, useWritten, setUseWritten, useDemo, setUseDemo, demo, saved, quick, selected,
-    batch, showBlind, progress, operation, failure, readyForAll, readyForSelected, mic, api,
+    batch, showBlind, progress, operation, failures, readyForAll, readyForSelected, mic, api,
     openBlind, changeDirection, toggleProvider, generateWritten, generateSelected, runAll, perform,
   } = useFeedforwardExperiment(props);
-  const initial = !quick.voxtral && (saved?.source === "voxtral_fragment" ? saved : initialExample);
+  const initial = quick.voxtral ? undefined : (saved?.source === "voxtral_fragment" ? saved : initialExample);
 
   return <div hidden={!active} className={active ? "min-w-0" : undefined} onPlayCapture={(event) => {
     if (!(event.target instanceof HTMLMediaElement)) return;
@@ -249,9 +295,10 @@ export default function FeedforwardExperiment(props: ExperimentProps) {
       </div>
 
       {providers.map((provider) => <ProviderPreview key={provider} provider={provider} direction={directions[provider]}
-        clip={quick[provider]} saved={provider === "voxtral" ? initial || undefined : undefined}
-        canGenerate={provider !== "voxtral" || voxtral} locked={locked} say={say} onUse={onExample}
-        onChange={(value) => changeDirection(provider, value)} onGenerate={() => void perform(() => generateWritten(provider))} />)}
+        clip={quick[provider]} saved={provider === "voxtral" ? initial : undefined}
+        canGenerate={provider !== "voxtral" || voxtral} locked={locked} disabled={disabled}
+        working={operation === provider} failure={failures[provider]} say={say} onUse={onExample}
+        onChange={(value) => changeDirection(provider, value)} onGenerate={() => void perform(provider, () => generateWritten(provider))} />)}
 
       <section className={section} aria-label={say("Coach-guided comparison", "Porównanie według wskazówek trenera")}>
         <h4 className="m-0 text-base font-semibold">{say("Coach-guided comparison", "Porównanie według wskazówek trenera")}</h4>
@@ -264,7 +311,7 @@ export default function FeedforwardExperiment(props: ExperimentProps) {
           </label>
         </div>
         <DirectionInput label={say("Comparison delivery instructions", "Instrukcje wykonania do porównania")} value={directions.shared}
-          disabled={locked} onChange={(value) => changeDirection("shared", value)} />
+          disabled={disabled} onChange={(value) => changeDirection("shared", value)} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p className="m-0 font-medium">{say("Coach demonstration", "Demonstracja trenera")}</p>
           <label className="flex items-center gap-1.5">
@@ -281,6 +328,8 @@ export default function FeedforwardExperiment(props: ExperimentProps) {
               {demo ? say("Record again", "Nagraj ponownie") : say("Record demonstration", "Nagraj demonstrację")}
             </button>}
         </div>
+        {(failures.recording || mic.denied) && <p role="alert" className="m-0 text-sm">{failures.recording ||
+          say("Couldn’t open the microphone.", "Nie udało się włączyć mikrofonu.")}</p>}
         <div className="flex flex-wrap items-end justify-between gap-2">
           <fieldset className="m-0 min-w-0 border-0 p-0">
             <legend className="mb-1 text-sm font-medium">{say("Generate with", "Generuj za pomocą")}</legend>
@@ -300,25 +349,13 @@ export default function FeedforwardExperiment(props: ExperimentProps) {
           <Preview clip={clip} label={say(`Play ${providerName(clip.provider)} comparison`, `Odtwórz porównanie ${providerName(clip.provider)}`)}
             say={say} disabled={locked} onUse={onExample} />
         </div>)}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 p-3">
-          <div>
-            <p className="m-0 text-sm font-semibold">{say("Blind comparison", "Porównanie w ciemno")}</p>
-            <p className="m-0 text-xs text-muted-foreground">{say("Written only, recording only, and both. Each runs on both providers.",
-              "Tylko instrukcje, tylko nagranie oraz oba źródła. Każda wersja od obu dostawców.")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {batch && <button type="button" className={choiceBubble(false)} disabled={locked}
-              onClick={() => openBlind(true)}>{say("Listen blind", "Słuchaj w ciemno")}</button>}
-            <button type="button" className={choiceBubble(true)} disabled={locked || !readyForAll}
-              onClick={() => void runAll()}>{say("Run all six", "Wygeneruj wszystkie sześć")}</button>
-          </div>
-        </div>
+        <BlindComparisonActions ready={readyForAll} hasResults={Boolean(batch)} disabled={locked} say={say}
+          onListen={() => openBlind(true)} onRun={() => void runAll()} />
+        {operation === "comparison" && <p role="status" className="m-0 text-sm text-muted-foreground">{progress
+          ? say(`Preparing clip ${progress.done + 1} of ${progress.total}…`, `Przygotowuję klip ${progress.done + 1} z ${progress.total}…`)
+          : say("Preparing audio…", "Przygotowuję nagranie…")}</p>}
+        {failures.comparison && <p role="alert" className="m-0 text-sm">{failures.comparison}</p>}
       </section>
-      {operation && <p role="status" className="m-0 text-sm text-muted-foreground">{progress
-        ? say(`Preparing clip ${progress.done + 1} of ${progress.total}…`, `Przygotowuję klip ${progress.done + 1} z ${progress.total}…`)
-        : say("Preparing audio…", "Przygotowuję nagranie…")}</p>}
-      {(failure || mic.denied) && <p role="alert" className="m-0 text-sm">{failure ||
-        say("Couldn’t open the microphone.", "Nie udało się włączyć mikrofonu.")}</p>}
     </section>}
     {batch && <div hidden={!showBlind}>
       <FeedforwardBlindReview key={batch.run} clips={batch.clips} direction={batch.direction}
