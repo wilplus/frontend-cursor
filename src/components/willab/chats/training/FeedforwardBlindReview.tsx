@@ -49,6 +49,28 @@ function RatingFields({ values, onChange, clip, disabled, say }: {
   </div>;
 }
 
+export function feedforwardIssue(code: string | null | undefined, say: Say) {
+  switch (code) {
+    case "COACH_WORDS_CHANGED":
+      return say("Read the selected words exactly, using the delivery you want.", "Przeczytaj dokładnie zaznaczone słowa w wybrany sposób.");
+    case "COACH_AUDIO_UNAVAILABLE":
+      return say("Record a clear reading of up to 15 seconds.", "Nagraj wyraźną wypowiedź trwającą do 15 sekund.");
+    case "COACH_LANGUAGE_UNAVAILABLE":
+      return say("The recording needs recognizable English or Polish speech.", "Nagranie musi zawierać rozpoznawalną mowę po angielsku lub polsku.");
+    case "COACH_VOICE_CHECK_FAILED":
+      return say("The generated clip failed the wording or audio check.", "Wygenerowany klip nie przeszedł kontroli słów lub dźwięku.");
+    case "SPEAKER_VOICE_UNAVAILABLE":
+      return say("ElevenLabs needs an active AI voice for this speaker.", "ElevenLabs wymaga aktywnego głosu AI tego mówcy.");
+    case "VOXTRAL_PASSAGE_UNAVAILABLE":
+    case "MOMENT_UNAVAILABLE":
+      return say("Voxtral couldn’t use these words. Try another fragment.", "Voxtral nie mógł użyć tych słów. Spróbuj innego fragmentu.");
+    case "AI_VOICE_LIMIT":
+      return say("The speaker’s AI voice has reached its usage limit.", "Głos AI mówcy osiągnął limit użycia.");
+    default:
+      return say("Audio could not be generated. Try again.", "Nie udało się wygenerować nagrania. Spróbuj ponownie.");
+  }
+}
+
 function Outcome({ trial, say }: { trial: Revealed; say: Say }) {
   if (trial.status === "rated" && trial.scores) {
     const [voice, delivery, natural] = trial.scores;
@@ -57,11 +79,10 @@ function Outcome({ trial, say }: { trial: Revealed; say: Say }) {
     </p>;
   }
   return <p className="m-0 text-sm text-muted-foreground">
-    {trial.status === "changed_words" || trial.error === "COACH_VOICE_CHECK_FAILED"
-      ? say("Failed the wording or audio check", "Nie zaliczono kontroli słów lub nagrania")
+    {trial.status === "changed_words"
+      ? say("Words changed", "Zmienione słowa")
       : trial.status === "skipped" ? say("Skipped", "Pominięty")
-        : trial.error === "SPEAKER_VOICE_UNAVAILABLE" ? say("Speaker voice unavailable", "Głos mówcy niedostępny")
-          : say("Audio unavailable", "Nagranie niedostępne")}
+        : feedforwardIssue(trial.error, say)}
   </p>;
 }
 
