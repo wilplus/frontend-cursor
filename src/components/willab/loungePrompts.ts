@@ -1,3 +1,4 @@
+import type { CoachMomentReference } from "@/services/api/coachMoment";
 /* -------------------------------------------------------------------------- */
 /*  loungePrompts — the Lounge bot's quick-action button vocabulary (B-1/B-2)  */
 /*                                                                            */
@@ -182,4 +183,9 @@ export function takeInvitationMic(mic: ComposerMic | undefined, start: (() => vo
   return { ...mic, start: () => start(), label: chipLabel("start_first_recording", locale, true),
     ready: true, disabled: mic.disabled || awaitingTake,
     attrs: { ...mic.attrs, "data-take-mic": "" } } satisfies ComposerMic;
+}
+
+
+export function offersInChatMoment(reference: CoachMomentReference | null) {
+  return reference?.practise === true && reference.playback !== false && reference.intervention === "ai_audio";
 }

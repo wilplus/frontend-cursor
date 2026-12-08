@@ -1,7 +1,7 @@
 "use client";
 
 import { chatActionClass } from "./chats/chatAction";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { usePublishedCoach } from "@/lib/willab/chatBuilder/usePublishedCoach";
 import type { CoachDefinition } from "@/lib/willab/chatBuilder/types";
@@ -18,6 +18,9 @@ import { fetchIdealText, type DocumentSuggestion, type IdealTextResult } from "@
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { fetchReviewTempo } from "@/services/api/reviewTempo";
 import { readReviewSteps } from "@/services/api/takeReview";
+import { useInChatMomentQuote, type ChatPracticeMoment } from "./chats/ChatTakeRecording";
+import { clipTimeRange } from "./chats/ClipReplyContext";
+import { offersInChatMoment } from "./loungePrompts";
 import { ArtifactText, StructuredReplyArtifact } from "./chats/ReplyArtifact";
 import IdealTextOverlay from "./IdealTextOverlay";
 import NativeVideo from "./NativeVideo";
@@ -195,7 +198,7 @@ function InterventionUnavailable({ tool }: { tool: NonNullable<CoachMomentRefere
   return <p role="status" className="text-sm text-muted-foreground">{INTERVENTION_UNAVAILABLE[tool][useUiLocale()]}</p>;
 }
 
-function VoxtralMoment({ reference }: { reference: CoachMomentReference }) {
+function VoxtralMoment({ reference, showLabel = true }: { reference: CoachMomentReference; showLabel?: boolean }) {
   const locale = useUiLocale();
   const [example, setExample] = useState<Awaited<ReturnType<typeof prepareVoxtralMoment>>>({ state: "pending" });
   useEffect(() => {
@@ -221,7 +224,7 @@ function VoxtralMoment({ reference }: { reference: CoachMomentReference }) {
   if (example.state !== "ready") return <InterventionUnavailable tool="ai_audio" />;
   const label = locale === "pl" ? "Przykład AI" : "AI example";
   return <>
-    <p className="text-xs text-muted-foreground">{label}</p>
+    {showLabel ? <p className="text-xs text-muted-foreground">{label}</p> : null}
     <WalkPlayer seed={reference.snippet_id} src={example.src} durationMs={null} label={label} look="bare" />
   </>;
 }
@@ -409,21 +412,81 @@ function momentOutput(kept: Wording | null, label: string, messages: LoungeMessa
   </div>;
 }
 
-function CoachMomentCard({ reference, recordingDock, attachment, example, includeHistory, replayOnly }: {
+type OnJumpToMoment = (moment: ChatPracticeMoment) => void;
+
+function InChatMoment({ moment, refresh, attachment, example, onJump }: {
+  moment: ChatPracticeMoment;
+  refresh: () => Promise<void>;
+  attachment: ChatArtifactContent | null;
+  example?: ReactNode;
+  onJump: OnJumpToMoment;
+}) {
+  const pl = useUiLocale() === "pl";
+  const [active, setActive] = useState<"original" | "example">("original");
+  const controls = useRef<HTMLDivElement>(null);
+  const { clip, reference } = moment;
+  const quote = useInChatMomentQuote(reference);
+  const originalLabel = pl ? "Oryginał" : "Original";
+  const exampleLabel = pl ? "Przykład AI" : "AI example";
+
+  function choose(next: typeof active) {
+    if (next === active) return;
+    controls.current?.querySelectorAll("audio").forEach((audio) => audio.pause());
+    setActive(next);
+  }
+
+  return <div ref={controls} data-coach-moment data-in-chat-practice className="min-w-0 space-y-2">
+    <button type="button" data-moment-source onClick={() => onJump({ ...moment, quote })}
+      aria-label={pl ? "Przejdź do ćwiczonego fragmentu" : "Go to the practiced moment"}
+      className="block min-h-11 max-w-full border-l border-border py-1 pl-3 text-left text-sm hover:underline
+        focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+      {quote ? <span className="block font-medium">“{quote}”</span> : null}
+      <span className="block text-xs text-muted-foreground underline underline-offset-2">
+        {clip.takeIndex === null ? "" : `Take ${clip.takeIndex} · `}{clipTimeRange(clip.startOffsetMs, clip.durationMs)}
+      </span>
+    </button>
+    {quote ? null : <ArtifactText text={attachment?.moment} />}
+    <ArtifactText text={attachment?.intervention} />
+    <div role="group" aria-label={pl ? "Wybierz nagranie" : "Choose a recording"} className="flex flex-wrap items-center gap-1">
+      <button type="button" aria-pressed={active === "original"} className={chatActionClass}
+        onClick={() => choose("original")}>{originalLabel}</button>
+      <button type="button" aria-pressed={active === "example"} className={chatActionClass}
+        onClick={() => choose("example")}>{exampleLabel}</button>
+    </div>
+    <div hidden={active !== "original"}>
+      <MediaRefreshProvider payload={clip} refresh={refresh}>
+        <WalkPlayer seed={reference.snippet_id} src={clip.src} startOffsetMs={clip.startOffsetMs}
+          durationMs={clip.durationMs} label={pl ? "Oryginalny fragment" : "Original moment"} look="bare" />
+      </MediaRefreshProvider>
+    </div>
+    <div hidden={active !== "example"}>
+      {example ?? <VoxtralMoment reference={reference} showLabel={false} />}
+    </div>
+    <ArtifactText text={attachment?.output} />
+  </div>;
+}
+
+function CoachMomentCard({ reference, recordingDock, attachment, example, includeHistory, replayOnly, onJumpToMoment }: {
   reference: CoachMomentReference; recordingDock: HTMLDivElement | null; attachment: ChatArtifactContent | null;
   example?: ReactNode;
   includeHistory: boolean; replayOnly: boolean;
+  onJumpToMoment?: OnJumpToMoment;
 }) {
   const [clip, setClip] = useState<Awaited<ReturnType<typeof fetchCoachMoment>>>(null);
   const refresh = useCallback(async () => setClip(await fetchCoachMoment(reference).catch(() => null)), [reference]);
   useEffect(() => { void refresh(); }, [refresh]);
   if (!clip) return <StructuredReplyArtifact inline content={attachment} example={example} />;
+  if (onJumpToMoment && offersInChatMoment(reference)) {
+    return <InChatMoment moment={{ reference, clip }} refresh={refresh} attachment={attachment}
+      example={example} onJump={onJumpToMoment} />;
+  }
   return <CoachMomentReview reference={reference} clip={clip} refreshClip={refresh}
     recordingDock={recordingDock} attachment={attachment} example={example} includeHistory={includeHistory} replayOnly={replayOnly} />;
 }
 
 export default function CoachMoment({
   reference, artifact = null, example, project, recordingDock = null, includeHistory = false, replayOnly = false,
+  onJumpToMoment,
 }: {
   reference: CoachMomentReference | null;
   artifact?: ChatArtifactContent | null;
@@ -432,11 +495,13 @@ export default function CoachMoment({
   recordingDock?: HTMLDivElement | null;
   includeHistory?: boolean;
   replayOnly?: boolean;
+  onJumpToMoment?: OnJumpToMoment;
 }) {
   if (!reference || (project && project !== reference.arc_id) ||
       (reference.playback === false && !reference.practise && !reference.intervention)) {
     return <StructuredReplyArtifact inline content={artifact} example={example} />;
   }
   return <CoachMomentCard key={`${reference.arc_id}:${reference.take_session_id}:${reference.snippet_id}:${reference.intervention ?? ""}`}
-    reference={reference} recordingDock={recordingDock} attachment={artifact} example={example} includeHistory={includeHistory} replayOnly={replayOnly} />;
+    reference={reference} recordingDock={recordingDock} attachment={artifact} example={example} includeHistory={includeHistory}
+    replayOnly={replayOnly} onJumpToMoment={onJumpToMoment} />;
 }

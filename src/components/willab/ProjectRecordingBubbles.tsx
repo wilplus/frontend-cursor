@@ -13,6 +13,7 @@ import { TopBar } from "./chats/TopBar";
 import { TypingGlyph } from "./TypingDots";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { PROJECT_SPEAKER_BUBBLE } from "./walk/InlineWalkHost";
+import WalkPlayer from "./walk/WalkPlayer";
 import type { PendingProjectTake } from "./usePendingProjectTakes";
 
 export function RecordingProcessingBubble({ onOpen }: { onOpen: () => void }) {
@@ -45,8 +46,9 @@ export function PendingRecordingBubbles({ take, onOpen, onRetry, retrying }: {
     <div data-pending-project-recording={take.key}
       className={PROJECT_SPEAKER_BUBBLE + " ml-auto w-fit max-w-[86%] rounded-[18px] px-4 py-3"}>
       <p className="text-[15px] font-semibold">{recoveryText(locale, "Your recording · Take")} {take.takeIndex}</p>
-      {audio ? <audio controls preload="metadata" src={audio} aria-label={recoveryText(locale, "Your recording")}
-        className="mt-2 h-9 w-60 max-w-full" /> : null}
+      {audio ? <div className="mt-2 w-60 max-w-full">
+        <WalkPlayer look="bare" seed={take.key} src={audio} label={recoveryText(locale, "Your recording")} />
+      </div> : null}
     </div>
     {take.error ? <div className="mr-auto max-w-[88%] rounded-[16px] bg-muted px-3 py-2 text-sm">
       <p role="alert">{recoveryText(locale, take.error)}</p>

@@ -26,6 +26,7 @@ import { InlineWalkHost, scrollWithinProject } from "./walk/InlineWalkHost";
 import { isSavedPracticeAttempt } from "./TakeReviewPracticeHistory";
 import { ConversationBubble } from "./chats/TakeConversation";
 import TakeConversationMessage from "./chats/TakeConversationMessage";
+import type { ChatPracticeMoment } from "./chats/ChatTakeRecording";
 
 export type ReviewFocus = NonNullable<NonNullable<ChatQueryArgs["presentationContext"]>["review_focus"]>;
 export type TakeReviewTarget = {
@@ -199,9 +200,10 @@ function isLiveIdealOffer(row: LoungeMessage): boolean {
   return row.metadata?.live_take_feedback === true && offersIdealText(row);
 }
 
-function liveFeedbackRows(rows: readonly LoungeMessage[]) {
+function liveFeedbackRows(rows: readonly LoungeMessage[], hasInlineMoment: boolean) {
   return rows.filter((row) => row.kind !== "cadence" && row.metadata?.bridge !== true &&
-    (row.metadata?.next_take !== true || row.metadata?.live_take_feedback === true));
+    (row.metadata?.next_take !== true || row.metadata?.live_take_feedback === true) &&
+    (!hasInlineMoment || row.metadata?.live_opening !== true || Boolean(row.metadata.coach_moment)));
 }
 
 function liveOpening(
@@ -227,17 +229,19 @@ function useLiveOpening(
   target: TakeReviewTarget, project: TrainingArc, artifact: Artifact | null,
   rows: readonly LoungeMessage[], strength: FeedbackKeyMoment | null,
   praise: ReturnType<typeof useBestSaid>, remember?: (draft: LoungeMessageDraft) => Promise<unknown>,
+  hasInlineMoment = false,
 ) {
   const locale = useUiLocale();
   const sent = useRef(false);
   useEffect(() => {
     if (!target.live || !remember || !artifact || sent.current ||
-      rows.some((row) => row.metadata?.live_opening === true) || (strength && !praise.settled)) return;
+      rows.some((row) => row.metadata?.live_opening === true) ||
+      (strength ? !praise.settled : hasInlineMoment)) return;
     sent.current = true;
     void remember(liveOpening(project.arcId, target.take, strength, praise.text, locale === "pl")).catch(() => {
       sent.current = false;
     });
-  }, [target.live, target.take, project.arcId, artifact, rows, strength, praise, locale, remember]);
+  }, [target.live, target.take, project.arcId, artifact, rows, strength, praise, locale, remember, hasInlineMoment]);
 }
 
 function reviewContextFocus(
@@ -318,7 +322,7 @@ export function InlineTakeIdealText({ project, take, exitRef, onClose }: {
 
 export default function TakeReview({
   project, target, runs, messages, chat, recordingDock, exitRef, focusRef, onClose, onAsk, onPracticeEnded, renderFooter,
-  rememberOpening, savedWordings, onWordingSaved,
+  rememberOpening, savedWordings, onWordingSaved, onJumpToMoment, hasInlineMoment = false,
 }: {
   project: TrainingArc;
   target: TakeReviewTarget;
@@ -330,6 +334,8 @@ export default function TakeReview({
   focusRef?: MutableRefObject<TakeReviewTarget | null>;
   onClose: () => void;
   onAsk: (target: TakeReviewTarget) => void;
+  onJumpToMoment?: (moment: ChatPracticeMoment) => void;
+  hasInlineMoment?: boolean;
   onPracticeEnded: () => void;
   renderFooter?: (message: LoungeMessage) => ReactNode;
   rememberOpening?: (draft: LoungeMessageDraft) => Promise<unknown>;
@@ -376,7 +382,7 @@ export default function TakeReview({
   const after = documentAt < 0 ? [] : history.slice(documentAt);
   const moment = artifact?.evidence.moment ?? null;
   const { strength, moment: openingMoment, opening, praise } = useReviewOpening(take.sessionId, artifact?.evidence, history);
-  useLiveOpening(target, project, artifact, history, strength, praise, rememberOpening);
+  useLiveOpening(target, project, artifact, history, strength, praise, rememberOpening, hasInlineMoment);
   const inConversation = Boolean(target.live || history.some((item) => item.metadata?.live_take_feedback === true));
   const idealOffer = history.findLast(isLiveIdealOffer);
   const lastMoment = inConversation ? history.findLast((item) =>
@@ -439,6 +445,7 @@ export default function TakeReview({
   }
   const row = (message: LoungeMessage, footer = renderFooter?.(message)) => <TakeConversationMessage key={message.client_id} message={message}
     project={project.arcId} recordingDock={recordingDock} replayOnly={target.replay}
+    onJumpToMoment={inConversation ? onJumpToMoment : undefined}
     wordingSaved={savedWordings?.has(message.client_id)} onWordingSaved={onWordingSaved}
     onRefer={(snippet, words) => referToReply(message, snippet, words)}
     footer={footer} />;
@@ -447,7 +454,7 @@ export default function TakeReview({
     onEdit={(sections) => setDraft({ ideal_sections: sections })} onSave={() => void exit()} />;
 
   if (inConversation) {
-    const rows = liveFeedbackRows(history);
+    const rows = liveFeedbackRows(history, hasInlineMoment);
     const followUp = idealOffer?.metadata?.after_ideal_text;
     return <div ref={article} tabIndex={-1} data-take-review data-live-take-feedback
       className="flex w-full min-w-0 flex-col gap-2 outline-none">
@@ -461,7 +468,7 @@ export default function TakeReview({
       {failed && !rows.length ? <div className={WILLAB_CONTENT_RAIL}>
         <TakeReviewStatus project={project} take={take} replay failed loading={false} onRetry={() => setRefresh((v) => v + 1)} />
       </div> : null}
-      {target.live && !failed && !rows.length ? <div className={WILLAB_CONTENT_RAIL}>
+      {target.live && !failed && !rows.length && !hasInlineMoment ? <div className={WILLAB_CONTENT_RAIL}>
         <TypingDots label="Will is replying" />
       </div> : null}
       {idealOffer && target.live ? <div className={WILLAB_CONTENT_RAIL + " flex justify-end"}>

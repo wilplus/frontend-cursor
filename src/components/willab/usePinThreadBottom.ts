@@ -26,7 +26,7 @@ export function usePinThreadBottom(
   /** True once the thread has opened at its bottom; until then a growing
    *  count is history arriving, not a new bubble. */
   openedRef: RefObject<boolean>,
-): () => void {
+) {
   const ready = !loading && openedRef.current === true;
   const stopRef = useRef<(() => void) | null>(null);
   const pin = useCallback(() => {
@@ -84,7 +84,8 @@ export function usePinThreadBottom(
     };
   }, [pin]);
 
-  return pin;
+  const unpin = useCallback(() => stopRef.current?.(), []);
+  return { pin, unpin };
 }
 
 /** OLDER MESSAGES COME IN ABOVE WHAT IS READ ("reading history otherwise
