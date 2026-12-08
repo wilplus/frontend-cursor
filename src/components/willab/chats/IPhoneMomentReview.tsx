@@ -167,7 +167,7 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
   const capture = useMomentAttempt(held);
   const [localUrl, setLocalUrl] = useState<string>();
   const readQuote = useInChatMomentQuote(moment.reference);
-  const quote = moment.quote || readQuote;
+  const quote = moment.quote || clip?.quote || readQuote;
   const feedback = moment.feedback?.trim() || moment.cue?.trim();
   const permitted = allowed === true && moment.reference.practise;
   const recording = capture.phase === "recording" || capture.phase === "stopping";

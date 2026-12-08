@@ -112,6 +112,8 @@ The inline review opens on the strongest published praise for this Take when it 
 
 When the speaker names the main audience, the coach can give advice for those listeners, including when another group will make the decision. Ask one question when the missing information would change the advice. A reply about another strength uses published evidence from the same Take. When only the reviewed strength is available, Will says it needs to hear more to point to another. It plays the same clip and explains one more precise thing supported by its words or delivery.
 
+When the coach points out a confident moment, the reply shows the exact spoken words and offers playback of that passage from the original Take (N677, N694, N777).
+
 In the inline Walk, the speaker's messages and recordings use the project conversation's soft orange bubble. The Walk's bubbles use the same text size as the project conversation.
 
 Speaking Coach and Project Chat both use the speaker's words and available delivery cues from the exact passage. Project Chat uses the authorised Takes in that project, including the selected moment during a review. It answers the speaker's question in context and can give one useful line to say or one thing to try. When delivery is unavailable, the coach describes what the words support.

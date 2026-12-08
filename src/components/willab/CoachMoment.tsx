@@ -380,9 +380,10 @@ function CoachMomentReview({ reference, clip, refreshClip, recordingDock, attach
     ? <ArtifactText text={attachment?.moment ?? preview?.rewrite?.quote ?? undefined} />
     : <MediaRefreshProvider payload={clip} refresh={refreshClip}>
     <p className="text-xs text-muted-foreground">{copy.moment}</p>
+    {clip.quote ? <blockquote className="whitespace-pre-wrap">“{clip.quote}”</blockquote>
+      : <ArtifactText text={attachment?.moment ?? preview?.rewrite?.quote ?? undefined} />}
     <WalkPlayer seed={snippet} src={clip.src} startOffsetMs={clip.startOffsetMs}
       durationMs={clip.durationMs} label={copy.moment} look="bare" />
-    <ArtifactText text={attachment?.moment ?? preview?.rewrite?.quote ?? undefined} />
   </MediaRefreshProvider>;
   return <div className="min-w-0 space-y-2" data-coach-moment>
     {moment}
