@@ -1,0 +1,28 @@
+export const IPHONE_MOMENT_COPY = {
+  en: {
+    review: "Review moment", practice: "Clip practice", original: "Hear this moment", feedback: "Your feedback",
+    prepare: "Practise this moment", recording: "Recording", attempt: "Listen to your attempt", complete: "Practice complete",
+    transcript: "Clip transcript", example: "Audio example", play: "Play moment", pause: "Pause", stop: "Stop recording",
+    record: "Record attempt", playAttempt: "Play attempt", backTake: "Back to Take", back: "Back", more: "More options",
+    read: "Read feedback", replay: "Replay original", again: "Record again", saved: "Your attempt is saved with this moment.",
+    saving: "Saving your attempt…", retry: "Try again", loading: "Loading moment…", micOpening: "Opening microphone…",
+    clipError: "This recording couldn’t be played.", saveError: "Your attempt couldn’t be saved. You can retry with the same recording.",
+    micError: "The microphone couldn’t record. Check microphone access and try again.",
+    busy: "Finish the current recording first.", denied: "Recording practice is turned off in your consent settings.",
+    discard: "Discard this recording?", discardAction: "Discard", keep: "Keep recording", noQuote: "No transcript is available for this moment.",
+    source: "Show in Take", originalLabel: "Original recording", attemptLabel: "Your recording", playAgain: "Listen again",
+  },
+  pl: {
+    review: "Omów fragment", practice: "Ćwiczenie fragmentu", original: "Posłuchaj fragmentu", feedback: "Twoja informacja zwrotna",
+    prepare: "Przećwicz ten fragment", recording: "Nagrywanie", attempt: "Posłuchaj swojej próby", complete: "Ćwiczenie ukończone",
+    transcript: "Transkrypcja fragmentu", example: "Przykład dźwiękowy", play: "Odtwórz fragment", pause: "Wstrzymaj", stop: "Zatrzymaj nagranie",
+    record: "Nagraj próbę", playAttempt: "Odtwórz próbę", backTake: "Wróć do nagrania", back: "Wstecz", more: "Więcej opcji",
+    read: "Przeczytaj informację zwrotną", replay: "Odtwórz oryginał", again: "Nagraj ponownie", saved: "Twoja próba została zapisana z tym fragmentem.",
+    saving: "Zapisywanie próby…", retry: "Spróbuj ponownie", loading: "Wczytywanie fragmentu…", micOpening: "Uruchamianie mikrofonu…",
+    clipError: "Nie udało się odtworzyć nagrania.", saveError: "Nie udało się zapisać próby. Możesz ponowić zapis tego samego nagrania.",
+    micError: "Nie udało się nagrać próby. Sprawdź dostęp do mikrofonu i spróbuj ponownie.",
+    busy: "Najpierw zakończ bieżące nagranie.", denied: "Nagrywanie prób jest wyłączone w ustawieniach zgody.",
+    discard: "Odrzucić to nagranie?", discardAction: "Odrzuć", keep: "Nagrywaj dalej", noQuote: "Ten fragment nie ma transkrypcji.",
+    source: "Pokaż w nagraniu", originalLabel: "Oryginalne nagranie", attemptLabel: "Twoje nagranie", playAgain: "Posłuchaj ponownie",
+  },
+} as const;

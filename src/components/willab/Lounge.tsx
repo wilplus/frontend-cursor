@@ -8,6 +8,7 @@ import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext"
 import ChatComposer, { type ChatComposerProps, type ComposerFileAction } from "./chats/ChatComposer";
 import { ChatArtifactScope } from "./chats/ChatArtifact";
 import { useComposerVoice } from "./chats/useComposerVoice";
+import IPhoneMomentHost, { hearMomentTry, type SaveMomentTry } from "./chats/IPhoneMomentHost";
 import { ChatPracticeContext, useSpeakingPractice } from "./chats/ChatPractice";
 import LoungeTakeConversation, { type TakeCitation } from "./LoungeTakeConversation";
 import { isChatPracticeTurn, takeSessionOf } from "@/lib/willab/takeExchange";
@@ -1058,6 +1059,14 @@ export default function Lounge({
       }
       return handleSend({ ...spoken, turnId });
   }
+  const saveMomentTry: SaveMomentTry = async (moment, attempt) => {
+    if (!userId || !outbox.ready || !outbox.isCurrent() || sendingRef.current) return false;
+    const pending = outbox.turns.find(turn => turn.user.client_id === attempt.id);
+    if (pending) return Boolean(await sendTypedTurn(pending));
+    const spoken = await hearMomentTry(moment, attempt, userId, outbox.isCurrent);
+    if (!spoken || !outbox.isCurrent()) return false;
+    return Boolean(await sendTypedTurn(beginTypedTurn(spoken.text, null, "", spoken, false, moment.reference)));
+  };
   const reviewVoice = useComposerVoice({
     enabled: thread.signedIn && memberState.useTakeComposer,
     held: botThinking || !outbox.ready,
@@ -2421,9 +2430,11 @@ export default function Lounge({
     };
   }
 
-  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, aboutChat = false) {
-    const activeCitation = aboutChat ? null : citation;
-    const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, activeCitation, hostedPractice(spoken?.practiceReplyId));
+  function beginTypedTurn(q: string, question: LoungeMessage | null, draft: string, spoken?: SpokenChatAnswer, aboutChat = false,
+    selected?: CoachMomentReference) {
+    const activeCitation = selected ? { arcId: selected.arc_id, takeId: selected.take_session_id, takeIndex: null,
+      focus: { step: "practise" as const, snippet_id: selected.snippet_id } } : aboutChat ? null : citation;
+    const { scopedQuestion, arcId, takeId, reviewFocus } = loungeTurnScope(question, activeCitation, selected ?? hostedPractice(spoken?.practiceReplyId));
     const turnPlace = openChat ? null : spoken && personalChat ? "speaking" : place;
     const hint = typedHint(turnPlace, arcId, openChat);
     const scope = arcId && takeId ? {
@@ -2486,6 +2497,7 @@ export default function Lounge({
         if (project) await reload();
         else openReplyActions(result.response, turn.user.body, shownMessages);
       }
+      return true;
     } catch (err) {
       if (!outbox.isPending(turn)) return;
       const failure = chatFailureReply(err, thread.signedIn, readExploreArc(userId) !== null);
@@ -2726,6 +2738,8 @@ export default function Lounge({
          1080px app canvas, aligned with the logo and hamburger. */}
       <OwnChatDraftInput.Provider value={protectPersonalDraft}>
       <ChatPracticeContext.Provider value={chatPractice}>
+      <IPhoneMomentHost scope={composerScope} held={Boolean(reviewVoice.recording || reviewVoice.sending || botThinking)}
+        onSave={saveMomentTry}>
       <div data-member-take-chat={member?.id}
         className={`${WILLAB_CONTENT_RAIL} relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-2 [&>:empty:not([data-thread])]:hidden`}>
         {/* The lenses draw into the thread and the composer's slot (ChatLens);
@@ -2887,6 +2901,7 @@ export default function Lounge({
           />
         ) : null}
       </div>
+      </IPhoneMomentHost>
       </ChatPracticeContext.Provider>
       </OwnChatDraftInput.Provider>
       </MemberConversationFrame>

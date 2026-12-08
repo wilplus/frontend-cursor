@@ -27,6 +27,7 @@ OUTCOME  O1  The Take's own conversation contains its Ideal Text.
          O13 A Take has one bubble with its own transcript and waveform.
          O14 The mic is ready for the coach's exact line. Reviewing the quote
              jumps to its source Take. Finish practice releases the mic for a new reply.
+         O15 On iPhone the selected Take opens its real moment and returns to the same draft.
 PROVES   O10 -> "saves the proposed wording and shows it when the project reopens"
          O1 -> "keeps the Ideal Text in the same chat scroll"
          O2 -> "keeps the contextual exchange in human order"
@@ -41,9 +42,11 @@ PROVES   O10 -> "saves the proposed wording and shows it when the project reopen
          O12 -> "shows the coach's cited fragment and keeps the next turn in the active Take"
          O13 -> "shows the exact Take transcript and audio in one bubble"
          O14 -> "jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat"
+         O15 -> "opens the iPhone review from the Take and returns to the same transcript with its draft"
 WHY      Founder lock, 2026-11-16: no bespoke project-chat chrome or pills;
          release-blocking chat audit, 2026-11-17.
 */
+import { Capacitor } from "@capacitor/core";
 import { act, createElement, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -498,6 +501,38 @@ describe("project conversation", () => {
     expect(before(lastOld, take)).toBe(true);
     expect(before(take, latest)).toBe(true);
     expect(take.textContent).toContain("Take 2");
+  });
+
+  it("opens the iPhone review from the Take and returns to the same transcript with its draft", async () => {
+    const platform = vi.spyOn(Capacitor, "getPlatform").mockReturnValue("ios");
+    try {
+      reviewApi.idealText.mockResolvedValue({ kind: "single", latestTakeSessionId: "take-a",
+        ideal: { text: "Current text", keyMoments: [] }, suggestions: [{
+          takeSessionId: "take-a", snippetId: "first", walkSlot: "weakest", quote: "A real passage.",
+          rewriteMove: "The last word runs into the next.", snippetAudioRef: "https://example.test/take-a.m4a",
+          startOffsetMs: 2300, durationMs: 1100,
+        }] });
+      render();
+      await flush();
+      const review = await openTake("take-a");
+      const entry = [...review.querySelectorAll("button")].find(b => b.textContent === "Review moment");
+      expect(entry).toBeTruthy();
+      const composer = host.querySelector("textarea")!;
+      expect(composer).toBeTruthy();
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(composer, "Unsent thought");
+        composer.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => entry!.click());
+      const dialog = document.querySelector("dialog")!;
+      expect(dialog.querySelector("audio")?.src).toBe("https://example.test/take-a.m4a");
+      expect(dialog.textContent).toContain("A real passage.");
+      expect(dialog.textContent).toContain("0:02–0:04");
+      await act(async () => dialog.querySelector("button")!.click());
+      expect(document.querySelector("dialog")).toBeNull();
+      expect(host.contains(review)).toBe(true);
+      expect(composer.value).toBe("Unsent thought");
+    } finally { platform.mockRestore(); }
   });
 
   it("opens feedback on the published strength and keeps practice on the selected fix", async () => {

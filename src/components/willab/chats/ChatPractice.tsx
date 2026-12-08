@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenIPhoneMoment } from "./IPhoneMomentHost";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { watchPaceStream, type PaceMic } from "@/lib/willab/pace/paceMic";
 import { takeSessionOf } from "@/lib/willab/takeExchange";
@@ -132,10 +133,11 @@ export function useSpeakingPractice(
   return useChatPractice(rows, scope);
 }
 
-export function ChatPracticeReply({ plan, reference, replyId, project, onJumpToMoment }: {
-  plan: ChatPractice; reference: CoachMomentReference; replyId: string; project?: string;
+export function ChatPracticeReply({ plan, reference, replyId, project, onJumpToMoment, replayOnly }: {
+  plan: ChatPractice; reference: CoachMomentReference; replyId: string; project?: string; replayOnly?: boolean;
   onJumpToMoment?: Parameters<typeof CoachMoment>[0]["onJumpToMoment"];
 }) {
+  const openIPhoneMoment = useOpenIPhoneMoment();
   const capture = useContext(ChatPracticeContext);
   const audioReady = capture?.audioReady;
   const [playable, setPlayable] = useState(false);
@@ -146,13 +148,17 @@ export function ChatPracticeReply({ plan, reference, replyId, project, onJumpToM
   const listening = capture?.listening === replyId;
   const clipOnly = useMemo(() => ({ ...reference, practise: false, intervention: undefined }), [reference]);
   const inChat = useMemo(() => ({ ...reference, practise: true, intervention: "ai_audio" as const }), [reference]);
-  if (plan.tool === "ai_audio" && reference.playback === true && onJumpToMoment) {
-    return <CoachMoment reference={inChat} project={project} onJumpToMoment={onJumpToMoment}
+  if (plan.tool === "ai_audio" && reference.playback === true && (onJumpToMoment || openIPhoneMoment)) {
+    return <CoachMoment reference={inChat} project={project} replyId={replyId} cue={plan.words} replayOnly={replayOnly} onJumpToMoment={onJumpToMoment}
       example={<>
         <p data-practice-words className="whitespace-pre-wrap">{plan.words}</p>
         {playable && plan.guidance ? <p>{plan.guidance}</p> : null}
         <RequestedAiAudio reference={reference} chatRetryId={plan.retryId} replyId={replyId} onPlayable={onPlayable} />
       </>} />;
+  }
+  if (openIPhoneMoment && reference.playback === true) {
+    return <CoachMoment reference={{ ...reference, practise: true }} project={project} replyId={replyId}
+      cue={plan.words} onJumpToMoment={onJumpToMoment} replayOnly={replayOnly} />;
   }
   return (
     <div data-coach-intervention={plan.tool} className="min-w-0 space-y-2">

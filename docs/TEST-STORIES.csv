@@ -589,7 +589,8 @@ O12 A reply can cite and explain a fragment from another Take without
 putting that fragment's identifier in the current Take's next request.
 O13 A Take has one bubble with its own transcript and waveform.
 O14 The mic is ready for the coach's exact line. Reviewing the quote
-jumps to its source Take. Finish practice releases the mic for a new reply.","O10 -> ""saves the proposed wording and shows it when the project reopens""
+jumps to its source Take. Finish practice releases the mic for a new reply.
+O15 On iPhone the selected Take opens its real moment and returns to the same draft.","O10 -> ""saves the proposed wording and shows it when the project reopens""
 O1 -> ""keeps the Ideal Text in the same chat scroll""
 O2 -> ""keeps the contextual exchange in human order""
 O3 -> ""uses the locked chat bar and answer controls""
@@ -602,7 +603,8 @@ O9 -> ""opens feedback on the published strength and keeps practice on the selec
 O11 -> ""keeps a fresh recording offer after Ideal Text even when history refresh fails""
 O12 -> ""shows the coach's cited fragment and keeps the next turn in the active Take""
 O13 -> ""shows the exact Take transcript and audio in one bubble""
-O14 -> ""jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
+O14 -> ""jumps to the cited Take, sends the scoped mic retry, and finishes in the same chat""
+O15 -> ""opens the iPhone review from the Take and returns to the same transcript with its draft""","Founder lock, 2026-11-16: no bespoke project-chat chrome or pills; release-blocking chat audit, 2026-11-17."
 src/components/willab/ProjectPicker.archive.test.tsx,Story,"As a speaker, I can archive a project from its chat row.","O1  The chat menu offers Archive and keeps deletion in Chat data.
 O2  Archiving removes just that project from the active list.
 O3  A failed archive keeps the row and shows the error.
@@ -719,6 +721,13 @@ O2 -> keeps the native draft visible above the keyboard and sends its final edit
 O3 -> opens the account actions above Language without a second menu
 O4 -> shows local results during a slow search and takes Language to its choices
 O5 -> dismisses the web keyboard and returns one complete page in the original iPhone shell",
+src/components/willab/chats/IPhoneMomentReview.test.tsx,Story,An iPhone speaker reviews an exact Take moment and records one retry in the same chat.,"O1 The original stops at the selected boundary and leads to the served feedback.
+O2 A retry keeps its audio and identity until the chat confirms the save.
+O3 A read-only moment or withdrawn practice permission never opens a microphone.
+O4 The transcript and original return to the same practice cue.","O1 -> plays the selected slice then shows its feedback
+O2 -> keeps one attempt on a failed save and records the exact source
+O3 -> keeps read-only and consent-withdrawn review available without recording
+O4 -> returns from the transcript to the optional original and back to the practice cue",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words
 closed; ""Read it"" opens them under the player, one paragraph per

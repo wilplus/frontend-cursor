@@ -1,5 +1,6 @@
 "use client";
 
+import { IPhoneMomentEntry, useOpenIPhoneMoment } from "./chats/IPhoneMomentHost";
 import { chatActionClass } from "./chats/chatAction";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -466,16 +467,24 @@ function InChatMoment({ moment, refresh, attachment, example, onJump }: {
   </div>;
 }
 
-function CoachMomentCard({ reference, recordingDock, attachment, example, includeHistory, replayOnly, onJumpToMoment }: {
+function CoachMomentCard({ reference, recordingDock, attachment, example, includeHistory, replayOnly, onJumpToMoment, replyId, cue, feedback }: {
   reference: CoachMomentReference; recordingDock: HTMLDivElement | null; attachment: ChatArtifactContent | null;
   example?: ReactNode;
-  includeHistory: boolean; replayOnly: boolean;
+  includeHistory: boolean; replayOnly: boolean; replyId?: string; cue?: string; feedback?: string;
   onJumpToMoment?: OnJumpToMoment;
 }) {
+  const openIPhoneMoment = useOpenIPhoneMoment();
   const [clip, setClip] = useState<Awaited<ReturnType<typeof fetchCoachMoment>>>(null);
   const refresh = useCallback(async () => setClip(await fetchCoachMoment(reference).catch(() => null)), [reference]);
   useEffect(() => { void refresh(); }, [refresh]);
   if (!clip) return <StructuredReplyArtifact inline content={attachment} example={example} />;
+  if (openIPhoneMoment && (onJumpToMoment || !reference.practise || replayOnly || cue || attachment?.intervention)) {
+    return <IPhoneMomentEntry moment={{ reference: { ...reference, practise: reference.practise && !replayOnly }, clip,
+      feedback: feedback || attachment?.moment || attachment?.intervention, cue: cue || attachment?.intervention,
+      start: reference.practise && !replayOnly ? "prepare" : "moment", replyId,
+      onViewSource: onJumpToMoment ? quote => onJumpToMoment({ reference, clip, quote }) : undefined,
+      example: example ?? (!replayOnly && reference.intervention === "ai_audio" ? <VoxtralMoment reference={reference} /> : undefined) }} />;
+  }
   if (onJumpToMoment && offersInChatMoment(reference)) {
     return <InChatMoment moment={{ reference, clip }} refresh={refresh} attachment={attachment}
       example={example} onJump={onJumpToMoment} />;
@@ -486,9 +495,10 @@ function CoachMomentCard({ reference, recordingDock, attachment, example, includ
 
 export default function CoachMoment({
   reference, artifact = null, example, project, recordingDock = null, includeHistory = false, replayOnly = false,
-  onJumpToMoment,
+  onJumpToMoment, replyId, cue, feedback,
 }: {
   reference: CoachMomentReference | null;
+  replyId?: string; cue?: string; feedback?: string;
   artifact?: ChatArtifactContent | null;
   example?: ReactNode;
   project?: string;
@@ -503,5 +513,5 @@ export default function CoachMoment({
   }
   return <CoachMomentCard key={`${reference.arc_id}:${reference.take_session_id}:${reference.snippet_id}:${reference.intervention ?? ""}`}
     reference={reference} recordingDock={recordingDock} attachment={artifact} example={example} includeHistory={includeHistory}
-    replayOnly={replayOnly} onJumpToMoment={onJumpToMoment} />;
+    replayOnly={replayOnly} onJumpToMoment={onJumpToMoment} replyId={replyId} cue={cue} feedback={feedback} />;
 }
