@@ -511,6 +511,10 @@ function phoneReviewEntry(open: ReturnType<typeof useOpenIPhoneMoment>, target: 
   const entry = <div className={WILLAB_CONTENT_RAIL}><IPhoneMomentEntry moment={{
     reference: { arc_id: project, take_session_id: target.take.sessionId, snippet_id: selected.snippetId,
       practise: Boolean(artifact?.live || !target.replay) },
+    clip: selected.audioRef && selected.durationMs > 0 && selected.startOffsetMs >= 0 ? {
+      src: selected.audioRef, durationMs: selected.durationMs, startOffsetMs: selected.startOffsetMs,
+      takeIndex: target.take.takeIndex, practiceId: null,
+    } : undefined,
     quote: selected.transcript, takeIndex: target.take.takeIndex, feedback: selected === openingMoment ? opening : selected.commentText,
     cue: selected === moment ? artifact?.evidence.instruction : undefined, start: practiceFirst ? "prepare" : "moment",
   }} /></div>;

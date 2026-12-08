@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { fetchCoachMoment } from "@/services/api/coachMoment";
@@ -109,7 +109,7 @@ function MomentContent({ page, copy, clip, quote, feedback, capture, example, re
       {copy.originalLabel} · {clipTimeRange(clip.startOffsetMs, clip.durationMs)}</p>}
     {["moment", "prepare", "transcript"].includes(page) && quote && <blockquote className="whitespace-pre-wrap">{quote}</blockquote>}
     {page === "transcript" && !quote && <p>{copy.noQuote}</p>}
-    {page === "feedback" && <p className="whitespace-pre-wrap">{feedback || quote}</p>}
+    {page === "feedback" && <p className="whitespace-pre-wrap">{feedback}</p>}
     {page === "example" && example}
     {recording && <p className="font-mono text-3xl tabular-nums">{clock(capture.seconds * 1000)}</p>}
     {page === "complete" && <p>{copy.saved}</p>}
@@ -134,12 +134,31 @@ function primaryDisabled(page: Page, capture: Capture, permitted: boolean, loadi
   return page === "attempt" && (save === "saving" || !localUrl);
 }
 
+function useReviewPages(initial: Page, close: () => void) {
+  const [pages, setPages] = useState<Page[]>([initial]);
+  const visit = useCallback((next: Page) => setPages(old => old.at(-1) === next ? old : [...old, next]), []);
+  const resume = (next: Page) => setPages(old => {
+    const index = old.lastIndexOf(next);
+    return index < 0 ? [next] : old.slice(0, index + 1);
+  });
+  const goBack = () => {
+    if (pages.length === 1) close();
+    else setPages(old => old.slice(0, -1));
+  };
+  return { page: pages[pages.length - 1], parent: pages.at(-2), visit, resume, goBack };
+}
+
+function afterOriginal(parent: Page | undefined, feedback?: string, canPractise?: boolean): Page {
+  if (parent === "prepare" || parent === "feedback") return parent;
+  if (feedback) return "feedback";
+  return canPractise ? "prepare" : "transcript";
+}
+
 export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
   moment: IPhoneMoment; held: boolean; onSave: SaveMomentTry; onClose: () => void;
 }) {
   const copy = IPHONE_MOMENT_COPY[useUiLocale()];
-  const [page, setPage] = useState<Page>(moment.start ?? "moment");
-  const [previous, setPrevious] = useState<Page>("moment");
+  const { page, parent, visit, resume, goBack } = useReviewPages(moment.start ?? "moment", onClose);
   const { clip, clipFailed, retryClip } = useReviewClip(moment);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
@@ -161,42 +180,42 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
   useEffect(() => {
     if (!capture.attempt) { setLocalUrl(undefined); return; }
     const url = URL.createObjectURL(capture.attempt.audio);
-    setLocalUrl(url); setPage("attempt");
+    setLocalUrl(url); visit("attempt");
     return () => URL.revokeObjectURL(url);
-  }, [capture.attempt]);
+  }, [capture.attempt, visit]);
 
   async function saveAttempt() {
-    if (capture.saved) { setPage("complete"); return; }
+    if (capture.saved) { resume("complete"); return; }
     if (!capture.attempt || saving.current) return;
     saving.current = true; setSave("saving");
     const ok = await onSave(moment, capture.attempt).catch(() => false);
     saving.current = false;
     if (!mounted.current) return;
     if (!ok) { setSave("failed"); return; }
-    capture.markSaved(); setSave("idle"); setPage("complete");
+    capture.markSaved(); setSave("idle"); visit("complete");
   }
   const original = page === "moment";
   const { source, start, duration } = playbackSource(page, clip, capture, localUrl);
   const audio = useMomentPlayback(source, start, duration, () => {
-    if (original) { setPage(previous === "prepare" ? "prepare" : "feedback"); return; }
+    if (original) {
+      const next = afterOriginal(parent, feedback, permitted);
+      if (next === parent) goBack(); else visit(next);
+      return;
+    }
     void saveAttempt();
   });
-  function reset() { capture.reset(); setSave("idle"); setPage("prepare"); }
+  function reset() { capture.reset(); setSave("idle"); resume("prepare"); }
   function back() {
     if (saving.current) return;
-    if (page === "transcript" || page === "example") { setPage(previous); return; }
     if (recording || capture.attempt && !capture.saved) {
       if (window.confirm(copy.discard)) reset();
       return;
     }
     if (capture.phase === "opening") { reset(); return; }
-    if (page === "prepare" && moment.start !== "prepare") { setPage("feedback"); return; }
-    if (page === "feedback" || page === "attempt" || page === "complete") { onClose(); return; }
-    if (original && previous === "prepare") { setPage("prepare"); return; }
-    onClose();
+    if (page === "complete") { onClose(); return; }
+    goBack();
   }
   useBackDismiss(onClose, () => { back(); return true; });
-  function visit(next: Page) { setPrevious(page); setPage(next); }
   const options = secondaryActions(page, copy, moment, capture, saving.current, feedback, quote, visit, reset, back, onClose);
   const { title, heading } = pageTitle(page, copy, moment, clip, recording);
   function primary(): Action {
@@ -204,7 +223,7 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
       if (clipFailed || audio.failed) return { title: copy.retry, run: retryClip };
       return { title: !clip ? copy.loading : audio.playing ? copy.pause : copy.play, run: audio.toggle };
     }
-    if (page === "feedback") return permitted ? { title: copy.prepare, run: () => setPage("prepare") } : { title: copy.backTake, run: onClose };
+    if (page === "feedback") return permitted ? { title: copy.prepare, run: () => visit("prepare") } : { title: copy.backTake, run: onClose };
     if (page === "prepare") return recording ? { title: copy.stop, run: capture.stop }
       : { title: capture.phase === "opening" ? copy.micOpening : copy.record, run: capture.start };
     if (page === "attempt") {

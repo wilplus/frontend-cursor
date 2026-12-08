@@ -5,9 +5,11 @@ OUTCOME
   O1 The original stops at the selected boundary and leads to the served feedback.
   O2 A retry keeps its audio and identity until the chat confirms the save.
   O3 A read-only moment or withdrawn practice permission never opens a microphone.
+  O4 The transcript and original return to the same practice cue.
 PROVES   O1 -> plays the selected slice then shows its feedback
          O2 -> keeps one attempt on a failed save and records the exact source
          O3 -> keeps read-only and consent-withdrawn review available without recording
+         O4 -> returns from the transcript to the optional original and back to the practice cue
 */
 import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -106,6 +108,21 @@ it("keeps one attempt on a failed save and records the exact source", async () =
   expect(keepChatReplyAudio).toHaveBeenCalledTimes(1);
   await tap("Back to Take");
   expect(document.querySelector("dialog")).toBeNull();
+});
+
+it("returns from the transcript to the optional original and back to the practice cue", async () => {
+  await mount({ ...moment, start: "prepare" });
+  await tap("Practise this moment");
+  async function choose(label: string) {
+    const select = document.querySelector("select")!;
+    select.value = [...select.options].find(item => item.text === label)!.value;
+    await act(async () => select.dispatchEvent(new Event("change", { bubbles: true })));
+  }
+  await choose("Replay original"); await choose("Clip transcript"); await tap("Back");
+  expect(document.querySelector("h1")?.textContent).toBe("Hear this moment");
+  await tap("Back");
+  expect(document.querySelector("h1")?.textContent).toBe(moment.cue);
+  expect(micStarted).not.toHaveBeenCalled();
 });
 
 it.each([false, true])("keeps read-only and consent-withdrawn review available without recording (%s)", async readOnly => {
