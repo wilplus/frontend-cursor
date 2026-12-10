@@ -331,13 +331,6 @@ O3 -> ""signing in from the first screen: the code, then in""","Founder 2026-10-
 src/components/auth/microsoftSignIn.test.tsx,Story,"As a person signing up or in at work, I want a ""Microsoft"" button beside Google, so that I can use my work account (backend N401 item 6).","O1  Once switched on, ""Microsoft"" sits beside Google under ""or""; tapping
 it starts Supabase's Microsoft (Azure) sign-in, asking for the email,
 and a refused replay restarts it once. Off, it is not there.","O1 -> ""Microsoft sits beside Google once switched on and starts its sign-in; off, it is not there""","Backend N401 items 6 and 7 (founder, 3 November 2026): ""a Microsoft sign-in button beside Google"", the word signed. Hidden until the founder turns the Azure provider on in Supabase (NEXT_PUBLIC_MICROSOFT_SIGNIN=on)."
-src/components/founder/GoldenJudging.test.tsx,Story,"As the founder, I want to judge golden pairs seeing the passage and the coach's final only, so that the golden set measures real answers.","O1  A pair shows the passage and the coach's final, no draft, and sends
-one of three answers.
-O2  A clip surface keeps the coach's instrument, not the pair question.
-O3  A sealed set that erasure changed says so and lets me judge again;
-an intact sealed set offers no more judging.","O1 -> ""shows the passage and the coach's final, never a draft, ...""
-O2 -> ""a clip surface judges on the coach's instrument""
-O3 -> ""a sealed set erasure changed says so and opens judging again""",ML-10: the golden set replaces the engineering seeds.
 src/components/invite/invite.test.tsx,Story,"As someone a member invited, I want to paste the link they sent me on the first page and land on their join page; and as someone without a link, I want to wait on the waitlist instead of walking in (N471).","O1  A pasted link, its path, or the token alone opens the join page; a
 link that opens nothing says so in the signed words, under the field.
 O2  The app is members only: signed out it goes to the first page, a
