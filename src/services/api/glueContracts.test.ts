@@ -24,7 +24,6 @@ import { getAuthToken } from "@/lib/api/auth-client";
 import { checkPracticeAttempt } from "./practiceCheck";
 import { fetchCommunities, shareTake } from "./communities";
 import { adminRings } from "./adminRings";
-import { founderLearning } from "./founderLearning";
 import { adminGetPost, adminListPosts } from "./journalAdmin";
 import { listCoachExercises } from "./coachExercises";
 import { listSpeakingErrors } from "./speakingErrors";
@@ -71,7 +70,6 @@ const CASES: Case[] = [
   ["shareTake refused", () => shareTake("t1", { general: true, communityIds: ["c1"], none: false, shareWordsVersion: "v1" }), { status: 409, json: { code: "X" } }],
   ["adminRings.setFeature", () => adminRings.setFeature("f1", { feature: "f1" } as never), { status: 200, json: { feature: { feature: "f1" } } }],
   ["adminRings.features refused", () => adminRings.features(), { status: 403, json: { code: "FORBIDDEN" } }],
-  ["founderLearning.judge", () => founderLearning.judge("cv", { snippet_id: "s1", take_session_id: null, value: "yes" }), { status: 500 }],
   ["adminGetPost wrong password", () => adminGetPost("pw", "id1"), { status: 401, json: {} }],
   ["adminListPosts", () => adminListPosts("pw"), { status: 200, json: { posts: [] } }],
   ["listCoachExercises refused", () => listCoachExercises(), { status: 403, json: {} }],

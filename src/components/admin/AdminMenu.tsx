@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, AudioLines, BookOpen, FlaskConical, Home,
+  AlertTriangle, AudioLines, BookOpen, Home,
   Menu, PanelLeft, Target, Trash2, Users, X,
 } from "lucide-react";
 import Logo from "@/components/Logo";
@@ -31,7 +31,6 @@ const GROUPS: [string, Item[]][] = [
   ]],
   ["Product", [
     ["/admin/rings", "Rings", Target],
-    ["/admin/research", "Research", FlaskConical],
   ]],
   ["Coaching", [
     ["/admin/library", "Exercise library", BookOpen],

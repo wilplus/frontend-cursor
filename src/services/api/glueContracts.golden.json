@@ -180,47 +180,6 @@
       }
     }
   },
-  "founderLearning.judge": {
-    "signedIn": {
-      "requests": [
-        {
-          "url": "/api/v2/research/golden/cv/judgements",
-          "method": "POST",
-          "headers": {
-            "authorization": "Bearer tok",
-            "content-type": "application/json"
-          },
-          "body": "{\"snippet_id\":\"s1\",\"take_session_id\":null,\"value\":\"yes\"}",
-          "credentials": "include",
-          "cache": "no-store"
-        }
-      ],
-      "result": {
-        "ok": false,
-        "code": "HTTP_500",
-        "status": 500
-      }
-    },
-    "signedOut": {
-      "requests": [
-        {
-          "url": "/api/v2/research/golden/cv/judgements",
-          "method": "POST",
-          "headers": {
-            "content-type": "application/json"
-          },
-          "body": "{\"snippet_id\":\"s1\",\"take_session_id\":null,\"value\":\"yes\"}",
-          "credentials": "include",
-          "cache": "no-store"
-        }
-      ],
-      "result": {
-        "ok": false,
-        "code": "HTTP_500",
-        "status": 500
-      }
-    }
-  },
   "adminGetPost wrong password": {
     "signedIn": {
       "requests": [
