@@ -1,7 +1,7 @@
 /* The AI page's recordings, moments and labels. The screen words stay the
    founder's. A code is only how an answer is kept. */
 
-import { causeLabel, clock, type ReviewLabel } from "./momentReview";
+import { causeLabel, clock, type ReviewLabel, type WriterCard } from "./momentReview";
 
 export type AiSource = "internal" | "external";
 
@@ -43,6 +43,17 @@ export type AiPageClient = {
   open: (id: string) => Promise<AiOpen>;
   save: (body: AiSave) => Promise<void>;
   upload: (file: File) => Promise<void>;
+  /** Stored drafts for one moment. Empty means the approved samples stay. */
+  drafts?: (recordingId: string, momentId: string, cause: string) => Promise<WriterCard[] | null>;
+  /** Save a card as it is typed, and on Next. */
+  saveCard?: (
+    recordingId: string,
+    momentId: string,
+    cause: string,
+    kind: string,
+    text: string,
+    commit: boolean,
+  ) => Promise<{ cards?: WriterCard[] }>;
 };
 
 export type LoadedMoment = {
@@ -86,6 +97,21 @@ export const liveClient: AiPageClient = {
     form.append("audio_file", file);
     await read("/api/v2/admin/ai-page/upload", { method: "POST", body: form });
   },
+  drafts: async (recordingId, momentId, cause) => {
+    const query = new URLSearchParams({ moment_id: momentId, cause });
+    const body = await read<{ cards?: WriterCard[] }>(
+      `/api/v2/admin/ai-page/${recordingId}/cards?${query}`,
+    );
+    return body.cards && body.cards.length ? body.cards : null;
+  },
+  saveCard: (recordingId, momentId, cause, kind, text, commit) => read(
+    `/api/v2/admin/ai-page/${recordingId}/cards`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moment_id: momentId, cause, kind, text, commit }),
+    },
+  ),
 };
 
 export function loadMoment(moment: AiMoment, url: string | null): LoadedMoment {

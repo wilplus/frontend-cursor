@@ -13,7 +13,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiMomentReview from "./AiMomentReview";
-import { SAMPLE_WILL, hardWordRephrase, type KeptPair, type ReviewLabel } from "./momentReview";
+import { SAMPLE_WILL, hardWordRephrase, type KeptPair, type ReviewLabel, type WriterCard } from "./momentReview";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -68,6 +68,7 @@ describe("the AI review screens", () => {
     expect(container.textContent).toContain("breath/pause");
     expect(container.textContent).toContain("hard word");
     expect(container.textContent).toContain("searching");
+    expect(container.textContent).toContain("can't tell");
     const chosen = container.querySelector("[aria-pressed='true']");
     expect(chosen?.textContent).toBe("searching");
   });
@@ -167,5 +168,44 @@ describe("the AI review screens", () => {
     expect(finished).toBe("searching");
     expect(kept).toEqual([]);
     vi.useRealTimers();
+  });
+
+  it("shows a stored draft, and can't tell keeps no card", async () => {
+    let finished: ReviewLabel | "" = "";
+    const saves: string[] = [];
+    act(() => root.render(createElement(AiMomentReview, {
+      clip: { start: 1, end: 4 },
+      loadDrafts: async (): Promise<WriterCard[]> => [{ kind: "coaching", text: "Take a breath before the stored line." }],
+      onCard: async (_card, text, commit) => {
+        saves.push(`${commit}:${text}`);
+      },
+      onLabeled: (label) => { finished = label; },
+    })));
+    clickText("Yes");
+    click("[data-confirm-fragment]");
+    clickText("breath/pause");
+    await act(async () => {
+      click("[data-confirm-label]");
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain("Take a breath before the stored line.");
+    expect(container.textContent).not.toContain(SAMPLE_WILL.breathCoaching);
+    click("[data-next]");
+    await act(async () => { await Promise.resolve(); });
+    expect(finished).toBe("breath/pause");
+    expect(saves).toEqual(["true:Take a breath before the stored line."]);
+
+    finished = "";
+    act(() => root.render(createElement(AiMomentReview, {
+      key: "cant-tell",
+      clip: { start: 1, end: 4 },
+      onLabeled: (label) => { finished = label; },
+    })));
+    clickText("Yes");
+    click("[data-confirm-fragment]");
+    clickText("can't tell");
+    click("[data-confirm-label]");
+    expect(finished).toBe("can't tell");
+    expect(container.textContent).not.toContain("Coaching");
   });
 });

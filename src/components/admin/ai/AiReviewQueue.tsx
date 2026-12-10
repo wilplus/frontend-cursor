@@ -186,6 +186,14 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           onLabeled={(label, range) => void finish("yes", label, range)}
           onNo={() => void finish("no")}
           onSkip={() => void finish("skip")}
+          loadDrafts={client.drafts
+            ? (label) => client.drafts!(playing.clip.id, playing.moment.id, CAUSE_CODE[label])
+            : undefined}
+          onCard={client.saveCard
+            ? (card, text, commit, cause) => client.saveCard!(
+              playing.clip.id, playing.moment.id, CAUSE_CODE[cause], card.kind, text, commit,
+            )
+            : undefined}
         />
       </div>
     );

@@ -20,7 +20,7 @@ import {
 /*                                                                            */
 /*  Trembling?  — hear the moment, Yes opens the fragment.                     */
 /*  Fragment    — two handles choose the slice, then Confirm fragment.         */
-/*  Label       — breath/pause, hard word, searching, then Confirm label.      */
+/*  Label       — breath/pause, hard word, searching, can't tell, then Confirm label. */
 /*  Cards       — one writer card at a time. Next moves on. An edit is kept.   */
 /* -------------------------------------------------------------------------- */
 
@@ -111,6 +111,15 @@ export default function AiMomentReview(props: {
   clip?: MomentClip;
   /** The moment is finished. The list then opens the next moment. */
   onLabeled?: (label: ReviewLabel, range: FragmentRange) => void;
+  /** Stored drafts for this cause. Null or empty keeps the approved samples. */
+  loadDrafts?: (label: ReviewLabel) => Promise<WriterCard[] | null>;
+  /** Save as they type, and on Next. A failure still moves on. */
+  onCard?: (
+    card: WriterCard,
+    text: string,
+    commit: boolean,
+    cause: ReviewLabel,
+  ) => Promise<{ cards?: WriterCard[] } | void> | { cards?: WriterCard[] } | void;
   /** Pairs kept from edited cards. Next with no edit adds nothing. */
   onKept?: (pairs: KeptPair[]) => void;
   /** No ends the moment. */
@@ -118,7 +127,7 @@ export default function AiMomentReview(props: {
   /** Skip keeps nothing. */
   onSkip?: () => void;
 }) {
-  const { caption, clip, onLabeled, onKept, onNo, onSkip } = props ?? {};
+  const { caption, clip, onLabeled, onKept, onNo, onSkip, loadDrafts, onCard } = props ?? {};
   const duration = Math.max(0.2, (clip?.end ?? 0.2) - (clip?.start ?? 0));
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: 0, to: duration });
@@ -128,6 +137,7 @@ export default function AiMomentReview(props: {
   const [draft, setDraft] = useState("");
   const [edited, setEdited] = useState(false);
   const saving = useRef(false);
+  const serverCards = useRef(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const kept = useRef<KeptPair[]>([]);
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,14 +206,24 @@ export default function AiMomentReview(props: {
 
   const openCards = () => {
     stopPlayback();
-    const first = openingCards(label);
     kept.current = [];
-    if (first.length === 0) {
-      onKept?.([]);
-      onLabeled?.(label, range);
+    const show = (list: WriterCard[], fromServer: boolean) => {
+      if (list.length === 0) {
+        onKept?.([]);
+        onLabeled?.(label, range);
+        return;
+      }
+      serverCards.current = fromServer;
+      showCard(list, 0);
+    };
+    if (!loadDrafts) {
+      show(openingCards(label), false);
       return;
     }
-    showCard(first, 0);
+    void loadDrafts(label).then((loaded) => {
+      const stored = loaded && loaded.length ? loaded : null;
+      show(stored ?? openingCards(label), stored !== null);
+    }).catch(() => show(openingCards(label), false));
   };
 
   const typeCard = (value: string) => {
@@ -212,7 +232,9 @@ export default function AiMomentReview(props: {
     const current = cards[cardAt];
     if (!current) return;
     pause.current = setTimeout(() => {
-      setEdited(cardWasEdited(current.kind, current.text, value));
+      const edited = cardWasEdited(current.kind, current.text, value);
+      setEdited(edited);
+      if (edited) void onCard?.(current, value, false, label);
     }, PAUSE_MS);
   };
 
@@ -226,14 +248,26 @@ export default function AiMomentReview(props: {
     if (changed) {
       kept.current = [...kept.current, { heading: cardHeading(current.kind), text: draft.trim() }];
     }
-    const list = current.kind === "easier" ? [current, ...cardsAfterEasierWord(draft)] : cards;
-    const following = list[cardAt + 1];
-    if (!following) {
-      onKept?.(kept.current);
-      onLabeled?.(label, range);
+    const sampleList = !serverCards.current && current.kind === "easier"
+      ? [current, ...cardsAfterEasierWord(draft)]
+      : cards;
+    const go = (replacement?: WriterCard[]) => {
+      const list = replacement && replacement.length ? replacement : sampleList;
+      const here = list.findIndex((item) => item.kind === current.kind);
+      const following = list[(here >= 0 ? here : cardAt) + 1];
+      if (!following) {
+        onKept?.(kept.current);
+        onLabeled?.(label, range);
+        return;
+      }
+      showCard(list, (here >= 0 ? here : cardAt) + 1);
+    };
+    const saved = onCard?.(current, draft, true, label);
+    if (saved && typeof (saved as Promise<unknown>).then === "function") {
+      void (saved as Promise<{ cards?: WriterCard[] } | void>).then((body) => go(body?.cards)).catch(() => go());
       return;
     }
-    showCard(list, cardAt + 1);
+    go((saved as { cards?: WriterCard[] } | void)?.cards);
   };
 
   return (
