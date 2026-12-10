@@ -340,7 +340,9 @@ level still picks its problem (G7).
 
 ### Training
 
-- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. Confirming the label opens the next moment of that recording, and the next recording when the row is finished. No keeps a no. Skip keeps nothing. There is no progress bar. The fourth step stays empty; the step progress keeps its empty step. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
+- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. No keeps a no. Skip keeps nothing. There is no progress bar. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
+
+- **2026-12-10 · N782** · After Confirm label, the writer cards come one at a time, in ladder order for that cause. Breath/pause is Coaching, then Rephrase, then Praise. Hard word is the easier-word check, then Rephrase or Coaching, then Praise. Searching is Coaching, then Rephrase, then Praise. Unclear has no card. The words sit in the box. They save as you type, and on Next. Edited shows once a change is saved. Next is the only button on the card. Next with no edit keeps no pair. The texts on the cards are samples until the pairs are kept. The step is titled Rewrite (N783).
 
 - **N778 (2026-12-09)** · `/admin/ai` keeps its page shell and the title AI. Waiting Room, Library, Experiments, Evals and Chat are gone, and so is `?tab=`. The backend routes those tabs called stay. Was: the founder workbench (N731).
 

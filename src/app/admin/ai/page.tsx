@@ -6,8 +6,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 // The AI page opens on the recordings (founder 2026-12-10). A moment opens
-// Trembling?, Fragment, then Label. Waiting Room, Library, Experiments,
-// Evals and Chat stay gone.
+// Trembling?, Fragment, Label, then the writer cards. Waiting Room,
+// Library, Experiments, Evals and Chat stay gone.
 export default async function AdminAiPage() {
   const supabase = createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();

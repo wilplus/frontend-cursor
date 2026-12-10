@@ -7,7 +7,7 @@ PROVES   O1 -> "the handles keep a gap and stay inside the moment"
          O2 -> "the stamp matches the fragment screen"
 */
 import { describe, expect, it } from "vitest";
-import { fragmentStamp, trimFragment } from "./momentReview";
+import { cardsAfterEasierWord, fragmentStamp, openingCards, trimFragment } from "./momentReview";
 
 describe("the fragment handles", () => {
   it("keeps a gap and stays inside the moment", () => {
@@ -15,6 +15,15 @@ describe("the fragment handles", () => {
     expect(trimFragment("start", -1, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 0, to: 4 });
     expect(trimFragment("end", 1.3, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 1.3, to: 1.5 });
     expect(trimFragment("end", 9, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 1.3, to: 5.3 });
+  });
+
+  it("gives unclear no card and hard word the check first", () => {
+    expect(openingCards("unclear")).toEqual([]);
+    expect(openingCards("breath/pause").map((card) => card.kind)).toEqual(["says", "wrote", "says"]);
+    expect(openingCards("searching").map((card) => card.kind)).toEqual(["says", "wrote", "says"]);
+    expect(openingCards("hard word")).toEqual([{ kind: "easier", text: "none" }]);
+    expect(cardsAfterEasierWord("none").map((card) => card.kind)).toEqual(["says", "says"]);
+    expect(cardsAfterEasierWord("simpler").map((card) => card.kind)).toEqual(["wrote", "says"]);
   });
 
   it("matches the fragment screen", () => {

@@ -46,6 +46,73 @@ export function trimFragment(
   };
 }
 
+/** Sample lines until pairs are kept. P4 writes `feedback_pairs`. */
+export const SAMPLE_WILL = {
+  breathSays: "Take a breath before this line.",
+  breathWrote: "We doubled the team. Last year.",
+  breathPraise: "You left the gap.",
+  hardWrote: "Use a simpler word here.",
+  hardSays: "Say it slower, every sound clear.",
+  hardPraise: "You landed the word.",
+  searchSays: "A helper word for this spot.",
+  searchWrote: "A simpler sentence.",
+  searchPraise: "You found the line.",
+} as const;
+
+export type WriterKind = "says" | "wrote" | "easier";
+
+export type WriterCard = { kind: WriterKind; text: string };
+
+export type KeptPair = { heading: string; text: string };
+
+export function cardHeading(kind: WriterKind): string {
+  if (kind === "wrote") return "Will wrote";
+  if (kind === "easier") return "Easier word";
+  return "Will says";
+}
+
+/** The first cards for a cause. Unclear has none. Hard word starts at the check. */
+export function openingCards(cause: string): WriterCard[] {
+  if (cause === "breath/pause") {
+    return [
+      { kind: "says", text: SAMPLE_WILL.breathSays },
+      { kind: "wrote", text: SAMPLE_WILL.breathWrote },
+      { kind: "says", text: SAMPLE_WILL.breathPraise },
+    ];
+  }
+  if (cause === "searching") {
+    return [
+      { kind: "says", text: SAMPLE_WILL.searchSays },
+      { kind: "wrote", text: SAMPLE_WILL.searchWrote },
+      { kind: "says", text: SAMPLE_WILL.searchPraise },
+    ];
+  }
+  if (cause === "hard word") return [{ kind: "easier", text: "none" }];
+  return [];
+}
+
+/** After the easier-word check: a word leads to Rephrase, otherwise Coaching, then Praise. */
+export function cardsAfterEasierWord(word: string): WriterCard[] {
+  const typed = word.trim();
+  const wrote = typed !== "" && typed !== "none";
+  return wrote
+    ? [
+      { kind: "wrote", text: SAMPLE_WILL.hardWrote },
+      { kind: "says", text: SAMPLE_WILL.hardPraise },
+    ]
+    : [
+      { kind: "says", text: SAMPLE_WILL.hardSays },
+      { kind: "says", text: SAMPLE_WILL.hardPraise },
+    ];
+}
+
+/** An easier-word box still reading "none" is not an edit. */
+export function cardWasEdited(kind: WriterKind, sample: string, text: string): boolean {
+  const value = text.trim();
+  if (kind === "easier") return value !== "" && value !== "none";
+  return value !== sample.trim();
+}
+
 /** 1.3 → "0:01.3". The fragment screen joins two of these with an en dash. */
 export function fragmentStamp(seconds: number): string {
   const safe = Math.max(0, seconds);

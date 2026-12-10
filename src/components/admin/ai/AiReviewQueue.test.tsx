@@ -100,6 +100,12 @@ async function press(text: string) {
   });
 }
 
+async function finishCards() {
+  await press("Next");
+  await press("Next");
+  await press("Next");
+}
+
 describe("the recording list", () => {
   it("names the source and an upload is external", async () => {
     const page = client();
@@ -130,6 +136,9 @@ describe("the recording list", () => {
     await press("Yes");
     await press("Confirm fragment");
     await press("Confirm label");
+    expect(container.textContent).toContain("Will says");
+    expect(page.saved).toHaveLength(0);
+    await finishCards();
     expect(page.saved).toHaveLength(1);
     expect(page.saved[0]).toMatchObject({
       recordingId: TAKE, momentId: "t4-3", trembling: "yes", cause: "searching",
@@ -147,6 +156,7 @@ describe("the recording list", () => {
     await press("Yes");
     await press("Confirm fragment");
     await press("Confirm label");
+    await finishCards();
     expect(container.textContent).toContain("Trembling?");
     expect(container.textContent).toContain("board-meeting.m4a · 0:18–0:27");
   });
