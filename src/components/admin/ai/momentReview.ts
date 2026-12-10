@@ -46,63 +46,69 @@ export function trimFragment(
   };
 }
 
-/** Sample lines until pairs are kept. P4 writes `feedback_pairs`. */
+/** Admin-only placeholders until P4 writes `feedback_pairs`. Founder approved 2026-12-10. */
 export const SAMPLE_WILL = {
-  breathSays: "Take a breath before this line.",
-  breathWrote: "We doubled the team. Last year.",
+  breathCoaching: "Take a breath before this line.",
+  breathRephrase: "We doubled the team. Last year.",
   breathPraise: "You left the gap.",
-  hardWrote: "Use a simpler word here.",
-  hardSays: "Say it slower, every sound clear.",
+  hardCoaching: "Say it slower, every sound clear.",
   hardPraise: "You landed the word.",
-  searchSays: "A helper word for this spot.",
-  searchWrote: "A simpler sentence.",
+  searchCoaching: "Start with 'growth'.",
+  searchRephrase: "We doubled the team.",
   searchPraise: "You found the line.",
 } as const;
 
-export type WriterKind = "says" | "wrote" | "easier";
+/** The hard-word rephrase is the sentence with the easier word in it. */
+export function hardWordRephrase(word: string): string {
+  return `Last year we doubled the team through ${word.trim()}.`;
+}
+
+export type WriterKind = "coaching" | "rephrase" | "praise" | "easier";
 
 export type WriterCard = { kind: WriterKind; text: string };
 
 export type KeptPair = { heading: string; text: string };
 
 export function cardHeading(kind: WriterKind): string {
-  if (kind === "wrote") return "Will wrote";
+  if (kind === "rephrase") return "Rephrase";
+  if (kind === "praise") return "Praise";
   if (kind === "easier") return "Easier word";
-  return "Will says";
+  return "Coaching";
 }
 
 /** The first cards for a cause. Unclear has none. Hard word starts at the check. */
 export function openingCards(cause: string): WriterCard[] {
   if (cause === "breath/pause") {
     return [
-      { kind: "says", text: SAMPLE_WILL.breathSays },
-      { kind: "wrote", text: SAMPLE_WILL.breathWrote },
-      { kind: "says", text: SAMPLE_WILL.breathPraise },
+      { kind: "coaching", text: SAMPLE_WILL.breathCoaching },
+      { kind: "rephrase", text: SAMPLE_WILL.breathRephrase },
+      { kind: "praise", text: SAMPLE_WILL.breathPraise },
     ];
   }
   if (cause === "searching") {
     return [
-      { kind: "says", text: SAMPLE_WILL.searchSays },
-      { kind: "wrote", text: SAMPLE_WILL.searchWrote },
-      { kind: "says", text: SAMPLE_WILL.searchPraise },
+      { kind: "coaching", text: SAMPLE_WILL.searchCoaching },
+      { kind: "rephrase", text: SAMPLE_WILL.searchRephrase },
+      { kind: "praise", text: SAMPLE_WILL.searchPraise },
     ];
   }
   if (cause === "hard word") return [{ kind: "easier", text: "none" }];
   return [];
 }
 
-/** After the easier-word check: a word leads to Rephrase, otherwise Coaching, then Praise. */
+/** A typed easier word opens Rephrase, then Coaching, then Praise. Otherwise Coaching, then Praise. */
 export function cardsAfterEasierWord(word: string): WriterCard[] {
   const typed = word.trim();
   const wrote = typed !== "" && typed !== "none";
   return wrote
     ? [
-      { kind: "wrote", text: SAMPLE_WILL.hardWrote },
-      { kind: "says", text: SAMPLE_WILL.hardPraise },
+      { kind: "rephrase", text: hardWordRephrase(typed) },
+      { kind: "coaching", text: SAMPLE_WILL.hardCoaching },
+      { kind: "praise", text: SAMPLE_WILL.hardPraise },
     ]
     : [
-      { kind: "says", text: SAMPLE_WILL.hardSays },
-      { kind: "says", text: SAMPLE_WILL.hardPraise },
+      { kind: "coaching", text: SAMPLE_WILL.hardCoaching },
+      { kind: "praise", text: SAMPLE_WILL.hardPraise },
     ];
 }
 
