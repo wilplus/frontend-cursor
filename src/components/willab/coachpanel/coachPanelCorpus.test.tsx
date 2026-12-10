@@ -331,8 +331,11 @@ describe("where the corpus opens (N416, N511, N778)", () => {
       h.textContent,
       [...h.parentElement!.querySelectorAll("a")].map((a) => a.textContent),
     ]);
-    expect(groups).toContainEqual(["Data", ["Project deletions"]]);
-    expect(groups.find(([title]) => title === "Overview")).toEqual(["Overview", ["CEO", "AI"]]);
+    expect(groups).toEqual([
+      ["Overview", ["CEO", "AI"]],
+      ["People", ["Users"]],
+      ["Product", ["Rings"]],
+    ]);
     expect([...nav.querySelectorAll("a")].some((a) => a.textContent === "Training corpus")).toBe(false);
     expect(nav.querySelector("a[href='/admin/training-corpus']")).toBeNull();
   });
