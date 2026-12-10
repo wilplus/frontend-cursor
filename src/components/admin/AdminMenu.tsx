@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle, AudioLines, BookOpen, FlaskConical, Home,
-  Menu, PanelLeft, Target, Trash2, TrendingUp, Users, X,
+  Menu, PanelLeft, Target, Trash2, Users, X,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { probeAdmin, rememberedAdmin } from "@/components/admin/AdminGate";
@@ -31,7 +31,6 @@ const GROUPS: [string, Item[]][] = [
   ]],
   ["Product", [
     ["/admin/rings", "Rings", Target],
-    ["/admin/pace", "Pace", TrendingUp],
     ["/admin/research", "Research", FlaskConical],
   ]],
   ["Coaching", [
