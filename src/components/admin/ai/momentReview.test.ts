@@ -19,11 +19,15 @@ describe("the fragment handles", () => {
 
   it("gives unclear no card and hard word the check first", () => {
     expect(openingCards("unclear")).toEqual([]);
-    expect(openingCards("breath/pause").map((card) => card.kind)).toEqual(["says", "wrote", "says"]);
-    expect(openingCards("searching").map((card) => card.kind)).toEqual(["says", "wrote", "says"]);
+    expect(openingCards("breath/pause").map((card) => card.kind)).toEqual(["coaching", "rephrase", "praise"]);
+    expect(openingCards("searching").map((card) => card.kind)).toEqual(["coaching", "rephrase", "praise"]);
     expect(openingCards("hard word")).toEqual([{ kind: "easier", text: "none" }]);
-    expect(cardsAfterEasierWord("none").map((card) => card.kind)).toEqual(["says", "says"]);
-    expect(cardsAfterEasierWord("simpler").map((card) => card.kind)).toEqual(["wrote", "says"]);
+    expect(cardsAfterEasierWord("none").map((card) => card.kind)).toEqual(["coaching", "praise"]);
+    expect(cardsAfterEasierWord("simpler").map((card) => card.text)).toEqual([
+      "Last year we doubled the team through simpler.",
+      "Say it slower, every sound clear.",
+      "You landed the word.",
+    ]);
   });
 
   it("matches the fragment screen", () => {

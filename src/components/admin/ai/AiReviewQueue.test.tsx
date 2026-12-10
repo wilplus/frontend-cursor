@@ -136,7 +136,7 @@ describe("the recording list", () => {
     await press("Yes");
     await press("Confirm fragment");
     await press("Confirm label");
-    expect(container.textContent).toContain("Will says");
+    expect(container.textContent).toContain("Coaching");
     expect(page.saved).toHaveLength(0);
     await finishCards();
     expect(page.saved).toHaveLength(1);
