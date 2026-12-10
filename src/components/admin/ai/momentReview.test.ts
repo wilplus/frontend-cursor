@@ -19,6 +19,7 @@ describe("the fragment handles", () => {
 
   it("gives unclear no card and hard word the check first", () => {
     expect(openingCards("unclear")).toEqual([]);
+    expect(openingCards("can't tell")).toEqual([]);
     expect(openingCards("breath/pause").map((card) => card.kind)).toEqual(["coaching", "rephrase", "praise"]);
     expect(openingCards("searching").map((card) => card.kind)).toEqual(["coaching", "rephrase", "praise"]);
     expect(openingCards("hard word")).toEqual([{ kind: "easier", text: "none" }]);

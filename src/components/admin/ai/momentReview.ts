@@ -4,21 +4,23 @@
 
 export type FragmentRange = { from: number; to: number };
 
-export const REVIEW_LABELS = ["breath/pause", "hard word", "searching"] as const;
+export const REVIEW_LABELS = ["breath/pause", "hard word", "searching", "can't tell"] as const;
 
 export type ReviewLabel = (typeof REVIEW_LABELS)[number];
 
-/** How an answer is kept. The screen keeps the three words above. */
+/** How an answer is kept. The screen keeps the words above. "can't tell" stays those words (N785). */
 export const CAUSE_CODE: Record<ReviewLabel, string> = {
   "breath/pause": "breath_and_pause",
   "hard word": "hard_word",
   searching: "searching",
+  "can't tell": "can't tell",
 };
 
 export function causeLabel(code: string | null): ReviewLabel | null {
   if (code === "breath_and_pause") return "breath/pause";
   if (code === "hard_word") return "hard word";
   if (code === "searching") return "searching";
+  if (code === "can't tell") return "can't tell";
   return null;
 }
 
@@ -46,7 +48,7 @@ export function trimFragment(
   };
 }
 
-/** Admin-only placeholders until P4 writes `feedback_pairs`. Founder approved 2026-12-10. */
+/** Approved samples. A moment with no stored draft keeps these (N784, N785). */
 export const SAMPLE_WILL = {
   breathCoaching: "Take a breath before this line.",
   breathRephrase: "We doubled the team. Last year.",
@@ -76,7 +78,7 @@ export function cardHeading(kind: WriterKind): string {
   return "Coaching";
 }
 
-/** The first cards for a cause. Unclear has none. Hard word starts at the check. */
+/** The first cards for a cause. Unclear and "can't tell" have none. Hard word starts at the check. */
 export function openingCards(cause: string): WriterCard[] {
   if (cause === "breath/pause") {
     return [
