@@ -3,32 +3,26 @@
 import { useState } from "react";
 import FeaturesTab from "./FeaturesTab";
 import PeopleTab from "./PeopleTab";
-import DefaultsTab from "./DefaultsTab";
-import AnnouncementsTab from "./AnnouncementsTab";
 import AuditTab from "./AuditTab";
 
 /* -------------------------------------------------------------------------- */
-/*  The rings panel: five tabs, as in the accepted mock.                       */
+/*  The rings panel. Defaults and Announcements left this page (2026-12-10).   */
 /*                                                                            */
 /*  Features   — ring dropdown, rule editor, consent badge, people-on count,   */
 /*               kill switch, note.                                            */
 /*  People     — search, attribute filters, per-person ring, multi-select and  */
 /*               bulk set.                                                     */
-/*  Defaults   — the default ring for new accounts, your own ring, the        */
-/*               attribute list.                                              */
-/*  Announcements — title/body per feature, placeholders until signed off.    */
 /*  Audit      — the append-only change list.                                  */
 /*                                                                            */
 /*  Direction of the ladder: higher ring = more features. A feature carries    */
 /*  the lowest ring that gets it. Rings are plain integers, unbounded.         */
-/*  Everything here is operator copy on a founder-only page.                   */
+/*  Everything here is operator copy on a founder-only page. The speaker's     */
+/*  announcement sheet is separate and stays.                                  */
 /* -------------------------------------------------------------------------- */
 
 export const TABS = [
   { key: "features", label: "Features" },
   { key: "people", label: "People" },
-  { key: "defaults", label: "Defaults" },
-  { key: "announcements", label: "Announcements" },
   { key: "audit", label: "Audit" },
 ] as const;
 
@@ -70,8 +64,6 @@ export default function RingsPanel() {
       <section role="tabpanel">
         {tab === "features" ? <FeaturesTab /> : null}
         {tab === "people" ? <PeopleTab /> : null}
-        {tab === "defaults" ? <DefaultsTab /> : null}
-        {tab === "announcements" ? <AnnouncementsTab /> : null}
         {tab === "audit" ? <AuditTab /> : null}
       </section>
     </main>
