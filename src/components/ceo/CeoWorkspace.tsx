@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CeoBugCapture from "@/components/ceo/CeoBugCapture";
-import CeoReports, { REPORTS } from "@/components/ceo/CeoReports";
 import CeoTasks from "@/components/ceo/CeoTasks";
 import { cn } from "@/lib/utils";
 import { withSessionBearer } from "@/lib/api/sessionBearer";
@@ -64,9 +63,6 @@ export default function CeoWorkspace() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [state, setState] = useState<CeoViewState>(() => initialState([]));
   const [bugDraft, setBugDraft] = useState("");
-  // The chats' reports (backend N466): a tab of this page only, not a
-  // surface the backend remembers.
-  const [reports, setReports] = useState(false);
   useEffect(() => {
     setBugDraft(window.localStorage.getItem(`ceo-bug-draft-${project}`) ?? "");
     // SPEED (founder 2026-10-14): open on the last copy at once and refresh
@@ -175,14 +171,11 @@ export default function CeoWorkspace() {
                 <button
                   key={surface}
                   type="button"
-                  onClick={() => {
-                    setReports(false);
-                    updateState({ surface });
-                  }}
-                  aria-current={!reports && state.surface === surface ? "page" : undefined}
+                  onClick={() => updateState({ surface })}
+                  aria-current={state.surface === surface ? "page" : undefined}
                   className={cn(
                     "rounded-md px-3 py-1 text-[13px] font-medium text-muted-foreground transition-colors",
-                    !reports && state.surface === surface &&
+                    state.surface === surface &&
                       "bg-background text-foreground shadow-sm"
                   )}
                 >
@@ -190,31 +183,18 @@ export default function CeoWorkspace() {
                 </button>
               )
             )}
-            <button
-              type="button"
-              onClick={() => setReports(true)}
-              aria-current={reports ? "page" : undefined}
-              data-testid="ceo-reports-button"
-              className={cn(
-                "rounded-md px-3 py-1 text-[13px] font-medium text-muted-foreground transition-colors",
-                reports && "bg-background text-foreground shadow-sm"
-              )}
-            >
-              {REPORTS}
-            </button>
           </nav>
         </div>
 
         <section className="mt-6 min-h-[65vh]">
-          {reports ? <CeoReports /> : null}
-          {!reports && state.surface === "bugs" ? (
+          {state.surface === "bugs" ? (
             <CeoBugCapture
               project={project}
               value={bugDraft}
               onChange={updateBugDraft}
             />
           ) : null}
-          {!reports && state.surface === "tasks" ? (
+          {state.surface === "tasks" ? (
             <CeoTasks project={project} features={features} />
           ) : null}
         </section>

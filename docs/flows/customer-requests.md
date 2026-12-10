@@ -379,11 +379,8 @@ workspace, no form.
      (`POST`/`DELETE /v2/chats/<id>/block`, `POST /v2/chats/<id>/report`
      with `{"block": …}`); a refusal changes nothing and shows nothing. The
      list's and the thread's reads say whether you blocked them
-     (`blocked`). The founder reads each report in the CEO panel's
-     "Reports", newest first: who reported whom, when, 🚫 when they
-     blocked too, the five messages (each author with its words, an emoji,
-     a voice note's words, "📷" or "📄 {file name}"), and "Mark as read";
-     "No reports yet." when there are none (admin-only words).
+     (`blocked`). The CEO panel has no Reports tab (2026-12-10). Block and
+     Report on a person's profile stay.
    - **Will's chat** has its own top bar too, as every chat (N334 item
      1): back, his mark and "Will", over the Lounge; the WillpowerLab bar
      shows on the list only. Was (N322 item 4): the WillpowerLab bar with
@@ -879,9 +876,9 @@ the backend's `GET /v2/chats/<id>/messages/<messageId>/file` (table
 Block and Report (N466): the rows, the sheets, the blocked bar and the toast
 in `BlockReport.tsx` (the profile's foot in `Profile.tsx`, the bar in
 `ChatThread.tsx`); the BFF routes `[chatId]/block/` and `[chatId]/report/`;
-the CEO panel's Reports in `src/components/ceo/CeoReports.tsx`, read through
-`src/app/api/v2/admin/ceo/chat-reports/` (so the CEO host serves it) from the
-backend's `GET /v2/admin/chat-reports` and
+the CEO panel no longer shows Reports (2026-12-10). The report routes stay:
+`src/app/api/v2/admin/ceo/chat-reports/` and the backend's
+`GET /v2/admin/chat-reports` and
 `POST /v2/admin/chat-reports/<id>/handled`.
 
 The rest is not built. Where it will live, so §1 has a home from the first PR:
@@ -963,6 +960,8 @@ The folder: [`backend docs/design/customer-requests-2026-10-28/`](https://github
 - 2026-11-23 · N667 · People chats and the widget keep the shared composer in all input states. The formats and sign-up handoff are governed by the chat's existing settings.
 
 One line each, newest first: `date · N · what changed · PR`.
+
+- 2026-12-10 · the CEO panel's Reports tab is gone. Bugs and Tasks stay. Block and Report on a person's profile stay · FE (this PR)
 
 - 2026-11-16 · N461 · the fixed early speaking-coach URL opens a WillpowerLab admission page; personal chat links retain their newer host-specific invitation pages · FE (this PR)
 - 2026-11-16 · the legacy personal-chat control leaves the shared menu; the list's chat-builder sharing sheet remains product sharing, not app admission · FE (this task)
