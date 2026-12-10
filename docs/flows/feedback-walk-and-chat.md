@@ -2422,7 +2422,7 @@ the green than the stretch did), a moved stretch for the table.
 - The stretch: backend `services/tempo_stretch.py` (route `GET /v2/explore/arc/<arc>/review/tempo/<take>`), asked once per Take by `useReviewTempo.ts` through `src/services/api/reviewTempo.ts`. The scale reads slow only on pauses of several seconds, so most stretches it picks are rushed.
 - What is kept: backend `POST /v2/explore/arc/<arc>/review/tempo/<take>` (`tempo_stretch.keep_tries`, a speaker-memory event of kind `take` with its `tempo` part, docs/SPEAKER-MEMORY.md), sent by `postTempoGame` in `src/services/api/reviewTempo.ts` when the game ends.
 - Who sees it today: everyone the rings panel's `tempo_step` row reaches, at ring 0 everyone (the backend decides: the walk asks the tempo route at once, with no ring read of its own since N458; backend `tempo_stretch.tempo_is_on`, the founder or the row, and `tempo_on_for`, the row alone, for the walk's choice of the Sniper). To try it on the dev harness: `/dev/feedback-walk?live=1&tempo=1` (the stand-in stretch).
-- The founder's bench, `src/app/admin/pace-circle/`, uses the same meter and scale.
+- The founder's bench (`/admin/pace-circle`) is removed (backend N778). The meter and the scale stay, for the walk, Chat practice and the landing example.
 
 **History.** The [Pace Circle brief](https://claude.ai/artifact/VJ2uSugQWmbAsmReyxuufz)
 (2026-10-24, N130, N133): a circle with three reads, replaced by the scale (N142).

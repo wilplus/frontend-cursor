@@ -1,10 +1,10 @@
 /* -------------------------------------------------------------------------- */
-/*  The founder's pace panel and the research screen (founder 2026-09-30;     */
-/*  ML-4, ML-6, ML-7). Thin fetches over the BFF routes:                       */
+/*  The founder's ledger and the research screen (founder 2026-09-30;         */
+/*  ML-4, ML-6, ML-7). The pace panel that ran the weekly job from here is    */
+/*  gone (N778); the ledger stays, because Speaking errors reads it.          */
 /*                                                                            */
 /*    GET  /api/v2/admin/learning/ledger            the ledger, weeks, pace,   */
 /*                                                  gaps, the jar's evaluation */
-/*    POST /api/v2/admin/learning/weekly/run        run the weekly job now     */
 /*    GET  /api/v2/research/overview                the research view          */
 /*    GET  /api/v2/research/golden                  the golden sets' counts    */
 /*    GET  /api/v2/research/golden/:s/next          the next moment to judge   */
@@ -40,12 +40,6 @@ export interface LedgerRead {
   /** The jar's evaluation, sealed or two piles: the route's top-level
    *  `jar_evaluation`. null until the backend serves it. */
   jarEvaluation: JarEvaluation | null;
-}
-
-export interface WeeklyRun {
-  weekStart: string | null;
-  readyCues: string[];
-  unavailable: string[];
 }
 
 export interface GoldenCounts {
@@ -126,12 +120,6 @@ export const founderLearning = {
         jarEvaluation: mapJarEvaluation(b.jar_evaluation),
       };
     }),
-  runWeekly: () =>
-    call("/api/v2/admin/learning/weekly/run", { method: "POST" }, (b): WeeklyRun => ({
-      weekStart: typeof b.week_start === "string" ? b.week_start : null,
-      readyCues: Array.isArray(b.ready_cues) ? b.ready_cues.map(String) : [],
-      unavailable: Array.isArray(b.unavailable) ? b.unavailable.map(String) : [],
-    })),
   overview: () => call("/api/v2/research/overview", { method: "GET" }, (b) => b),
   golden: () => call("/api/v2/research/golden", { method: "GET" }, mapSets),
   nextMoment: (surface: string) =>
