@@ -64,7 +64,7 @@ Redeploy (same commit, new environment variables) skipped.","skip    -> ""skips 
 build   -> ""builds a code change, even after docs-only merges""
 redeploy -> ""builds a Redeploy of the same commit""
 unsure  -> ""builds when there is nothing known to compare with""",If removed: A wrong skip looks like a green deploy that changed nothing.
-src/app/admin/libraryAndErrorsGate.test.ts,Story,"As the founder, I want the exercise library, speaking-errors and corpus admin pages to answer only me, and coaches' old addresses to land there, so that coaches keep only what they need.","O1  A coach (any non-founder) gets Not Found on all three pages.
+src/app/admin/libraryAndErrorsGate.test.ts,Story,"As the founder, I want the exercise library and speaking-errors admin pages to answer only me, and coaches' old addresses to land there, so that coaches keep only what they need.","O1  A coach (any non-founder) gets Not Found on all three pages.
 O2  The founder gets the page itself.
 O3  Signed out, each page sends you to sign in and back to itself.
 O4  /coach/exercises and /coach/errors redirect to the admin pages.","O1 -> ""is Not Found for anyone but the founder, a coach included""
@@ -1168,10 +1168,8 @@ judging, mixed across imports from a clip of it, and the list comes
 back when nothing is left to judge (founder 2026-10-21, N101).
 O10 The list comes in steps (N100): reaching its bottom reads the next
 step, the loader showing until it lands.
-O11 The corpus is the founder's, a row in the admin menu (N416, N511):
-the coach's queue has no Training corpus card; the admin menu's page
-opens on the imports, and ✕ goes back. Its row sits under Data, beside
-Project deletions (N511 item 1).","O1 -> ""a saved set-up goes straight to judging, with its count""
+O11 The coach's queue has no Training corpus card. The admin menu's
+Training corpus row and its pages are gone (N778).","O1 -> ""a saved set-up goes straight to judging, with its count""
 O2 -> ""a set-up with nothing to judge goes back to the imports, never to judging""
 O3 -> ""a new import lands on the imports with its count""
 O4 -> ""the panel's queue read carries no words of a piece""
@@ -1181,8 +1179,7 @@ O7 -> ""several files import one at a time, each its own import named by its fil
 O8 -> ""a choice over the upload limit is refused, and a refusal for the hour stops the batch""
 O9 -> ""the done imports sit at the bottom; judging starts from the opened one and comes back to the list""
 O10 -> ""reaching the bottom of the list reads its next step""
-O11 -> ""the corpus opens from the admin menu's page, never from the coach's queue; ✕ goes back""
-O11 -> ""the admin menu's Training corpus row sits under Data, beside Project deletions""","Coach panel lock 2026-10-06 (training corpus, D-CP-20); several files in one Import, the list in steps and the corpus judged mixed, founder 2026-10-21. Moved to the CEO panel, founder 2026-11-03 (backend N416); to the admin menu, founder 2026-11-04 (N511)."
+O11 -> ""the coach's queue has no Training corpus card, and the admin menu has no Training corpus row""","Coach panel lock 2026-10-06 (training corpus, D-CP-20); several files in one Import, the list in steps and the corpus judged mixed, founder 2026-10-21. Moved to the CEO panel, founder 2026-11-03 (backend N416); to the admin menu, founder 2026-11-04 (N511); the admin pages and the menu row are removed, founder 2026-12-09 (N778)."
 src/components/willab/coachpanel/coachPanelOneBar.test.tsx,Story,"As a coach with the chat builder's ring, the queue I open from Will's line ""N moments to answer"" has the one top bar, and every screen after it has the back arrow and no close; Back goes one step and, from the queue, to Will's chat (backend N639).","O1  From Will's line, the queue's bar is the arrow and ""Your queue"", no
 icon; the arrow closes the panel, back to Will's chat.
 O2  A deeper screen (Your speakers) has the back arrow and no close; the

@@ -39,9 +39,7 @@ const GROUPS: [string, Item[]][] = [
   ]],
   ["Data", [
     ["/admin/project-deletions", "Project deletions", Trash2],
-    // The training corpus, under Data beside Project deletions (backend N511
-    // item 1; it had sat under Overview with no decision logged).
-    ["/admin/training-corpus", "Training corpus", AudioLines],
+    // The training corpus row is gone (N778).
   ]],
 ];
 
