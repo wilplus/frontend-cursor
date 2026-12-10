@@ -11,12 +11,13 @@ import {
 } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
-/*  The AI review, three screens (founder 2026-12-10). The fourth screen is    */
-/*  not built. The progress keeps its empty step.                              */
+/*  The AI review (founder 2026-12-10).                                         */
 /*                                                                            */
 /*  Trembling?  — hear the moment, Yes opens the fragment.                     */
 /*  Fragment    — two handles choose the slice, then Confirm fragment.         */
 /*  Label       — breath/pause, hard word, searching, then Confirm label.      */
+/*  Rewrite     — Will's line for that cause. Hard word starts at none.        */
+/*                Edited shows once the line changes. Confirm rewrite moves on.*/
 /* -------------------------------------------------------------------------- */
 
 const ORANGE = "#CE5B2D";
@@ -24,6 +25,7 @@ const INK = "#151515";
 const LINE = "#DAD8D5";
 const BAR = "#BBB8B4";
 const PEACH = "#FBECE3";
+const MUTED = "#8A8682";
 
 const BARS = [
   12, 18, 24, 20, 14, 8, 3, 3, 3, 3,
@@ -32,9 +34,13 @@ const BARS = [
   12, 20, 26, 18, 12, 8, 3, 3, 3,
 ];
 
-type View = "question" | "fragment" | "label";
+type View = "question" | "fragment" | "label" | "rewrite";
 
-const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2 };
+const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2, rewrite: 3 };
+
+function rewriteStart(label: ReviewLabel) {
+  return label === "hard word" ? "none" : "";
+}
 
 function Steps({ view }: { view: View }) {
   const current = STEP[view];
@@ -95,12 +101,13 @@ export default function AiMomentReview({
 }: {
   /** Which clip and moment this screen is playing. */
   caption?: string;
-  /** Confirm label. The list then opens the next moment of this recording. */
+  /** Confirm rewrite. The list then opens the next moment of this recording. */
   onLabeled?: (label: ReviewLabel) => void;
 } = {}) {
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: REVIEW_MOMENT.start, to: REVIEW_MOMENT.end });
   const [label, setLabel] = useState<ReviewLabel>("searching");
+  const [draft, setDraft] = useState("");
   const saving = useRef(false);
   const source = useRef<AudioBufferSourceNode | null>(null);
   const buffer = useRef<AudioBuffer | null>(null);
@@ -158,6 +165,19 @@ export default function AiMomentReview({
     setView("label");
     saving.current = false;
   };
+
+  const confirmLabel = () => {
+    stopPlayback();
+    setDraft(rewriteStart(label));
+    setView("rewrite");
+  };
+
+  const confirmRewrite = () => {
+    stopPlayback();
+    onLabeled?.(label);
+  };
+
+  const edited = view === "rewrite" && draft.trim() !== "" && draft.trim() !== rewriteStart(label);
 
   return (
     <main className="mx-auto w-full max-w-[640px] px-6 pb-16 pt-8">
@@ -298,11 +318,65 @@ export default function AiMomentReview({
             <button
               type="button"
               data-confirm-label
-              onClick={() => onLabeled?.(label)}
+              onClick={confirmLabel}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}
             >
               Confirm label
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {view === "rewrite" ? (
+        <section className="mt-8">
+          <h1 className="m-0 text-[40px] font-semibold tracking-tight" style={{ color: INK }}>Rewrite</h1>
+          <p className="m-0 mt-4">
+            <span
+              className="inline-flex h-12 items-center rounded-full border px-5 text-[15px]"
+              style={{ borderColor: ORANGE, background: PEACH, color: INK }}
+            >
+              {label}
+            </span>
+          </p>
+          <div className="mt-6 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
+            <button
+              type="button"
+              aria-label="Play"
+              onClick={() => void play(range.from, range.to)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
+              style={{ background: INK }}
+            >
+              <PlayGlyph />
+            </button>
+            <Wave range={range} marked />
+          </div>
+          <label className="mt-6 block text-[15px]" style={{ color: INK }}>
+            Will writes
+            <textarea
+              data-rewrite
+              value={draft}
+              rows={3}
+              onChange={(event) => setDraft(event.target.value)}
+              onFocus={(event) => {
+                if (draft === "none") event.currentTarget.select();
+              }}
+              className="mt-2 w-full resize-none rounded-2xl border bg-white px-4 py-3 text-[15px] outline-none"
+              style={{ borderColor: LINE, color: draft === "none" ? MUTED : INK }}
+            />
+          </label>
+          {edited ? (
+            <p className="m-0 mt-2 text-sm" style={{ color: MUTED }}>Edited</p>
+          ) : null}
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              data-confirm-rewrite
+              onClick={confirmRewrite}
+              className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
+              style={{ background: INK }}
+            >
+              Confirm rewrite
             </button>
           </div>
         </section>

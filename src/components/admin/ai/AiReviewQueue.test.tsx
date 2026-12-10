@@ -39,6 +39,7 @@ function labelMoment(stamp: string) {
   clickText("Yes");
   clickText("Confirm fragment");
   clickText("Confirm label");
+  clickText("Confirm rewrite");
 }
 
 describe("the recording list", () => {
