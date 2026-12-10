@@ -335,7 +335,7 @@ page is titled "Tokens", shows what things cost and the recent activity at
 once, and has no plans and no way to buy, backend N365 item 1; no button
 asks for prices or a way to buy); discovered products and Life Panel rows for the few
 who have them (the coach's Training corpus row left for the CEO panel,
-backend N416); a thin line; **Sign out** in red.
+backend N416, and the admin pages are gone, N778); a thin line; **Sign out** in red.
 Each row has a 36px icon in the iPhone Settings style. Lab is gone from the
 lab's menu (the logo goes home); signed out, on the blog, the menu is Lab and
 Log in as before. The old personal-chat **Copy my link** control is retired;

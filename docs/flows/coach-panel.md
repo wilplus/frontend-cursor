@@ -193,13 +193,13 @@ How a coach's blind answer counts, on a speaker's Take (D) or an import
 (H), and every other source the app learns from, is one backend page:
 [`docs/LEARNING-AND-QUORUM.md`](https://github.com/wilplus/backend-cursor/blob/main/docs/LEARNING-AND-QUORUM.md) (N102).
 
-- **H0** The training corpus is the founder's (N416, 2026-11-03, while its
-  infrastructure is rebuilt): a **Training corpus** row in the admin menu,
-  under Data (N511, 2026-11-04; it replaces the CEO panel's button beside
-  Bugs and Tasks), opens these same screens at `/admin/training-corpus`, and
-  ✕ goes to the CEO panel. No coach sees it: not the Lounge's pinned
-  button, not the ☰ menu's row; `/coach/corpus` goes to
-  `/admin/training-corpus`. The backend's corpus endpoints are unchanged.
+- **H0** The training corpus admin is gone (N778, 2026-12-09). There is no
+  **Training corpus** row, no `/admin/training-corpus`, and no `/admin/corpus`.
+  `/coach/corpus` goes to the CEO panel. No coach sees a corpus entry: not
+  the Lounge's pinned button, not the ☰ menu. The panel's import screens
+  stay in the code; nothing in the menu opens them. The backend's corpus
+  endpoints are unchanged. Was: the founder's row under Data (N511), opening
+  these screens at `/admin/training-corpus`.
 - **H1** From its button: the list of imports ("{n} imports", "{n}
   moments to judge"); **Import audio** ("Choose a file", "Audio or video, up
   to 30 minutes", "One recording · it is cut into moments you judge blind");
@@ -255,7 +255,7 @@ How a coach's blind answer counts, on a speaker's Take (D) or an import
 - Queue: "Your speakers · {n} moments waiting"; "Your queue"; "Nobody is
   waiting for you."; "Open your queue"; "Speakers" (the row in the chats and
   the queue's last card, N521; the row's name is the person's own words); "Also waiting · blind";
-  "Training corpus" (the admin menu's row, N511). "{n} speakers waiting" and
+  "Training corpus" was the admin menu's row (N511) and is no longer shown (N778). "{n} speakers waiting" and
   "new" are signed and no longer shown (the bubble, until N521).
 - A speaker: "Goal: …"; "Who it's for: …"; "What they should do: …" (the
   labels from N83, in this place from N87); "{n} of {m} moments waiting";
@@ -392,12 +392,8 @@ page):
   and Speaking errors pages (I).
 - `src/lib/willab/coachWalkCopy.ts` — the coach walk's words (guarded since N111).
 - `src/lib/willab/coachPanel.ts` — the panel's state (guarded since N111).
-- `src/app/coach/corpus/` — goes to `/admin/training-corpus` (H0, N416, N511); its old
-  workbench is kept for the dev harness only (guarded since N111).
-- `src/components/ceo/CeoCorpus.tsx` and `src/app/admin/training-corpus/` —
-  the corpus's screens for the founder, from the admin menu's row
-  (`src/components/admin/AdminMenu.tsx`) (H0, N416, N511).
-- `src/app/admin/corpus/` — the training corpus for the founder (H) (guarded since N111).
+- `src/app/coach/corpus/` — goes to the CEO panel (H0, N778). Was:
+  `/admin/training-corpus` (N416, N511).
 
 Frontend, shared (not guarded): `src/components/willab/walk/WalkOverlay.tsx`
 (the overlay the panel's screens use; its `subtitle` takes several lines),
@@ -444,6 +440,7 @@ The design is the prototype; the newest wins where two disagree.
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-10 · N778 · H0, J: the Training corpus admin is gone. No menu row, no `/admin/training-corpus`, no `/admin/corpus`. `/coach/corpus` goes to the CEO panel. The panel's import screens stay in the code; nothing in the menu opens them. The backend's corpus endpoints are unchanged · FE (this PR)
 - 2026-11-25 · N702 · "Pick the most confident" and "Which sounds surer" leave "Also waiting · blind": their sheets, rows and the founder's ⋯ on them are gone. "Do you hear it?" and "Pick the moment for feedback" stay; answers already given stay in the database · BE (N702 PR), FE (this PR)
 - 2026-11-16 · founder-approved shared app rail · A3's “column Will's chat fills” is the locked 1080px app canvas used by the global logo/hamburger shell, chat and project surfaces; every panel screen and sheet follows that rail, while narrower layouts remain fluid · FE (this PR)
 - 2026-11-11 · N639 · B1: opened from Will's line "N moments to answer", the panel wears the one top bar on every screen (the chats' bars' height and line): the back arrow and the bar's own words ("Your queue"; the arrow alone where the bar had no words), no round icon and no ✕; Your speakers gets the arrow, back to the queue; the phone's Back goes one step and from the queue to Will's chat. A moment's ‹ › bar stays, without its ✕. Opened from the list of chats, as before. No word, order or spacing in the page changes (`OneTopBar.tsx`; `oneBar` in `CoachPanel.tsx`) · FE (this PR)

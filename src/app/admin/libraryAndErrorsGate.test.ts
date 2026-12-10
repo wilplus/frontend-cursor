@@ -1,6 +1,6 @@
 /*
- * STORY    As the founder, I want the exercise library, speaking-errors and
- *          corpus admin pages to answer only me, and coaches' old addresses
+ * STORY    As the founder, I want the exercise library and speaking-errors
+ *          admin pages to answer only me, and coaches' old addresses
  *          to land there, so that coaches keep only what they need.
  * OUTCOME
  *   O1  A coach (any non-founder) gets Not Found on all three pages.
@@ -37,29 +37,24 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: auth.user } }) },
   }),
 }));
-vi.mock("./corpus/page.client", () => ({ default: function CorpusPanel() { return null; } }));
 vi.mock("./library/LibraryPanel", () => ({ default: function LibraryPanel() { return null; } }));
 vi.mock("./errors/SpeakingErrorsPanel", () => ({ default: function SpeakingErrorsPanel() { return null; } }));
 
 import AdminLibraryPage from "./library/page";
 import AdminErrorsPage from "./errors/page";
-import AdminCorpusPage from "./corpus/page";
-import CorpusPanel from "./corpus/page.client";
 import LibraryPanel from "./library/LibraryPanel";
 import SpeakingErrorsPanel from "./errors/SpeakingErrorsPanel";
 
 const PAGES = [
   ["/admin/library", AdminLibraryPage, LibraryPanel],
   ["/admin/errors", AdminErrorsPage, SpeakingErrorsPanel],
-  // Q-B15 A (2026-10-07): corpus hide/delete/restore moved to admin too.
-  ["/admin/corpus", AdminCorpusPage, CorpusPanel],
 ] as const;
 
 beforeEach(() => {
   auth.user = null;
 });
 
-describe("the library, speaking errors and corpus pages, founder only", () => {
+describe("the library and speaking errors pages, founder only", () => {
   it.each(PAGES)("%s is Not Found for anyone but the founder, a coach included", async (_path, Page) => {
     auth.user = { email: "coach@willonski.com" };
     await expect(Page()).rejects.toThrow("NOT_FOUND");

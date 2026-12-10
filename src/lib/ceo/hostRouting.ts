@@ -8,15 +8,14 @@ const CEO_SURFACE_PATHS = [
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.
   "/admin/rings",
-  // The pace panel and the research screen are gone (N778).
+  // The pace panel, the research screen and the training-corpus admin page
+  // are gone (N778).
   // The exercise library and the speaking errors page, out of the coach's
   // app and next to pace (founder 2026-10-06, CP3 A; decisions log N56.3).
   "/admin/library",
   "/admin/errors",
   // Booking page settings (founder 2026-10-13). The public /book pages stay
   // on the main host.
-  // The training corpus, the admin menu's row (backend N416, N511).
-  "/admin/training-corpus",
 ];
 const CEO_API_PATHS = [
   "/api/v2/admin/ceo",
