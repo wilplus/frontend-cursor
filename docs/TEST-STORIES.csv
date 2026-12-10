@@ -312,6 +312,9 @@ O5  A refused or failed save says so and leaves the switch as it was.","O1 -> ""
 O2, O3 -> ""off by default, and turns on against exactly what was shown""
 O4 -> ""asks first with the signed words before turning off""
 O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the training switch (backend N10)."
+src/components/admin/ProjectDeletionQueue.confirmAll.test.tsx,Story,"As an operator, I want Confirm all to ask once, then confirm each pending row, so that a queue is confirmed through the same endpoint without a slip.","O1  Backing out of Confirm all sends nothing.
+O2  Confirm all asks once, then confirms each pending row.","O1 -> ""sends nothing when the operator backs out of confirm all""
+O2 -> ""confirm all asks once, then confirms each pending row""",
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",

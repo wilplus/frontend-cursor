@@ -63,6 +63,7 @@ export function ProjectDeletionQueue() {
   const [rows, setRows] = useState<ProjectDeletionRow[]>([]);
   const [chatRows, setChatRows] = useState<ArchivedChatDeletionRow[]>([]);
   const [purgeIds, setPurgeIds] = useState<Record<string, string>>({});
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>("load");
   const [error, setError] = useState<string | null>(null);
 
@@ -91,17 +92,7 @@ export function ProjectDeletionQueue() {
     void load();
   }, [load]);
 
-  const confirm = async (row: ProjectDeletionRow) => {
-    const name = row.project_name || "this project";
-    if (
-      !window.confirm(
-        `Confirm deletion of ${name}? The owner can no longer cancel it.`
-      )
-    ) {
-      return;
-    }
-    setBusy(row.request_id);
-    setError(null);
+  const sendConfirm = async (row: ProjectDeletionRow) => {
     try {
       const response = await fetch(
         `/api/v2/admin/project-deletions/${encodeURIComponent(row.request_id)}/confirm`,
@@ -109,9 +100,16 @@ export function ProjectDeletionQueue() {
       );
       const body = await readJson<ConfirmResponse>(response);
       if (!response.ok) {
-        setError(body.error ?? `Could not confirm (${response.status}).`);
+        const message = body.error ?? `Could not confirm (${response.status}).`;
+        setRowErrors((current) => ({ ...current, [row.request_id]: message }));
+        setError(message);
         return;
       }
+      setRowErrors((current) => {
+        const next = { ...current };
+        delete next[row.request_id];
+        return next;
+      });
       setPurgeIds((current) => ({
         ...current,
         [row.request_id]: body.purge_request_id ?? "",
@@ -124,7 +122,44 @@ export function ProjectDeletionQueue() {
         )
       );
     } catch {
-      setError("Could not reach the server.");
+      const message = "Could not reach the server.";
+      setRowErrors((current) => ({ ...current, [row.request_id]: message }));
+      setError(message);
+    }
+  };
+
+  const confirm = async (row: ProjectDeletionRow) => {
+    const name = row.project_name || "this project";
+    if (
+      !window.confirm(
+        `Confirm deletion of ${name}? The owner can no longer cancel it.`
+      )
+    ) {
+      return;
+    }
+    setBusy(row.request_id);
+    setError(null);
+    try {
+      await sendConfirm(row);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmAll = async () => {
+    const pending = rows.filter((row) => row.state === "pending");
+    if (!pending.length) return;
+    if (
+      !window.confirm(
+        `Confirm ${pending.length} deletions? The owners can no longer cancel them.`
+      )
+    ) {
+      return;
+    }
+    setBusy("all");
+    setError(null);
+    try {
+      for (const row of pending) await sendConfirm(row);
     } finally {
       setBusy(null);
     }
@@ -150,6 +185,17 @@ export function ProjectDeletionQueue() {
         >
           {error}
         </p>
+      ) : null}
+
+      {rows.some((row) => row.state === "pending") ? (
+        <button
+          type="button"
+          onClick={() => void confirmAll()}
+          disabled={busy !== null}
+          className="mt-5 inline-flex items-center rounded-xl border border-destructive px-3 py-2 text-sm font-medium text-destructive disabled:opacity-40"
+        >
+          Confirm all
+        </button>
       ) : null}
 
       <section className="mt-5 overflow-hidden rounded-2xl border border-foreground/12">
@@ -194,6 +240,11 @@ export function ProjectDeletionQueue() {
                     <code className="text-xs text-foreground/60">
                       purge {purgeIds[row.request_id]}
                     </code>
+                  ) : null}
+                  {rowErrors[row.request_id] ? (
+                    <p role="alert" className="text-xs text-destructive">
+                      {rowErrors[row.request_id]}
+                    </p>
                   ) : null}
                 </div>
               </article>
