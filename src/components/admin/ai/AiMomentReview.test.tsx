@@ -2,7 +2,7 @@
 /*
 STORY    As the founder, I want the AI page to walk Trembling?, Fragment and Label, so that I can mark the slice and its label.
 OUTCOME
-  O1  Yes opens Fragment on the suggested range, and the handles keep the gap.
+  O1  Yes opens Fragment on the clip, and the handles keep the gap.
   O2  Confirm fragment opens Label, with searching chosen.
 PROVES   O1 -> "yes opens the fragment and a handle cannot cross the other"
          O2 -> "confirm fragment opens the label"
@@ -40,12 +40,12 @@ function clickText(text: string) {
 
 describe("the AI review screens", () => {
   it("opens the fragment from Yes and keeps the handles apart", () => {
-    act(() => root.render(createElement(AiMomentReview)));
+    act(() => root.render(createElement(AiMomentReview, { clip: { start: 41, end: 45 } })));
     expect(container.textContent).toContain("Trembling?");
     expect(container.textContent).not.toContain("Fragment");
     clickText("Yes");
     expect(container.textContent).toContain("Fragment");
-    expect(container.textContent).toContain("0:01.3–0:04.0");
+    expect(container.textContent).toContain("0:00.0–0:04.0");
     const start = container.querySelector("[data-start]");
     if (!(start instanceof HTMLInputElement)) throw new Error("missing start");
     act(() => {
@@ -58,7 +58,7 @@ describe("the AI review screens", () => {
   });
 
   it("opens the label from Confirm fragment", () => {
-    act(() => root.render(createElement(AiMomentReview)));
+    act(() => root.render(createElement(AiMomentReview, { clip: { start: 41, end: 45 } })));
     clickText("Yes");
     click("[data-confirm-fragment]");
     expect(container.textContent).toContain("Label");

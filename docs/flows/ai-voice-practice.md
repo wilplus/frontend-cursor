@@ -340,7 +340,7 @@ level still picks its problem (G7).
 
 ### Training
 
-- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. Opening a row lists its moments. Choosing a moment opens Trembling?, then Fragment, then Label. Confirming the label opens the next moment of that recording, and the next recording when the row is finished. There is no progress bar. The rows on screen are the sample from this design. The fourth screen is not built; the step progress keeps its empty step. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
+- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. Confirming the label opens the next moment of that recording, and the next recording when the row is finished. No keeps a no. Skip keeps nothing. There is no progress bar. The fourth step stays empty; the step progress keeps its empty step. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
 
 - **N778 (2026-12-09)** · `/admin/ai` keeps its page shell and the title AI. Waiting Room, Library, Experiments, Evals and Chat are gone, and so is `?tab=`. The backend routes those tabs called stay. Was: the founder workbench (N731).
 

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   REVIEW_LABELS,
-  REVIEW_MOMENT,
   fragmentStamp,
   trimFragment,
   type FragmentRange,
@@ -11,8 +10,8 @@ import {
 } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
-/*  The AI review, three screens (founder 2026-12-10). The fourth screen is    */
-/*  not built. The progress keeps its empty step.                              */
+/*  The AI review, three screens (founder 2026-12-10). The fourth step stays   */
+/*  empty. The progress keeps its empty step.                                  */
 /*                                                                            */
 /*  Trembling?  — hear the moment, Yes opens the fragment.                     */
 /*  Fragment    — two handles choose the slice, then Confirm fragment.         */
@@ -35,6 +34,13 @@ const BARS = [
 type View = "question" | "fragment" | "label";
 
 const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2 };
+
+export type MomentClip = {
+  /** Where this moment sits in the recording, in seconds. */
+  start: number;
+  end: number;
+  url?: string | null;
+};
 
 function Steps({ view }: { view: View }) {
   const current = STEP[view];
@@ -59,11 +65,12 @@ function PlayGlyph() {
   );
 }
 
-function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
+function Wave({ range, marked, duration }: { range: FragmentRange; marked: boolean; duration: number }) {
+  const span = Math.max(duration, 0.2);
   return (
     <div className="relative h-8 min-w-0 flex-1" aria-hidden>
       {BARS.map((height, index) => {
-        const at = ((index + 0.5) / BARS.length) * REVIEW_MOMENT.duration;
+        const at = ((index + 0.5) / BARS.length) * span;
         const inside = marked && at >= range.from && at <= range.to;
         const dot = height <= 4;
         return (
@@ -81,75 +88,74 @@ function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
       })}
       {marked ? (
         <>
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.from / REVIEW_MOMENT.duration) * 100}%`, height: 30, background: ORANGE }} />
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.to / REVIEW_MOMENT.duration) * 100}%`, height: 30, background: ORANGE }} />
+          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.from / span) * 100}%`, height: 30, background: ORANGE }} />
+          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.to / span) * 100}%`, height: 30, background: ORANGE }} />
         </>
       ) : null}
     </div>
   );
 }
 
-export default function AiMomentReview({
-  caption,
-  onLabeled,
-}: {
+export default function AiMomentReview(props: {
   /** Which clip and moment this screen is playing. */
   caption?: string;
+  /** The moment picker's clip. The fragment opens on these bounds. */
+  clip?: MomentClip;
   /** Confirm label. The list then opens the next moment of this recording. */
-  onLabeled?: (label: ReviewLabel) => void;
-} = {}) {
+  onLabeled?: (label: ReviewLabel, range: FragmentRange) => void;
+  /** No ends the moment. */
+  onNo?: () => void;
+  /** Skip keeps nothing. */
+  onSkip?: () => void;
+}) {
+  const { caption, clip, onLabeled, onNo, onSkip } = props ?? {};
+  const duration = Math.max(0.2, (clip?.end ?? 0.2) - (clip?.start ?? 0));
   const [view, setView] = useState<View>("question");
-  const [range, setRange] = useState<FragmentRange>({ from: REVIEW_MOMENT.start, to: REVIEW_MOMENT.end });
+  const [range, setRange] = useState<FragmentRange>({ from: 0, to: duration });
   const [label, setLabel] = useState<ReviewLabel>("searching");
   const saving = useRef(false);
-  const source = useRef<AudioBufferSourceNode | null>(null);
-  const buffer = useRef<AudioBuffer | null>(null);
-  const context = useRef<AudioContext | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
 
   const stopPlayback = () => {
-    const playing = source.current;
-    source.current = null;
-    if (!playing) return;
-    try {
-      playing.stop();
-    } catch {
-      /* already ended */
-    }
+    audio.current?.pause();
   };
 
   useEffect(() => stopPlayback, []);
 
   const play = async (from: number, to: number) => {
-    const Audio = window.AudioContext
-      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Audio) return;
-    if (!context.current) context.current = new Audio();
-    if (context.current.state === "suspended") await context.current.resume();
-    if (!buffer.current) {
-      const rate = context.current.sampleRate;
-      const length = Math.floor(rate * REVIEW_MOMENT.duration);
-      const made = context.current.createBuffer(1, length, rate);
-      const data = made.getChannelData(0);
-      for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * 0.06;
-      buffer.current = made;
+    const url = clip?.url;
+    if (!url) return;
+    if (!audio.current || audio.current.src !== url) {
+      audio.current?.pause();
+      audio.current = new Audio(url);
     }
-    stopPlayback();
-    const node = context.current.createBufferSource();
-    node.buffer = buffer.current;
-    node.connect(context.current.destination);
-    source.current = node;
-    const playbackEnd = Math.min(to, buffer.current.duration);
-    const offset = Math.max(0, Math.min(from, playbackEnd));
-    node.start(0, offset, Math.max(0.05, playbackEnd - offset));
-    node.onended = () => {
-      if (source.current === node) source.current = null;
+    const node = audio.current;
+    const origin = clip?.start ?? 0;
+    const begin = origin + from;
+    const stopAt = origin + to;
+    const seek = () => {
+      try {
+        node.currentTime = begin;
+      } catch {
+        /* not ready */
+      }
     };
+    if (node.readyState >= 1) seek();
+    else node.addEventListener("loadedmetadata", seek, { once: true });
+    node.ontimeupdate = () => {
+      if (node.currentTime >= stopAt) node.pause();
+    };
+    try {
+      await node.play();
+    } catch {
+      /* no device */
+    }
   };
 
   const trim = (handle: "start" | "end", value: string) => {
     if (saving.current) return;
     stopPlayback();
-    setRange((current) => trimFragment(handle, Number(value), current, REVIEW_MOMENT.duration));
+    setRange((current) => trimFragment(handle, Number(value), current, duration));
   };
 
   const confirmFragment = () => {
@@ -183,13 +189,13 @@ export default function AiMomentReview({
             <button
               type="button"
               aria-label="Play"
-              onClick={() => void play(0, REVIEW_MOMENT.duration)}
+              onClick={() => void play(0, duration)}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
               style={{ background: INK }}
             >
               <PlayGlyph />
             </button>
-            <Wave range={range} marked={false} />
+            <Wave range={range} marked={false} duration={duration} />
           </div>
           <div className="mt-4 flex items-center gap-3">
             <button
@@ -202,12 +208,13 @@ export default function AiMomentReview({
             </button>
             <button
               type="button"
+              onClick={() => onNo?.()}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
               <span aria-hidden>😌</span> No
             </button>
-            <button type="button" className="px-2 text-[15px]" style={{ color: INK }}>
+            <button type="button" onClick={() => onSkip?.()} className="px-2 text-[15px]" style={{ color: INK }}>
               Skip
             </button>
           </div>
@@ -228,12 +235,12 @@ export default function AiMomentReview({
               <PlayGlyph />
             </button>
             <div className="relative min-w-0 flex-1">
-              <Wave range={range} marked />
+              <Wave range={range} marked duration={duration} />
               <input
                 className="ai-fragment-range"
                 type="range"
                 min={0}
-                max={REVIEW_MOMENT.duration}
+                max={duration}
                 step={0.05}
                 value={range.from}
                 data-start
@@ -244,7 +251,7 @@ export default function AiMomentReview({
                 className="ai-fragment-range"
                 type="range"
                 min={0}
-                max={REVIEW_MOMENT.duration}
+                max={duration}
                 step={0.05}
                 value={range.to}
                 data-end
@@ -298,7 +305,7 @@ export default function AiMomentReview({
             <button
               type="button"
               data-confirm-label
-              onClick={() => onLabeled?.(label)}
+              onClick={() => onLabeled?.(label, range)}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}
             >

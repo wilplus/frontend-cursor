@@ -28,6 +28,7 @@ const CEO_API_PATHS = [
   "/api/v2/admin/learning",
   "/api/v2/admin/booking",
   "/api/v2/admin/people",
+  "/api/v2/admin/ai-page",
   "/api/v2/user/speaking-patterns",
   "/api/v2/user/speaking-calibration",
 ];
