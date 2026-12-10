@@ -315,6 +315,12 @@ O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the tr
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
+src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment and Label, so that I can mark the slice and its label.","O1  Yes opens Fragment on the suggested range, and the handles keep the gap.
+O2  Confirm fragment opens Label, with searching chosen.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
+O2 -> ""confirm fragment opens the label""",
+src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
+O2  The timestamp is the range in minutes, seconds and tenths.","O1 -> ""the handles keep a gap and stay inside the moment""
+O2 -> ""the stamp matches the fragment screen""",
 src/components/auth/LoginForm.test.tsx,Story,"As a person signing in from a link, I want to land on a page of our own site and never on another website, so that a crafted link cannot take me somewhere else right after I type my password.","O1  A redirectTo that leaves the site (another website, ""//"", one hidden
 behind an extra encoding or a backslash) is ignored: I land on /chat.
 O2  A redirectTo on our own site is still honoured, query and all.","O1 -> ""an off-site redirectTo (%s) lands on /chat""

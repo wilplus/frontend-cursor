@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-10** · `/admin/ai` is the three review screens: Trembling?, Fragment, Label. The title AI is gone. The fourth screen is not built; the progress keeps its empty step. Waiting Room, Library, Experiments, Evals and Chat stay gone.
+
 - **N778 (2026-12-09)** · `/admin/ai` keeps its page shell and the title AI. Waiting Room, Library, Experiments, Evals and Chat are gone, and so is `?tab=`. The backend routes those tabs called stay. Was: the founder workbench (N731).
 
 - **N731 (2026-12-01)** · The founder workbench opens from **AI** at the developer site's `/admin/ai`. Waiting Room and Library use the same authorized recordings, blind observations and approved reviews. App Takes is available under Experiments. Evals separates the reports on served Picker decisions from comparisons of completed, versioned runs with matching case sets. Comparison files are read locally by the browser.

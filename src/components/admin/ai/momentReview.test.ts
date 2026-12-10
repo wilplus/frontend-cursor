@@ -1,0 +1,25 @@
+/*
+STORY    As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.
+OUTCOME
+  O1  A handle stops 0.2s short of the other, and stays inside the moment.
+  O2  The timestamp is the range in minutes, seconds and tenths.
+PROVES   O1 -> "the handles keep a gap and stay inside the moment"
+         O2 -> "the stamp matches the fragment screen"
+*/
+import { describe, expect, it } from "vitest";
+import { fragmentStamp, trimFragment } from "./momentReview";
+
+describe("the fragment handles", () => {
+  it("keeps a gap and stays inside the moment", () => {
+    expect(trimFragment("start", 4, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 3.8, to: 4 });
+    expect(trimFragment("start", -1, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 0, to: 4 });
+    expect(trimFragment("end", 1.3, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 1.3, to: 1.5 });
+    expect(trimFragment("end", 9, { from: 1.3, to: 4 }, 5.3)).toEqual({ from: 1.3, to: 5.3 });
+  });
+
+  it("matches the fragment screen", () => {
+    expect(fragmentStamp(1.3)).toBe("0:01.3");
+    expect(fragmentStamp(4)).toBe("0:04.0");
+    expect(`${fragmentStamp(1.3)}–${fragmentStamp(4)}`).toBe("0:01.3–0:04.0");
+  });
+});
