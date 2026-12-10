@@ -1,21 +1,79 @@
 // @vitest-environment jsdom
 /*
-STORY    As the founder, I want the AI page to start from the recordings, so that finishing one moment opens the next and finishing a recording opens the next recording.
+STORY    As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.
 OUTCOME
   O1  The list shows Internal and External, and Upload adds an External recording. There is no progress bar.
-  O2  Finishing a moment opens the next moment of that recording.
+  O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
+  O4  No keeps a no. Skip keeps nothing.
 PROVES   O1 -> "the list names the source and an upload is external"
-         O2 -> "finishing a moment opens the next moment"
+         O2 -> "confirming a label keeps one answer and opens the next moment"
          O3 -> "finishing a recording opens the next recording"
+         O4 -> "no keeps a no and skip keeps nothing"
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import AiReviewQueue from "./AiReviewQueue";
+import type { AiMoment, AiOpen, AiPageClient, AiRecording, AiSave } from "./aiPage";
 
 let container: HTMLDivElement;
 let root: Root;
+
+const TAKE = "11111111-1111-1111-1111-111111111111";
+const BOARD = "22222222-2222-2222-2222-222222222222";
+
+function moment(id: string, start: number, end: number, cause: string | null = null): AiMoment {
+  return {
+    id, start_ms: start * 1000, end_ms: end * 1000, rules: "vv-picker-1",
+    trembling: cause ? "yes" : null, cause,
+  };
+}
+
+const RECORDINGS: AiRecording[] = [
+  { id: TAKE, title: "Take 4", length_ms: 134000, source: "internal", labeled: 2, moments: 5 },
+  { id: BOARD, title: "board-meeting.m4a", length_ms: 362000, source: "external", labeled: 0, moments: 4 },
+];
+
+const MOMENTS: Record<string, AiMoment[]> = {
+  [TAKE]: [
+    moment("t4-1", 4, 11, "breath_and_pause"),
+    moment("t4-2", 22, 31, "searching"),
+    moment("t4-3", 41, 55),
+    moment("t4-4", 70, 78),
+    moment("t4-5", 100, 112),
+  ],
+  [BOARD]: [
+    moment("u1-1", 18, 27),
+    moment("u1-2", 64, 76),
+    moment("u1-3", 160, 171),
+    moment("u1-4", 252, 260),
+  ],
+};
+
+function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
+  const saved: AiSave[] = [];
+  const rows = RECORDINGS.map((row) => ({ ...row }));
+  return {
+    saved,
+    rows,
+    recordings: async () => rows.map((row) => ({ ...row })),
+    open: async (id): Promise<AiOpen> => ({
+      id,
+      playback: { url: "https://audio.example/take.m4a", duration_ms: id === TAKE ? 134000 : 362000 },
+      moments: MOMENTS[id] ?? [],
+    }),
+    save: async (body) => {
+      saved.push(body);
+    },
+    upload: async (file) => {
+      rows.unshift({
+        id: "33333333-3333-3333-3333-333333333333",
+        title: file.name, length_ms: 68000, source: "external", labeled: 0, moments: 0,
+      });
+    },
+  };
+}
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -28,47 +86,81 @@ afterEach(() => {
   container.remove();
 });
 
-function clickText(text: string) {
-  const node = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes(text));
-  if (!node) throw new Error(`missing ${text}`);
-  act(() => node.click());
+async function show(page: AiPageClient) {
+  await act(async () => {
+    root.render(createElement(AiReviewQueue, { client: page }));
+  });
 }
 
-function labelMoment(stamp: string) {
-  clickText(stamp);
-  clickText("Yes");
-  clickText("Confirm fragment");
-  clickText("Confirm label");
+async function press(text: string) {
+  const node = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes(text));
+  if (!node) throw new Error(`missing ${text}`);
+  await act(async () => {
+    node.click();
+  });
 }
 
 describe("the recording list", () => {
-  it("names the source and an upload is external", () => {
-    act(() => root.render(createElement(AiReviewQueue)));
+  it("names the source and an upload is external", async () => {
+    const page = client();
+    await show(page);
     expect(container.textContent).toContain("Internal");
     expect(container.textContent).toContain("External");
     expect(container.textContent).toContain("Take 4");
     expect(container.textContent).toContain("board-meeting.m4a");
     expect(container.textContent).not.toContain("of 12");
     expect(container.querySelector("progress")).toBeNull();
-    clickText("Upload");
+    const input = container.querySelector("input[type=file]");
+    if (!(input instanceof HTMLInputElement)) throw new Error("missing upload");
+    const file = new File(["a"], "uploaded-clip.m4a", { type: "audio/mp4" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     expect(container.textContent).toContain("uploaded-clip.m4a");
     const added = [...container.querySelectorAll("section")].find((section) => section.textContent?.includes("uploaded-clip.m4a"));
     expect(added?.textContent).toContain("External");
   });
 
-  it("opens the next moment after a label", () => {
-    act(() => root.render(createElement(AiReviewQueue)));
-    clickText("Take 4");
-    labelMoment("0:41–0:55");
+  it("confirming a label keeps one answer and opens the next moment", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    await press("Confirm fragment");
+    await press("Confirm label");
+    expect(page.saved).toHaveLength(1);
+    expect(page.saved[0]).toMatchObject({
+      recordingId: TAKE, momentId: "t4-3", trembling: "yes", cause: "searching",
+    });
+    expect(JSON.stringify(page.saved[0])).not.toMatch(/score|suggestion|measure|pattern/);
     expect(container.textContent).toContain("Trembling?");
     expect(container.textContent).toContain("Take 4 · 1:10–1:18");
   });
 
-  it("opens the next recording after the last moment", () => {
-    act(() => root.render(createElement(AiReviewQueue)));
-    clickText("Take 4");
-    labelMoment("1:40–1:52");
+  it("opens the next recording after the last moment", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("1:40–1:52");
+    await press("Yes");
+    await press("Confirm fragment");
+    await press("Confirm label");
     expect(container.textContent).toContain("Trembling?");
     expect(container.textContent).toContain("board-meeting.m4a · 0:18–0:27");
+  });
+
+  it("keeps a no and keeps nothing for a skip", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("No");
+    expect(page.saved).toEqual([{ recordingId: TAKE, momentId: "t4-3", trembling: "no" }]);
+    expect(container.textContent).toContain("Take 4 · 1:10–1:18");
+    await press("Skip");
+    expect(page.saved).toHaveLength(1);
+    expect(container.textContent).toContain("Take 4 · 1:40–1:52");
   });
 });
