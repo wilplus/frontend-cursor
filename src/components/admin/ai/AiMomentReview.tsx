@@ -89,7 +89,15 @@ function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
   );
 }
 
-export default function AiMomentReview() {
+export default function AiMomentReview({
+  caption,
+  onLabeled,
+}: {
+  /** Which clip and moment this screen is playing. */
+  caption?: string;
+  /** Confirm label. The list then opens the next moment of this recording. */
+  onLabeled?: (label: ReviewLabel) => void;
+} = {}) {
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: REVIEW_MOMENT.start, to: REVIEW_MOMENT.end });
   const [label, setLabel] = useState<ReviewLabel>("searching");
@@ -161,6 +169,9 @@ export default function AiMomentReview() {
         .ai-fragment-range::-moz-range-thumb { pointer-events: auto; width: 16px; height: 32px; border: 0; border-radius: 3px; background: transparent; cursor: ew-resize; }
       `}</style>
       <Steps view={view} />
+      {caption ? (
+        <p className="m-0 mt-6 text-sm" style={{ color: INK }}>{caption}</p>
+      ) : null}
 
       {view === "question" ? (
         <section className="mt-8">
@@ -287,6 +298,7 @@ export default function AiMomentReview() {
             <button
               type="button"
               data-confirm-label
+              onClick={() => onLabeled?.(label)}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}
             >
