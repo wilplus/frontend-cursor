@@ -318,6 +318,11 @@ O2 -> ""confirms once and shows the purge request id""",
 src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment and Label, so that I can mark the slice and its label.","O1  Yes opens Fragment on the suggested range, and the handles keep the gap.
 O2  Confirm fragment opens Label, with searching chosen.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
 O2 -> ""confirm fragment opens the label""",
+src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from the recordings, so that finishing one moment opens the next and finishing a recording opens the next recording.","O1  The list shows Internal and External, and Upload adds an External recording. There is no progress bar.
+O2  Finishing a moment opens the next moment of that recording.
+O3  Finishing the last moment of a recording opens the first moment of the next recording.","O1 -> ""the list names the source and an upload is external""
+O2 -> ""finishing a moment opens the next moment""
+O3 -> ""finishing a recording opens the next recording""",
 src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
 O2  The timestamp is the range in minutes, seconds and tenths.","O1 -> ""the handles keep a gap and stay inside the moment""
 O2 -> ""the stamp matches the fragment screen""",
