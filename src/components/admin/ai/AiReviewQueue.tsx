@@ -1,116 +1,169 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AiMomentReview from "./AiMomentReview";
-import type { ReviewLabel } from "./momentReview";
+import {
+  liveClient,
+  loadMoment,
+  type AiPageClient,
+  type AiRecording,
+  type LoadedMoment,
+} from "./aiPage";
+import { CAUSE_CODE, clock, type FragmentRange, type ReviewLabel } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
-/*  Design of the list that comes before Trembling (founder 2026-12-10).       */
-/*  A recording is a row. Open it and its moments sit underneath. A moment     */
-/*  opens the review. Finishing a moment opens the next moment of that         */
-/*  recording, and finishing the recording opens the next recording.           */
-/*  Internal is a real Take from the app. External is an upload.               */
+/*  The recordings, then each moment (founder 2026-12-10). Internal is a Take. */
+/*  External is an upload. Finishing a moment opens the next moment, and       */
+/*  finishing the recording opens the next recording.                          */
 /* -------------------------------------------------------------------------- */
 
 const INK = "#151515";
 const LINE = "#DAD8D5";
 const MUTED = "#8A8682";
 
-type Source = "internal" | "external";
-
-type Moment = {
-  id: string;
-  from: string;
-  to: string;
-  label: ReviewLabel | null;
-};
-
-type Clip = {
+type Row = {
   id: string;
   title: string;
   length: string;
-  source: Source;
-  moments: Moment[];
+  source: "internal" | "external";
+  labeled: number;
+  total: number;
+  moments: LoadedMoment[] | null;
 };
 
-const STARTER: Clip[] = [
-  {
-    id: "take-4",
-    title: "Take 4",
-    length: "2:14",
-    source: "internal",
-    moments: [
-      { id: "t4-1", from: "0:04", to: "0:11", label: "breath/pause" },
-      { id: "t4-2", from: "0:22", to: "0:31", label: "searching" },
-      { id: "t4-3", from: "0:41", to: "0:55", label: null },
-      { id: "t4-4", from: "1:10", to: "1:18", label: null },
-      { id: "t4-5", from: "1:40", to: "1:52", label: null },
-    ],
-  },
-  {
-    id: "upload-1",
-    title: "board-meeting.m4a",
-    length: "6:02",
-    source: "external",
-    moments: [
-      { id: "u1-1", from: "0:18", to: "0:27", label: null },
-      { id: "u1-2", from: "1:04", to: "1:16", label: null },
-      { id: "u1-3", from: "2:40", to: "2:51", label: null },
-      { id: "u1-4", from: "4:12", to: "4:20", label: null },
-    ],
-  },
-  {
-    id: "take-1",
-    title: "Take 1",
-    length: "0:48",
-    source: "internal",
-    moments: [
-      { id: "t1-1", from: "0:06", to: "0:14", label: "hard word" },
-      { id: "t1-2", from: "0:21", to: "0:29", label: "breath/pause" },
-      { id: "t1-3", from: "0:33", to: "0:40", label: "searching" },
-    ],
-  },
-];
+function rowFrom(recording: AiRecording): Row {
+  return {
+    id: recording.id,
+    title: recording.title,
+    length: clock(recording.length_ms),
+    source: recording.source,
+    labeled: recording.labeled,
+    total: recording.moments,
+    moments: null,
+  };
+}
 
-export default function AiReviewQueue() {
-  const [clips, setClips] = useState<Clip[]>(STARTER);
+export default function AiReviewQueue(props: { client?: AiPageClient }) {
+  const client = props?.client ?? liveClient;
+  const [rows, setRows] = useState<Row[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [momentId, setMomentId] = useState<string | null>(null);
-  const playing = clips.flatMap((clip) => clip.moments.map((moment) => ({ clip, moment }))).find((row) => row.moment.id === momentId);
+  const rowsRef = useRef<Row[]>([]);
+  const file = useRef<HTMLInputElement>(null);
+  rowsRef.current = rows;
+  const playing = rows.flatMap((clip) => (clip.moments ?? []).map((moment) => ({ clip, moment }))).find((item) => item.moment.id === momentId);
 
-  const choose = (id: string) => setOpenId((current) => (current === id ? null : id));
+  useEffect(() => {
+    let gone = false;
+    client.recordings().then((recordings) => {
+      if (!gone) setRows(recordings.map(rowFrom));
+    }).catch(() => {
+      if (!gone) setRows([]);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [client]);
 
-  const upload = () => {
-    const id = `upload-${clips.length + 1}`;
-    setClips((current) => [
-      {
-        id,
-        title: "uploaded-clip.m4a",
-        length: "1:08",
-        source: "external",
-        moments: [
-          { id: `${id}-1`, from: "0:03", to: "0:12", label: null },
-          { id: `${id}-2`, from: "0:28", to: "0:36", label: null },
-        ],
-      },
-      ...current,
-    ]);
-    setOpenId(id);
+  const remember = (next: Row) => {
+    setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
+    return next;
   };
 
-  const finish = (label: ReviewLabel) => {
-    if (!playing) return;
-    const clipIndex = clips.findIndex((clip) => clip.id === playing.clip.id);
-    const momentIndex = playing.clip.moments.findIndex((moment) => moment.id === playing.moment.id);
-    const following = playing.clip.moments[momentIndex + 1];
-    const nextClip = clips[clipIndex + 1];
-    const next = following ?? nextClip?.moments[0];
-    setClips((current) => current.map((clip) => clip.id !== playing.clip.id ? clip : {
-      ...clip,
-      moments: clip.moments.map((moment) => moment.id === playing.moment.id ? { ...moment, label } : moment),
+  const load = async (row: Row) => {
+    if (row.moments) return row;
+    const opened = await client.open(row.id);
+    const moments = opened.moments.map((moment) => loadMoment(moment, opened.playback.url));
+    return remember({
+      ...row,
+      moments,
+      labeled: moments.filter((moment) => moment.done).length,
+      total: moments.length,
+    });
+  };
+
+  const choose = (id: string) => {
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    const row = rowsRef.current.find((item) => item.id === id);
+    if (row && !row.moments) void load(row).catch(() => undefined);
+  };
+
+  const upload = async (list: FileList | null) => {
+    const chosen = list?.[0];
+    if (!chosen) return;
+    try {
+      await client.upload(chosen);
+      setRows((await client.recordings()).map(rowFrom));
+    } catch {
+      /* The screen has no words for a failed upload. */
+    }
+  };
+
+  const finish = async (kind: "yes" | "no" | "skip", label?: ReviewLabel, range?: FragmentRange) => {
+    const current = rowsRef.current.flatMap((clip) => (clip.moments ?? []).map((moment) => ({ clip, moment }))).find((item) => item.moment.id === momentId);
+    if (!current) return;
+    if (kind === "yes" && label && range) {
+      try {
+        await client.save({
+          recordingId: current.clip.id,
+          momentId: current.moment.id,
+          trembling: "yes",
+          fragmentStartMs: Math.round(current.moment.start * 1000 + range.from * 1000),
+          fragmentEndMs: Math.round(current.moment.start * 1000 + range.to * 1000),
+          cause: CAUSE_CODE[label],
+        });
+      } catch {
+        return;
+      }
+    } else if (kind === "no") {
+      try {
+        await client.save({
+          recordingId: current.clip.id,
+          momentId: current.moment.id,
+          trembling: "no",
+        });
+      } catch {
+        return;
+      }
+    }
+    const marked = current.clip.moments?.map((moment) => (
+      moment.id !== current.moment.id ? moment : {
+        ...moment,
+        done: kind !== "skip",
+        label: kind === "yes" && label ? label : kind === "no" ? null : moment.label,
+      }
+    )) ?? [];
+    const clipIndex = rowsRef.current.findIndex((row) => row.id === current.clip.id);
+    const momentIndex = marked.findIndex((moment) => moment.id === current.moment.id);
+    const sameRecording = Boolean(marked[momentIndex + 1]);
+    let nextClip: Row | undefined = sameRecording
+      ? { ...current.clip, moments: marked }
+      : rowsRef.current[clipIndex + 1];
+    const updated = {
+      ...current.clip,
+      moments: marked,
+      labeled: marked.filter((moment) => moment.done).length,
+      total: marked.length,
+    };
+    if (!marked[momentIndex + 1] && nextClip && nextClip.id !== current.clip.id && !nextClip.moments) {
+      try {
+        nextClip = await load(nextClip);
+      } catch {
+        nextClip = undefined;
+      }
+    }
+    const following = marked[momentIndex + 1] ?? nextClip?.moments?.[0] ?? null;
+    setRows((items) => items.map((row) => {
+      if (row.id === updated.id) return updated;
+      if (nextClip && row.id === nextClip.id && nextClip.moments) return nextClip;
+      return row;
     }));
-    setMomentId(next?.id ?? null);
-    setOpenId((following ? playing.clip : nextClip)?.id ?? playing.clip.id);
+    setMomentId(following?.id ?? null);
+    setOpenId((following ? (marked[momentIndex + 1] ? current.clip : nextClip) : current.clip)?.id ?? null);
   };
 
   if (playing) {
@@ -129,7 +182,10 @@ export default function AiReviewQueue() {
         <AiMomentReview
           key={playing.moment.id}
           caption={`${playing.clip.title} · ${playing.moment.from}–${playing.moment.to}`}
-          onLabeled={finish}
+          clip={{ start: playing.moment.start, end: playing.moment.end, url: playing.moment.url }}
+          onLabeled={(label, range) => void finish("yes", label, range)}
+          onNo={() => void finish("no")}
+          onSkip={() => void finish("skip")}
         />
       </div>
     );
@@ -138,9 +194,19 @@ export default function AiReviewQueue() {
   return (
     <main className="mx-auto flex w-full max-w-[640px] flex-col gap-4 px-6 pb-16 pt-8">
       <div className="flex justify-end">
+        <input
+          ref={file}
+          type="file"
+          accept="audio/*"
+          className="hidden"
+          onChange={(event) => {
+            void upload(event.target.files);
+            event.target.value = "";
+          }}
+        />
         <button
           type="button"
-          onClick={upload}
+          onClick={() => file.current?.click()}
           className="h-9 rounded-full border px-4 text-sm"
           style={{ borderColor: LINE, color: INK, background: "white" }}
         >
@@ -149,9 +215,10 @@ export default function AiReviewQueue() {
       </div>
 
       <div className="flex flex-col gap-2">
-        {clips.map((clip) => {
-          const done = clip.moments.filter((moment) => moment.label).length;
+        {rows.map((clip) => {
           const open = openId === clip.id;
+          const done = clip.moments ? clip.moments.filter((moment) => moment.done).length : clip.labeled;
+          const total = clip.moments ? clip.moments.length : clip.total;
           return (
             <section key={clip.id} className="rounded-2xl border bg-white" style={{ borderColor: LINE }}>
               <button
@@ -163,7 +230,7 @@ export default function AiReviewQueue() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[17px] font-semibold" style={{ color: INK }}>{clip.title}</span>
                   <span className="mt-0.5 block text-sm tabular-nums" style={{ color: MUTED }}>
-                    {clip.length} · {done} of {clip.moments.length}
+                    {clip.length} · {done} of {total}
                   </span>
                 </span>
                 <span
@@ -176,7 +243,7 @@ export default function AiReviewQueue() {
                   {clip.source === "internal" ? "Internal" : "External"}
                 </span>
               </button>
-              {open ? (
+              {open && clip.moments ? (
                 <div className="flex flex-col gap-1 px-3 pb-3">
                   {clip.moments.map((moment) => (
                     <button

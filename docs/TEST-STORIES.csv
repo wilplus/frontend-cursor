@@ -315,16 +315,18 @@ O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the tr
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
-src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment, Label and Rewrite, so that I can mark the slice, its cause, and Will's line.","O1  Yes opens Fragment on the suggested range, and the handles keep the gap.
+src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.","O1  Yes opens Fragment on the clip, and the handles keep the gap.
 O2  Confirm fragment opens Label, with searching chosen.
-O3  Confirm label opens Rewrite for that cause. Hard word starts at none. A changed line shows Edited, and Confirm rewrite finishes the moment.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
+O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
 O2 -> ""confirm fragment opens the label""
-O3 -> ""confirm label opens the rewrite for that cause""",
-src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from the recordings, so that finishing one moment opens the next and finishing a recording opens the next recording.","O1  The list shows Internal and External, and Upload adds an External recording. There is no progress bar.
-O2  Finishing a moment opens the next moment of that recording.
-O3  Finishing the last moment of a recording opens the first moment of the next recording.","O1 -> ""the list names the source and an upload is external""
-O2 -> ""finishing a moment opens the next moment""
-O3 -> ""finishing a recording opens the next recording""",
+O3 -> ""the cards follow the cause and only an edit is kept""",
+src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.","O1  The list shows Internal and External, and Upload adds an External recording. There is no progress bar.
+O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
+O3  Finishing the last moment of a recording opens the first moment of the next recording.
+O4  No keeps a no. Skip keeps nothing.","O1 -> ""the list names the source and an upload is external""
+O2 -> ""confirming a label keeps one answer and opens the next moment""
+O3 -> ""finishing a recording opens the next recording""
+O4 -> ""no keeps a no and skip keeps nothing""",
 src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
 O2  The timestamp is the range in minutes, seconds and tenths.","O1 -> ""the handles keep a gap and stay inside the moment""
 O2 -> ""the stamp matches the fragment screen""",

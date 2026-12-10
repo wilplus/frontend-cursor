@@ -3,21 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import {
   REVIEW_LABELS,
-  REVIEW_MOMENT,
+  cardHeading,
+  cardWasEdited,
+  cardsAfterEasierWord,
   fragmentStamp,
+  openingCards,
   trimFragment,
   type FragmentRange,
+  type KeptPair,
   type ReviewLabel,
+  type WriterCard,
 } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
-/*  The AI review (founder 2026-12-10).                                         */
+/*  The AI review (founder 2026-12-10, N782).                                   */
 /*                                                                            */
 /*  Trembling?  — hear the moment, Yes opens the fragment.                     */
 /*  Fragment    — two handles choose the slice, then Confirm fragment.         */
 /*  Label       — breath/pause, hard word, searching, then Confirm label.      */
-/*  Rewrite     — Will's line for that cause. Hard word starts at none.        */
-/*                Edited shows once the line changes. Confirm rewrite moves on.*/
+/*  Cards       — one writer card at a time. Next moves on. An edit is kept.   */
 /* -------------------------------------------------------------------------- */
 
 const ORANGE = "#CE5B2D";
@@ -26,6 +30,7 @@ const LINE = "#DAD8D5";
 const BAR = "#BBB8B4";
 const PEACH = "#FBECE3";
 const MUTED = "#8A8682";
+const PAUSE_MS = 400;
 
 const BARS = [
   12, 18, 24, 20, 14, 8, 3, 3, 3, 3,
@@ -34,13 +39,16 @@ const BARS = [
   12, 20, 26, 18, 12, 8, 3, 3, 3,
 ];
 
-type View = "question" | "fragment" | "label" | "rewrite";
+type View = "question" | "fragment" | "label" | "card";
 
-const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2, rewrite: 3 };
+const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2, card: 3 };
 
-function rewriteStart(label: ReviewLabel) {
-  return label === "hard word" ? "none" : "";
-}
+export type MomentClip = {
+  /** Where this moment sits in the recording, in seconds. */
+  start: number;
+  end: number;
+  url?: string | null;
+};
 
 function Steps({ view }: { view: View }) {
   const current = STEP[view];
@@ -65,11 +73,12 @@ function PlayGlyph() {
   );
 }
 
-function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
+function Wave({ range, marked, duration }: { range: FragmentRange; marked: boolean; duration: number }) {
+  const span = Math.max(duration, 0.2);
   return (
     <div className="relative h-8 min-w-0 flex-1" aria-hidden>
       {BARS.map((height, index) => {
-        const at = ((index + 0.5) / BARS.length) * REVIEW_MOMENT.duration;
+        const at = ((index + 0.5) / BARS.length) * span;
         const inside = marked && at >= range.from && at <= range.to;
         const dot = height <= 4;
         return (
@@ -87,8 +96,8 @@ function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
       })}
       {marked ? (
         <>
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.from / REVIEW_MOMENT.duration) * 100}%`, height: 30, background: ORANGE }} />
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.to / REVIEW_MOMENT.duration) * 100}%`, height: 30, background: ORANGE }} />
+          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.from / span) * 100}%`, height: 30, background: ORANGE }} />
+          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.to / span) * 100}%`, height: 30, background: ORANGE }} />
         </>
       ) : null}
     </div>
@@ -98,63 +107,75 @@ function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
 export default function AiMomentReview(props: {
   /** Which clip and moment this screen is playing. */
   caption?: string;
-  /** Confirm rewrite. The list then opens the next moment of this recording. */
-  onLabeled?: (label: ReviewLabel) => void;
+  /** The moment picker's clip. The fragment opens on these bounds. */
+  clip?: MomentClip;
+  /** The moment is finished. The list then opens the next moment. */
+  onLabeled?: (label: ReviewLabel, range: FragmentRange) => void;
+  /** Pairs kept from edited cards. Next with no edit adds nothing. */
+  onKept?: (pairs: KeptPair[]) => void;
+  /** No ends the moment. */
+  onNo?: () => void;
+  /** Skip keeps nothing. */
+  onSkip?: () => void;
 }) {
-  const { caption, onLabeled } = props ?? {};
+  const { caption, clip, onLabeled, onKept, onNo, onSkip } = props ?? {};
+  const duration = Math.max(0.2, (clip?.end ?? 0.2) - (clip?.start ?? 0));
   const [view, setView] = useState<View>("question");
-  const [range, setRange] = useState<FragmentRange>({ from: REVIEW_MOMENT.start, to: REVIEW_MOMENT.end });
+  const [range, setRange] = useState<FragmentRange>({ from: 0, to: duration });
   const [label, setLabel] = useState<ReviewLabel>("searching");
+  const [cards, setCards] = useState<WriterCard[]>([]);
+  const [cardAt, setCardAt] = useState(0);
   const [draft, setDraft] = useState("");
+  const [edited, setEdited] = useState(false);
   const saving = useRef(false);
-  const source = useRef<AudioBufferSourceNode | null>(null);
-  const buffer = useRef<AudioBuffer | null>(null);
-  const context = useRef<AudioContext | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const kept = useRef<KeptPair[]>([]);
+  const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const card = cards[cardAt];
 
   const stopPlayback = () => {
-    const playing = source.current;
-    source.current = null;
-    if (!playing) return;
-    try {
-      playing.stop();
-    } catch {
-      /* already ended */
-    }
+    audio.current?.pause();
   };
 
-  useEffect(() => stopPlayback, []);
+  useEffect(() => () => {
+    stopPlayback();
+    if (pause.current) clearTimeout(pause.current);
+  }, []);
 
   const play = async (from: number, to: number) => {
-    const Audio = window.AudioContext
-      ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Audio) return;
-    if (!context.current) context.current = new Audio();
-    if (context.current.state === "suspended") await context.current.resume();
-    if (!buffer.current) {
-      const rate = context.current.sampleRate;
-      const length = Math.floor(rate * REVIEW_MOMENT.duration);
-      const made = context.current.createBuffer(1, length, rate);
-      const data = made.getChannelData(0);
-      for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * 0.06;
-      buffer.current = made;
+    const url = clip?.url;
+    if (!url) return;
+    if (!audio.current || audio.current.src !== url) {
+      audio.current?.pause();
+      audio.current = new Audio(url);
     }
-    stopPlayback();
-    const node = context.current.createBufferSource();
-    node.buffer = buffer.current;
-    node.connect(context.current.destination);
-    source.current = node;
-    const playbackEnd = Math.min(to, buffer.current.duration);
-    const offset = Math.max(0, Math.min(from, playbackEnd));
-    node.start(0, offset, Math.max(0.05, playbackEnd - offset));
-    node.onended = () => {
-      if (source.current === node) source.current = null;
+    const node = audio.current;
+    const origin = clip?.start ?? 0;
+    const begin = origin + from;
+    const stopAt = origin + to;
+    const seek = () => {
+      try {
+        node.currentTime = begin;
+      } catch {
+        /* not ready */
+      }
     };
+    if (node.readyState >= 1) seek();
+    else node.addEventListener("loadedmetadata", seek, { once: true });
+    node.ontimeupdate = () => {
+      if (node.currentTime >= stopAt) node.pause();
+    };
+    try {
+      await node.play();
+    } catch {
+      /* no device */
+    }
   };
 
   const trim = (handle: "start" | "end", value: string) => {
     if (saving.current) return;
     stopPlayback();
-    setRange((current) => trimFragment(handle, Number(value), current, REVIEW_MOMENT.duration));
+    setRange((current) => trimFragment(handle, Number(value), current, duration));
   };
 
   const confirmFragment = () => {
@@ -164,18 +185,56 @@ export default function AiMomentReview(props: {
     saving.current = false;
   };
 
-  const confirmLabel = () => {
-    stopPlayback();
-    setDraft(rewriteStart(label));
-    setView("rewrite");
+  const showCard = (list: WriterCard[], index: number) => {
+    const next = list[index];
+    setCards(list);
+    setCardAt(index);
+    setDraft(next?.text ?? "");
+    setEdited(false);
+    setView("card");
   };
 
-  const confirmRewrite = () => {
+  const openCards = () => {
     stopPlayback();
-    onLabeled?.(label);
+    const first = openingCards(label);
+    kept.current = [];
+    if (first.length === 0) {
+      onKept?.([]);
+      onLabeled?.(label, range);
+      return;
+    }
+    showCard(first, 0);
   };
 
-  const edited = view === "rewrite" && draft.trim() !== "" && draft.trim() !== rewriteStart(label);
+  const typeCard = (value: string) => {
+    setDraft(value);
+    if (pause.current) clearTimeout(pause.current);
+    const current = cards[cardAt];
+    if (!current) return;
+    pause.current = setTimeout(() => {
+      setEdited(cardWasEdited(current.kind, current.text, value));
+    }, PAUSE_MS);
+  };
+
+  const nextCard = () => {
+    if (pause.current) clearTimeout(pause.current);
+    const current = cards[cardAt];
+    if (!current) return;
+    stopPlayback();
+    const changed = cardWasEdited(current.kind, current.text, draft);
+    setEdited(changed);
+    if (changed) {
+      kept.current = [...kept.current, { heading: cardHeading(current.kind), text: draft.trim() }];
+    }
+    const list = current.kind === "easier" ? [current, ...cardsAfterEasierWord(draft)] : cards;
+    const following = list[cardAt + 1];
+    if (!following) {
+      onKept?.(kept.current);
+      onLabeled?.(label, range);
+      return;
+    }
+    showCard(list, cardAt + 1);
+  };
 
   return (
     <main className="mx-auto w-full max-w-[640px] px-6 pb-16 pt-8">
@@ -201,13 +260,13 @@ export default function AiMomentReview(props: {
             <button
               type="button"
               aria-label="Play"
-              onClick={() => void play(0, REVIEW_MOMENT.duration)}
+              onClick={() => void play(0, duration)}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
               style={{ background: INK }}
             >
               <PlayGlyph />
             </button>
-            <Wave range={range} marked={false} />
+            <Wave range={range} marked={false} duration={duration} />
           </div>
           <div className="mt-4 flex items-center gap-3">
             <button
@@ -220,12 +279,13 @@ export default function AiMomentReview(props: {
             </button>
             <button
               type="button"
+              onClick={() => onNo?.()}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
               <span aria-hidden>😌</span> No
             </button>
-            <button type="button" className="px-2 text-[15px]" style={{ color: INK }}>
+            <button type="button" onClick={() => onSkip?.()} className="px-2 text-[15px]" style={{ color: INK }}>
               Skip
             </button>
           </div>
@@ -246,12 +306,12 @@ export default function AiMomentReview(props: {
               <PlayGlyph />
             </button>
             <div className="relative min-w-0 flex-1">
-              <Wave range={range} marked />
+              <Wave range={range} marked duration={duration} />
               <input
                 className="ai-fragment-range"
                 type="range"
                 min={0}
-                max={REVIEW_MOMENT.duration}
+                max={duration}
                 step={0.05}
                 value={range.from}
                 data-start
@@ -262,7 +322,7 @@ export default function AiMomentReview(props: {
                 className="ai-fragment-range"
                 type="range"
                 min={0}
-                max={REVIEW_MOMENT.duration}
+                max={duration}
                 step={0.05}
                 value={range.to}
                 data-end
@@ -316,7 +376,7 @@ export default function AiMomentReview(props: {
             <button
               type="button"
               data-confirm-label
-              onClick={confirmLabel}
+              onClick={openCards}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}
             >
@@ -326,18 +386,11 @@ export default function AiMomentReview(props: {
         </section>
       ) : null}
 
-      {view === "rewrite" ? (
+      {view === "card" && card ? (
         <section className="mt-8">
           <h1 className="m-0 text-[40px] font-semibold tracking-tight" style={{ color: INK }}>Rewrite</h1>
-          <p className="m-0 mt-4">
-            <span
-              className="inline-flex h-12 items-center rounded-full border px-5 text-[15px]"
-              style={{ borderColor: ORANGE, background: PEACH, color: INK }}
-            >
-              {label}
-            </span>
-          </p>
-          <div className="mt-6 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
+          <p className="m-0 mt-6 text-[15px]" style={{ color: INK }}>They said</p>
+          <div className="mt-3 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
             <button
               type="button"
               aria-label="Play"
@@ -347,15 +400,15 @@ export default function AiMomentReview(props: {
             >
               <PlayGlyph />
             </button>
-            <Wave range={range} marked />
+            <Wave range={range} marked duration={duration} />
           </div>
           <label className="mt-6 block text-[15px]" style={{ color: INK }}>
-            Will writes
+            {cardHeading(card.kind)}
             <textarea
-              data-rewrite
+              data-card
               value={draft}
               rows={3}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => typeCard(event.target.value)}
               onFocus={(event) => {
                 if (draft === "none") event.currentTarget.select();
               }}
@@ -369,12 +422,12 @@ export default function AiMomentReview(props: {
           <div className="mt-4 flex justify-end">
             <button
               type="button"
-              data-confirm-rewrite
-              onClick={confirmRewrite}
+              data-next
+              onClick={nextCard}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}
             >
-              Confirm rewrite
+              Next
             </button>
           </div>
         </section>

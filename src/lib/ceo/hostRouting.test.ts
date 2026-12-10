@@ -25,7 +25,7 @@ describe("CEO hostname routing", () => {
     const production = "www.willpowerlab.com";
     expect(decide(production, "/admin/ai").action).toBe("redirect-to-ceo-host");
     expect(decide(CEO_CANONICAL_HOST, "/admin/ai").action).toBe("allow");
-    for (const path of ["/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach",
+    for (const path of ["/api/v2/admin/ai-page", "/api/v2/admin/ai-page/upload", "/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach",
       "/api/v2/user/speaking-patterns/founder-chat", "/api/v2/user/speaking-patterns/founder-chat/audio/id"]) {
       expect(decide(CEO_CANONICAL_HOST, path).action).toBe("allow");
       expect(decide(production, path).action).toBe("not-found");
