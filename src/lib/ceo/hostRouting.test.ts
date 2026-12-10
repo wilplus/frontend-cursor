@@ -46,7 +46,7 @@ describe("CEO hostname routing", () => {
     expect(decide(CEO_CANONICAL_HOST, "/admin/users").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/admin/rings").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/admin/pace").action).toBe("allow");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/research").action).toBe("allow");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/research").action).toBe("redirect-to-ceo");
     expect(decide(CEO_CANONICAL_HOST, "/admin/training-corpus").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/api/v2/coach/training-imports").action).toBe("allow");
     expect(
@@ -54,7 +54,7 @@ describe("CEO hostname routing", () => {
     ).toBe("allow");
     expect(
       decide(CEO_CANONICAL_HOST, "/api/v2/research/golden/confidence/next").action
-    ).toBe("allow");
+    ).toBe("not-found");
     expect(
       decide(CEO_CANONICAL_HOST, "/api/v2/admin/rings/features").action
     ).toBe("allow");

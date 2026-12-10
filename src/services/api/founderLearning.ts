@@ -1,30 +1,18 @@
 /* -------------------------------------------------------------------------- */
-/*  The founder's pace panel and the research screen (founder 2026-09-30;     */
-/*  ML-4, ML-6, ML-7). Thin fetches over the BFF routes:                       */
+/*  The founder's pace panel (founder 2026-09-30; ML-4). The research screen   */
+/*  is gone (N778). Its golden set stays on the backend, where the weekly     */
+/*  job and the training pass still read it. Thin fetches over the BFF:       */
 /*                                                                            */
 /*    GET  /api/v2/admin/learning/ledger            the ledger, weeks, pace,   */
 /*                                                  gaps, the jar's evaluation */
 /*    POST /api/v2/admin/learning/weekly/run        run the weekly job now     */
-/*    GET  /api/v2/research/overview                the research view          */
-/*    GET  /api/v2/research/golden                  the golden sets' counts    */
-/*    GET  /api/v2/research/golden/:s/next          the next moment to judge   */
-/*    POST /api/v2/research/golden/:s/judgements    one judgement              */
-/*    POST /api/v2/research/golden/:s/seal          seal at fifty              */
-/*                                                                            */
-/*  The backend gates every call (founder by email; research role or admin,   */
-/*  GET only). A refusal comes back as its code and the page shows it.        */
 /* -------------------------------------------------------------------------- */
 
 import { mapGapView, mapLedgerWeek, mapPaceRow, type GapView, type LedgerWeek, type PaceRow } from "@/lib/founder/pace";
 import { mapExerciseJar, mapJarEvaluation, type ExerciseJar, type JarEvaluation } from "@/lib/founder/jar";
-import type { ConfidenceRatingValue } from "./stateRatings";
-import { codedCall, jsonInit as json, type CodedResult } from "@/lib/api/bffCall";
+import { codedCall, type CodedResult } from "@/lib/api/bffCall";
 
 export type FounderResult<T> = CodedResult<T>;
-
-/** The pair surfaces' one question takes three answers (ML-10). */
-export const PAIR_JUDGEMENTS = ["yes", "no", "not_sure"] as const;
-export type PairJudgement = (typeof PAIR_JUDGEMENTS)[number];
 
 const call = <T,>(path: string, init: RequestInit, pick: (body: Record<string, unknown>) => T) =>
   codedCall(path, { cache: "no-store", credentials: "include", ...init }, pick);
@@ -48,71 +36,6 @@ export interface WeeklyRun {
   unavailable: string[];
 }
 
-export interface GoldenCounts {
-  surface: string;
-  /** "clip" judges a recording with the coach's instrument; "pair" judges
-   *  the coach's final text for a passage (ML-10). */
-  kind: "clip" | "pair";
-  count: number;
-  setSize: number;
-  sealed: { count: number; sha256: string; sealed_at: string } | null;
-  /** False when erasure took a moment out of a sealed set: the founder
-   *  judges a replacement and re-seals. */
-  sealedIntact: boolean | null;
-}
-
-export interface GoldenMoment {
-  snippetId: string;
-  takeSessionId: string | null;
-  passage: string;
-  /** The coach's final for a pair surface; null for a clip. */
-  final: string | null;
-  audioUrl: string | null;
-  startOffsetMs: number;
-  durationMs: number;
-}
-
-export function mapGoldenCounts(raw: unknown): GoldenCounts | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  const sealed = r.sealed && typeof r.sealed === "object" ? (r.sealed as Record<string, unknown>) : null;
-  return {
-    surface: String(r.surface ?? ""),
-    kind: r.kind === "pair" ? "pair" : "clip",
-    count: typeof r.count === "number" ? r.count : 0,
-    setSize: typeof r.set_size === "number" ? r.set_size : 50,
-    sealed: sealed
-      ? { count: Number(sealed.count ?? 0), sha256: String(sealed.sha256 ?? ""), sealed_at: String(sealed.sealed_at ?? "") }
-      : null,
-    sealedIntact: typeof r.sealed_intact === "boolean" ? r.sealed_intact : null,
-  };
-}
-
-export function mapGoldenMoment(raw: unknown): GoldenMoment | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  if (typeof r.snippet_id !== "string" || !r.snippet_id) return null;
-  return {
-    snippetId: r.snippet_id,
-    takeSessionId: typeof r.take_session_id === "string" ? r.take_session_id : null,
-    passage: typeof r.passage === "string" ? r.passage : "",
-    final: typeof r.final === "string" && r.final ? r.final : null,
-    audioUrl: typeof r.audio_url === "string" ? r.audio_url : null,
-    startOffsetMs: typeof r.start_offset_ms === "number" ? r.start_offset_ms : 0,
-    durationMs: typeof r.duration_ms === "number" ? r.duration_ms : 0,
-  };
-}
-
-function mapSets(body: Record<string, unknown>): Record<string, GoldenCounts> {
-  const sets = body.sets && typeof body.sets === "object" ? (body.sets as Record<string, unknown>) : {};
-  const out: Record<string, GoldenCounts> = {};
-  for (const [surface, raw] of Object.entries(sets)) {
-    const mapped = mapGoldenCounts(raw);
-    if (mapped) out[surface] = mapped;
-  }
-  return out;
-}
-
 export const founderLearning = {
   ledger: () =>
     call("/api/v2/admin/learning/ledger", { method: "GET" }, (b): LedgerRead => {
@@ -132,13 +55,4 @@ export const founderLearning = {
       readyCues: Array.isArray(b.ready_cues) ? b.ready_cues.map(String) : [],
       unavailable: Array.isArray(b.unavailable) ? b.unavailable.map(String) : [],
     })),
-  overview: () => call("/api/v2/research/overview", { method: "GET" }, (b) => b),
-  golden: () => call("/api/v2/research/golden", { method: "GET" }, mapSets),
-  nextMoment: (surface: string) =>
-    call(`/api/v2/research/golden/${encodeURIComponent(surface)}/next`, { method: "GET" }, (b) => mapGoldenMoment(b.moment)),
-  judge: (surface: string, body: { snippet_id: string; take_session_id: string | null; value: ConfidenceRatingValue | PairJudgement }) =>
-    call(`/api/v2/research/golden/${encodeURIComponent(surface)}/judgements`, { method: "POST", ...json(body) }, (b) =>
-      mapGoldenCounts(b.judged)),
-  seal: (surface: string) =>
-    call(`/api/v2/research/golden/${encodeURIComponent(surface)}/seal`, { method: "POST" }, (b) => b),
 };

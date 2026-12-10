@@ -8,9 +8,8 @@ const CEO_SURFACE_PATHS = [
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.
   "/admin/rings",
-  // The pace panel and the research screen (founder 2026-09-30; ML-4, ML-7).
+  // The pace panel (founder 2026-09-30; ML-4). The research screen is gone (N778).
   "/admin/pace",
-  "/admin/research",
   // The exercise library and the speaking errors page, out of the coach's
   // app and next to pace (founder 2026-10-06, CP3 A; decisions log N56.3).
   "/admin/library",
@@ -31,7 +30,6 @@ const CEO_API_PATHS = [
   "/api/v2/admin/learning",
   "/api/v2/admin/booking",
   "/api/v2/admin/people",
-  "/api/v2/research",
   "/api/v2/user/speaking-patterns",
   "/api/v2/user/speaking-calibration",
 ];
