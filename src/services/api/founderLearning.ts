@@ -1,11 +1,10 @@
 /* -------------------------------------------------------------------------- */
-/*  The founder's pace panel (founder 2026-09-30; ML-4). The research screen   */
-/*  is gone (N778). Its golden set stays on the backend, where the weekly     */
-/*  job and the training pass still read it. Thin fetches over the BFF:       */
+/*  The founder's ledger (founder 2026-09-30; ML-4). The pace panel and the   */
+/*  research screen are gone (N778). The ledger stays, because Speaking       */
+/*  errors reads it. The golden set stays on the backend.                     */
 /*                                                                            */
 /*    GET  /api/v2/admin/learning/ledger            the ledger, weeks, pace,   */
 /*                                                  gaps, the jar's evaluation */
-/*    POST /api/v2/admin/learning/weekly/run        run the weekly job now     */
 /* -------------------------------------------------------------------------- */
 
 import { mapGapView, mapLedgerWeek, mapPaceRow, type GapView, type LedgerWeek, type PaceRow } from "@/lib/founder/pace";
@@ -30,12 +29,6 @@ export interface LedgerRead {
   jarEvaluation: JarEvaluation | null;
 }
 
-export interface WeeklyRun {
-  weekStart: string | null;
-  readyCues: string[];
-  unavailable: string[];
-}
-
 export const founderLearning = {
   ledger: () =>
     call("/api/v2/admin/learning/ledger", { method: "GET" }, (b): LedgerRead => {
@@ -49,10 +42,4 @@ export const founderLearning = {
         jarEvaluation: mapJarEvaluation(b.jar_evaluation),
       };
     }),
-  runWeekly: () =>
-    call("/api/v2/admin/learning/weekly/run", { method: "POST" }, (b): WeeklyRun => ({
-      weekStart: typeof b.week_start === "string" ? b.week_start : null,
-      readyCues: Array.isArray(b.ready_cues) ? b.ready_cues.map(String) : [],
-      unavailable: Array.isArray(b.unavailable) ? b.unavailable.map(String) : [],
-    })),
 };
