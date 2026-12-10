@@ -95,15 +95,13 @@ function Wave({ range, marked }: { range: FragmentRange; marked: boolean }) {
   );
 }
 
-export default function AiMomentReview({
-  caption,
-  onLabeled,
-}: {
+export default function AiMomentReview(props: {
   /** Which clip and moment this screen is playing. */
   caption?: string;
   /** Confirm rewrite. The list then opens the next moment of this recording. */
   onLabeled?: (label: ReviewLabel) => void;
-} = {}) {
+}) {
+  const { caption, onLabeled } = props ?? {};
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: REVIEW_MOMENT.start, to: REVIEW_MOMENT.end });
   const [label, setLabel] = useState<ReviewLabel>("searching");

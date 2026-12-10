@@ -43,7 +43,7 @@ function clickText(text: string) {
 
 describe("the AI review screens", () => {
   it("opens the fragment from Yes and keeps the handles apart", () => {
-    act(() => root.render(createElement(AiMomentReview)));
+    act(() => root.render(createElement(AiMomentReview, {})));
     expect(container.textContent).toContain("Trembling?");
     expect(container.textContent).not.toContain("Fragment");
     clickText("Yes");
@@ -61,7 +61,7 @@ describe("the AI review screens", () => {
   });
 
   it("opens the label from Confirm fragment", () => {
-    act(() => root.render(createElement(AiMomentReview)));
+    act(() => root.render(createElement(AiMomentReview, {})));
     clickText("Yes");
     click("[data-confirm-fragment]");
     expect(container.textContent).toContain("Label");
