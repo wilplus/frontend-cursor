@@ -47,11 +47,8 @@ docs/flows/coach-panel.md
   src/lib/willab/coachWalk.ts
   src/services/api/coachSpeakers.ts
   src/services/api/coachPlans.ts
-  src/app/admin/library/
-  src/app/admin/errors/
   src/lib/willab/coachWalkCopy.ts
   src/lib/willab/coachPanel.ts
-  src/app/coach/corpus/
 docs/flows/recording-screens.md
   src/components/willab/LabOverlay.tsx
   src/components/willab/RecordingRoadmap.tsx
@@ -89,7 +86,6 @@ docs/flows/ideal-text.md
   src/components/willab/IdealTextOverlay.tsx
   src/components/willab/IdealTextPastVersion.tsx
   src/lib/willab/pastIdealText.ts
-  src/components/willab/IdealTextHeading.tsx
   src/components/willab/IdealTextMenu.tsx
   src/components/willab/IdealTextEditor.tsx
   src/components/willab/IdealTextDocument.tsx
@@ -119,4 +115,3 @@ docs/flows/the-plan.md
   src/lib/willab/planCopy.ts
   src/services/api/plan.ts
   src/app/api/v2/plan/
-  src/lib/willab/wayIn.ts

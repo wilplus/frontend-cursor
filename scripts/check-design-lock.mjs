@@ -181,7 +181,7 @@ export function run({ cwd = process.cwd(), base = DEFAULT_BASE, list = LIST_PATH
   return { code: 0, lines };
 }
 
-/** Build, a row's chat and the talk must wear the locked top bar and the
+/** A row's chat and the talk must wear the locked top bar and the
  *  locked composer. A second bar, or a restyled one, fails the guard. */
 function barDivergence(cwd) {
   const read = (path) => {
@@ -193,11 +193,8 @@ function barDivergence(cwd) {
   const top = read("src/components/willab/chats/TopBar.tsx");
   const header = read("src/components/willab/PageHeader.tsx");
   const composer = read("src/components/willab/chats/ChatComposer.tsx");
-  const build = read("src/components/willab/chats/WillBuild.tsx");
   if (!header.includes("WILLAB_CONTENT_RAIL") || !header.includes("w-screen")) problems.push("the top bar is not the locked content rail");
   if (!top.includes("PageHeader") || !top.includes("h-[60px]")) problems.push("the chat header is not the locked page header");
-  if (!build.includes("<TopBar") || build.includes("data-part-chat-bar")) problems.push("Build or a row chat draws its own top bar");
-  if (!build.includes("rowOpen ? null : top")) problems.push("a settings row stacks a second top bar on the chat bar");
   const slots = ["data-chat-files", "data-chat-input", "data-chat-mic"];
   if (slots.some((slot) => !composer.includes(slot))) problems.push("the shared composer has lost one of its three slots");
   const surfaces = [
@@ -215,6 +212,7 @@ function barDivergence(cwd) {
   ];
   for (const surface of surfaces) {
     const source = read(`src/components/willab/${surface}`);
+    if (!source) continue; // removed with its feature (backend N792)
     if (!source.includes("<ChatComposer") || source.includes("rounded-[28px]")) {
       problems.push(`${surface} must use the shared composer layout`);
     }

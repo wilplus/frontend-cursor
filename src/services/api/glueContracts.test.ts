@@ -41,8 +41,6 @@ import { fetchLineBankNext, recordLineShown } from "./lineBank";
 import { fetchBlockVariants, fetchIdealTextRevisions, selectBlockVariant } from "./blockVariants";
 import { setPartHelperWordsFromTake, setPartLock, setPartRootPhrase } from "./partLock";
 import { fetchArcFeedback } from "./arcFeedback";
-import { fetchVoiceAlbum, saveMomentNote } from "./voiceAlbum";
-import { fetchPracticeQueue, savePracticeAnswer } from "./voiceAlbumPractice";
 import { fetchParagraphHistory } from "./bookmarkHistory";
 import { clearLoungeThread, fetchLoungeHistory } from "./loungeMessages";
 import { reportMomentEvent } from "./momentEvents";
@@ -98,10 +96,6 @@ const CASES: Case[] = [
   ["setPartRootPhrase walk", () => setPartRootPhrase("a1", "p1", "words", { text: "words", start: 0, end: 5, whole: true }), { status: 200, json: {} }],
   ["setPartHelperWordsFromTake", () => setPartHelperWordsFromTake("a1", "p1", "go", 2), { status: 200, json: {} }],
   ["fetchArcFeedback", () => fetchArcFeedback("a1"), { status: 200, json: {} }],
-  ["fetchVoiceAlbum", () => fetchVoiceAlbum(), { status: 200, json: { projects: [] } }],
-  ["saveMomentNote", () => saveMomentNote("a1", "s1", "note"), { status: 200, json: { note: {} } }],
-  ["fetchPracticeQueue", () => fetchPracticeQueue(), { status: 200, json: { mine: [], general: [] } }],
-  ["savePracticeAnswer", () => savePracticeAnswer(CLIP, "yes"), { status: 200, json: {} }],
   ["fetchParagraphHistory", () => fetchParagraphHistory("a1", "p1"), { status: 200, json: {} }],
   ["fetchLoungeHistory", () => fetchLoungeHistory({ before: "c1" }), { status: 200, json: { messages: [], has_more: true } }],
   ["clearLoungeThread", () => clearLoungeThread(), { status: 200, json: {} }],
