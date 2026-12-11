@@ -791,6 +791,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-11 · N792 · The plan's BFF routes (`/api/v2/plan/`) are deleted. Their backend went in the first pass, so they already answered 404.
 - 2026-12-11 · N792 · the plan's way in (`plan/WayIn.tsx`) is deleted; the plan is gone for the speaker (backend N739, N790)
 - 2026-12-02 · N746 · The shared month grid now displays the talk date in English or Polish in [Speaking Coach Setup](feedback-walk-and-chat.md#speaking-coach-setup-n746).
 

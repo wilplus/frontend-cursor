@@ -427,6 +427,7 @@ Every prototype link in §1, in the order it first appears:
 
 ## 6. Changes
 
+- 2026-12-11 · N792 · The BFF routes of the AI voice (`/api/v2/user/ai-voice`, the confidence-practice AI voice and the Lounge moment's Voxtral routes) are deleted. Their backend went in the first pass, so they already answered 404.
 One line each, newest first: `date · N · what changed · PR`.
 
 - 2026-12-01 · N733 · Training guidance separates audible activation from the speaker's threat or challenge appraisal. Valence is outside Picker matching, coaching decisions and outcome checks · docs only
