@@ -440,6 +440,7 @@ The design is the prototype; the newest wins where two disagree.
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-11 · N792 · the coach pages (`src/app/coach/`) and the coach walk's chat row and Judge sheet are deleted: no human coach in the app; the founder labels on dev
 - 2026-12-10 · N778 · H0, J: the Training corpus admin is gone. No menu row, no `/admin/training-corpus`, no `/admin/corpus`. `/coach/corpus` goes to the CEO panel. The panel's import screens stay in the code; nothing in the menu opens them. The backend's corpus endpoints are unchanged · FE (this PR)
 - 2026-11-25 · N702 · "Pick the most confident" and "Which sounds surer" leave "Also waiting · blind": their sheets, rows and the founder's ⋯ on them are gone. "Do you hear it?" and "Pick the moment for feedback" stay; answers already given stay in the database · BE (N702 PR), FE (this PR)
 - 2026-11-16 · founder-approved shared app rail · A3's “column Will's chat fills” is the locked 1080px app canvas used by the global logo/hamburger shell, chat and project surfaces; every panel screen and sheet follows that rail, while narrower layouts remain fluid · FE (this PR)

@@ -484,6 +484,7 @@ Every prototype link in §1, in the order it first appears:
 
 ## 6. Changes
 
+- 2026-12-11 · N792 · the AI models consent page (`/account/model-improvement`, `ModelImprovementConsent.tsx`) is deleted with the AI models; data consent stays
 - 2026-11-25 · Isolated local baseline prototype (N697) · `Phase1AcceptanceFlow` accepts an explicit local transport while retaining its existing production actions by default. The local entry shows the same stored policy bytes, country choice and independent recording-consent tick, sends the same hashes through the normal processing-authorization endpoints, and rereads authorization before mounting the recording flow. The development bridge holds only the isolated founder test profile's credential on the server. The signed-in pilot entry checks the backend grant before mounting this same consent flow and uses the ordinary signed-in transport (N703). Founder-Approved: baseline app prototype requested in the valence recogniser chat and relayed to general design, 25 November 2026.
 
 One line each, newest first: `date · N · what changed · PR`.

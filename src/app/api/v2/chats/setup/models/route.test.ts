@@ -43,7 +43,6 @@ vi.mock("@supabase/ssr", () => ({
 }));
 
 const SAVED_IN = [
-  "src/components/willab/chats/hostsetup/HostSetup.tsx",
   "src/components/willab/chats/hostsetup/hostWork.ts",
 ];
 
@@ -90,7 +89,6 @@ describe("host setup models PUT", () => {
   it("every setup part the host saves has a PUT route", () => {
     const parts = savedParts();
     expect(parts).toContain("models");
-    expect(parts).toContain("walk");
     const missing = parts.filter((part) => !/export const PUT =/.test(readFileSync(putRoute(part), "utf8")));
     expect(missing).toEqual([]);
   });

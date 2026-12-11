@@ -64,13 +64,6 @@ Redeploy (same commit, new environment variables) skipped.","skip    -> ""skips 
 build   -> ""builds a code change, even after docs-only merges""
 redeploy -> ""builds a Redeploy of the same commit""
 unsure  -> ""builds when there is nothing known to compare with""",If removed: A wrong skip looks like a green deploy that changed nothing.
-src/app/admin/libraryAndErrorsGate.test.ts,Story,"As the founder, I want the exercise library and speaking-errors admin pages to answer only me, and coaches' old addresses to land there, so that coaches keep only what they need.","O1  A coach (any non-founder) gets Not Found on all three pages.
-O2  The founder gets the page itself.
-O3  Signed out, each page sends you to sign in and back to itself.
-O4  /coach/exercises and /coach/errors redirect to the admin pages.","O1 -> ""is Not Found for anyone but the founder, a coach included""
-O2 -> ""renders the page for the founder""
-O3 -> ""sends a signed-out visitor to sign in""
-O4 -> ""the coach's old addresses redirect to the admin pages""","CP3 A (founder 2026-10-06, decisions log N56.3)."
 src/app/api/_lib/backend.test.ts,Story,"As a speaker, I want every app-to-server call to carry my sign-in and fail with a plain message, so that I never see a broken screen or someone else's data.","O1  Signed in: the backend gets my token and its answer reaches me as is.
 O2  Signed out: 401 with the shared words, and no backend call at all.
 O3  The backend unreachable: 502 with the generic words.
@@ -178,20 +171,6 @@ O3  Tapped signed out, the coach's link goes to log in and back to the
 same link (WIL-93), once per tab.","O1 -> ""reads the one link and the links already sent""
 O2 -> ""keeps only take in the address""
 O3 -> ""sends a signed-out speaker to log in and back to the coach's link""",
-src/app/coach/corpus/corpusJudgeScreen.test.tsx,Story,"As a coach, I want an imported recording to open on the one Judge screen, save only my answer and move to the next unlabelled piece, so that judging is fast and blind.","O1  An import opens the walk's Judge screen and nothing of the workbench's
-labelling chrome (no note field, no Skip, no ""labelled"" count).
-O2  Never-2: before the coach answers, the sheet shows the question and
-the five answers, and no words of the piece, no id, URL, offset or
-window number.
-O3  An answer writes the ternary body only, then moves to the next
-unlabelled piece in payload order.
-O4  After the last unlabelled piece the sheet closes, back on the
-workbench.
-O5  A re-review piece still says so on its write.","O1, O2 -> ""opens on the Judge screen alone, blind: no chrome, no words, no id, URL or window""
-O3     -> ""an answer writes the ternary body only, then moves on in payload order""
-O4     -> ""after the last unlabelled piece the sheet closes, back on the workbench""
-O5     -> ""a re-review piece says so on its write""","Never-2; founder 2026-09-30 B9 / P2-16 (""one instrument in the product; the workbench's own chrome is deleted"")."
-src/app/legacyRoutes.test.ts,Story,"As a returning speaker, I want retired presentation links to land in project conversations, so old bookmarks remain safe and useful.",O1  The old audit/transcript and feedback paths redirect to /chat.,O1 -> both retired route modules issue the project-chat redirect.,
 src/components/AppMenu.test.tsx,Story,"As someone signed in, I want the ☰ menu to hold only what I need, without the retired personal invitation control, so that app admission and product sharing cannot be confused (N196, N365, N495).","O1  Signed in, the menu reads: my name and email (opening my profile),
 Settings, Tokens with the balance, then Sign out. No personal-link row,
 Lab or Log out.
@@ -255,13 +234,6 @@ O3 -> ""a refused request keeps the dialog and says so""
 O4 -> ""once on, names the day and cancels the backend's purge id""
 O5 -> ""a refused cancel says too late and removes the cancel; a failed one keeps it""
 O6 -> ""the training sentence ends the confirm only with an active training yes""",Founder 2026-10-05 (Q3a; N48.4 Q14 A; W5 A).
-src/components/account/ModelImprovementConsent.test.tsx,Story,"As a speaker, I want model-improvement consent recorded only when I tick and press Agree, so that nothing is agreed on my behalf (consent).","O1  Nothing is sent on load; Agree stays off until the box is ticked, and
-pressing it unticked sends nothing.
-O2  Ticked, Agree sends the grant once, against the exact status shown,
-and the page says consent is given.
-O3  A grant the backend does not confirm is not shown as given.","O1 -> ""sends nothing until the box is ticked""
-O2 -> ""records the consent only through the explicit action, with the exact status""
-O3 -> ""a grant the backend does not confirm is not shown as given""","Q7 (founder 2026-09-29), L3: only the checkbox here records a consent."
 src/components/account/PlanConsentCard.test.tsx,Story,"As a speaker, I want to turn the plan's personal questions on or off in Data & consent, and to be told only what was really deleted, so that I share how I feel only when I choose to.","O1  Nobody sees the card unless the backend says it applies to them (the
 switch, the ring) or it cannot be read.
 O2  Off, it says so and Turn on sends the yes; on, it says what Will asks.
@@ -354,11 +326,6 @@ O2 -> ""the app is for members: signed out goes home, waiting waits, a member ge
 src/components/legal/PublishedPolicyText.test.tsx,Story,"As a reader of the Privacy page, I want the stored policy or a plain ""could not load"" line, never an endless spinner or an old stand-in, so that I always know what I agreed to.","O1  The stored policy text is shown with its version number.
 O2  When no stored copy can be had, the ""could not load"" line is shown.","O1 -> ""shows the stored copy once it is published""
 O2 -> ""shows the unavailable line once the record answers without a copy""","Founder 2026-09-25, F3 = A."
-src/components/life/lifeGoalsLadders.test.tsx,Story,"As the founder, I want my life goals ladders on top of the Life Panel's Goals screen, with every version dated, so that my goals and my three bets are in one place.","O1  With a set goal, ""Life goals"" shows its ladder, ""Set on {date}"" and History, which lists every version newest first with its date; a tapped step opens the lens on that step.
-O2  Before the first goal is set, nothing new shows.
-O3  While a plan runs, the career ladder shows THIS WEEK with the plan's level, as a plain row, never a step to change.","O1 -> shows my ladders with every version dated
-O2 -> shows nothing before my first goal
-O3 -> shows this week's level from my plan, read-only",
 src/components/phone/PhoneNumberField.test.tsx,Story,"As someone giving my WhatsApp number, I want to find my country by its flag, name or code, so that I don't have to remember the code.","O1  Poland is chosen at the start; the list opens with Poland, then the
 United States, then every country A to Z.
 O2  Searching ""uk"" finds the United Kingdom; picking it gives the number
@@ -634,8 +601,6 @@ beside the words (its block holds the speaker's words and nothing else).
 O3  Never-1: nothing on the deck reads as a score, ratio, percentage or
 verdict, while the speaker's words are on screen.","O1, O2 -> ""shows the speaker's own words, one block per slide, unchanged""
 O3     -> ""renders no score, ratio, percentage or verdict, even with a tentative pending item""","Never-1. The per-paragraph lock button is gone from the page (lock 2026-10-12, section 4): a paragraph is the tap target and the lock lives in its sheet, so no lock-control count is pinned here."
-src/components/willab/VoiceAlbumMoment.test.tsx,Story,"As a speaker opening a moment in my Voice Album, I want to see the whole history behind it, so that I can see where it came from.","O1  Opening History loads the moment's history and shows its events;
-it never stays on the spinner once the history has arrived.","O1 -> ""opening History shows the history's events""","Founder 2026-09-18: ""I want the whole history"". An earlier build dropped the answer and spun forever."
 src/components/willab/WillQuestion.test.tsx,Story,"As a speaker in the Lounge after a Take, I want Will's one question to come with answers I can tap, or answer in my own words, so that I answer in a second and my next Take is never held up.","O1  While it is the newest bubble, the question shows its answers, the
 most likely last, nearest the thumb and filled (N371), and no Skip
 (N296: not answering is allowed); a tap goes to the backend
@@ -762,45 +727,6 @@ O2  On mine, the pencil opens my About to type in; Save keeps it and says
 O3  On mine, Edit turns my name and who I am into fields; Done keeps them.","O1 -> ""their profile shows who they are and what we shared, and cannot be edited""
 O2 -> ""the pencil edits my About and Save keeps it""
 O3 -> ""Edit changes my name and role, Done keeps them""",
-src/components/willab/chats/WidgetChat.test.tsx,Story,"As someone on a host's website, I want to write to them there at once, as their chat lets me, and sign up after asking to get their answer, so that the website chat is their own chat on the public side (backend N591, N595, N606, N610; amending N567 and N569).","O1  The pill reads ""Ask {name}""; opened, the host's welcome shows, with
-no consent card and no ""Agree and start"": nothing is sent until I
-write, and my first message makes my chat in one call, with the
-message in it, kept in this browser (WID-13 as N595 item 1 has it).
-O2  No fixed greeting and no fixed questions: the host's own welcome,
-drawn as the host's words with no assistant's mark, and their own
-questions come, tapped one at a time above the bar (""Yes"" to ""Are you
-in a hurry?"" opens a date with Send); nothing says the host answers
-""out loud"" (WID-14, WID-15, WID-16).
-O3  The bar is two places, the same whether or not a question waits
-(N610): ""+"" on the left, always, and ""Ask {name}"" in the middle, a box
-where the chat takes typing, a black button where it does not; no
-emoji in the bar and no mic on the right. A question's taps sit above
-it, ""Not now"" under them. Where the chat takes no typing, the button
-makes my chat and opens the sign-up, since asking is recording there;
-signed up, it and ""+"" open the chat in WillpowerLab. After the host's
-recorded answer, the three thanks come above the bar; one tap sends
-it and they go.
-O4  After asking, the sign-up step in N595's signed words: ""To get
-{name}'s answer, sign up."" and ""The first notice of the answer comes
-to your phone or email. After that, this chat is yours."", with ""Sign
-up"" and ""Not now""; Not now leaves ""Sign up"" by ""with WillpowerLab""
-(WID-17, WID-18 as N591 replaces them; WID-29).
-O5  ""Sign up"" opens the join page in a new tab, carrying my chat (WID-29).
-O6  Signed up: ""Signed up. The first notice of the answer comes to your
-phone."" (or ""… email.""), and the host's voice answer shows with ""Read
-it"": closed by default, it opens the words and ""Hide"" closes them
-(WID-28, N576 item 1); a voice answer with no words shows none.
-O7  Only my browser holds my chat: every read and write carries my secret
-in its header, and a chat the backend no longer knows (a replaced
-link) is forgotten here (WID-25).","O1 -> ""WID-13: no consent card, and my first message makes my chat""
-O2 -> ""WID-14, WID-15, WID-16: the host's welcome and own questions come, tapped above the bar, with no fixed ones""
-O3 -> ""N610: the bar is + and the box, the same while a question waits, Not now under its taps""
-O3 -> ""N610: with typing off, the black Ask Tomek makes my chat and opens the sign-up""
-O3 -> ""N610: signed up, + opens the app, no mic, and the host's recorded answer brings the three thanks""
-O4 -> ""WID-17, WID-18, WID-29: after asking, the sign-up step in N595's words, and Not now leaves Sign up by the foot""
-O5 -> ""WID-29: Sign up opens the join page with my chat""
-O6 -> ""WID-28: signed up, the line says where the notice goes, and the host's voice answer opens its words behind Read it""
-O7 -> ""WID-25: every call carries my secret, and a chat the backend forgot is forgotten here""","The founder, 9 November 2026 (N591): ""There's really no difference between the widget and the normal chat. It's just that the chat is placed on the public side.""; 10 November (N595): the consent card, ""drop!""."
 src/components/willab/chats/assistantLabel.test.tsx,Story,"As someone who invites people, I want each chat with a person to say whose assistant answers there, so that whoever joins knows an AI answers for me (backend N578 item 1, N580 items 1 and 3; behind the ring row chat_builder, N579 item 2). The join page is three lines (N601; its own story is JoinPage.test.tsx).","O1  HOST-N578-1: with the ring, a chat with a person in my list has the
 assistant's mark on the circle, named ""Tomek's assistant"" for a
 screen reader, and no ""Tomek's assistant"" beside the name (the
@@ -829,55 +755,6 @@ with me, under their own question quoted, with the match's colour.","O1 -> ""HOS
 O2 -> ""HOST-N584-2: one recording goes to the bundle's route, at once""
 O3 -> ""HOST-N584-3: the answer comes under the asker's own question, with its colour""
 O4 -> ""HOST-N602-2: See who asked opens the sheet, and Split them up moves the picked questions out""","""how do we bundle the people who have similar questions ... so that I can answer it to that whole group with my one recording?"" (founder, 9 November 2026, N584)."
-src/components/willab/chats/chatBar.test.tsx,Story,"As someone in a host's chat or a chat with another person, I want the bar to be two places, the ""+"" and the one thing to do now, so that I always know what to do next: ask, answer, or say thanks (backend N610, the locked page ""The Bar, To Lock""; replaces N600's bar and, for these chats, N483's three emoji in the middle).","O1  BAR-N610-FE-1: the bar holds two things and nothing else: the ""+""
-(named ""Add"") and one black ""Ask {name}"" while nothing is asked, in a
-chat with no host, a host's chat that takes recordings and one that
-takes only taps; it is never disabled, opens ""Ask {name}"", and there
-are no emoji and no mic in the bar.
-O2  BAR-N610-FE-2: when the chat asks, the middle answers: ""Record your
-answer"" where the chat takes recordings, handing the recording
-screens the question; where it takes only taps the middle stays
-""Ask {name}"". Answers to tap sit above the bar with ""Not now"" under
-them; ""Not now"" takes them away until the chat is opened again and
-the system keeps the decline.
-O3  BAR-N610-FE-3: after a person's recorded answer, three thanks to tap
-above the bar, 👀, 👍 and 🙏, the last filled; one tap posts
-{""kind"":""emoji"",""body"":…}, shows it at once, large, with its meaning,
-and the taps go; none after the assistant's message, none while
-something is asked, and none again once my thanks is the newest.
-O4  BAR-N610-FE-4: the ""+"" sheet. Nothing asked: ""Ask {name}"" with
-""Record your question"" (the default presentation) and ""Send a photo"",
-which posts the photo picked to the chat's photo route and shows it.
-While the chat asks: ""Answer {name}"" with ""Send a photo"" and no
-""Record your question"".
-O5  BAR-N610-FE-5: typing is on where the host's read says the host
-chose Type (`host.answer_with.type`); a chat with no host, a host
-read with no `type`, or a backend without the host's route (404),
-has no box. Nothing asked:
-the box ""Ask {name}"" (recording on too: still the box), and the
-words go as {""kind"":""text"",""body"":…}, shown at once. Asked where
-recording is on too, ""Record your answer"" keeps the middle and ""Type
-your answer"" behind the ""+"" opens the box; asked where only typing
-is on, the box ""Type your answer""; typed words that answer go with
-`to`, the waiting question's id (one to tap included), and the
-answer comes back with the host's next lines. No thanks taps: you
-type your thanks.
-O6  BAR-N610-FE-6: a question that asks for a photo
-(`meta.setup.kind === ""photo""`) puts ""Add a photo"" in the middle; the
-photo picked goes to that question's own photo route, and the photo
-comes back with the host's next lines.
-O7  BAR-N610-FE-7: typed words are never lost. A send the backend
-refuses (the chat takes no typing, the question takes a pick, it was
-answered already, no such route) or that never reaches it puts the
-words back in the box exactly as typed, the box still there and the
-caret in it (""Type your answer"" opened from the ""+"" stays open), and
-no new words show on screen.","O1 -> ""BAR-N610-FE-1: two places, the + and Ask {name}, while nothing is asked""
-O2 -> ""BAR-N610-FE-2: the chat asks and the middle answers; taps above the bar, Not now under them""
-O3 -> ""BAR-N610-FE-3: thanks is one tap after a person's answer, never after the assistant, never twice""
-O4 -> ""BAR-N610-FE-4: the + sheet asks, answers and sends a photo""
-O5 -> ""BAR-N610-FE-5: the box types where the host chose Type""
-O6 -> ""BAR-N610-FE-6: a photo asked for takes Add a photo in the middle""
-O7 -> ""BAR-N610-FE-7: typed words a send refuses come back to the box as typed""","The founder locked the two-place bar on 10 November 2026 (""ok lock that"", backend N610) after a morning of drafts; N600's bar, built that morning, put a mic on the right and kept the emoji."
 src/components/willab/chats/chatLens.test.tsx,Story,"As a speaker, I want a strength, a life goal, my why or the Sunday note to go on in my chat, not in a screen of its own (backend N691 item 5).","O1  In the chat, the lens's lines and answers are bubbles at the
 thread's end with its taps. Input uses the composer slot. On
 close, the conversation stays and the taps go.
@@ -885,138 +762,15 @@ O2  Where there is no chat (the Life Panel's pages), the lens draws
 its own frame.","O1 -> ""runs in the chat and stays after it closes""
 O2 -> ""keeps its own frame where there is no chat""",
 src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,Personal chats and project chats open from the same navigation.,
-src/components/willab/chats/coachbuild/coachBuild.test.tsx,Story,"As the founder, I want to build the speaking coach from today's coach, one question at a time, and a paste must not run.","O1  The builder opens on the parts, and a signed line stays locked.
-O2  A paste that calls eval is kept as not live.","O1 -> starts from today's coach and keeps a locked line
-O2 -> keeps a paste that calls eval as not live","The Chat Builder has to edit the coach in words, and a paste must not become running code (phase 1 of the Chat Builder)."
-src/components/willab/chats/devMode.test.tsx,Story,"As a host in Build, the bar under the tabs is the two tabs and nothing else: no Speaking coach chip and no Developer mode row (backend N648 still draws its own screens when they are opened).","O1  Build's bar has neither a Speaking coach chip nor a Developer mode
-row, whether or not the dev read answers.
-O2  A week with fewer than five people reads ""fewer than 5"", and a chart
-that could not be counted is drawn as not counted, never as zero.","O1 -> ""Build has neither a Speaking coach chip nor a Developer mode row""
-O2 -> ""N648 a hidden week reads fewer than 5, and a chart with no weeks is not counted, never zero""",
-src/components/willab/chats/hostChat.test.tsx,Story,"As someone who invites people, I want to set up my own chat in Will's chat and change it in a builder, and whoever joins through my link to meet my welcome first, as my assistant's, with who I am on top, so that people are met my way (backend N578, N579, N582, N586, N590; behind the ring row chat_builder, N579 item 2).","O1  HOST-N578-7: as a tester, the builder opens on ""Tomek's assistant""
-with Artur's five to start from, and Save sends only what is mine to
-set (the welcome, the questions, how people answer, and the about,
-fit and model kept as they were); a refusal shows the backend's own
-sentence; without the ring (404) the builder draws nothing.
-O2  HOST-N590-8: someone who joined my chat reads, on top, who I am and
-what they can learn with me, in my words, and my welcome as my
-assistant's message, labelled ""Tomek's assistant"" with its mark; a
-chat whose host is null (no ring, no recipe, or no route) is as it
-was.
-O3  HOST-N582-10: in Will's chat, the setup is drawn in the backend's
-words: Will's question with its answers to tap while it is the newest
-bubble (""Set up my chat"", ""Record"", ""Type"", ""Tap answers"", ""Any of
-these""), a tap posts {to, picked}; typed words answer the question
-that waits for words ({to, said}); after ""Your assistant is live.""
-""Set up my chat ›"" opens the builder.
-O5  HOST-N582-11: typed words under a setup question that takes taps
-only are an ordinary message to Will; words the setup refuses come
-back to the box; Will's offer, once newer bubbles came under it,
-carries ""Set up my chat ›"", which begins the setup again, until the
-assistant is live.
-O4  HOST-N586-5: Will's offer is asked of the backend once, only for a
-tester with no recipe; with a recipe, or without the ring, it is not.","O1 -> ""HOST-N578-7: the builder starts from Artur's five, saves what is mine, and is nothing without the ring""
-O2 -> ""HOST-N590-8: the joiner meets the host's welcome first, as the assistant's""
-O3 -> ""HOST-N582-10: Will's setup of my chat, one question at a time, in the backend's words""
-O5 -> ""HOST-N582-11: typed words the setup refuses come back; the offer, once scrolled away, begins the setup again""
-O4 -> ""HOST-N586-5: Will offers the setup once, only to a tester with no recipe""","Every inviter has a chat of their own, set up in Will's chat (founder, 9 November 2026, N578 to N582, N586, N590)."
 src/components/willab/chats/hostChatMessages.test.tsx,Story,"As a person on the chat builder's ring recording Takes in my chat with a speaking host, I want the host's own messages in that chat too, each in its place among my Takes, so that nothing I had in the chat is gone once it shows my Takes (backend N648 item 8).","O1  Host messages appear in timestamp order among the Take rows.
 O2  A Take appears once when its member row references its existing coaching exchange.","O1 -> ""N648-8 the host's messages lie among the Takes by time""
 O2 -> ""keeps the member's messages and shows a Take made here only in its coaching exchange""",
-src/components/willab/chats/hostsetup/hostSetup.test.tsx,Story,"As the first person ever on WillpowerLab, nobody's invitee, I set up a chat with Will one decision per screen, Keep or Change, typing in Will's chat when words are needed; I test it as my people will, open it, and change it later by telling Will (backend N612, N616 to N618; the blank setup's stories FIRST-02 to FIRST-22).","O1  Each screen shows the locked prototype's words, and each Keep reaches
-the backend as one part in the recipe v2 shape (backend #1893).
-O2  Change cycles Will's suggestions with no call; Back keeps the answer.
-O3  Below the ring the read is 404 and no way in opens anything.
-O4  The setup reads as a chat: each step answered stays above, Will's
-lines and my answer as my own bubble; typing is the app's bottom bar;
-Back takes the answer of the step asked again away (backend N647 item 9).","one test per story, named by its id",
-src/components/willab/chats/hostsetup/needsYou.test.tsx,Story,"As a host with the chat builder's ring, my chat is built in Build: ""Your chat"" holds its parts and what needs me about it (the answers Will drafted, a model left out, a changed price); ""AI models"" holds the models and everything I teach, my speakers' moments among it, so a coach always reaches them; Live is my chat as people meet it. The list of chats holds Will and people only, and I send drafted answers one per screen, changing the words where I want (backend N629, N642, N643).","O1  Drafted answers, one per screen, in N629's words; Change sends my own
-words, Back never sends a sent one twice; then ""All sent."" and Done.
-O2  Build's ""Your chat"": Will's line and the parts, each opening its step
-and coming back to Build; the answers to send under them; without a
-chat, ""Your chat"" opens the setup at ""What do you do?"".
-O4  A model left out today for want of tokens is a line to read in Will,
-one of the things that need me (backend N630 item 1).
-O5  A model whose price changed is a line in Will with Keep and Drop; one
-tap saves the chat's models and the line goes (backend N633 item 4).
-O3  With the ring the list has no ""Your queue"" and no ""AI models"" rows,
-and its pinned row is my own chat under its name with its hello
-(""Your chat"" before there is one); without it, as it was.
-O6  A ring coach reaches the moments from Build's AI models in every state
-(no chat, Live, Build); someone who is not a coach has no such line.
-O7  AI models: the models and what is taught, each opening where it is
-worked today, and Start your own; Live is the test chat under the
-chat's name with ""You run this chat."", the switch only once there is
-something to try.
-O8  AI models shows the queue's tasks as models with what waits, each
-opening the queue (backend N642 item 6); ""Images, coming."" is gone,
-even when the backend still lists it (backend N702).","O1 -> ""N629-3 drafted answers: one per screen, Change sends my own words, Back never sends twice""
-O4 -> ""N630-1 a model left out today because the host is out of tokens gets its line in Will""
-O5 -> ""N633-4 a changed price: Keep keeps the model at the new price, Drop drops it, each line then goes""
-O2 -> ""N642-3 Build's Your chat: Will's line, the chat's parts, each opening its step, then the answers to send; what is taught is not here""
-O2 -> ""N642-3 a part opened from Build opens its step, and Keep comes back to Build, not to the parts""
-O2 -> ""N629-1 without a chat of the new setup, Your chat opens the setup at What do you do?""
-O3 -> ""N642-2 for the ring the pinned row is one's own chat, its circle, name and hello; Your chat before there is one; without the ring as it was""
-O6 -> ""N642-5 a ring coach always reaches the moments from their chat: Build's AI models, with or without a chat, from Live too""
-O6 -> ""N642-5 someone who is not a coach has no moments line in AI models""
-O7 -> ""N642-3 AI models: the models and what is taught, each opening where it is worked today, and Start your own""
-O8 -> ""N642-6 AI models shows the queue's tasks as models, each opening the queue; nothing is listed as coming (N702)""
-O7 -> ""N642-3 Live is the chat as people meet it, under its name with You run this chat.; the switch shows only once there is something to try""",
-src/components/willab/chats/hostsetup/oneTopBar.test.tsx,Story,"As a host with the chat builder's ring, what I open from Will's lines has one top bar, the back arrow and its name, and Back brings me back to Will's chat, where I came from (backend N639).","O1  ""Your chat"" opened from Will's chat opens over his chat, under the
-chat's own header: back, the circle, ""Lena's chat"", ""You run this
-chat."", and Live / Build. The arrow on its first screen brings me
-back to Will's chat, and so does the phone's Back.
-O2  The drafted answers say ""Answers to send"" in that bar, and Back
-returns to Will's chat.","O2 -> ""N639 Your chat opened from Will has the one bar, and Back returns to Will's chat""
-O1 -> ""N639 Your chat opened from Will has the one bar, and Back returns to Will's chat""","Backend N639 items 1 and 2. Not a style check: which control there is, what it says, and where Back goes."
-src/components/willab/chats/hostsetup/talkAudit.test.tsx,Story,The talk is scored by driving it. Finishing it writes the coach the screens read. A shop chat sets every field the builder has.,"O1  Thirteen taps build the Speaking Coach, then Say go. The saved
-document matches the fixture, and the screens read it.
-O2  A shop chat sets all four sends, an assistant, price 1, a training
-machine, the hedge model, another model and a checked paste.
-O3  The brief offers four jobs, not You decide. The host answers
-the rest one at a time. A tap on an earlier answer changes it.
-A targeted edit, chips and Publish stay on this device.
-O4  The technical score is printed from the fixture and the shop fields.","O1 -> ""fifteen taps build the Speaking Coach""
-O2 -> ""the shop chat sets price, model and paste""
-O3 -> ""an earlier answer changes, then a targeted edit, chips, and publish stay on this device""
-O4 -> ""prints the technical score from the fixture and the shop fields""",
-src/components/willab/chats/hostsetup/talkBuild.test.tsx,Story,"As a host, I build my chat by talking or tapping, one question at a time. A tap on an earlier answer changes it.","O1  What do you do? offers four jobs above the box. A tap sends it.
-Tapping that answer opens the four jobs again.
-O2  Yes and no walk They send one kind at a time. There is no See the
-list on this screen.","O1 -> ""four jobs sit above the box, and an earlier answer opens them again""
-O2 -> ""Yes and No walk the send kinds, and this screen has no list""",
 src/components/willab/chats/hostsetup/visitor.test.tsx,Story,"As someone who opens a chat set up with the blank setup, I meet the host's hello and taps, send in the way the host takes, get back what the host chose with each model's line naming whose model it is, and may say whether it was useful without it ever standing before my next message (backend N616 items 4 to 6, N618 item 8; VIS-01 to VIS-06).","O1  What the backend's host read and reply rows carry (the recipe v2
 contract, backend #1893) is what the visitor sees, in its words.
 O2  ""Was this useful?"" never takes the bar away.","one test per story, named by its id",
 src/components/willab/chats/humanCoachHandoff.test.tsx,Story,I want to ask Artur to review this Take privately.,I see the selected Take before I confirm the handoff.,"""sends only the confirmed Take to Artur""","N688, offer and confirmation in the same chat."
-src/components/willab/chats/lockedBars.test.ts,Story,"Build, a row's chat and the talk wear the same top bar and the same bottom bar as every other chat.","O1  The locked bar is the content rail, 60px, with the chat's own
-composer. The builder does not draw a second one.","O1 -> ""the builder uses the locked top bar and the locked composer""",
-src/components/willab/chats/loungePlace.test.tsx,Story,"As someone with the chat builder's ring, the one Lounge is three chats: Will (the model, the chat's setup, what needs me) with the text field always; the speaking chat with my Takes and the text field by default; Principles with its rows and the text field. Without the ring it is one chat, as it was (backend N635, N636 items 1 to 5).","O1  The speaking chat has the normal text composer at rest, switching to a
-recording control only when a current task explicitly needs speech; its
-Take rows and plan dock remain. Will and Principles stay chats in words.
-Without the ring, the original record dock remains.
-O2  What I type or tap in a chat says which chat it is, so it lands there.
-O3  ""Copy my link ›"" and ""Your questions for people who join ›"" leave the
-way in's ""You're set."" row in the speaking chat and show in Will's.
-O4  A typed turn tells the backend its chat, so both its rows stay there.
-O5  A plan row's ""See your plan"", ""Change"" or a call to book, tapped in
-Will's chat or Principles, opens the speaking chat first, where its
-sheet is drawn, so the tap never looks dead; in the speaking chat, and
-without the ring, it only opens the sheet. (The door's side, that it
-opens the chat asked for: chats.test.tsx ""N636-1"".)
-O6  A row of a host's chat that takes Takes (place ""chat"", N648 item 8)
-shows only in that chat, never in Will, Speaking coach or Principles.","O1, O2 -> ""N636-2""; O3 -> ""N636-3""; O4 -> ""N636-4""; O5 -> ""N636-5""; O6 -> ""N648-8""",
-src/components/willab/chats/ownChatHome.test.tsx,Story,"As a host, I want to start my own chat from the list, pick its icon, and copy its link, so people I share it with can use it.","O1  Published chats open directly.
-O2  A speaker can start a new project after deleting Speaking Coach.
-O3  The share control copies /c/<id>, or the host's join path when
-one already exists, and says Link copied.
-O4  The circle starts as the initial, can be an emoji, and wears the
-three-dots badge at about 40% of the avatar.
-O5  A new specialist chat can reopen its saved structured reply in place.","O1 -> ""opens a published chat directly without Builder setup""
-O2 -> ""can start a fresh project after deleting Speaking Coach""
-O3 -> ""Share copies the public link""
-O4 -> ""the icon defaults to the initial and the badge is forty percent""
-O5 -> ""a specialist reply keeps its artifact through a legacy save and reload""",
+src/components/willab/chats/lockedBars.test.ts,Story,Every chat wears the same top bar and the same bottom bar.,"O1  The locked bar is the content rail, 60px, with the chat's own
+composer.","O1 -> ""the chat uses the locked top bar and the locked composer""",
 src/components/willab/chats/ownChatList.test.tsx,Story,"As a speaker, I want my own chats in one sidebar, without a dedicated coach entry (backend N732).","O1  Personal conversations have one flat list.
 O2  Opening a plain chat opens the coach's pane on that chat; opening a
 project's chat opens its project.
@@ -1052,37 +806,6 @@ matter"", each with the way into that person's chat, which opens it.
 O2  HOST-N587-2: without the ring, or for a Take sent nowhere (404), and
 under a Take someone else sent me, nothing is gathered or drawn.","O1 -> ""HOST-N587-1: my Take's answers, gathered under it, under the two headings""
 O2 -> ""HOST-N587-2: nothing under a Take without the ring, nor under theirs""","""if you send them the request and they all answered, you should be able to receive all of them"" (founder, 9 November 2026, N587)."
-src/components/willab/chats/training/trainingPanel.test.tsx,Story,"As the founder, I want to train the moment picker and the intervention picker one question at a time, so that the only thing I do is say which clip needs feedback and what it should get.","O1  Screen 1 shows up to three clips of one recording and asks ""Which one
-needs feedback?""; picking one opens Screen 2, ""What should it get?"".
-O2  A tool saves the clip as needing feedback with that tool, then the
-next three clips come; ""None needs it"" saves every clip of the three
-as needing nothing.
-O3  Your past answers lists what was saved, and Undo removes it.
-O4  More than one fix can be picked; Sniper keeps its pace and pause
-places, Rephrase keeps the better words next to the app's suggestion
-(backend N705).
-O5  AI Audio: the founder records the line the right way, hears it back
-in their own voice copy, and Keep saves the words they said (N706).
-O6  Waiting room replaces Act it and the Corpus tab. A moment shows its
-name, Act it, its length, and whether the VV suite is off or active (N722).
-O7  The library plays the exact accepted After, and the linked human correction
-has its own player. Measure appears only before VV is available (N723).
-O8  On a labelled clip, Generate the right way shows the new line and
-plays the audio; In their voice is a separate click, and Approve
-keeps it (N712, N713).
-O11 The shared chat mic shows recording start, elapsed time and a finished
-draft before the moment is saved. A check that cannot get through leaves ""Writing out your words…"" and
-says it could not finish. Try again asks after the same recording,
-and the words show without loading every acted recording (N719).
-The new moment appears in its Waiting room filter, then shows its VV suite.","O1 -> ""one question per screen""
-O2 -> ""a tool saves the clip and its tool; None saves the three""
-O3 -> ""past answers can be undone""
-O4 -> ""several fixes, each shaped before it is kept""
-O5 -> ""AI Audio is said the right way and heard back in your voice""
-O6 -> ""the waiting room lists a moment and opens its before and after""
-O7 -> ""the waiting room lists a moment and opens its before and after""
-O8 -> ""generate the right way shows the line and plays it""
-O11 -> ""a dropped check can be tried again, and one recording is enough""","Backend N704: the founder's whole Training panel. Backend N722: the Corpus tab is gone. Waiting room and Library take its place, and Act it's place. Backend N719: a dropped check says so, and Try again asks after the same recording."
 src/components/willab/chats/useChats.test.tsx,Story,"As a speaker, I want a current chat read before any retained rows, so an old list never flashes over the current state.",The kept list is fallback-only when the current read fails.,"The retained people-chat read remains a backend side effect without
 becoming the primary Speaking Coach IA.",
 src/components/willab/coachLinkTake.test.tsx,Story,"As a speaker whose coach left a word on an earlier Take after I recorded a newer one, I want the WhatsApp or email link to open my coach's feedback on the Take the word was written on, with the word, so that the coach's link opens the coach's feedback.","O1  A link naming its Take (`&take=`) opens the coach-only walk on that
@@ -1220,26 +943,6 @@ O2  The row opens the questions in their groups; I change a question or a
 tap answer, or fill an empty slot, and Save sends only what changed;
 a refusal shows the backend's sentence and keeps my words.","O1 -> ""the founder's queue has Will's questions under the blind lists; a coach's has none""
 O2 -> ""Save sends only what changed, an empty slot takes a question, and a refusal says why""","Founder 2026-10-20 (N83): ""show me where would you add it in the coach panel … below the users""; prototype https://claude.ai/artifact/WLZ1KY6dX1RBLXiNU73F9N, ""OK""."
-src/components/willab/coachwalk/coachChatRow.test.tsx,Story,"As a coach, I want my way into the queue to be a row in my list of chats, not two buttons fixed at the bottom of Will's chat, and to tell me at once, and truly, whether someone waits.","O1  No line shows until the queue is read; then ""Open your queue"" with
-the new look, and no number.
-O2  Coming back shows the remembered state right away.
-O3  ""Nobody is waiting for you."" shows only when the queue was read empty.
-O4  The row is named by the job in my profile, ""Your queue"" without one.
-O5  Tapping the row opens Your queue; its last card opens Speakers; Will's
-chat keeps no coach button.","O1 -> ""shows no line until the queue is read, then Open your queue, new, with no number""
-O2 -> ""coming back shows the remembered state right away""
-O3 -> ""says nobody is waiting only once the queue was read empty""
-O4 -> ""is named by the profile's job, or Your queue""
-O5 -> ""the row opens Your queue, and its last card opens Speakers; the door draws nothing of its own""","Founder 2026-10-18 (never ""Nobody"" before it knows); backend N521, 5 November 2026 (the way in is a row in the list of chats)."
-src/components/willab/coachwalk/coachJudgeSheet.test.tsx,Story,"As a coach, I want the Judge sheet to show only the question and five answers and to save once on tap, so that I judge blind and move on fast.","O1  Never-2: the sheet holds the question, its caption and the five
-answers, and nothing else of the moment.
-O2  A tap saves once and hands off at once with the save in flight; the
-moment's read the save returns goes to the walk and is never painted
-on the Judge sheet.
-O3  A refused save brings the sheet back with the refusal's sentence and
-reports it; the next tap saves again.","O1 -> ""shows the coach's words, the speaker's five pills, and nothing of the moment""
-O2 -> ""saves once on tap and hands off at once, the save in flight (C1)""
-O3 -> ""reports a refused save with its sentence and lets the coach answer again""",Never-2 (BLIND COACH): the passage is withheld until the rating is saved.
 src/components/willab/deckFeedbackWalk.test.tsx,Story,"As a speaker reviewing feedback, I want the walk to open on my first praise, move through its chat with ‹ ›, save helper words through the deck, and ask a guest to sign up, so that feedback flows into my next Take.","O1  Review feedback opens the walk on the first praise; the bar names
 its slide by the slide's title in my deck (backend N397).
 O2  The arrows move through the walk's chat, step by step, without
@@ -1533,36 +1236,6 @@ O3 -> the strength again links to the Life Panel",
 src/components/willab/loungeYourWhy.test.tsx,Story,"As a speaker, I want to write my why, my vision and how I want to treat people once in my own words, and see one of them each day, so that I remember why I do this.","O1  Start opens the lens; three questions come one at a time, each with Skip; Will drafts each line only from my words and quotes them; Accept or my own words keep it, and ""Noted. Your why is set."" (backend N255 Q1, Q2).
 O2  The day's why's › opens that line as it is now; my change is kept, dated (Q6).","O1 -> sets my why from my answers, one question at a time
 O2 -> the day's why opens its line to change it",
-src/components/willab/models/modelApi.test.tsx,Story,"As a business, I want to read a ready model's card, try it, take a free test key that I see only once, put it in my product with the code, and follow my month's usage; as a model's founder, I want to set its price with − and + and see where the money goes; as a teacher, I want to see my earnings; and as its owner, to download its data; all in the locked prototype's words, in tokens, never in euros (backend N528, N531, N566, N577, N583; App Model MOD-39 to MOD-48, MOD-51). Before the backend has the routes, or below the ring, no way in shows.","O1  Every way in (the list's ""Use it"", the page's ""Try it"", ""Use it in
-your business"", ""Set your price"", ""Your usage"", ""Download its data"",
-""Your earnings"") hides while its route answers 404.
-O2  Each story's Then holds with the backend's exact words (the BFF answers
-with what services/model_api.py builds, modelApiFixtures.json), and
-prices read in tokens.
-O3  The key is shown once: after ""I copied it"" it is on no screen, and
-only a test key is ever asked for (no live charge).","O1 -> ""before the backend has the routes …""
-O2 -> one test per story, named by its id
-O3 -> ""MOD-42 …""",The App Model's stories are the contract the founder compares the code with (backend N574); hiding on 404 keeps the screens safe to merge before backend #1866 and its migration.
-src/components/willab/models/modelSetup.test.tsx,Story,"As a person in ring 6, I want to start a model of my own one step at a time, in three chapters with a thin bar, keep my draft when I stop, be told when a model like mine exists, shape what it does, its scale, its question, its AI, its rules, my data, its exam, its teachers' journey, answer its first 10 myself and share it; then see on its page what needs me; and answer an invite, add an example and act on my models from my profile, all in the backend's words, so what I know becomes a model without any screen adding words of its own (backend N528, N563, N566, N570, N571, N582, N585; App Model MOD-20, MOD-21, MOD-24 to MOD-38, MOD-49 to MOD-51, MOD-54, MOD-55).","O1  Each story's Then holds with the backend's exact words: the BFF answers
-with what services/model_setup.py and services/model_launchpad.py
-build (setupFixtures.json, made by running them).
-O2  Each answer reaches the backend in the shape its handler reads
-(services/model_setup_store.py, model_launchpad_store.py).
-O3  Every way in hides while its route answers 404: ""Start your own"", an
-invite, a profile's actions.
-O4  The owner's first 10 are answered on the teachers' screen with no
-guess of the model's (Never 2).","O1, O2 -> one test per story, named by its id
-O3 -> ""… 404 …""
-O4 -> ""MOD-55 …""",The setup's routes (backend #1867) and the launchpad's actions (#1869) may reach production after this; nothing shows before they answer.
-src/components/willab/models/models.test.tsx,Story,"As a person in ring 6, I want to find AI models under my chats, open one, come through its door and teach it from one queue, and see the models I started and teach on my profile, in the locked prototype's words, so that what I know teaches a model without the machine's guess ever leading me (backend N528, N563, N566; App Model MOD-02 to MOD-23, MOD-49, MOD-50). Below the ring nothing of it shows.","O1  Below ring 6 (every /v2/models route answers 404) no row, no section
-and no invite card is drawn.
-O2  Each story's Then holds with the backend's exact words (the BFF answers
-with what services/model_launchpad.py builds, modelsFixtures.json).
-O3  A teacher's screen asks for the queue and the model's recipe only:
-nothing of the machine's read is fetched or drawn, before or after an
-answer (Never 2).","O1 -> ""below the ring … nothing"", ""an invite … 404"", ""the profile … 404""
-O2 -> one test per story, named by its id
-O3 -> ""MOD-09 …""",The App Model's stories are the contract the founder compares the code with (backend N574); the ring keeps the screens safe to merge before backend #1863 and its migration.
 src/components/willab/nextTakeOffer.test.tsx,Story,A speaker can start the next Take when a chat reply offers it.,"O1  The offered link uses the interface language.
 O2  A subsequent Take starts private.","O1 -> ""uses the UI language and shows a single link on an explicit next Take offer""
 O2 -> ""starts private regardless of earlier recipients and bounds the sharing lookup""","Founder, 23 November 2026, N682. N626 governs sharing."
@@ -1812,11 +1485,6 @@ O5 -> ""N655 keeps a failed optimistic row retryable and reconciles the same cli
 O6 -> ""N655 keeps a short user turn beside a structured response until reconciliation""
 O7 -> ""keeps intentionally repeated identical sends as separate idempotent rows""
 O7 -> ""does not reconcile a repeated quick answer against an older identical row""","The walk's end reads the chat again whatever the summary's answer (C9, D4, B8), and on a dropped connection that read fails too. A returning speaker opening the iPhone app offline saw the new speaker's hello and thought their history was gone."
-src/components/willab/useReadoutPartHandlers.test.ts,Story,"As a speaker, I want Delete on the landing text to lift the paragraph's lock, and words from an earlier Take to save there too, so that the landing copy acts like the main page.","O1  Delete lifts the lock on that paragraph and the text is read again.
-O2  Never 5 (helper words stay until the speaker picks new ones): words
-picked from an earlier Take are saved on that paragraph, and its old
-in-text span is cleared only after the save succeeds.","O1 -> ""Delete lifts the lock on the paragraph""
-O2 -> ""words from an earlier Take save on the paragraph""",F1 Repair Plan Phase 5: the landing copy was missing these handlers.
 src/components/willab/useStatusHydration.test.tsx,Story,"As a speaker opening the app, I want my existing chat, composer and safe primary action available before the optional status reconciliation answers.","O1  The chat surface renders while the readout request is still pending; the
 request starts only after the chat boot settles.
 O2  A readout error leaves the existing status alone instead of turning an
@@ -2215,15 +1883,6 @@ O2  Finish take: ""Sending to {name}…"" with Undo for 5 seconds; as soon as it
 O3  Undo within the 5 seconds takes it back on the backend, before or after it got there; a Take that never uploads, or screens closed before the Take arrived, send nothing.","O1 -> the question becomes its own one-slide project and mine comes back
 O2 -> the answer goes as soon as its Take is up, held for the rest of the 5 seconds, once
 O3 -> undo takes it back on the backend; a failed upload or closing early sends nothing",
-src/lib/willab/chatBuilder/parity.test.ts,Story,"As the founder, I want the speaking-coach document to describe the walk I already have, so that building from it does not change a speaker's steps, words, or the pace step.","O1  The seed's lines, try caps and pinned pace numbers are the ones the
-walk already uses.
-O2  Praise only, a moment fix, and the sniper each produce the same plan
-from the document as from the hardcoded walk.
-O3  A fixed line on the walk carries no digit. The card's progress is not
-a walk line.
-O4  A document that moves a pinned number, the clock, or names an unknown
-screen is refused, and the seed is unchanged.
-O5  A paste that calls eval or the network is rejected, and no loader runs.",,
 src/lib/willab/chatBuilder/replyPrompt.test.ts,Story,"As a visitor, I get an answer in the host's words, or a plain line when the host must see it first. A score about me never comes back.","O1  The prompt uses what the host does, their first line, their
 questions, taps, what people get back, and their taught examples.
 O2  Shadow, and health, law or money, stay a draft. Only the host
@@ -2232,12 +1891,6 @@ O3  A score or a number about the person is stripped. A file that is
 too big is named before it is sent.","O1 -> ""the prompt is built from the host's setup and examples""
 O2 -> ""who answers chooses draft, silence, wait, or send""
 O3 -> ""a score about the person is removed, and a huge file is refused""",
-src/lib/willab/chatBuilder/surfaceParity.test.ts,Story,"As the founder, I want Artur's chat, built from the document, to meet a speaker with the same lines, the same walk order and the same bar as the speaking coach already does.","O1  The document's lines, the practise taps and the three walks match
-the signed walk. A missing line is a gap, not a pass.
-O2  They send is a recording and typing. Nothing asked is the box. The
-chat asking records. A photo asked is Add a photo. Thanks stays off
-because typing is on.","O1 -> ""the document matches the speaking coach line for line""
-O2 -> ""They send puts the box, the recorder and Add a photo in the right states""",
 src/lib/willab/chatBuilder/voiceMeasures.test.ts,Story,"As a visitor who sent a recording, I hear facts about the recording, tied to a moment I can replay. Nobody scores me or names a feeling.","O1  A short wav is read, and a pause longer than a second is named
 with its time.
 O2  The walk offers a clear stretch, one place to say again, helper
@@ -2467,9 +2120,6 @@ O6 -> ""lands a try only when it is long and green""
 O7 -> ""pushes for one more only when a try came closer and one is left""
 O8 -> ""as the one fix, two tries in the walk's own words""
 O9 -> ""plays the stretch as the speaker's own clip""","Founder 2026-10-26 (backend N162: ""in the feedback walk only""; N166: ""go with the defaults""); founder 2026-10-28 (backend N245: ""If it was really better, you let me go to the next step""); founder 2026-10-30 (backend N289 item 8); Never-rule 1."
-src/lib/willab/trackedChanges.test.ts,Story,"As a speaker, I want a suggestion whose words have moved to be dropped rather than painted on the wrong words, so that strike-throughs always mark what I said.","O1  A suggestion whose span still holds its quote is kept.
-O2  A stale span is dropped, never re-anchored by searching for the quote.","O1 -> ""KEEPS a span whose words are still there""
-O2 -> ""DROPS a stale span rather than re-anchoring by search (FE-5)""",FE-5: re-finding a moved quote struck the wrong words.
 src/lib/willab/useNoPullToRefresh.test.tsx,Story,"As a speaker recording on a phone, I want pulling down not to reload the page while my Take exists only in the tab, so that I never lose a recording.","O1  Pull-to-refresh is off while recording, and the page's own settings come back after.",O1 -> switches the root's overscroll off while active and restores it after,Founder 2026-10-06: pulling down on the recording screen reloaded it.
 src/lib/willab/waitHandover.test.ts,Story,"As a speaker, I want the wait after my Take to stay on screen until the walk is there, so that ""done"" never opens onto more loading.","O1  The wait stays over the lens's loading frame and lifts the moment a step of the walk is on screen.
 O2  With nothing to walk, the wait lifts when the lens gives way to the text; it never hides a screen that is not the lens.","O1 -> stays over the loading lens and lifts onto the walk
@@ -2757,8 +2407,6 @@ successful result until an explicit state refresh.
 O2  A different owner gets a fresh read, even if the previous owner's result
 is still in memory.","O1 -> ""one status read per owner/state, including concurrent callers""
 O2 -> ""readout rows never cross an auth switch""",
-src/services/api/recordingConfig.test.ts,Story,"As the founder, I want the ""this Take is getting long"" warning threshold to come only from the server, so that I can change it without a deploy and the app never invents one.","O1  A missing or unusable threshold gives no threshold, never a made-up
-default.","O1 -> ""never substitutes a default when the field is missing or unusable""",
 src/services/api/recordingProgress.test.ts,Story,"As a speaker, I want recording progress shown only when the server gives a real threshold and total, so that I never see a made-up progress figure.","O1  A missing, zero or null threshold or total gives null (nothing shown).
 O2  A real total and threshold map through, with the server's unlock flag
 or, when it is missing, unlocked once the total reaches the threshold.","O1 -> ""returns null on a missing / non-positive threshold or missing total""
@@ -2839,10 +2487,5 @@ O4 -> ""refetches the active list after a project is archived or restored""",
 src/services/api/userProfile.test.ts,Guard,"Concurrent profile reads share one request, and a failed read is not shared, so page load does not hammer the backend and one blip does not stick.","Each caller fetching its own profile; or a failed (null) read being
 served to every later caller for the rest of the window.","one request -> ""serves every caller from one request""
 no failure  -> ""does not share a failed read: the next caller asks again""","If removed: A change to the shared read could multiply profile requests per page, or pin a signed-in coach to ""no profile"" after one error."
-src/services/api/voiceAlbum.test.ts,Story,"As a speaker, I want my saved moments grouped by project in the server's order, and a failed load not shown as ""no moments yet"", so that my album is accurate.","O1  Moments stay grouped by project, in the order the server gave.
-O2  A failed load is reported as a failure, not as an empty album.","O1 -> ""keeps the backend's project grouping and per-project order""
-O2 -> ""returns null on a failed read, never an empty album""",
-src/services/api/voiceAlbumPractice.test.ts,Story,"As a speaker, I want my practice answer saved against the exact recording I heard, unchanged, so that my judgement is credited to the right moment.","O1  The save names the project, Take and moment I heard, and my answer as
-I gave it.","O1 -> ""sends the exact recording and the answer unchanged""",
 src/services/api/willabMappers.test.ts,Story,"As a coach, I want the review context to stay hidden until the server unlocks it, even after I've labelled everything, so that my judgement stays blind.","O1  Without the server's unlock, context stays hidden even when all my
 blind labels are done.","O1 -> ""keeps context locked when the server sends no gate (audit B4)""",Never-rule 2: coach judgements stay blind.

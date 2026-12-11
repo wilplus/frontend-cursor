@@ -56,7 +56,7 @@ describe("panel copy", () => {
 
   it("surfaces no score, streak, percentage or consistency meter", () => {
     // The fence must have something to read.
-    expect(ALL.length).toBeGreaterThan(50);
+    expect(ALL.length).toBeGreaterThan(20);
     const banned =
       /\b(streaks?|scores?|scored|scoring|consistency|percent(age)?|rating|ranked)\b/i;
     const offenders = ALL.filter((s) => offends(s.text, banned));
