@@ -334,6 +334,11 @@ number pad comes up with that tap.
 O3  A full number pasted with + picks its own country, and a leading 0 is
 dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the UK""
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
+src/components/practice/PracticeMoments.test.tsx,Story,"As a speaker, after a Take I pick a moment, read Will's line and try it again.","O1  The moments show as rows in the order the backend gives, each with its words and Practice.
+O2  Practice shows the moment as my bubble and Will's line, with ""Try this line again"".
+O3  No number, score or cause reaches the screen.","O1 -> ""lists the moments with their words and Practice""
+O2 -> ""practice answers with Will's line and the try button""
+O3 -> ""shows no number on screen""",
 src/components/pwa/pushAfterChatBoot.test.tsx,Story,"As a speaker opening the iPhone app, I want my chat drawn before the phone signs up for pushes, and a notification I tapped to open its page at once, so that the chat appears fast and pushes still reach me.","O1  Opening the chat, the phone's push address goes to the server only
 once the thread has painted, even while the members check is still
 out; the tap that opened the app is listened for at once.
