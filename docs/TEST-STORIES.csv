@@ -117,10 +117,6 @@ src/app/api/v2/lab/presentation/extract/route.test.ts,Story,"As a guest speaker,
 owner token (X-Willab-Guest-Owner) passed on.","O1 -> ""forwards a guest's owner token""",
 src/app/api/v2/learning-exposures/ack/route.test.ts,Story,"As the founder, I want every ""the speaker saw this"" receipt the app sends to reach the backend unchanged, so that the records of what each speaker was shown are complete.","O1  The receipt is POSTed to the backend's receipt route exactly as sent,
 and the speaker must be signed in.","O1 -> ""forwards the acknowledgement verbatim to the backend ack route""",Audit 2026-09-22 (G-1): before this route every receipt was lost.
-src/app/api/v2/me/meChoices.route.test.ts,Story,"As a newcomer, I want my ""Join"" / ""Not now"" answer to the community offer and my speaking-match switch saved, so that the choice I make is the one the backend keeps.","O1  The community-offer answer is sent (POST) to the backend with its body.
-O2  The speaking-match switch is sent (POST) to the backend with its body.","O1 -> ""relays the community-offer answer with its body""
-O2 -> ""relays the speaking-match switch with its body""",
-src/app/api/v2/models/[modelId]/setup/data/route.test.ts,Story,"As someone starting a model, ""I don't have any"" on the data step goes on, as ""Use this data"" does: the step's answer reaches the backend as JSON, and only a file is relayed as an upload (the founder's trial).",,"one test, named TRIAL-DATA-BFF",
 src/app/api/v2/processing-authorization/[[...path]]/route.test.ts,Story,"As a speaker, I want to be able to cancel my own account deletion, and nobody to reach the erase-my-data route through the app, so that deletion is safe both ways.","O1  Cancelling one's own deletion (POST with a valid deletion id) reaches
 the backend and is never cached.
 O2  The cancel is refused (404, nothing sent) as a GET, with a bad id, or
@@ -145,8 +141,6 @@ src/app/api/v2/user/takes/[takeSessionId]/feedback-response/route.test.ts,Story,
 ""revised"" reply comes back exactly as sent.
 O2  A 409 ""already final"" reply also comes back exactly as sent.","O1 -> ""passes the 200 revised body through unchanged""
 O2 -> ""still relays a rewrite's 409 as it came""",
-src/app/api/v2/user/takes/[takeSessionId]/share/route.test.ts,Story,"As a speaker, I want my share choice for a Take saved to that Take, so that only the people I chose see it.","O1  The share choice is sent (PUT) unchanged to the backend path for
-exactly this Take.","O1 -> ""relays the share body to the encoded take path""",
 src/app/c/[token]/JoinPage.test.tsx,Story,"As someone who got a colleague's link in an email, I want to see who invites me and what I get, then join in one tap, signing in first if I must, so that I land in my chat with them (N308, N328, N348, N601).","O1  The page is three lines and Join, nothing under it (N601): ""Tomek
 invited you"", what I'll learn when the host's words are sent, ""Only
 the two of you are in this chat.""; the old title and lines are gone.
