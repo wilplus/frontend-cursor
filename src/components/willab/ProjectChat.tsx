@@ -49,6 +49,8 @@ import TypingDots, { ChatRecordingStatus } from "./TypingDots";
 import { PendingRecordingBubbles, RecordingProcessingBubble } from "./ProjectRecordingBubbles";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { automaticFeedbackRows, useAutomaticTakeFeedback } from "./useAutomaticTakeFeedback";
+import { sendBoundTremble, useTrembleSupport } from "./useTrembleSupport";
+import { boundMicLabel, isBoundTremble, micIsTrying } from "@/services/api/trembleSupport";
 import type { PendingProjectTake } from "./usePendingProjectTakes";
 import WillQuestionBubble, { SOMETHING_ELSE } from "./WillQuestion";
 import { LetterCircle } from "./chats/ChatList";
@@ -419,6 +421,10 @@ function typedQuestionTarget(project: TrainingArc, active: LoungeMessage | null,
   return { focus, question, take: typeof take === "string" ? take : undefined };
 }
 
+function supportReady(ownChatId: string | null, loading: boolean, recording: boolean) {
+  return Boolean(ownChatId) && !loading && !recording;
+}
+
 function practiceForComposer(practice: ReturnType<typeof useChatPractice>, cleared: boolean) {
   return cleared ? { recordReady: practice.recordReady } : {
     ready: practice.ready, recordReady: practice.recordReady,
@@ -646,7 +652,7 @@ export default function ProjectChat({
     enabled: thread.signedIn,
     held: sending || !outbox.ready,
     maxSeconds: 120,
-    label: cue ? (locale === "pl" ? "Nagraj próbę" : "Record a try") : "Record your answer",
+    label: boundMicLabel(micIsTrying(cue, chatPractice.replyId, messages), locale, "Record your answer"),
     prepareOnStop: true,
     ...(cue ? { ready: true, practiceReplyId: cue.replyId } : practiceForComposer(chatPractice, clipReply.cleared)),
     scope: voiceScope,
@@ -687,6 +693,9 @@ export default function ProjectChat({
   }
   useAutomaticTakeFeedback(activeProject, recordingTakes.at(-1), messages, rememberOpening,
     Boolean(ownChatId) && !thread.loading, recordingActive);
+  const latestTake = recordingTakes.at(-1);
+  useTrembleSupport(activeProject.arcId, latestTake?.sessionId, latestTake?.takeIndex, messages, rememberOpening,
+    supportReady(ownChatId, thread.loading, recordingActive));
   useEffect(() => {
     if (freshReview && !ownChatId) leavingReview(() => setTakeReview({ take: freshReview, focus: { step: "feedback" }, live: true }));
   }, [freshReview, leavingReview, ownChatId]);
@@ -824,6 +833,13 @@ export default function ProjectChat({
 
   async function answerText(retry?: PendingChatTurn, spoken?: SpokenChatAnswer, captured = turnTarget(retry),
     actionText?: string): Promise<boolean> {
+    if (isBoundTremble(spoken, messages)) {
+      return Boolean(await sendBoundTremble(spoken, messages, rememberOpening, {
+        userId, thinking: sending, sending: sendingRef.current, ready: outbox.ready,
+      }, (held) => { sendingRef.current = held; setSending(held); }, async () => {
+        if (spoken) await keepChatReplyAudio(spoken, userId);
+      }, () => outbox.isCurrent(), () => { setDraft(""); pinBottom(); }));
+    }
     const answer = retry?.request.question ?? spoken?.text ?? actionText ?? draft.trim();
     if (!answer || sending || sendingRef.current || !outbox.ready) return false;
     const { focus, question, take, clipReference } = captured;

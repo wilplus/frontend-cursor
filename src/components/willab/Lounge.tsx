@@ -10,6 +10,8 @@ import { ChatArtifactScope } from "./chats/ChatArtifact";
 import { useComposerVoice } from "./chats/useComposerVoice";
 import IPhoneMomentHost, { hearMomentTry, type SaveMomentTry } from "./chats/IPhoneMomentHost";
 import { ChatPracticeContext, useSpeakingPractice } from "./chats/ChatPractice";
+import { sendBoundTremble, useTrembleReplies } from "./useTrembleSupport";
+import { boundMicLabel, isBoundTremble, micIsTrying } from "@/services/api/trembleSupport";
 import LoungeTakeConversation, { type TakeCitation } from "./LoungeTakeConversation";
 import { isChatPracticeTurn, takeSessionOf } from "@/lib/willab/takeExchange";
 import RecordNextTakeLink from "./chats/RecordNextTakeLink";
@@ -1026,6 +1028,11 @@ export default function Lounge({
     personalIntroduction(shownMessages, personalChat, thread.signedIn && !thread.loading, setupDeckKey);
   const clipReply = useClipReplyContext(shownMessages, composerScope);
   const chatPractice = useSpeakingPractice(messages, place, openChat, citation, memberState.reviewing, ownChat);
+  async function rememberTremble(draft: LoungeMessageDraft) {
+    const pending = thread.appendRecoverable(draft);
+    if (!await pending.stored && !await pending.retry()) throw new Error("The support could not be saved");
+  }
+  useTrembleReplies(messages, rememberTremble);
   const awaitingFirstTake = introduction?.coaching_started === true && introduction.step === "practice"
     && !hasSavedTake && !thread.hasMore && !Object.hasOwn(introduction, "readiness_after")
     && !citation && !chatPractice.recordReady && !chatPractice.replyId;
@@ -1076,7 +1083,7 @@ export default function Lounge({
     held: botThinking || !outbox.ready,
     maxSeconds: 120,
     ...voiceInput,
-    label: recordAnswerLabel(uiLocale),
+    label: boundMicLabel(micIsTrying(false, chatPractice.replyId, messages), uiLocale, recordAnswerLabel(uiLocale)),
     scope: voiceScope,
     onSend: sendConversationRecording,
   });
@@ -2223,6 +2230,13 @@ export default function Lounge({
   }
 
   async function handleSend(spoken?: SpokenChatAnswer, actionText?: string): Promise<boolean> {
+    if (isBoundTremble(spoken, messages)) {
+      return Boolean(await sendBoundTremble(spoken, messages, rememberTremble, {
+        userId, thinking: botThinking, sending: sendingRef.current, ready: outbox.ready,
+      }, (held) => { sendingRef.current = held; }, async () => {
+        if (spoken) await keepChatReplyAudio(spoken, userId);
+      }, () => outbox.isCurrent(), followAnswer));
+    }
     const submittedDraft = spoken?.text ?? actionText ?? draftText;
     const q = submittedDraft.trim();
     if (!q || botThinking || sendingRef.current || !outbox.ready) return false;
