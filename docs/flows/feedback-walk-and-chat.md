@@ -1,5 +1,6 @@
 # The Feedback walk and the chat
 
+- 2026-12-11 · N782, N785 · After a Take with a trembling spot, the chat shows one support in the existing bubble: Will's words, then "Want to try it now?". The line before is shown and is not the line that is checked. The highlighted mic says "Record a try" and sends that passage. Skip says "Next Take, then." and the next Take uses the ordinary mic. The same offer can come once more. When the check says the try worked, Praise is Will's words and plays the speaker's own try. A miss is not named. A message already in the thread keeps the wording the speaker saw. Founder-Approved: N785, design chat, 10 December 2026.
 - 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
 - 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
 - 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.
@@ -247,6 +248,8 @@ Click a coach message with a recording fragment to reply to that exact clip. The
 On iPhone, open **Review moment** from a Take to hear its exact original passage or read the feedback. **Practise this moment** opens the coach’s cue. The speaker taps **Record attempt**, stops and listens. A saved attempt returns to the same Take. Secondary actions offer the transcript, original playback, any authorized example and another try. A failed save keeps the recording for retry. Earlier Takes remain available to review (backend N776).
 
 For the current in-chat practice cue, the highlighted composer mic says Record a try and sends the retry against that cue’s exact Take and fragment. The quote opens the exact words and timestamp in their source Take, with playback focused. Original and AI example share one player. Finish practice sits above the composer, clears the guided cue and opens the readiness question. The ordinary mic is available for a new reply in the same chat (N773).
+
+After a Take with a trembling spot, that same bubble shows one support. Will's words come first, then "Want to try it now?". The line before is a lead-in. The target line is what the highlighted mic records, and only that line is checked. Skip says "Next Take, then." and the next Take records on the ordinary mic. The offer can be shown once more, the same way, and the chat does not add a third. When the check says the try worked, Praise is Will's words and plays the speaker's own try. When it did not, the chat says nothing about failing. A message already in the thread keeps the wording the speaker saw (N782, N785).
 
 An AI Audio request reuses the saved Voxtral example for the exact Take fragment, including after reload. The workbench review can play the approved Voxtral revision (N751). The in-chat Original and AI example use the same spoken words.
 
@@ -2648,6 +2651,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-11 · N782, N785 · After a Take with a trembling spot, the chat shows one support in the existing bubble. The speaker can try that line now or go on. The three fixed lines are "Try that line again", "Want to try it now?", and "Next Take, then.". Praise replays their own try when the check says it worked. A miss is not named. A sent message keeps the wording the speaker saw. Founder-Approved: N785, design chat, 10 December 2026.
 - 2026-12-08 · N674, N681 and N768 · The original App Store build detects the iPhone bridge before drawing the site footer. Its chat can swipe back one screen, with the header and composer attached, while the newer build uses UIKit. Both respect the recording guard.
 - 2026-12-06 · N768 · The iPhone keyboard dismisses on a background tap, a downward drag, or leaving the conversation. Back moves the header, messages and composer together and can be cancelled. Cold launch uses the monochrome mark until the first usable screen.
 

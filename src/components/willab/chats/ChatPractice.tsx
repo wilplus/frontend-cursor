@@ -7,21 +7,26 @@ import { takeSessionOf } from "@/lib/willab/takeExchange";
 import { ownChatOfRow } from "./loungePlace";
 import { coachMomentFromMetadata, type CoachMomentReference } from "@/services/api/coachMoment";
 import { readPractiseOffered } from "@/services/api/consentChoices";
+import { requestTrembleSkip } from "@/services/api/trembleSupport";
 import type { LoungeMessage } from "@/services/api/loungeMessages";
+import { SKIP } from "@/lib/willab/leaveWords";
 import CoachMoment, { RequestedAiAudio } from "../CoachMoment";
 import PaceScale from "../pace/PaceScale";
+import { TapRow } from "../WillQuestion";
 
 type ChatPractice =
   | { tool: "sniper"; words: string }
   | { tool: "ai_audio"; words: string; retryId: string; guidance?: string }
   | { tool: "rewrite" | "appraisal"; words: string }
-  | { tool: "right_way"; words: string };
+  | { tool: "right_way"; words: string }
+  | { tool: "tremble"; words: string; leadIn?: string };
 
 export function chatPractice(message: LoungeMessage): ChatPractice | null {
   const raw = message.metadata?.chat_practice;
   if (message.role !== "bot" || !raw || typeof raw !== "object") return null;
-  const { words, tool, retry_message_id, guidance } = raw as Record<string, unknown>;
+  const { words, tool, retry_message_id, guidance, lead_in } = raw as Record<string, unknown>;
   if (typeof words !== "string" || !words.trim()) return null;
+  if (tool === "tremble") return { tool, words, leadIn: typeof lead_in === "string" ? lead_in : undefined };
   if (tool === "sniper" || tool === "right_way" || tool === "rewrite" || tool === "appraisal") return { tool, words };
   if (tool === "ai_audio" && typeof retry_message_id === "string" && retry_message_id) {
     return { tool, words, retryId: retry_message_id, guidance: typeof guidance === "string" ? guidance : undefined };
@@ -115,6 +120,7 @@ export function useChatPractice(rows: readonly LoungeMessage[], scope?: Practice
 
   return {
     replyId, ready: plan?.tool === "right_way" || plan?.tool === "rewrite" || plan?.tool === "appraisal"
+      || plan?.tool === "tremble"
       || sniperReady || Boolean(replyId && plan?.tool === "ai_audio" && played.has(replyId)),
     recordReady: recordingIsReady(rows, scope),
     reference, listen, listening, activity, audioReady,
@@ -148,6 +154,15 @@ export function ChatPracticeReply({ plan, reference, replyId, project, onJumpToM
   const listening = capture?.listening === replyId;
   const clipOnly = useMemo(() => ({ ...reference, practise: false, intervention: undefined }), [reference]);
   const inChat = useMemo(() => ({ ...reference, practise: true, intervention: "ai_audio" as const }), [reference]);
+  if (plan.tool === "tremble") {
+    return <div data-coach-intervention="tremble" className="min-w-0 space-y-2">
+      {plan.leadIn ? <p data-tremble-lead-in className="whitespace-pre-wrap">{plan.leadIn}</p> : null}
+      <p data-practice-words className="whitespace-pre-wrap">{plan.words}</p>
+      <TapRow labels={[SKIP]} dataAttr={{ "data-tremble-skip": replyId }} onTap={() => requestTrembleSkip(replyId)} />
+      {reference.playback === true ? <CoachMoment reference={clipOnly} project={project} replyId={replyId}
+        cue={plan.words} onJumpToMoment={onJumpToMoment} replayOnly={replayOnly} /> : null}
+    </div>;
+  }
   if (plan.tool === "ai_audio" && reference.playback === true && (onJumpToMoment || openIPhoneMoment)) {
     return <CoachMoment reference={inChat} project={project} replyId={replyId} cue={plan.words} replayOnly={replayOnly} onJumpToMoment={onJumpToMoment}
       example={<>

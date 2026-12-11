@@ -714,6 +714,11 @@ O2  A refusal leaves a draft available for retry and an in-flight send is not du
 O3  A queued attachment can be sent only in its original question scope.","O1 -> ""keeps a typed draft and an attachment during recording, then submits each once""
 O2 -> ""keeps a refused message available and coalesces clicks while a send is pending""
 O3 -> ""will only send an attachment in its original question scope""",
+src/components/willab/chats/ChatPractice.tremble.test.tsx,Story,"As a speaker, the support sits in the bubble I already have, and the mic is ready for that line.","O1  The lead-in and the target line are both visible. Skip is the
+existing leave word. Nothing marks a control.
+O2  The mic is ready for that reply, and it is not after the speaker
+has gone on.","O1 -> ""shows the line before and the target line""
+O2 -> ""the mic is ready, then ordinary again""","N773, N782 and N785."
 src/components/willab/chats/IPhoneChatControls.test.tsx,Story,A speaker sees one working control when iPhone chat switches between UIKit and the web view.,"O1  A typed draft has one visible composer after the native field appears. Attachments and a native failure return the same draft to the web form.
 O2  A native thread button runs its existing action once and honours its disabled state.
 O3  Upload opens the presentation picker once. Cancelling leaves the chat ready to choose a file again.","O1 -> shows one composer and returns the draft to the attachment menu and web fallback
@@ -2836,6 +2841,18 @@ O4  A successful archive or restore refreshes the active project list.","O1 -> "
 O2 -> ""the cache is scoped to the authenticated identity""
 O3 -> ""retains the recorded slide range on each matching Take""
 O4 -> ""refetches the active list after a project is archived or restored""",
+src/services/api/trembleSupport.test.ts,Story,"As a speaker, one trembling spot shows me one support in words. I can try that line or go on to the next Take.","O1  The bubble keeps Will's sentence, the offer, the lead-in and the
+target line, and no measure, cause, or decision.
+O2  A control and any other plain retry use the same fields.
+O3  Skip says the next-Take line. A second offer is the same support.
+The chat has no third.
+O4  Praise is saved only when the check returns it, and it replays the try.
+Otherwise the chat adds no sentence about failing.
+O5  A support already in the thread keeps its id when the wording changes.","O1 -> ""keeps the sentence, the line and the offer""
+O2 -> ""a control has the same fields as any other plain retry""
+O3 -> ""a skip is offered once more and not a third time""
+O4 -> ""praise replays the try, and a miss adds no sentence""
+O5 -> ""a sent support keeps its id""","N782 and N785. Words only, and the loop stays open."
 src/services/api/userProfile.test.ts,Guard,"Concurrent profile reads share one request, and a failed read is not shared, so page load does not hammer the backend and one blip does not stick.","Each caller fetching its own profile; or a failed (null) read being
 served to every later caller for the rest of the window.","one request -> ""serves every caller from one request""
 no failure  -> ""does not share a failed read: the next caller asks again""","If removed: A change to the shared read could multiply profile requests per page, or pin a signed-in coach to ""no profile"" after one error."
