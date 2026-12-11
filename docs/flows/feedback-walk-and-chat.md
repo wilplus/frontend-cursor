@@ -2648,6 +2648,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-11 · N790, N793 · The limited chat's part after a Take is built at `/chat/take/<id>/practice` (`components/practice/PracticeMoments.tsx`, backend pull request #2237). The moments come as rows, shakiest first, each with play, its words and "Practice". Practice makes the row the speaker's bubble, and Will answers with the writer's line. "Try this line again" records up to 30 seconds and gets Praise or the next line. There is no limit, count or score. Today's `/chat` does not change until the new chat replaces it.
 - 2026-12-11 · N792 · the walk's end sheet (`walk/WalkEndSheet.tsx`), which nothing opened any more, is deleted with the first pass of the internals
 - 2026-12-08 · N674, N681 and N768 · The original App Store build detects the iPhone bridge before drawing the site footer. Its chat can swipe back one screen, with the header and composer attached, while the newer build uses UIKit. Both respect the recording guard.
 - 2026-12-06 · N768 · The iPhone keyboard dismisses on a background tap, a downward drag, or leaving the conversation. Back moves the header, messages and composer together and can be cancelled. Cold launch uses the monochrome mark until the first usable screen.
