@@ -329,14 +329,26 @@ O3  A full number pasted with + picks its own country, and a leading 0 is
 dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the UK""
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
 src/components/practice/PracticeMoments.test.tsx,Story,"As a speaker, after a Take I pick a moment, read Will's line and try it again.","O1  The moments show as rows in the order the backend gives, with Practice on coachable passages.
-O2  Practice shows the moment as my bubble and Will's line, with ""Try this line again"".
+O2  Practice shows the moment as my bubble and Will's line, with Practice.
 O3  No number, score or cause reaches the screen.
 O4  Playback respects a short reviewed fragment even between browser time updates.
-O5  A comparable steady example plays on its own without triggering coaching.","O1 -> ""lists the moments with their words and Practice""
+O5  Repeating uses the latest instruction and preserves the earlier exchange.
+O6  A failed upload can be retried for just one phrase.
+O7  I can skip ahead or abandon recording without submitting.
+O8  Identical words highlight the right comment while the moment plays.
+O9  A fresh audio link restores playback without losing my place or inventing a quote.
+O10  A comparable steady example plays on its own without triggering coaching.
+O11  Next moment moves past listening examples.","O1 -> ""lists the moments with their words and Practice""
 O2 -> ""practice answers with Will's line and the try button""
 O3 -> ""shows no number on screen""
 O4 -> ""plays just the reviewed range even after buffering""
-O5 -> ""plays a paired passage without overlapping the original or starting coaching""",
+O5 -> ""keeps earlier attempts, reuses the latest instruction and returns to the same moment""
+O6 -> ""retries the same failed fragment without marking a whole moment practiced""
+O7 -> ""allows skipping an unrecorded moment and discards an abandoned recording""
+O8 -> ""highlights the second occurrence by playback time and clears it on pause""
+O9 -> ""recovers audio for an unaligned comment without reopening the moment""
+O10 -> ""plays a paired passage without overlapping the original or starting coaching""
+O11 -> ""skips listening examples when moving to the next moment""",
 src/components/pwa/pushAfterChatBoot.test.tsx,Story,"As a speaker opening the iPhone app, I want my chat drawn before the phone signs up for pushes, and a notification I tapped to open its page at once, so that the chat appears fast and pushes still reach me.","O1  Opening the chat, the phone's push address goes to the server only
 once the thread has painted, even while the members check is still
 out; the tap that opened the app is listened for at once.
@@ -546,7 +558,7 @@ src/components/willab/ProjectChat.test.tsx,Story,"As a speaker, I want recording
 O2  The summary leads into the question; a held goodbye stays hidden
 and, once released, follows the answer instead of jumping ahead.
 O3  The project uses one chat top bar and the standard answer controls.
-O4  Recording another Take is offered by a chat reply. Ideal Text
+O4  New chat starts a fresh recording outside practice. Ideal Text
 keeps its document tools and slide previews.
 O5  Starting practice from a review reply uses the selected Take's
 exact recorded range and closes back into its chat.
@@ -571,7 +583,7 @@ O15 On iPhone the selected Take opens its real moment and returns to the same dr
 O1 -> ""keeps the Ideal Text in the same chat scroll""
 O2 -> ""keeps the contextual exchange in human order""
 O3 -> ""uses the locked chat bar and answer controls""
-O4 -> ""starts another Take only from the served chat action""
+O4 -> ""keeps a fresh recording outside the personal practice chat""
 O5 -> ""practises the older Take on its recorded slide range""
 O6 -> ""shows one pending turn, disables the composer, and scrolls the accepted send and reply into view""
 O7 -> ""keeps a refused quick choice once with one recoverable error""
@@ -2372,6 +2384,9 @@ O2  Plans switched off or misconfigured say ""Plans aren't available right
 now.""; other refusals show the server's message; an answer without a
 checkout link is an error.","O1 -> ""posts the tier with both return URLs and opens the checkout""
 O2 -> ""tells the refusals apart""",Payments are on the critical path.
+src/services/api/practice.test.ts,Story,As a speaker I can practice my moment or a phrase from the same chat.,"O1  A moment remains one row, and I receive only speaker fields in playback order.
+O2  Each attempt identifies the last instruction and the selected phrase if any.","O1 -> ""keeps the original and orders overlapping phrases by their own boundaries""
+O2 -> ""binds each recording to the last turn and optional phrase""",
 src/services/api/practiceCheck.test.ts,Story,"As a speaker, I want a practice check to reach my screen only as ""praise or try again, and which cue"", never the machine's number, so that I never see a score.","O1  The result passed on holds only what to do next and which cue, and
 nothing else.","O1 -> ""keeps only next and key from a praise check""",Never-rule 1: no scores or numbers shown to speakers.
 src/services/api/practiseTiming.test.ts,Story,"As the founder, I want the phone's wait after Stop reported in the background and never awaited, so that timing telemetry never slows or breaks practice.","O1  A failed upload sends no timing report.

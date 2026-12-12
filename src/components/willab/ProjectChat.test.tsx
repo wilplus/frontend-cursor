@@ -6,7 +6,7 @@ OUTCOME  O1  The Take's own conversation contains its Ideal Text.
          O2  The summary leads into the question; a held goodbye stays hidden
              and, once released, follows the answer instead of jumping ahead.
          O3  The project uses one chat top bar and the standard answer controls.
-         O4  Recording another Take is offered by a chat reply. Ideal Text
+         O4  New chat starts a fresh recording outside practice. Ideal Text
              keeps its document tools and slide previews.
          O5  Starting practice from a review reply uses the selected Take's
              exact recorded range and closes back into its chat.
@@ -32,7 +32,7 @@ PROVES   O10 -> "saves the proposed wording and shows it when the project reopen
          O1 -> "keeps the Ideal Text in the same chat scroll"
          O2 -> "keeps the contextual exchange in human order"
          O3 -> "uses the locked chat bar and answer controls"
-         O4 -> "starts another Take only from the served chat action"
+         O4 -> "keeps a fresh recording outside the personal practice chat"
          O5 -> "practises the older Take on its recorded slide range"
          O6 -> "shows one pending turn, disables the composer, and scrolls the accepted send and reply into view"
          O7 -> "keeps a refused quick choice once with one recoverable error"
@@ -796,7 +796,8 @@ describe("project conversation", () => {
       await clickText(host, "Practice");
       await flush();
       expect(practice).toHaveBeenCalledWith("take-a", "spot");
-      expect(host.textContent).toContain("Try this line again");
+      expect(host.textContent).toContain("Pause before Here.");
+      expect(host.querySelector("[data-practice-moments]")?.textContent).toContain("Practice");
     } finally {
       moments.mockRestore();
       practice.mockRestore();
@@ -973,7 +974,7 @@ describe("project conversation", () => {
     expect(host.querySelector("[data-project-chat]")?.contains(review)).toBe(true);
   });
 
-  it("starts another Take only from the served chat action", async () => {
+  it("keeps a fresh recording outside the personal practice chat", async () => {
     setOpenOwnChat("owner-chat", project.arcId);
     state.messages = [
       message("closing", "Which moment do you want to go back to?", "bot", { next_take: true, take_exchange: false }),
@@ -990,9 +991,8 @@ describe("project conversation", () => {
     await flush();
     expect(onRecord).not.toHaveBeenCalled();
     const offer = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Record the next take"));
-    expect(offer).toBeDefined();
-    await act(async () => offer!.click());
-    expect(onRecord).toHaveBeenCalledExactlyOnceWith(project, undefined, "owner-chat");
+    expect(offer).toBeUndefined();
+    expect(onRecord).not.toHaveBeenCalled();
   });
 
   it("shows live feedback as messages and unfolds the document when the coach offers it", async () => {
