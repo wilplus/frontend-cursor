@@ -2,7 +2,7 @@
 /*
 STORY    As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.
 OUTCOME
-  O1  Yes opens Fragment on the clip, and the handles keep the gap.
+  O1  The waveform seeks, plays the selected slice, and keeps the handles apart. Yes carries the slice into Fragment.
   O2  Confirm fragment opens Label, with searching chosen.
   O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.
 PROVES   O1 -> "yes opens the fragment and a handle cannot cross the other"
@@ -19,6 +19,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -27,6 +28,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function click(selector: string) {
@@ -42,6 +45,43 @@ function clickText(text: string) {
 }
 
 describe("the AI review screens", () => {
+  it("seeks and plays a dragged fragment at the original recording offset", async () => {
+    const node = document.createElement("audio");
+    const play = vi.spyOn(node, "play").mockResolvedValue();
+    vi.stubGlobal("Audio", class { constructor() { return node; } });
+    act(() => root.render(createElement(AiMomentReview, {
+      clip: { start: 41, end: 45, url: "https://audio.example/take.mp3" },
+    })));
+    const track = container.querySelector('[aria-label="Seek"]')?.parentElement;
+    if (!track) throw new Error("missing waveform");
+    track.getBoundingClientRect = () => new DOMRect(100, 0, 400, 44);
+    track.setPointerCapture = vi.fn();
+    const pointer = (type: string, clientX: number) => {
+      track.dispatchEvent(new PointerEvent(type, { clientX, bubbles: true, isPrimary: true }));
+    };
+    await act(async () => {
+      pointer("pointerdown", 250);
+      pointer("pointerup", 250);
+    });
+    expect(play).toHaveBeenCalledOnce();
+    expect(node.currentTime).toBe(42.5);
+    click('[aria-label="Pause"]');
+    act(() => {
+      pointer("pointerdown", 400);
+      pointer("pointerup", 205);
+    });
+    clickText("Yes");
+    expect(container.textContent).toContain("0:01.05–0:03.0");
+    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="Play"]')?.click(); });
+    expect(node.currentTime).toBe(42.05);
+    act(() => {
+      node.currentTime = 44;
+      node.dispatchEvent(new Event("timeupdate"));
+    });
+    expect(container.querySelector('[aria-label="Play"]')).toBeTruthy();
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it("opens the fragment from Yes and keeps the handles apart", () => {
     act(() => root.render(createElement(AiMomentReview, { clip: { start: 41, end: 45 } })));
     expect(container.textContent).toContain("Trembling?");

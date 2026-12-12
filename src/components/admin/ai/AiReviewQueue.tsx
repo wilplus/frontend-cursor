@@ -26,7 +26,7 @@ const MUTED = "#8A8682";
 type Row = {
   id: string;
   title: string;
-  length: string;
+  lengthMs: number;
   source: "internal" | "external";
   labeled: number;
   total: number;
@@ -37,7 +37,7 @@ function rowFrom(recording: AiRecording): Row {
   return {
     id: recording.id,
     title: recording.title,
-    length: clock(recording.length_ms),
+    lengthMs: recording.length_ms,
     source: recording.source,
     labeled: recording.labeled,
     total: recording.moments,
@@ -57,7 +57,9 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const rowsRef = useRef<Row[]>([]);
   const file = useRef<HTMLInputElement>(null);
   rowsRef.current = rows;
-  const playing = rows.flatMap((clip) => (clip.moments ?? []).map((moment) => ({ clip, moment }))).find((item) => item.moment.id === momentId);
+  const clip = rows.find((row) => row.id === openId);
+  const moment = clip?.moments?.find((item) => item.id === momentId);
+  const playing = clip && moment ? { clip, moment } : null;
 
   useEffect(() => {
     let gone = false;
@@ -160,7 +162,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   };
 
   const finish = async (kind: "yes" | "no" | "skip", label?: ReviewLabel, range?: FragmentRange) => {
-    const current = rowsRef.current.flatMap((clip) => (clip.moments ?? []).map((moment) => ({ clip, moment }))).find((item) => item.moment.id === momentId);
+    const current = playing;
     if (!current) return;
     if (kind === "yes" && label && range) {
       try {
@@ -236,9 +238,13 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           </button>
         </div>
         <AiMomentReview
-          key={playing.moment.id}
+          key={`${playing.clip.id}:${playing.moment.id}`}
           caption={`${playing.clip.title} · ${playing.moment.from}–${playing.moment.to}`}
-          clip={{ start: playing.moment.start, end: playing.moment.end, url: playing.moment.url }}
+          clip={{
+            start: playing.moment.start, end: playing.moment.end, url: playing.moment.url,
+            recordingSeconds: playing.clip.lengthMs / 1000,
+          }}
+          refreshUrl={async () => (await client.open(playing.clip.id)).playback.url}
           onLabeled={(label, range) => void finish("yes", label, range)}
           onNo={() => void finish("no")}
           onSkip={() => void finish("skip")}
@@ -296,7 +302,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[17px] font-semibold" style={{ color: INK }}>{clip.title}</span>
                   <span className="mt-0.5 block text-sm tabular-nums" style={{ color: MUTED }}>
-                    {clip.length} · {done} of {total}
+                    {clock(clip.lengthMs)} · {done} of {total}
                   </span>
                 </span>
                 <span
