@@ -21,7 +21,7 @@ import {
 /*  (Never rule 1). Only the approved words are on screen (N790 item 7).      */
 /* -------------------------------------------------------------------------- */
 
-export const PRACTICE_COPY = { practice: "Practice", again: "Try this line again" } as const;
+export const PRACTICE_COPY = { practice: "Practice", again: "Try this line again", example: "hear yourself; how good delivery this is:" } as const;
 
 type Turn =
   | { kind: "chosen"; moment: PracticeMoment }
@@ -31,6 +31,7 @@ type Turn =
 export default function PracticeMoments({ takeId }: { takeId: string }) {
   const [data, setData] = useState<Moments | null>();
   const [turns, setTurns] = useState<Turn[]>([]);
+  const playing = useRef<HTMLAudioElement | null>(null);
   const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
   }, [takeId]);
 
   const practise = useCallback(async (moment: PracticeMoment) => {
+    playing.current?.pause();
     setTurns((all) => [...all, { kind: "chosen", moment }]);
     setWaiting(true);
     const reply = await practiseMoment(takeId, moment.id);
@@ -70,11 +72,18 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
       <ConversationBubble>
         <ul className="space-y-2">
           {data.moments.map((moment) => (
-            <li key={moment.id} className="flex items-center gap-2">
-              <ClipButton url={data.playbackUrl} startMs={moment.startMs} endMs={moment.endMs} />
+            <li key={moment.id}>
+              <div className="flex items-center gap-2">
+              <ClipButton playing={playing} url={data.playbackUrl} startMs={moment.startMs} endMs={moment.endMs} />
               <span className="min-w-0 flex-1">{moment.words}</span>
-              <button type="button" className={chatActionClass} disabled={waiting}
-                onClick={() => void practise(moment)}>{PRACTICE_COPY.practice}</button>
+              {!moment.listenOnly && <button type="button" className={chatActionClass} disabled={waiting}
+                onClick={() => void practise(moment)}>{PRACTICE_COPY.practice}</button>}
+              </div>
+              {data.playbackUrl && moment.example && <div className="ml-4 mt-1 border-l border-border pl-3">
+                <ClipButton playing={playing} url={data.playbackUrl} startMs={moment.example.startMs}
+                  endMs={moment.example.endMs} label={PRACTICE_COPY.example} />
+                <p className="ml-6 text-sm text-muted-foreground">{moment.example.words}</p>
+              </div>}
             </li>
           ))}
         </ul>
@@ -83,7 +92,7 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
         if (turn.kind === "chosen") {
           return <ConversationBubble key={index} speaker>
             <div className="flex items-center gap-2">
-              <ClipButton url={data.playbackUrl} startMs={turn.moment.startMs} endMs={turn.moment.endMs} />
+              <ClipButton playing={playing} url={data.playbackUrl} startMs={turn.moment.startMs} endMs={turn.moment.endMs} />
               <span>{turn.moment.words}</span>
             </div>
           </ConversationBubble>;
@@ -97,7 +106,7 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
         return <div key={index} className="space-y-2">
           <ConversationBubble>{turn.line}</ConversationBubble>
           {turn === lastWill && !waiting
-            ? <TryRecorder onDone={(audio, ms) => void tried(turn.momentId, audio, ms, turn.turn)} />
+            ? <TryRecorder beforeStart={() => playing.current?.pause()} onDone={(audio, ms) => void tried(turn.momentId, audio, ms, turn.turn)} />
             : null}
         </div>;
       })}
@@ -107,7 +116,10 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
 }
 
 /** Plays one moment of the Take, from its start to its end. */
-function ClipButton({ url, startMs, endMs }: { url: string | null; startMs: number; endMs: number }) {
+function ClipButton({ url, startMs, endMs, playing, label }: {
+  url: string | null; startMs: number; endMs: number;
+  playing: { current: HTMLAudioElement | null }; label?: string;
+}) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => {
@@ -123,6 +135,8 @@ function ClipButton({ url, startMs, endMs }: { url: string | null; startMs: numb
   const play = () => {
     window.clearTimeout(timer.current);
     const element = audio.current ?? new Audio(url);
+    if (playing.current && playing.current !== element) playing.current.pause();
+    playing.current = element;
     audio.current = element;
     element.currentTime = startMs / 1000;
     // A confirmed fragment can be shorter than the interval between
@@ -136,14 +150,15 @@ function ClipButton({ url, startMs, endMs }: { url: string | null; startMs: numb
     element.onplaying = element.ontimeupdate = checkEnd;
     void element.play().catch(() => undefined);
   };
-  return <button type="button" aria-label="Play" onClick={play}
-    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border">
-    <Play className="size-4" />
+  return <button type="button" aria-label={label || "Play"} onClick={play}
+    className={label ? "inline-flex min-h-10 items-center gap-2 text-left text-sm font-medium"
+      : "inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border"}>
+    <Play className="size-4 shrink-0" />{label}
   </button>;
 }
 
 /** "Try this line again": records until stopped, and stops by itself at 30 seconds. */
-function TryRecorder({ onDone }: { onDone: (audio: Blob, ms: number) => void }) {
+function TryRecorder({ beforeStart, onDone }: { beforeStart: () => void; onDone: (audio: Blob, ms: number) => void }) {
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -157,6 +172,7 @@ function TryRecorder({ onDone }: { onDone: (audio: Blob, ms: number) => void }) 
   useEffect(() => stop, [stop]);
 
   const start = async () => {
+    beforeStart();
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
