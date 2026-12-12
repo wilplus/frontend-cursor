@@ -3,11 +3,11 @@
 STORY    As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.
 OUTCOME
   O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
-  O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
+  O2  Confirm saves the blind answer before Rewrite, keeps the trim on retry and advances immediately for can't tell.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
   O4  No keeps a no. Skip keeps nothing.
 PROVES   O1 -> "the list names the source and an upload is external"
-         O2 -> "confirming a label keeps one answer and opens the next moment"
+         O2 -> "confirming a label keeps one answer and opens the next moment", "waits for the saved label", "the saved cause stays in the queue"
          O3 -> "finishing a recording opens the next recording"
          O4 -> "no keeps a no and skip keeps nothing"
 */
@@ -241,9 +241,10 @@ describe("the recording list", () => {
     await press("0:41–0:55");
     await press("Yes");
     await press("Confirm fragment");
+    await press("searching");
     await press("Confirm label");
     expect(container.textContent).toContain("Coaching");
-    expect(page.saved).toHaveLength(0);
+    expect(page.saved).toHaveLength(1);
     await finishCards();
     expect(page.saved).toHaveLength(1);
     expect(page.saved[0]).toMatchObject({
@@ -254,6 +255,52 @@ describe("the recording list", () => {
     expect(container.textContent).toContain("Take 4 · 1:10–1:18");
   });
 
+  it("waits for the saved label, keeps the trim on retry and bypasses Rewrite for can't tell", async () => {
+    const page = client();
+    let finish!: () => void;
+    page.save = vi.fn().mockRejectedValueOnce(new Error("network"))
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    const start = container.querySelector<HTMLInputElement>("[data-start]")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(start, "1.25");
+      start.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Confirm fragment");
+    await press("can't tell");
+    await press("Confirm label");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container.querySelector('[aria-pressed="true"]')?.textContent).toBe("can't tell");
+    await press("Confirm label");
+    await press("Confirm label");
+    expect(page.save).toHaveBeenCalledTimes(2);
+    expect(page.save).toHaveBeenLastCalledWith({
+      recordingId: TAKE, momentId: "t4-3", trembling: "yes", cause: "can't tell",
+      fragmentStartMs: 42250, fragmentEndMs: 55000,
+    });
+    expect(container.textContent).not.toContain("Trembling?");
+    await act(async () => finish());
+    expect(container.textContent).toContain("Take 4 · 1:10–1:18");
+    expect(container.querySelector("[data-card]")).toBeNull();
+  });
+
+  it("the saved cause stays in the queue when leaving Rewrite early", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    await press("Confirm fragment");
+    await press("hard word");
+    await press("Confirm label");
+    await press("Take 4");
+    expect(container.textContent).toContain("hard word");
+    expect(page.saved.map((row) => row.cause)).toEqual(["hard_word"]);
+  });
+
   it("opens the next recording after the last moment", async () => {
     const page = client();
     await show(page);
@@ -261,6 +308,7 @@ describe("the recording list", () => {
     await press("1:40–1:52");
     await press("Yes");
     await press("Confirm fragment");
+    await press("searching");
     await press("Confirm label");
     await finishCards();
     expect(container.textContent).toContain("Trembling?");

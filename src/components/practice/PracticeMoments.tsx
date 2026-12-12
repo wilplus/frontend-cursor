@@ -109,13 +109,31 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
 /** Plays one moment of the Take, from its start to its end. */
 function ClipButton({ url, startMs, endMs }: { url: string | null; startMs: number; endMs: number }) {
   const audio = useRef<HTMLAudioElement | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    const element = audio.current;
+    if (element) {
+      element.onplaying = element.ontimeupdate = null;
+      element.pause();
+      audio.current = null;
+    }
+  }, [url, startMs, endMs]);
   if (!url) return null;
   const play = () => {
+    window.clearTimeout(timer.current);
     const element = audio.current ?? new Audio(url);
     audio.current = element;
     element.currentTime = startMs / 1000;
-    const stop = () => { if (element.currentTime >= endMs / 1000) element.pause(); };
-    element.ontimeupdate = stop;
+    // A confirmed fragment can be shorter than the interval between
+    // timeupdate events. Recheck the media clock in case playback stalled.
+    const checkEnd = () => {
+      window.clearTimeout(timer.current);
+      const left = endMs - element.currentTime * 1000;
+      if (left <= 0) element.pause();
+      else if (!element.paused) timer.current = window.setTimeout(checkEnd, Math.max(10, left));
+    };
+    element.onplaying = element.ontimeupdate = checkEnd;
     void element.play().catch(() => undefined);
   };
   return <button type="button" aria-label="Play" onClick={play}

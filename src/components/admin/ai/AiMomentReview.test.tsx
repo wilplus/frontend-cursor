@@ -3,7 +3,7 @@
 STORY    As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.
 OUTCOME
   O1  The waveform seeks, plays the selected slice, and keeps the handles apart. Yes carries the slice into Fragment.
-  O2  Confirm fragment opens Label, with searching chosen.
+  O2  Confirm fragment opens Label with four choices and no default.
   O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.
 PROVES   O1 -> "yes opens the fragment and a handle cannot cross the other"
          O2 -> "confirm fragment opens the label"
@@ -109,7 +109,9 @@ describe("the AI review screens", () => {
     expect(container.textContent).toContain("hard word");
     expect(container.textContent).toContain("searching");
     const chosen = container.querySelector("[aria-pressed='true']");
-    expect(chosen?.textContent).toBe("searching");
+    expect(container.textContent).toContain("can't tell");
+    expect(chosen).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>("[data-confirm-label]")?.disabled).toBe(true);
   });
 
   it("follows the cause and keeps only an edit", () => {

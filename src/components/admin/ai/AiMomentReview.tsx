@@ -23,7 +23,7 @@ import {
 /*                                                                            */
 /*  Trembling?  — hear the moment, Yes opens the fragment.                     */
 /*  Fragment    — two handles choose the slice, then Confirm fragment.         */
-/*  Label       — breath/pause, hard word, searching, then Confirm label.      */
+/*  Label       — pick a cause or can't tell. Confirm label saves it.      */
 /*  Cards       — one writer card at a time. Next moves on. An edit is kept.   */
 /* -------------------------------------------------------------------------- */
 
@@ -193,6 +193,10 @@ export default function AiMomentReview(props: {
   /** The moment picker's clip. The fragment opens on these bounds. */
   clip?: MomentClip;
   refreshUrl?: () => Promise<string | null>;
+  /** A positive answer is saved here, even if the reviewer leaves during Rewrite. */
+  onConfirm?: (label: ReviewLabel, range: FragmentRange) => Promise<boolean>;
+  busy?: boolean;
+  failed?: boolean;
   /** The moment is finished. The list then opens the next moment. */
   onLabeled?: (label: ReviewLabel, range: FragmentRange) => void;
   /** Pairs kept from edited cards. Next with no edit adds nothing. */
@@ -202,11 +206,11 @@ export default function AiMomentReview(props: {
   /** Skip keeps nothing. */
   onSkip?: () => void;
 }) {
-  const { caption, clip, onLabeled, onKept, onNo, onSkip } = props ?? {};
+  const { caption, clip, onConfirm, onLabeled, onKept, onNo, onSkip, busy, failed } = props ?? {};
   const duration = Math.max(0.2, (clip?.end ?? 0.2) - (clip?.start ?? 0));
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: 0, to: duration });
-  const [label, setLabel] = useState<ReviewLabel>("searching");
+  const [label, setLabel] = useState<ReviewLabel | null>(null);
   const [cards, setCards] = useState<WriterCard[]>([]);
   const [cardAt, setCardAt] = useState(0);
   const [draft, setDraft] = useState("");
@@ -234,8 +238,10 @@ export default function AiMomentReview(props: {
     setView("card");
   };
 
-  const openCards = () => {
+  const openCards = async () => {
+    if (!label || busy) return;
     player.stop();
+    if (onConfirm && !await onConfirm(label, range)) return;
     const first = openingCards(label);
     kept.current = [];
     if (first.length === 0) {
@@ -259,7 +265,7 @@ export default function AiMomentReview(props: {
   const nextCard = () => {
     if (pause.current) clearTimeout(pause.current);
     const current = cards[cardAt];
-    if (!current) return;
+    if (!current || !label) return;
     player.stop();
     const changed = cardWasEdited(current.kind, current.text, draft);
     setEdited(changed);
@@ -293,6 +299,7 @@ export default function AiMomentReview(props: {
           <div className="mt-4 flex items-center gap-3">
             <button
               type="button"
+              disabled={busy}
               onClick={() => { player.stop(); setView("fragment"); }}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
@@ -301,13 +308,14 @@ export default function AiMomentReview(props: {
             </button>
             <button
               type="button"
+              disabled={busy}
               onClick={() => { player.stop(); onNo?.(); }}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
               <span aria-hidden>😌</span> No
             </button>
-            <button type="button" onClick={() => { player.stop(); onSkip?.(); }} className="px-2 text-[15px]" style={{ color: INK }}>
+            <button type="button" disabled={busy} onClick={() => { player.stop(); onSkip?.(); }} className="px-2 text-[15px]" style={{ color: INK }}>
               Skip
             </button>
           </div>
@@ -343,6 +351,7 @@ export default function AiMomentReview(props: {
                   key={item}
                   type="button"
                   aria-pressed={chosen}
+                  disabled={busy}
                   onClick={() => setLabel(item)}
                   className="h-12 rounded-full border px-5 text-[15px]"
                   style={{
@@ -360,8 +369,10 @@ export default function AiMomentReview(props: {
             <button
               type="button"
               data-confirm-label
-              onClick={openCards}
-              className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
+              disabled={!label || busy}
+              aria-busy={busy}
+              onClick={() => void openCards()}
+              className="h-12 rounded-full px-6 text-[15px] font-medium text-white disabled:opacity-40"
               style={{ background: INK }}
             >
               Confirm label
@@ -370,6 +381,7 @@ export default function AiMomentReview(props: {
         </section>
       ) : null}
 
+      {failed ? <p role="alert" className="mt-3 text-sm text-record">Couldn&apos;t save that. Try again.</p> : null}
       {view === "card" && card ? (
         <section className="mt-8">
           <h1 className="m-0 text-[40px] font-semibold tracking-tight" style={{ color: INK }}>Rewrite</h1>
@@ -396,6 +408,7 @@ export default function AiMomentReview(props: {
             <button
               type="button"
               data-next
+              disabled={busy}
               onClick={nextCard}
               className="h-12 rounded-full px-6 text-[15px] font-medium text-white"
               style={{ background: INK }}

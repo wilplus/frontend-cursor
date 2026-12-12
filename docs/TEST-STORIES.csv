@@ -282,15 +282,15 @@ src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
 src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.","O1  The waveform seeks, plays the selected slice, and keeps the handles apart. Yes carries the slice into Fragment.
-O2  Confirm fragment opens Label, with searching chosen.
+O2  Confirm fragment opens Label with four choices and no default.
 O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
 O2 -> ""confirm fragment opens the label""
 O3 -> ""the cards follow the cause and only an edit is kept""",
 src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.","O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
-O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
+O2  Confirm saves the blind answer before Rewrite, keeps the trim on retry and advances immediately for can't tell.
 O3  Finishing the last moment of a recording opens the first moment of the next recording.
 O4  No keeps a no. Skip keeps nothing.","O1 -> ""the list names the source and an upload is external""
-O2 -> ""confirming a label keeps one answer and opens the next moment""
+O2 -> ""confirming a label keeps one answer and opens the next moment"", ""waits for the saved label"", ""the saved cause stays in the queue""
 O3 -> ""finishing a recording opens the next recording""
 O4 -> ""no keeps a no and skip keeps nothing""",
 src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
@@ -330,9 +330,11 @@ dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the 
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
 src/components/practice/PracticeMoments.test.tsx,Story,"As a speaker, after a Take I pick a moment, read Will's line and try it again.","O1  The moments show as rows in the order the backend gives, each with its words and Practice.
 O2  Practice shows the moment as my bubble and Will's line, with ""Try this line again"".
-O3  No number, score or cause reaches the screen.","O1 -> ""lists the moments with their words and Practice""
+O3  No number, score or cause reaches the screen.
+O4  Playback respects a short reviewed fragment even between browser time updates.","O1 -> ""lists the moments with their words and Practice""
 O2 -> ""practice answers with Will's line and the try button""
-O3 -> ""shows no number on screen""",
+O3 -> ""shows no number on screen""
+O4 -> ""plays just the reviewed range even after buffering""",
 src/components/pwa/pushAfterChatBoot.test.tsx,Story,"As a speaker opening the iPhone app, I want my chat drawn before the phone signs up for pushes, and a notification I tapped to open its page at once, so that the chat appears fast and pushes still reach me.","O1  Opening the chat, the phone's push address goes to the server only
 once the thread has painted, even while the members check is still
 out; the tap that opened the app is listened for at once.

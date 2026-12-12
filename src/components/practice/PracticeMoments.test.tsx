@@ -4,9 +4,11 @@ STORY    As a speaker, after a Take I pick a moment, read Will's line and try it
 OUTCOME  O1  The moments show as rows in the order the backend gives, each with its words and Practice.
          O2  Practice shows the moment as my bubble and Will's line, with "Try this line again".
          O3  No number, score or cause reaches the screen.
+         O4  Playback respects a short reviewed fragment even between browser time updates.
 PROVES   O1 -> "lists the moments with their words and Practice"
          O2 -> "practice answers with Will's line and the try button"
          O3 -> "shows no number on screen"
+         O4 -> "plays just the reviewed range even after buffering"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -42,6 +44,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -63,6 +67,29 @@ it("practice answers with Will's line and the try button", async () => {
   expect(host.textContent).toContain("Start with 'growth'.");
   expect(host.textContent).toContain(PRACTICE_COPY.again);
   expect(host.textContent).not.toContain("opaque-token");
+});
+
+it("plays just the reviewed range even after buffering", async () => {
+  vi.useFakeTimers();
+  const audio = {
+    currentTime: 0, paused: false, onplaying: () => {},
+    play: vi.fn().mockResolvedValue(undefined), pause: vi.fn(),
+  };
+  vi.stubGlobal("Audio", class { constructor() { return audio; } });
+  api.moments.mockResolvedValue({
+    playbackUrl: "https://audio.example/take",
+    moments: [{ id: "m1", startMs: 1670, endMs: 1870, words: "came" }],
+  });
+  await open();
+  host.querySelector<HTMLButtonElement>('button[aria-label="Play"]')!.click();
+  expect(audio.currentTime).toBe(1.67);
+  audio.onplaying();
+  audio.currentTime = 1.77;
+  vi.advanceTimersByTime(200);
+  expect(audio.pause).not.toHaveBeenCalled();
+  audio.currentTime = 1.87;
+  vi.advanceTimersByTime(100);
+  expect(audio.pause).toHaveBeenCalledOnce();
 });
 
 it("shows no number on screen", async () => {
