@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-12** · On a returning device the menu can use the current founder queue request to recheck access. A missing or failed request falls back to the regular admin check. Recordings are never cached.
+
 - **2026-12-12** · In the AI review, click the waveform to play from that point. Drag to select a slice, then choose Yes to adjust it in Fragment. Play previews the selection. Confirm fragment carries those bounds to the label and writer cards.
 
 - **2026-12-12** · Upload shows the filename and a spinner while sending and processing. A receipt moves the file to processing. The ready recording replaces its status automatically. Failures appear beside the list. There is no progress bar.

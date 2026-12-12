@@ -15,7 +15,12 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiReviewQueue from "./AiReviewQueue";
+import AdminMenu from "../AdminMenu";
 import type { AiMoment, AiOpen, AiPageClient, AiRecording, AiSave } from "./aiPage";
+
+vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: async () => "test-session" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/admin/ai" }));
+vi.mock("@/components/Logo", () => ({ default: () => null }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -126,6 +131,35 @@ async function selectFile() {
 }
 
 describe("the recording list", () => {
+  it("shares the verified queue request with a returning admin menu and falls back on failure", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ recordings: RECORDINGS }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", fetcher);
+    localStorage.setItem("willab:admin-confirmed:v2", "1");
+    try {
+      const mount = (key: string) => act(async () => {
+        root.render(<AdminMenu key={key}><AiReviewQueue /></AdminMenu>);
+      });
+      await mount("allowed");
+      expect(container.textContent).toContain("board-meeting.m4a");
+      expect(container.querySelector("nav")).not.toBeNull();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher.mock.calls[0][1].headers.get("Authorization")).toBe("Bearer test-session");
+
+      await mount("denied");
+      expect(container.textContent).not.toContain("board-meeting.m4a");
+      expect(container.querySelector("nav")).toBeNull();
+      expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+        "/api/v2/admin/ai-page", "/api/v2/admin/ai-page", "/api/v2/admin/whoami",
+      ]);
+      expect(localStorage.getItem("willab:admin-confirmed:v2")).toBeNull();
+    } finally {
+      localStorage.removeItem("willab:admin-confirmed:v2");
+    }
+  });
+
   it("names the source and an upload is external", async () => {
     const page = client();
     await show(page);
