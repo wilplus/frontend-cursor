@@ -281,7 +281,7 @@ O5 -> ""a failed save says so and changes nothing""","Founder 2026-09-26, the tr
 src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
 O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
 O2 -> ""confirms once and shows the purge request id""",
-src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.","O1  Yes opens Fragment on the clip, and the handles keep the gap.
+src/components/admin/ai/AiMomentReview.test.tsx,Story,"As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.","O1  The waveform seeks, plays the selected slice, and keeps the handles apart. Yes carries the slice into Fragment.
 O2  Confirm fragment opens Label, with searching chosen.
 O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
 O2 -> ""confirm fragment opens the label""

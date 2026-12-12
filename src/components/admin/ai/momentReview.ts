@@ -36,13 +36,13 @@ export function trimFragment(
 ): FragmentRange {
   if (handle === "start") {
     return {
-      from: Math.max(0, Math.min(seconds, Number((range.to - 0.2).toFixed(2)))),
+      from: Math.max(0, Math.min(seconds, (Math.round(range.to * 1000) - 200) / 1000)),
       to: range.to,
     };
   }
   return {
     from: range.from,
-    to: Math.min(duration, Math.max(seconds, Number((range.from + 0.2).toFixed(2)))),
+    to: Math.min(duration, Math.max(seconds, (Math.round(range.from * 1000) + 200) / 1000)),
   };
 }
 
@@ -121,14 +121,9 @@ export function cardWasEdited(kind: WriterKind, sample: string, text: string): b
 
 /** 1.3 → "0:01.3". The fragment screen joins two of these with an en dash. */
 export function fragmentStamp(seconds: number): string {
-  const safe = Math.max(0, seconds);
-  const mins = Math.floor(safe / 60);
-  const rest = safe - mins * 60;
-  let whole = Math.floor(rest + 1e-9);
-  let tenth = Math.round((rest - whole) * 10);
-  if (tenth === 10) {
-    whole += 1;
-    tenth = 0;
-  }
-  return `${mins}:${String(whole).padStart(2, "0")}.${tenth}`;
+  const ms = Math.round(Math.max(0, seconds) * 1000);
+  const minutes = Math.floor(ms / 60000);
+  const whole = Math.floor(ms / 1000) % 60;
+  const fraction = String(ms % 1000).padStart(3, "0").replace(/0{1,2}$/, "");
+  return `${minutes}:${String(whole).padStart(2, "0")}.${fraction}`;
 }

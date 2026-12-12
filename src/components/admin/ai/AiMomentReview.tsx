@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { Loader2, Pause, Play } from "lucide-react";
+import { useMomentAudio, type MomentClip } from "./useMomentAudio";
+export type { MomentClip } from "./useMomentAudio";
 import {
   REVIEW_LABELS,
   cardHeading,
@@ -32,23 +35,9 @@ const PEACH = "#FBECE3";
 const MUTED = "#8A8682";
 const PAUSE_MS = 400;
 
-const BARS = [
-  12, 18, 24, 20, 14, 8, 3, 3, 3, 3,
-  10, 18, 26, 22, 16, 10, 6, 3, 3, 3,
-  14, 22, 28, 24, 18, 12, 8, 3, 3, 3, 3,
-  12, 20, 26, 18, 12, 8, 3, 3, 3,
-];
-
 type View = "question" | "fragment" | "label" | "card";
 
 const STEP: Record<View, number> = { question: 0, fragment: 1, label: 2, card: 3 };
-
-export type MomentClip = {
-  /** Where this moment sits in the recording, in seconds. */
-  start: number;
-  end: number;
-  url?: string | null;
-};
 
 function Steps({ view }: { view: View }) {
   const current = STEP[view];
@@ -65,42 +54,136 @@ function Steps({ view }: { view: View }) {
   );
 }
 
-function PlayGlyph() {
-  return (
-    <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden>
-      <path d="M1.6 1.1v13.8L12.8 8 1.6 1.1Z" fill="white" />
-    </svg>
-  );
-}
+type Drag = { x: number; at: number; handle?: "start" | "end"; moved: boolean };
 
-function Wave({ range, marked, duration }: { range: FragmentRange; marked: boolean; duration: number }) {
-  const span = Math.max(duration, 0.2);
+function MomentPlayer({ player, duration, range, onRange, marked }: {
+  player: ReturnType<typeof useMomentAudio>;
+  duration: number;
+  range: FragmentRange;
+  onRange?: (range: FragmentRange) => void;
+  marked: boolean;
+}) {
+  const drag = useRef<Drag | null>(null);
+  const { position, status, play, stop, bars } = player;
+  const active = status === "playing" || status === "loading";
+  const selecting = marked || range.from > 0 || range.to < duration;
+  const heights = bars.length ? bars : Array<number>(64).fill(3);
+
+  function timeAt(event: PointerEvent<HTMLDivElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const seconds = (event.clientX - left) / width * duration;
+    return Math.max(0, Math.min(duration, Math.round(seconds * 20) / 20));
+  }
+
+  function begin(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const at = timeAt(event);
+    const startDistance = Math.abs(at - range.from);
+    const endDistance = Math.abs(at - range.to);
+    const nearHandle = Math.min(startDistance, endDistance) * event.currentTarget.clientWidth / duration <= 12;
+    const gesture: Drag = { x: event.clientX, at, moved: false };
+    if (onRange && selecting && nearHandle) {
+      gesture.handle = startDistance < endDistance ? "start" : "end";
+    }
+    drag.current = gesture;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function move(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.current;
+    if (!gesture || !event.isPrimary || !onRange) return;
+    if (!gesture.moved && Math.abs(event.clientX - gesture.x) < 3) return;
+    gesture.moved = true;
+    const at = timeAt(event);
+    stop();
+    if (gesture.handle) {
+      onRange(trimFragment(gesture.handle, at, range, duration));
+    } else {
+      const from = Math.min(gesture.at, at, duration - 0.2);
+      onRange({ from, to: Math.min(duration, Math.max(at, gesture.at, from + 0.2)) });
+    }
+  }
+
+  function seek(at: number) {
+    const from = Math.max(range.from, Math.min(at, range.to - 0.05));
+    void play(from, range.to);
+  }
+
+  function release(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || !drag.current) return;
+    move(event);
+    if (!drag.current.moved) seek(timeAt(event));
+    drag.current = null;
+  }
+
   return (
-    <div className="relative h-8 min-w-0 flex-1" aria-hidden>
-      {BARS.map((height, index) => {
-        const at = ((index + 0.5) / BARS.length) * span;
-        const inside = marked && at >= range.from && at <= range.to;
-        const dot = height <= 4;
-        return (
-          <span
-            key={index}
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{
-              left: `${((index + 0.5) / BARS.length) * 100}%`,
-              width: dot ? 3 : 4,
-              height: dot ? 3 : height,
-              background: inside ? ORANGE : BAR,
-            }}
+    <>
+      <div className="mt-6 flex h-16 items-center gap-3 rounded-full border bg-white pl-2 pr-5" style={{ borderColor: LINE }}>
+        <button
+          type="button"
+          aria-label={active ? "Pause" : "Play"}
+          onClick={() => active ? stop(position) : seek(position ?? range.from)}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white"
+          style={{ background: INK }}
+        >
+          {status === "loading" ? <Loader2 className="animate-spin" size={18} /> :
+            active ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+        </button>
+        <div
+          className="relative flex h-11 min-w-0 flex-1 touch-none select-none items-center justify-around rounded focus-within:ring-2 focus-within:ring-orange-500"
+          style={{ cursor: onRange ? "crosshair" : "pointer" }}
+          onPointerDown={begin}
+          onPointerMove={move}
+          onPointerUp={release}
+          onPointerCancel={() => { drag.current = null; }}
+        >
+          {heights.map((height, i) => {
+            const at = (i + 0.5) / heights.length * duration;
+            const inside = at >= range.from && at <= range.to;
+            const played = inside && position !== null && at <= position;
+            return <span key={i} aria-hidden className="pointer-events-none w-[1%] max-w-1 rounded-full"
+              style={{ height, background: played ? INK : inside && selecting ? ORANGE : BAR }} />;
+          })}
+          <input
+            type="range" min={range.from} max={range.to} step={0.05}
+            aria-label="Seek" value={position ?? range.from}
+            className="pointer-events-none absolute inset-0 w-full opacity-0"
+            onChange={(event) => seek(Number(event.target.value))}
           />
-        );
-      })}
-      {marked ? (
-        <>
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.from / span) * 100}%`, height: 30, background: ORANGE }} />
-          <span className="pointer-events-none absolute top-1/2 z-[1] w-2 -translate-x-1/2 -translate-y-1/2 rounded-[3px]" style={{ left: `${(range.to / span) * 100}%`, height: 30, background: ORANGE }} />
-        </>
-      ) : null}
-    </div>
+          {position !== null && (
+            <span aria-hidden className="pointer-events-none absolute h-9 w-0.5 -translate-x-1/2 rounded bg-black"
+              style={{ left: `${position / duration * 100}%` }} />
+          )}
+          {selecting && onRange && (["start", "end"] as const).map((handle) => {
+            const value = handle === "start" ? range.from : range.to;
+            return (
+              <span key={handle}
+                className="absolute h-10 w-3 -translate-x-1/2 cursor-ew-resize rounded border-2 border-white focus-within:ring-2 focus-within:ring-black"
+                style={{ background: ORANGE, left: `${value / duration * 100}%` }}
+              >
+                <input
+                  type="range" min={0} max={duration} step={0.05} value={value}
+                  data-start={handle === "start" || undefined}
+                  data-end={handle === "end" || undefined}
+                  aria-label={`Fragment ${handle}`}
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+                  onChange={(event) => {
+                    stop();
+                    onRange(trimFragment(handle, Number(event.target.value), range, duration));
+                  }}
+                />
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      {selecting && onRange && (
+        <p className="m-0 mt-3 text-center text-[15px] tabular-nums" style={{ color: INK }}>
+          {fragmentStamp(range.from)}–{fragmentStamp(range.to)}
+        </p>
+      )}
+      {status === "error" && <p role="alert" className="mt-2 text-sm">Audio unavailable. Press Play to retry.</p>}
+    </>
   );
 }
 
@@ -109,6 +192,7 @@ export default function AiMomentReview(props: {
   caption?: string;
   /** The moment picker's clip. The fragment opens on these bounds. */
   clip?: MomentClip;
+  refreshUrl?: () => Promise<string | null>;
   /** The moment is finished. The list then opens the next moment. */
   onLabeled?: (label: ReviewLabel, range: FragmentRange) => void;
   /** Pairs kept from edited cards. Next with no edit adds nothing. */
@@ -127,62 +211,18 @@ export default function AiMomentReview(props: {
   const [cardAt, setCardAt] = useState(0);
   const [draft, setDraft] = useState("");
   const [edited, setEdited] = useState(false);
-  const saving = useRef(false);
-  const audio = useRef<HTMLAudioElement | null>(null);
+  const player = useMomentAudio(clip, props.refreshUrl);
   const kept = useRef<KeptPair[]>([]);
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
   const card = cards[cardAt];
 
-  const stopPlayback = () => {
-    audio.current?.pause();
-  };
-
   useEffect(() => () => {
-    stopPlayback();
     if (pause.current) clearTimeout(pause.current);
   }, []);
 
-  const play = async (from: number, to: number) => {
-    const url = clip?.url;
-    if (!url) return;
-    if (!audio.current || audio.current.src !== url) {
-      audio.current?.pause();
-      audio.current = new Audio(url);
-    }
-    const node = audio.current;
-    const origin = clip?.start ?? 0;
-    const begin = origin + from;
-    const stopAt = origin + to;
-    const seek = () => {
-      try {
-        node.currentTime = begin;
-      } catch {
-        /* not ready */
-      }
-    };
-    if (node.readyState >= 1) seek();
-    else node.addEventListener("loadedmetadata", seek, { once: true });
-    node.ontimeupdate = () => {
-      if (node.currentTime >= stopAt) node.pause();
-    };
-    try {
-      await node.play();
-    } catch {
-      /* no device */
-    }
-  };
-
-  const trim = (handle: "start" | "end", value: string) => {
-    if (saving.current) return;
-    stopPlayback();
-    setRange((current) => trimFragment(handle, Number(value), current, duration));
-  };
-
   const confirmFragment = () => {
-    saving.current = true;
-    stopPlayback();
+    player.stop();
     setView("label");
-    saving.current = false;
   };
 
   const showCard = (list: WriterCard[], index: number) => {
@@ -195,7 +235,7 @@ export default function AiMomentReview(props: {
   };
 
   const openCards = () => {
-    stopPlayback();
+    player.stop();
     const first = openingCards(label);
     kept.current = [];
     if (first.length === 0) {
@@ -220,7 +260,7 @@ export default function AiMomentReview(props: {
     if (pause.current) clearTimeout(pause.current);
     const current = cards[cardAt];
     if (!current) return;
-    stopPlayback();
+    player.stop();
     const changed = cardWasEdited(current.kind, current.text, draft);
     setEdited(changed);
     if (changed) {
@@ -238,13 +278,6 @@ export default function AiMomentReview(props: {
 
   return (
     <main className="mx-auto w-full max-w-[640px] px-6 pb-16 pt-8">
-      <style>{`
-        .ai-fragment-range { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; pointer-events: none; appearance: none; -webkit-appearance: none; }
-        .ai-fragment-range::-webkit-slider-runnable-track { height: 32px; background: transparent; }
-        .ai-fragment-range::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 16px; height: 32px; margin-top: 0; border: 0; border-radius: 3px; background: transparent; cursor: ew-resize; }
-        .ai-fragment-range::-moz-range-track { height: 32px; background: transparent; border: 0; }
-        .ai-fragment-range::-moz-range-thumb { pointer-events: auto; width: 16px; height: 32px; border: 0; border-radius: 3px; background: transparent; cursor: ew-resize; }
-      `}</style>
       <Steps view={view} />
       {caption ? (
         <p className="m-0 mt-6 text-sm" style={{ color: INK }}>{caption}</p>
@@ -256,22 +289,11 @@ export default function AiMomentReview(props: {
             <span aria-hidden className="text-[32px] leading-none">😳</span>
             Trembling?
           </h1>
-          <div className="mt-6 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
-            <button
-              type="button"
-              aria-label="Play"
-              onClick={() => void play(0, duration)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
-              style={{ background: INK }}
-            >
-              <PlayGlyph />
-            </button>
-            <Wave range={range} marked={false} duration={duration} />
-          </div>
+          <MomentPlayer player={player} duration={duration} range={range} onRange={setRange} marked={false} />
           <div className="mt-4 flex items-center gap-3">
             <button
               type="button"
-              onClick={() => setView("fragment")}
+              onClick={() => { player.stop(); setView("fragment"); }}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
@@ -279,13 +301,13 @@ export default function AiMomentReview(props: {
             </button>
             <button
               type="button"
-              onClick={() => onNo?.()}
+              onClick={() => { player.stop(); onNo?.(); }}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
               <span aria-hidden>😌</span> No
             </button>
-            <button type="button" onClick={() => onSkip?.()} className="px-2 text-[15px]" style={{ color: INK }}>
+            <button type="button" onClick={() => { player.stop(); onSkip?.(); }} className="px-2 text-[15px]" style={{ color: INK }}>
               Skip
             </button>
           </div>
@@ -295,45 +317,7 @@ export default function AiMomentReview(props: {
       {view === "fragment" ? (
         <section className="mt-8">
           <h1 className="m-0 text-[40px] font-semibold tracking-tight" style={{ color: INK }}>Fragment</h1>
-          <div className="relative mt-6 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
-            <button
-              type="button"
-              aria-label="Play"
-              onClick={() => void play(range.from, range.to)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
-              style={{ background: INK }}
-            >
-              <PlayGlyph />
-            </button>
-            <div className="relative min-w-0 flex-1">
-              <Wave range={range} marked duration={duration} />
-              <input
-                className="ai-fragment-range"
-                type="range"
-                min={0}
-                max={duration}
-                step={0.05}
-                value={range.from}
-                data-start
-                aria-label="Fragment start"
-                onChange={(event) => trim("start", event.target.value)}
-              />
-              <input
-                className="ai-fragment-range"
-                type="range"
-                min={0}
-                max={duration}
-                step={0.05}
-                value={range.to}
-                data-end
-                aria-label="Fragment end"
-                onChange={(event) => trim("end", event.target.value)}
-              />
-            </div>
-          </div>
-          <p className="m-0 mt-3 text-center text-[15px] tabular-nums" style={{ color: INK }}>
-            {fragmentStamp(range.from)}–{fragmentStamp(range.to)}
-          </p>
+          <MomentPlayer player={player} duration={duration} range={range} onRange={setRange} marked />
           <div className="mt-4 flex justify-end">
             <button
               type="button"
@@ -390,18 +374,7 @@ export default function AiMomentReview(props: {
         <section className="mt-8">
           <h1 className="m-0 text-[40px] font-semibold tracking-tight" style={{ color: INK }}>Rewrite</h1>
           <p className="m-0 mt-6 text-[15px]" style={{ color: INK }}>They said</p>
-          <div className="mt-3 flex h-16 items-center gap-3 rounded-full border bg-white px-2" style={{ borderColor: LINE }}>
-            <button
-              type="button"
-              aria-label="Play"
-              onClick={() => void play(range.from, range.to)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full"
-              style={{ background: INK }}
-            >
-              <PlayGlyph />
-            </button>
-            <Wave range={range} marked duration={duration} />
-          </div>
+          <MomentPlayer player={player} duration={duration} range={range} marked />
           <label className="mt-6 block text-[15px]" style={{ color: INK }}>
             {cardHeading(card.kind)}
             <textarea
