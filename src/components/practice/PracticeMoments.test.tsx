@@ -71,8 +71,7 @@ it("practice answers with Will's line and the try button", async () => {
   expect(host.textContent).not.toContain("opaque-token");
 });
 
-it("plays just the reviewed range even after buffering"
-         O5 -> "plays a paired passage without overlapping the original or starting coaching", async () => {
+it("plays just the reviewed range even after buffering", async () => {
   vi.useFakeTimers();
   const audio = {
     currentTime: 0, paused: false, onplaying: () => {},
