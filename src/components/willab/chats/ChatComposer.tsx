@@ -62,6 +62,7 @@ export type ComposerVoiceDraft = {
 
 export type ChatComposerProps = {
   personal?: boolean;
+  hideMic?: boolean;
   phoneChat?: boolean;
   placeholder?: string;
   inputLabel?: string;
@@ -146,6 +147,7 @@ export default function ChatComposer(props: ChatComposerProps) {
 /** The three slots stay mounted as a chat moves from writing to capturing. */
 function ComposerBar({
   phoneChat = false,
+  hideMic = false,
   placeholder,
   inputLabel,
   inputRef,
@@ -198,7 +200,7 @@ function ComposerBar({
   const ready = !inputHeld && Boolean(sendable);
   const canSubmit = ready && !busy && !submitting;
 
-  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [idleCenter, voiceDraft, attachments.needsWeb, voiceRequired, transcribing,
+  const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [hideMic, idleCenter, voiceDraft, attachments.needsWeb, voiceRequired, transcribing,
     mic?.attrs?.["data-take-mic"] !== undefined],
     text, canType, label: inputLabel, placeholder, sendLabel, copy, busy, submitting, maxLength, recording,
     fileOptions: attachments.options,
@@ -274,7 +276,7 @@ function ComposerBar({
           placeholder={composerPlaceholder(copy, voiceRequired, voiceDraft, placeholder)}
           maxLength={maxLength} newlines={newlines} send={send} />
         <SendSlot ready={ready} disabled={!canSubmit} label={sendLabel ?? copy.send} />
-        <MicSlot mic={mic} recording={recording} required={voiceRequired} submitting={waiting} />
+        <MicSlot hidden={hideMic} mic={mic} recording={recording} required={voiceRequired} submitting={waiting} />
       </form>
     </div>
   );
@@ -529,13 +531,15 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
   );
 }
 
-function MicSlot({ mic, recording, required, submitting }: {
+function MicSlot({ hidden, mic, recording, required, submitting }: {
+  hidden: boolean;
   mic?: ComposerMic;
   recording?: ComposerRecording;
   required?: boolean;
   submitting: boolean;
 }) {
   const copy = COMPOSER_COPY[useUiLocale()];
+  if (hidden && !recording) return null;
   const label = recording ? recording.stopLabel ?? copy.stop : mic?.label ?? copy.start;
   const disabled = recording ? !recording.stop : !mic || mic.disabled || submitting;
   const ready = !recording && mic?.ready && !disabled;

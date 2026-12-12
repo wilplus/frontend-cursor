@@ -780,6 +780,29 @@ describe("project conversation", () => {
     }
   });
 
+  it("opens practice inline for a completed personal Take", async () => {
+    setOpenOwnChat("my-chat", project.arcId);
+    const api = await import("@/services/api/practice");
+    const moments = vi.spyOn(api, "fetchPracticeMoments").mockResolvedValue({
+      playbackUrl: null, moments: [{ id: "spot", words: "Here we go", startMs: 200, endMs: 700 }],
+    });
+    const practice = vi.spyOn(api, "practiseMoment").mockResolvedValue("Pause before Here.");
+    try {
+      render();
+      await flush();
+      expect(moments).toHaveBeenCalledWith("take-a");
+      expect(host.querySelector("[data-chat-mic]")).toBeNull();
+      expect(host.querySelector("[data-practice-moments]")?.textContent).toContain("Here we go");
+      await clickText(host, "Practice");
+      await flush();
+      expect(practice).toHaveBeenCalledWith("take-a", "spot");
+      expect(host.textContent).toContain("Try this line again");
+    } finally {
+      moments.mockRestore();
+      practice.mockRestore();
+    }
+  });
+
   it("shows the exact Take transcript and audio in one bubble", async () => {
     render();
     await act(async () => undefined);
@@ -855,11 +878,8 @@ describe("project conversation", () => {
     expect(host.querySelector("[data-practiced-line], [data-chat-mic][data-practice-ready]")).toBeNull();
     expect(host.textContent).toContain("How ready do you feel to give this talk right now?");
 
-    const normalMic = host.querySelector<HTMLButtonElement>('button[aria-label="Record your answer"]');
-    expect(normalMic).not.toBeNull();
-    await act(async () => normalMic!.click());
-    expect(state.transcribeChatAnswer).toHaveBeenLastCalledWith(expect.any(Blob), 1800,
-      { arcId: "arc-a", takeId: "take-b" }, expect.objectContaining({ snippetId: undefined }));
+    expect(host.querySelector("[data-chat-mic]")).toBeNull();
+    expect(host.querySelector<HTMLTextAreaElement>("textarea")?.placeholder).toBe("Message Will");
   });
 
   it("keeps the Ideal Text in the same chat scroll", async () => {

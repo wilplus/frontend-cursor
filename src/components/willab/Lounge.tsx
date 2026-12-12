@@ -113,11 +113,8 @@ import {
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
 import { offersUpdateSlides, SlidesAskSlot, useSlidesAsk } from "./UpdateSlides";
-import { ACCEPTED_DECK_ACCEPT } from "./presentation";
-import PresentationInput from "./PresentationInput";
-import { extractPresentation } from "@/services/api/presentationExtract";
 import { SlideRender } from "./pdfSlides";
-import { beginSetupDraftWithTopic, deleteSetupDraft, readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
+import { readActiveSetupDraft, type DraftPresentation, type TalkDraftDetails } from "@/lib/willab/setupDraft";
 import { SpeakingDeadlineAction } from "./SpeakingDeadlineAction";
 import { IntroductionOutcome, SpeakingIntroChoices } from "./SpeakingIntroChoices";
 import { NewProjectAskSlot, useNewProjectAsk } from "./OneProjectQuestion";
@@ -503,13 +500,11 @@ function LoungeComposerStatus({ uploadError, voice }: { uploadError: string | nu
 }
 
 function composerFileActions({
-  speaking, scope, onUpload, onPresentation, deck, onSlides, onStartTake, onError, startLabel, locale,
+  speaking, scope, onUpload, onSlides, onStartTake, onError, startLabel, locale,
 }: {
   speaking: boolean;
   scope: string | null;
   onUpload: (file: File) => boolean;
-  onPresentation?: (file: File) => Promise<boolean>;
-  deck?: boolean;
   onSlides?: () => void;
   onStartTake?: () => void;
   onError: (error: string | null) => void;
@@ -525,13 +520,8 @@ function composerFileActions({
       return onUpload(file);
     },
   });
-  if (onPresentation) {
-    const label = deck ? (locale === "pl" ? "Zastąp prezentację" : "Replace presentation")
-      : (locale === "pl" ? "Dodaj prezentację" : "Upload presentation");
-    files.push({ label, scope: scope ?? undefined, accept: ACCEPTED_DECK_ACCEPT, sendFile: onPresentation });
-  } else if (speaking && onSlides) {
-    files.push({ label: "Update slides", open: onSlides });
-  }
+  if (scope) return files;
+  if (speaking && onSlides) files.push({ label: "Update slides", open: onSlides });
   if (onStartTake) files.push({ label: startLabel, open: onStartTake });
   return files;
 }
@@ -587,6 +577,8 @@ function personalIntroduction(shownMessages: readonly LoungeMessage[], personalC
   const introductoryOpeningOnly = Boolean(personalChat && ready &&
     shownMessages.every((message) => legacyFirstTakeWelcome(message) ||
       (message.metadata?.speaking_setup_chat === personalChat && isSavedIntroductionOpening(message))));
+  const beforeFirstTake = introductoryOpeningOnly || Boolean(personalChat && ready && shownMessages.every((row) =>
+    row.metadata?.record_first === true || legacyFirstTakeWelcome(row) || isSavedIntroductionOpening(row)));
   const inIntroduction = emptyPersonalChat || introduction?.introduction === true && introduction.coaching_started !== true;
   const hasSavedTake = shownMessages.some((message) => message.kind === "recording_summary");
   const canFinishPractice = introduction?.coaching_started === true && introduction.step === "practice"
@@ -595,7 +587,7 @@ function personalIntroduction(shownMessages: readonly LoungeMessage[], personalC
   const presentation = setupDeckKey ? readActiveSetupDraft(setupDeckKey)?.draft ?? undefined : undefined;
   const hasPresentation = Boolean(presentation?.presentationRef || presentation?.slides.length);
   const introductionWithSlides = introduction?.introduced_with_slides === true || introduction?.step === "topic" && hasPresentation;
-  return { introduction, emptyPersonalChat, introductoryOpeningOnly, inIntroduction, hasSavedTake,
+  return { introduction, emptyPersonalChat, introductoryOpeningOnly, beforeFirstTake, inIntroduction, hasSavedTake,
     canFinishPractice, presentation, hasPresentation, introductionWithSlides };
 }
 
@@ -673,7 +665,7 @@ function IntroductionSlides({ deck, locale }: { deck: DraftPresentation; locale:
 }
 
 function LoungeComposer({
-  place, openChat, ownChat, draft, keyLine, notebook, held, busy, onSend, onUpload, onPresentation, deck, onSlides, onStartTake,
+  place, openChat, ownChat, draft, keyLine, notebook, held, busy, onSend, onUpload, onSlides, onStartTake,
   citation, clearCitation, voice, memberComposer, clipContext, coachingFiles, startOfficialTake,
 }: {
   place: LoungePlace | null;
@@ -686,8 +678,6 @@ function LoungeComposer({
   busy: boolean;
   onSend: () => Promise<boolean>;
   onUpload: (file: File) => boolean;
-  onPresentation?: (file: File, onError: (message: string | null) => void) => Promise<boolean>;
-  deck?: boolean;
   onSlides?: () => void;
   onStartTake?: () => void;
   citation?: TakeCitation | null;
@@ -715,14 +705,13 @@ function LoungeComposer({
   const files = composerFileActions({
     speaking: (speaking || Boolean(ownChat)) && !memberComposer, scope: ownChat,
     onUpload,
-    onPresentation: onPresentation && ((file) => onPresentation(file, setUploadError)), deck,
-    onSlides: !held && !hear && !guidedRecording ? onSlides : undefined,
+    onSlides: [held, hear, guidedRecording].some(Boolean) ? undefined : onSlides,
     onStartTake, onError: setUploadError, startLabel: uiText(locale, "startNewProject"), locale,
   });
   if (notebook.fixing && !openChat) return <VoiceNoteFixBar notebook={notebook} />;
   const composer: ChatComposerProps = memberComposer ?? {
     inputLabel: "Message Will",
-    placeholder: placeholderIn(place, locale),
+    placeholder: ownChat ? "Message Will" : placeholderIn(place, locale),
     onSend,
     busy: busy || voice?.sending,
     voiceRequired: !citation?.focus && Boolean(hear || (speaking && keyLine.sending)),
@@ -731,7 +720,10 @@ function LoungeComposer({
     voiceDraft: voice?.voiceDraft,
     above: citation ? <ReviewCitation citation={citation} showTake={Boolean(openChat)} onClear={clearCitation} /> : clipContext,
   };
-  return <ChatComposer key={ownChat} personal={Boolean(ownChat)} phoneChat {...composer} files={[...(composer.files ?? []), ...files, ...coachingFiles]}
+  return <ChatComposer key={ownChat} phoneChat {...composer}
+    hideMic={Boolean(ownChat)}
+    files={ownChat ? files
+      : [...(composer.files ?? []), ...files, ...coachingFiles]}
     busy={Boolean(composer.busy || voice?.sending)}
     status={<LoungeComposerStatus uploadError={uploadError} voice={voice} />}
     className="-mx-2" inputRef={draft.field} value={draft.value} onValue={draft.setDraft} />;
@@ -1020,8 +1012,7 @@ export default function Lounge({
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);
   const shownItems = useMemo(() => inPairs(drawnItems, (item) => item.message.client_id, pairs), [drawnItems, pairs]);
   const shownMessages = useMemo(() => shownItems.map((item) => item.message), [shownItems]);
-  const [, presentationChanged] = useState(0);
-  const { introduction, emptyPersonalChat, introductoryOpeningOnly, inIntroduction, hasSavedTake,
+  const { introduction, emptyPersonalChat, introductoryOpeningOnly, beforeFirstTake, inIntroduction, hasSavedTake,
     canFinishPractice, presentation, hasPresentation, introductionWithSlides } =
     personalIntroduction(shownMessages, personalChat, thread.signedIn && !thread.loading, setupDeckKey);
   const clipReply = useClipReplyContext(shownMessages, composerScope);
@@ -1159,25 +1150,6 @@ export default function Lounge({
   // (but a signed-out visitor's first one, start_first_recording):
   // the bot points at the permanent record button in words. (arc_checkout, the
   // $25 pay note, was retired with the paywall — only $5 moments is paid now.)
-  async function stageTalkPresentation(file: File, onError: (message: string | null) => void) {
-    if (!setupDeckKey || !outbox.isCurrent()) return false;
-    onError(null);
-    const extracted = await extractPresentation(file, uiLocale, ownChat ?? undefined);
-    if (!outbox.isCurrent()) return false;
-    if (extracted.status === "error") { onError(extracted.message); return false; }
-    return keepTalkPresentation(extracted.deck);
-  }
-
-  function keepTalkPresentation(deck: DraftPresentation) {
-    protectPersonalDraft();
-    if (!setupDeckKey || !outbox.isCurrent()) return false;
-    const existing = readActiveSetupDraft(setupDeckKey);
-    if (existing) deleteSetupDraft(setupDeckKey, existing.id);
-    beginSetupDraftWithTopic(setupDeckKey, null, deck);
-    presentationChanged((version) => version + 1);
-    return true;
-  }
-
   function startRecordingFromChat(project: ReturnType<typeof readExploreArc>): void {
     const setup = ownChat ? savedTalkDetails(messages, ownChat) : undefined;
     if (ownChat && onStartNewProject) {
@@ -2222,6 +2194,21 @@ export default function Lounge({
     return target ? <RecordNextTakeLink offer={message.metadata} onRecord={() => { void recordNext(target); }} /> : null;
   }
 
+  async function sendComposerText() {
+    if (stagedVoice && draftText.trim()) return handleSend({ ...stagedVoice.answer, text: draftText.trim() });
+    if (!personalChat || !beforeFirstTake || pendingPersonalTake) return handleSend();
+    const body = draftText.trim();
+    if (!body || botThinking || sendingRef.current || !outbox.ready) return false;
+    const metadata = { ...typedHint(place, null), chat_id: personalChat, record_first: true };
+    setDraftText("");
+    await Promise.all([
+      thread.append({ role: "user", kind: "text", body, metadata }),
+      thread.append({ role: "bot", kind: "text", body: "Record first. Then I'll show you the moments to practise.", metadata }),
+    ]);
+    if (outbox.isCurrent()) followAnswer();
+    return true;
+  }
+
   async function handleSend(spoken?: SpokenChatAnswer, actionText?: string): Promise<boolean> {
     const submittedDraft = spoken?.text ?? actionText ?? draftText;
     const q = submittedDraft.trim();
@@ -2695,41 +2682,34 @@ export default function Lounge({
             }
             focusComposer();
           }}
-          onSend={() => stagedVoice && draftText.trim()
-            ? handleSend({ ...stagedVoice.answer, text: draftText.trim() })
-            : handleSend()}
+          onSend={sendComposerText}
           onStartTake={memberState.onStart}
-          onPresentation={personalChat ? stageTalkPresentation : undefined} deck={hasPresentation}
           onUpload={startInConversation} onSlides={readExploreArc(userId) ? slidesAsk.open : undefined}
         />
       </div>
     );
   }
 
-  function renderStart(showStartActions: boolean) {
-    return showStartActions ? (
-      <div key={personalChat} className="flex min-h-40 flex-1 flex-col items-center justify-center gap-3 py-4 text-center" data-empty-personal-chat>
-        <p>{hasPresentation ? introductionTopicQuestion(uiLocale, true) : introductionStartQuestion(uiLocale)}</p>
-        <div className="flex flex-wrap items-start justify-center gap-2">
-          {hasPresentation ? null : <PresentationInput compact nativeChat={sidebar?.iphone} locale={uiLocale} slides={[]} presentationRef={null} ownChat={personalChat ?? undefined}
-            onChange={(slides, presentationRef) => keepTalkPresentation({ slides, presentationRef })} />}
-          <IPhoneChatActionButton actionStyle={sidebar?.iphone ? "intro" : undefined} type="button" className={chatActionClass}
-            disabled={!reviewVoice.mic || reviewVoice.mic.disabled}
-            onClick={reviewVoice.startTalkIntro}>
-            <Mic className="size-5 text-muted-foreground" aria-hidden />
-            {uiLocale === "pl" ? "Opowiedz krótko" : "Tell me briefly"}
-          </IPhoneChatActionButton>
-        </div>
+  function renderStart() {
+    if (!beforeFirstTake || pendingPersonalTake || takeInFlight) return null;
+    return (
+      <div key={personalChat} className="flex min-h-40 flex-1 items-center justify-center py-4" data-empty-personal-chat>
+        <IPhoneChatActionButton actionStyle={sidebar?.iphone ? "intro" : undefined} type="button" className={chatActionClass}
+          disabled={!outbox.ready || botThinking}
+          onClick={() => {
+            if (personalChat && onStartNewProject) onStartNewProject(undefined, undefined, personalChat);
+            else onStart();
+          }}>
+          <Mic className="size-5" aria-hidden />
+          {uiLocale === "pl" ? "Nagraj" : "Record"}
+        </IPhoneChatActionButton>
       </div>
-    ) : emptyPersonalChat ? <ConversationBubble>
-      {hasPresentation ? introductionTopicQuestion(uiLocale, true) : introductionStartQuestion(uiLocale)}
-    </ConversationBubble> : null;
+    );
   }
 
   function renderConversation() {
-    const showStartActions = introductoryOpeningOnly && setupDeckKey
-      && !reviewVoice.recording && !reviewVoice.sending && !botThinking;
-    const personalStart = renderStart(Boolean(showStartActions));
+    const personalStart = renderStart();
+    const showStartActions = Boolean(personalStart);
     const recordingWithSlides = inIntroduction && reviewVoice.recording && hasPresentation && presentation;
 
     return (
@@ -2777,7 +2757,7 @@ export default function Lounge({
           {member?.introduction}
 
           <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
-            empty={Boolean(personalStart) || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
+            empty={introductoryOpeningOnly || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
             emptyActions={personalStart}
             rows={() => shownItems.map((item, i) => {
               const line = dayLines.get(i);
@@ -2787,13 +2767,15 @@ export default function Lounge({
                 {member ? hostRows.before[i].map(member.row) : null}
                 {line ? <DayLine text={line} /> : null}
                 <span hidden data-search-anchor={item.message.client_id}/>
-                {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) && drawShown(item, i)}
+                {!pairedCards.has(item.message.client_id) && !legacyFirstTakeWelcome(item.message) &&
+                  !isSavedIntroductionOpening(item.message) && drawShown(item, i)}
               </Fragment>;
             })} />
 
 
           {/* The questions people asked, bundled, for the chat builder's ring
               (backend N584 item 2); nothing without it. */}
+          {!introductoryOpeningOnly && personalStart}
           <PersonalChatTakeStatus take={pendingPersonalTake} retry={retryKeptTake}
             retrying={resending} onOpen={onOpenPendingRecording} />
           <BundleQueue signedIn={thread.signedIn} onRecord={onRecordAnswer} />

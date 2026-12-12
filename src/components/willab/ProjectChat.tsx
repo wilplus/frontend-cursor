@@ -73,6 +73,7 @@ import { isTakeExchangeMessage, offersIdealText, readyForReview, takeSessionOf, 
 import { useHumanCoachReviewRows } from "./chats/useHumanCoachReviewRows";
 import { readReviewRuns, type ReviewRuns } from "@/services/api/takeReview";
 import ClipReplyContext, { useClipReplyContext } from "./chats/ClipReplyContext";
+import PracticeMoments from "@/components/practice/PracticeMoments";
 import ChatComposer, { type ComposerFileAction } from "./chats/ChatComposer";
 import { validateAudioUpload } from "./audioUploadValidation";
 import { useUpdateSlides } from "./UpdateSlides";
@@ -1001,6 +1002,7 @@ export default function ProjectChat({
     return <div key={take.sessionId} data-project-take={take.sessionId} className="flex flex-col gap-2">
       <ChatTakeRecording take={take}
         moment={reviewedMoment?.reference.take_session_id === take.sessionId ? reviewedMoment : null} />
+      {ownChatId && readyForReview(take) ? <PracticeMoments takeId={take.sessionId} /> : null}
       {automaticFeedbackRows(messages, take.sessionId).map(renderOrdinaryMessage)}
       {selected || readyForReview(take) ? <TakeConversation title={`Take ${take.takeIndex} · Feedback walk`}
         preview={preview} expanded={Boolean(selected)} showPreview={Boolean(selected?.replay)}
@@ -1101,6 +1103,7 @@ export default function ProjectChat({
         return true;
       },
     }];
+    if (ownChatId) return files;
     files.push({ label: recordNextTakeLabel(locale),
       open: () => recordNext() });
     if (slides.item) files.push({ label: slides.item.label, open: slides.item.onOpen });
@@ -1134,12 +1137,12 @@ export default function ProjectChat({
           </button>
         ) : null}
       </div>
-      <ChatComposer personal phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
+      <ChatComposer personal={!ownChatId} hideMic={Boolean(ownChatId && !cue)} phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
         above={askTarget || cue ? undefined : <ClipReplyContext messages={messages} enabled={!clipReply.cleared}
           hidePracticeOffer={Boolean(ownChatId)} onClear={clearReplyContext} />}
         formAttrs={{ "data-project-question-composer": "" }}
-        placeholder={cue ? undefined : uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
+        placeholder={ownChatId ? "Message Will" : cue ? undefined : uiText(locale, activeQuestion ? "typeYourAnswer" : "messageAboutProject")}
         inputLabel="Answer about this take" sendLabel="Send answer" value={draft}
         onValue={setDraft} onSend={() => answerText()}
         autoFocus={!cue && (typingAnswer || Boolean(askTarget) || pendingTyped?.phase === "send_failed")}
