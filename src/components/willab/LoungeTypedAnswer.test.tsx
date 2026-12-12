@@ -302,7 +302,7 @@ it.each([
   expect(harness.query).not.toHaveBeenCalled();
 });
 
-it.each([false, true])("can attach slides and start a spoken Introduction with a saved opening of %s", async (savedOpening) => {
+it.each([false, true])("starts an official recording in the selected chat with a saved opening of %s", async (savedOpening) => {
   harness.rows = [{ ...QUESTION, metadata: { chat_id: "different-personal-chat" } }];
   if (savedOpening) harness.rows.push({ ...QUESTION, client_id: "opening-in-this-chat", body: "What are you speaking about?",
     metadata: { chat_id: "new-personal-chat", speaking_setup_chat: "new-personal-chat",
@@ -310,21 +310,6 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   harness.hasMore = true;
   setOpenOwnChat("new-personal-chat");
   const startSetup = vi.fn();
-  const slides = [{ title: "Pilot", body: "Approve the pilot" }];
-  const presentationRef = "/files/presentation.pdf";
-  const topic = "Sunday library pilot";
-  const description = "The pilot would let people use the library on Sundays and help us see how many people need weekend access.";
-  harness.extractDeck.mockResolvedValue({ status: "ok", deck: { slides, presentationRef, warnings: [] } });
-  harness.query
-    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "setup-question",
-      answer: "When will you speak?", suggested_actions: ["pick_talk_deadline", "continue_to_practice"],
-      row_metadata: { speaking_setup_chat: "new-personal-chat",
-        speaking_setup: { introduction: true, introduced_with_slides: true, step: "deadline" } } })
-    .mockResolvedValueOnce({ persisted: true, persisted_client_id: "practice-start",
-      answer: "Introduction complete. You’re ready to practise.", suggested_actions: ["start_first_recording"],
-      row_metadata: { speaking_setup_chat: "new-personal-chat", introduction_completed: true, chat_recording_ready: "take",
-        speaking_setup: { introduction: true, coaching_started: true, step: "practice", topic: description,
-          topic_label: topic, audience: "Board", goal: "Approve the pilot" } } });
   await act(async () => root.render(
     <UiLocaleProvider initialLocale="en">
       <LoungeThreadProvider signedIn>
@@ -335,84 +320,21 @@ it.each([false, true])("can attach slides and start a spoken Introduction with a
   const composer = await waitForComposer();
   const opening = host.querySelector<HTMLElement>("[data-empty-personal-chat]")!;
   expect(composer.disabled).toBe(false);
-  expect(opening.textContent).toContain("What’s your next speaking challenge?");
-  expect(host.textContent).not.toContain("What are you speaking about?");
-  expect(host.textContent).not.toContain(QUESTION.body);
-  expect(host.querySelector("[data-load-older]")).toBeNull();
+  expect(opening.textContent).toBe("Record");
+  expect(host.querySelector("[data-chat-mic]")).toBeNull();
+  expect(composer.placeholder).toBe("Message Will");
   expect(host.querySelectorAll("[data-chat-composer]")).toHaveLength(1);
-  const [upload, speak] = opening.querySelectorAll<HTMLButtonElement>("button");
-  expect(upload.textContent).toBe("Upload presentation");
-  expect(speak.textContent).toBe("Tell me briefly");
-  expect(startSetup).not.toHaveBeenCalled();
-  const action = (label: string) => [...host.querySelectorAll("button")]
-    .find((button) => button.textContent?.trim().startsWith(label));
-  const input = opening.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const pick = vi.spyOn(input, "click");
-  await act(async () => upload.click());
-  expect(pick).toHaveBeenCalledOnce();
-  const pdf = new File(["PDF"], "pilot.pdf", { type: "application/pdf" });
-  Object.defineProperty(input, "files", { configurable: true, value: [pdf] });
-  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
-  expect(harness.extractDeck).toHaveBeenCalledWith(pdf, "en", "new-personal-chat");
-  expect(harness.query).not.toHaveBeenCalled();
-  const slideQuestion = "What do you want to focus on when you present these slides?";
-  expect(host.textContent).toContain(slideQuestion);
-  const followUp = host.querySelector<HTMLElement>("[data-empty-personal-chat]")!;
-  const speakWithSlides = followUp.querySelector<HTMLButtonElement>("button")!;
-  expect(followUp.querySelectorAll("button")).toHaveLength(1);
-  expect(speakWithSlides.textContent).toBe("Tell me briefly");
-  const mediaDevices = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
-  const getUserMedia = vi.fn().mockRejectedValue(new Error("Permission declined"));
-  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
-  try {
-    await act(async () => speakWithSlides.click());
-    expect(getUserMedia).toHaveBeenCalledOnce();
-  } finally {
-    if (mediaDevices) Object.defineProperty(navigator, "mediaDevices", mediaDevices);
-    else Reflect.deleteProperty(navigator, "mediaDevices");
-  }
-  enter(composer, "Pilot for the board");
+  enter(composer, "Can we start?");
   send(composer);
   await flush();
-  expect(host.querySelector("[data-empty-personal-chat]")).toBeNull();
-  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
-    question: "Pilot for the board",
-    presentationContext: expect.objectContaining({ speaking_setup_slides: ["Pilot Approve the pilot"],
-      ...(!savedOpening ? { introduction_start: true } : {}) }),
-  }));
-  if (savedOpening) expect(host.textContent).toContain(slideQuestion);
-  expect(startSetup).not.toHaveBeenCalled();
-  expect(action("Continue to Coaching")).toBeUndefined();
-  await act(async () => action("Choose date")?.click());
-  const calendar = host.querySelector("form:has(input[type=time])");
-  const today = new Date();
-  const day = [...(calendar?.querySelectorAll<HTMLButtonElement>("button[aria-pressed]") ?? [])]
-    .find((button) => button.textContent === String(today.getDate()));
-  expect(day).toBeDefined();
-  await act(async () => day?.click());
-  await act(async () => action("Save speaking date")?.click());
-  expect(harness.query).toHaveBeenCalledWith(expect.objectContaining({
-    question: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-  }));
-  expect(action("Continue to Coaching")).toBeUndefined();
-  expect(harness.query).toHaveBeenCalledTimes(2);
-  expect(startSetup).not.toHaveBeenCalled();
-  expect(host.querySelector("[data-introduction-outcome]")?.textContent).toContain(topic);
-  expect(action("Choose date")).toBeUndefined();
-  expect(action("Change speaking date")).toBeUndefined();
-  expect(host.textContent).toContain("Your next recording is the official practice Take.");
-  const recordTake = host.querySelector<HTMLButtonElement>('[data-chat-mic][data-practice-ready][aria-label="Start Take"]');
-  expect(recordTake).not.toBeNull();
-  expect(recordTake?.textContent).toBe("Start Take");
-  await act(async () => recordTake!.click());
-  expect(startSetup).toHaveBeenCalledWith(expect.objectContaining({ slides, presentationRef }), {
-    topic, audience: "Board", desiredCallToAction: "Approve the pilot",
-  }, "new-personal-chat");
-  const audio = new File(["synthetic audio"], "pilot.wav", { type: "audio/wav" });
-  await attachAndSendRecording(audio);
-  expect(startSetup).toHaveBeenLastCalledWith(expect.objectContaining({ slides, presentationRef }), {
-    topic, audience: "Board", desiredCallToAction: "Approve the pilot",
-  }, "new-personal-chat", audio);
+  expect(harness.query).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("Record first. Then I'll show you the moments to practise.");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-empty-personal-chat] button")!.click());
+  expect(startSetup).toHaveBeenCalledExactlyOnceWith(undefined, undefined, "new-personal-chat");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-chat-files]")!.click());
+  expect(host.textContent).toContain("Upload a recording");
+  expect(host.textContent).not.toContain("Upload presentation");
+  expect(host.textContent).not.toContain("Add a principle");
 });
 
 it("offers only the mic for a delivery question without a recording, even with a legacy advice action", async () => {
