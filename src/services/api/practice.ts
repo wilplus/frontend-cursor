@@ -21,6 +21,7 @@ export interface PracticeMoments {
 }
 
 export interface TryReply {
+  turn?: string;
   heard: string;
   line: string;
 }
@@ -35,24 +36,27 @@ export async function fetchPracticeMoments(takeId: string): Promise<PracticeMome
   return {
     playbackUrl: typeof body?.playback?.url === "string" ? body.playback.url : null,
     moments: rows.flatMap((row) => {
-      const item = row as { id?: unknown; start_ms?: unknown; end_ms?: unknown; words?: unknown };
+      const item = row as { id?: unknown; start_ms?: unknown; end_ms?: unknown; words?: unknown; fragments?: PracticeMoment[] };
       if (typeof item.id !== "string" || typeof item.start_ms !== "number" || typeof item.end_ms !== "number") return [];
-      return [{ id: item.id, startMs: item.start_ms, endMs: item.end_ms, words: typeof item.words === "string" ? item.words : "" }];
+      const fragments = Array.isArray(item.fragments) ? item.fragments.filter(f => typeof f.id === "string" && typeof f.words === "string" && typeof f.startMs === "number" && typeof f.endMs === "number") : [];
+      return [{ id: item.id, startMs: item.start_ms, endMs: item.end_ms, words: typeof item.words === "string" ? item.words : "" }, ...fragments];
     }),
   };
 }
 
-export async function practiseMoment(takeId: string, momentId: string): Promise<string | null> {
+export async function practiseMoment(takeId: string, momentId: string): Promise<Pick<TryReply, "turn" | "line"> | null> {
   const reply = await bffFetch(`${root(takeId)}/${encodeURIComponent(momentId)}/practice`, {
     method: "POST", cache: "no-store", timeoutMs: 60_000, headers: { "Content-Type": "application/json" }, body: "{}",
   });
   if (reply.kind !== "response" || !reply.ok) return null;
   const line = (reply.body as { line?: unknown } | null)?.line;
-  return typeof line === "string" && line.trim() ? line : null;
+  const turn = (reply.body as { turn?: unknown } | null)?.turn;
+  return typeof line === "string" && line.trim() ? { line, turn: typeof turn === "string" ? turn : undefined } : null;
 }
 
-export async function sendTry(takeId: string, momentId: string, audio: Blob, durationMs: number): Promise<TryReply | null> {
+export async function sendTry(takeId: string, momentId: string, audio: Blob, durationMs: number, turn?: string): Promise<TryReply | null> {
   const form = new FormData();
+  if (turn) form.append("turn", turn);
   const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
   form.append("audio", audio, `try.${ext}`);
   form.append("duration_ms", String(Math.min(TRY_MAX_MS, Math.round(durationMs))));
@@ -60,7 +64,7 @@ export async function sendTry(takeId: string, momentId: string, audio: Blob, dur
     method: "POST", cache: "no-store", timeoutMs: 60_000, body: form,
   });
   if (reply.kind !== "response" || !reply.ok) return null;
-  const body = reply.body as { heard?: unknown; line?: unknown } | null;
+  const body = reply.body as { turn?: unknown; heard?: unknown; line?: unknown } | null;
   if (typeof body?.line !== "string" || !body.line.trim()) return null;
-  return { heard: typeof body.heard === "string" ? body.heard : "", line: body.line };
+  return { turn: typeof body.turn === "string" ? body.turn : undefined, heard: typeof body.heard === "string" ? body.heard : "", line: body.line };
 }

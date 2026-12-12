@@ -25,7 +25,7 @@ export const PRACTICE_COPY = { practice: "Practice", again: "Try this line again
 
 type Turn =
   | { kind: "chosen"; moment: PracticeMoment }
-  | { kind: "will"; momentId: string; line: string }
+  | { kind: "will"; turn?: string; momentId: string; line: string }
   | { kind: "try"; momentId: string; url: string; heard: string };
 
 export default function PracticeMoments({ takeId }: { takeId: string }) {
@@ -42,22 +42,22 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
   const practise = useCallback(async (moment: PracticeMoment) => {
     setTurns((all) => [...all, { kind: "chosen", moment }]);
     setWaiting(true);
-    const line = await practiseMoment(takeId, moment.id);
+    const reply = await practiseMoment(takeId, moment.id);
     setWaiting(false);
-    if (line) setTurns((all) => [...all, { kind: "will", momentId: moment.id, line }]);
+    if (reply) setTurns((all) => [...all, { kind: "will", momentId: moment.id, ...reply }]);
   }, [takeId]);
 
-  const tried = useCallback(async (momentId: string, audio: Blob, ms: number) => {
+  const tried = useCallback(async (momentId: string, audio: Blob, ms: number, turn?: string) => {
     const url = URL.createObjectURL(audio);
     const at = turns.length;
     setTurns((all) => [...all, { kind: "try", momentId, url, heard: "" }]);
     setWaiting(true);
-    const reply = await sendTry(takeId, momentId, audio, ms);
+    const reply = await sendTry(takeId, momentId, audio, ms, turn);
     setWaiting(false);
     if (!reply) return;
     setTurns((all) => [
       ...all.map((turn, index) => (index === at && turn.kind === "try" ? { ...turn, heard: reply.heard } : turn)),
-      { kind: "will", momentId, line: reply.line },
+      { kind: "will", momentId, turn: reply.turn, line: reply.line },
     ]);
   }, [takeId, turns.length]);
 
@@ -97,7 +97,7 @@ export default function PracticeMoments({ takeId }: { takeId: string }) {
         return <div key={index} className="space-y-2">
           <ConversationBubble>{turn.line}</ConversationBubble>
           {turn === lastWill && !waiting
-            ? <TryRecorder onDone={(audio, ms) => void tried(turn.momentId, audio, ms)} />
+            ? <TryRecorder onDone={(audio, ms) => void tried(turn.momentId, audio, ms, turn.turn)} />
             : null}
         </div>;
       })}
