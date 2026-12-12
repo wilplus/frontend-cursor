@@ -2,7 +2,7 @@
 /*
 STORY    As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.
 OUTCOME
-  O1  The list shows Internal and External, and Upload adds an External recording. There is no progress bar.
+  O1  The list shows Internal and External, and Upload adds an External recording. While it sends, the button shows it is working. There is no progress bar.
   O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
   O4  No keeps a no. Skip keeps nothing.
@@ -51,6 +51,8 @@ const MOMENTS: Record<string, AiMoment[]> = {
   ],
 };
 
+let hold: (() => void) | null = null;
+
 function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
   const saved: AiSave[] = [];
   const rows = RECORDINGS.map((row) => ({ ...row }));
@@ -67,6 +69,9 @@ function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
       saved.push(body);
     },
     upload: async (file) => {
+      await new Promise<void>((resolve) => {
+        hold = resolve;
+      });
       rows.unshift({
         id: "33333333-3333-3333-3333-333333333333",
         title: file.name, length_ms: 68000, source: "external", labeled: 0, moments: 0,
@@ -123,6 +128,16 @@ describe("the recording list", () => {
     await act(async () => {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Upload"));
+    expect(button?.getAttribute("aria-busy")).toBe("true");
+    expect(button?.hasAttribute("disabled")).toBe(true);
+    expect(container.querySelector(".animate-spin")).not.toBeNull();
+    expect(container.querySelector("progress")).toBeNull();
+    expect(container.textContent).not.toContain("uploaded-clip.m4a");
+    await act(async () => {
+      hold?.();
+    });
+    expect(button?.getAttribute("aria-busy")).toBeNull();
     expect(container.textContent).toContain("uploaded-clip.m4a");
     const added = [...container.querySelectorAll("section")].find((section) => section.textContent?.includes("uploaded-clip.m4a"));
     expect(added?.textContent).toContain("External");
