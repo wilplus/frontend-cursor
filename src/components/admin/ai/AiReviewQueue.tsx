@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import AiMomentReview from "./AiMomentReview";
 import {
@@ -48,6 +49,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [momentId, setMomentId] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const rowsRef = useRef<Row[]>([]);
   const file = useRef<HTMLInputElement>(null);
   rowsRef.current = rows;
@@ -94,12 +96,15 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
 
   const upload = async (list: FileList | null) => {
     const chosen = list?.[0];
-    if (!chosen) return;
+    if (!chosen || sending) return;
+    setSending(true);
     try {
       await client.upload(chosen);
       setRows((await client.recordings()).map(rowFrom));
     } catch {
       /* The screen has no words for a failed upload. */
+    } finally {
+      setSending(false);
     }
   };
 
@@ -207,9 +212,12 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
         <button
           type="button"
           onClick={() => file.current?.click()}
-          className="h-9 rounded-full border px-4 text-sm"
+          disabled={sending}
+          aria-busy={sending || undefined}
+          className="flex h-9 items-center gap-2 rounded-full border px-4 text-sm disabled:opacity-60"
           style={{ borderColor: LINE, color: INK, background: "white" }}
         >
+          {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
           Upload
         </button>
       </div>
