@@ -1,22 +1,10 @@
 import { bffFetch } from "@/lib/api/bffFetch";
 
-/* -------------------------------------------------------------------------- */
-/*  practice — the limited chat's three calls (backend N790, N793).           */
-/*  The moments, Will's line for one, and a try of at most 30 seconds. The    */
-/*  backend never sends a cause, a label, a score or a measure.               */
-/* -------------------------------------------------------------------------- */
-
 export const TRY_MAX_MS = 30_000;
-
-interface Passage {
-  startMs: number;
-  endMs: number;
-  words: string;
-}
 
 export interface PracticeMoment {
   listenOnly?: boolean;
-  example?: Passage;
+  example?: { startMs: number; endMs: number; words: string };
   id: string;
   startMs: number;
   endMs: number;
@@ -28,55 +16,82 @@ export interface PracticeMoments {
   moments: PracticeMoment[];
 }
 
-export interface TryReply {
-  turn?: string;
-  heard: string;
-  line: string;
-}
+export type Phrase = PracticeMoment & { line: string };
+export type Word = { startMs: number; endMs: number; text: string };
+export type Focus = { start: number; end: number };
+export type Instruction = { line: string; turn: string; fragments?: Phrase[]; spans?: Word[] };
+export type TryReply = { turn: string; heard: string; line: string; focus?: Focus[] };
 
 const root = (takeId: string) => `/api/v2/practice/takes/${encodeURIComponent(takeId)}/moments`;
+const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
+const rows = (items: unknown): Record<string, unknown>[] => Array.isArray(items) ? items.filter(object) : [];
+
+function interval(start: unknown, end: unknown) {
+  if (typeof start !== "number" || typeof end !== "number" || !Number.isSafeInteger(start)
+    || !Number.isSafeInteger(end) || start < 0 || start >= end) return null;
+  return { startMs: start, endMs: end };
+}
 
 export async function fetchPracticeMoments(takeId: string): Promise<PracticeMoments | null> {
   const reply = await bffFetch(root(takeId), { cache: "no-store" });
-  if (reply.kind !== "response" || !reply.ok) return null;
-  const body = reply.body as { playback?: { url?: unknown }; moments?: unknown } | null;
-  const rows = Array.isArray(body?.moments) ? body.moments : [];
+  if (reply.kind !== "response" || !reply.ok || !object(reply.body)) return null;
+  const { playback, moments } = reply.body;
   return {
-    playbackUrl: typeof body?.playback?.url === "string" ? body.playback.url : null,
-    moments: rows.flatMap((row) => {
-      const item = row as { id?: unknown; start_ms?: unknown; end_ms?: unknown; words?: unknown; fragments?: PracticeMoment[]; listenOnly?: boolean; example?: Passage };
-      if (typeof item.id !== "string" || typeof item.start_ms !== "number" || typeof item.end_ms !== "number") return [];
-      const fragments = Array.isArray(item.fragments) ? item.fragments.filter(f => typeof f.id === "string" && typeof f.words === "string" && typeof f.startMs === "number" && typeof f.endMs === "number") : [];
-      const match = item.example;
-      const example = match && typeof match.words === "string" && Number.isFinite(match.startMs)
-        && Number.isFinite(match.endMs) && match.startMs >= 0 && match.endMs > match.startMs
-        && (match.endMs <= item.start_ms || match.startMs >= item.end_ms) ? match : undefined;
-      return [{ id: item.id, example, listenOnly: item.listenOnly === true, startMs: item.start_ms, endMs: item.end_ms, words: typeof item.words === "string" ? item.words : "" }, ...fragments];
+    playbackUrl: object(playback) && typeof playback.url === "string" ? playback.url : null,
+    moments: rows(moments).flatMap(({ id, start_ms, end_ms, words, listenOnly, example }) => {
+      const bounds = interval(start_ms, end_ms);
+      if (!bounds || typeof id !== "string" || !id) return [];
+      const item: PracticeMoment = { id, ...bounds, words: typeof words === "string" ? words : "" };
+      if (listenOnly === true) item.listenOnly = true;
+      if (!item.listenOnly && object(example) && typeof example.words === "string") {
+        const match = interval(example.startMs, example.endMs);
+        if (match && (match.endMs <= bounds.startMs || match.startMs >= bounds.endMs)) {
+          item.example = { ...match, words: example.words };
+        }
+      }
+      return [item];
     }),
   };
 }
 
-export async function practiseMoment(takeId: string, momentId: string): Promise<Pick<TryReply, "turn" | "line"> | null> {
+export async function practiseMoment(takeId: string, momentId: string): Promise<Instruction | null> {
   const reply = await bffFetch(`${root(takeId)}/${encodeURIComponent(momentId)}/practice`, {
-    method: "POST", cache: "no-store", timeoutMs: 60_000, headers: { "Content-Type": "application/json" }, body: "{}",
+    method: "POST", cache: "no-store", timeoutMs: 60_000, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scope: "moment" }),
   });
-  if (reply.kind !== "response" || !reply.ok) return null;
-  const line = (reply.body as { line?: unknown } | null)?.line;
-  const turn = (reply.body as { turn?: unknown } | null)?.turn;
-  return typeof line === "string" && line.trim() ? { line, turn: typeof turn === "string" ? turn : undefined } : null;
+  if (reply.kind !== "response" || !reply.ok || !object(reply.body)) return null;
+  const { line, turn, fragments, spans, moment_id } = reply.body;
+  if (moment_id !== momentId || typeof line !== "string" || !line.trim() || typeof turn !== "string" || !turn) return null;
+  return {
+    line, turn,
+    fragments: rows(fragments).flatMap(({ id, startMs, endMs, words, line: comment }) => {
+      const bounds = interval(startMs, endMs);
+      if (!bounds || typeof id !== "string" || !id || typeof comment !== "string" || !comment.trim()) return [];
+      return [{ id, ...bounds, words: typeof words === "string" ? words : "", line: comment }];
+    }).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs),
+    spans: rows(spans).flatMap(({ startMs, endMs, text }) => {
+      const bounds = interval(startMs, endMs);
+      return bounds && typeof text === "string" ? [{ ...bounds, text }] : [];
+    }),
+  };
 }
 
-export async function sendTry(takeId: string, momentId: string, audio: Blob, durationMs: number, turn?: string): Promise<TryReply | null> {
+export async function sendTry(takeId: string, momentId: string, audio: Blob, durationMs: number,
+  turn: string, fragment?: string): Promise<TryReply | null> {
   const form = new FormData();
-  if (turn) form.append("turn", turn);
+  form.append("turn", turn);
+  if (fragment) form.append("fragment", fragment);
   const ext = audio.type.includes("mp4") ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
   form.append("audio", audio, `try.${ext}`);
   form.append("duration_ms", String(Math.min(TRY_MAX_MS, Math.round(durationMs))));
   const reply = await bffFetch(`${root(takeId)}/${encodeURIComponent(momentId)}/try`, {
     method: "POST", cache: "no-store", timeoutMs: 60_000, body: form,
   });
-  if (reply.kind !== "response" || !reply.ok) return null;
-  const body = reply.body as { turn?: unknown; heard?: unknown; line?: unknown } | null;
-  if (typeof body?.line !== "string" || !body.line.trim()) return null;
-  return { turn: typeof body.turn === "string" ? body.turn : undefined, heard: typeof body.heard === "string" ? body.heard : "", line: body.line };
+  if (reply.kind !== "response" || !reply.ok || !object(reply.body)) return null;
+  const body = reply.body;
+  if (body.moment_id !== momentId || typeof body.line !== "string" || !body.line.trim()
+    || typeof body.turn !== "string" || !body.turn) return null;
+  const focus = rows(body.focus).flatMap(({ start, end }) => interval(start, end)
+    ? [{ start: Number(start), end: Number(end) }] : []);
+  return { turn: body.turn, heard: typeof body.heard === "string" ? body.heard : "", line: body.line, focus };
 }

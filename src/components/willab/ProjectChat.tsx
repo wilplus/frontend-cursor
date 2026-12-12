@@ -963,7 +963,7 @@ export default function ProjectChat({
   }
 
   function recordOffer(message: LoungeMessage) {
-    return message.role === "bot" && offersNextTake(message.metadata)
+    return !ownChatId && message.role === "bot" && offersNextTake(message.metadata)
       ? <RecordNextTakeLink offer={message.metadata} onRecord={() => recordNext()} /> : null;
   }
 

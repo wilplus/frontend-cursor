@@ -13,6 +13,13 @@
 
 let current: HTMLMediaElement | null = null;
 
+/** Silence any active clip before starting the microphone or leaving a moment. */
+export function pausePlayback(): void {
+  const element = current;
+  current = null;
+  if (element && !element.paused) element.pause();
+}
+
 /** Call from a player's `play` event: pauses whichever other one plays. */
 export function claimPlayback(element: HTMLMediaElement): void {
   if (current && current !== element && !current.paused) {
