@@ -16,7 +16,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiReviewQueue from "./AiReviewQueue";
 import AdminMenu from "../AdminMenu";
-import type { AiMoment, AiOpen, AiPageClient, AiRecording, AiSave } from "./aiPage";
+import { liveClient, type AiMoment, type AiOpen, type AiPageClient, type AiRecording, type AiSave } from "./aiPage";
 
 vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: async () => "test-session" }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/admin/ai" }));
@@ -158,6 +158,31 @@ describe("the recording list", () => {
     } finally {
       localStorage.removeItem("willab:admin-confirmed:v2");
     }
+  });
+
+  it("shares one authenticated open while loading and lets a failed open retry", async () => {
+    let finish!: (response: Response) => void;
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ recordings: RECORDINGS }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { finish = resolve; }))
+      .mockResolvedValueOnce(Response.json(await client().open(TAKE)));
+    vi.stubGlobal("fetch", fetcher);
+    await show(liveClient);
+    await press("Take 4");
+    await press("Take 4");
+    await press("Take 4");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [url, init] = fetcher.mock.calls[1];
+    expect(url).toBe(`/api/v2/admin/ai-page/${TAKE}`);
+    expect(init.headers.get("Authorization")).toBe("Bearer test-session");
+    expect(init.cache).toBe("no-store");
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await act(async () => { finish(new Response(null, { status: 503 })); });
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+    await press("Take 4");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(container.textContent).toContain("0:04–0:11");
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
   it("names the source and an upload is external", async () => {
