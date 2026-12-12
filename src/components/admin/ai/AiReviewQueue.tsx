@@ -52,6 +52,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [momentId, setMomentId] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [processing, setProcessing] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const checks = useRef(new Set<AbortController>());
   const opening = useRef(new Map<string, Promise<Row>>());
@@ -171,67 +173,63 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     }
   };
 
-  const finish = async (kind: "yes" | "no" | "skip", label?: ReviewLabel, range?: FragmentRange) => {
-    const current = playing;
-    if (!current) return;
-    if (kind === "yes" && label && range) {
-      try {
-        await client.save({
-          recordingId: current.clip.id,
-          momentId: current.moment.id,
-          trembling: "yes",
-          fragmentStartMs: Math.round(current.moment.start * 1000 + range.from * 1000),
-          fragmentEndMs: Math.round(current.moment.start * 1000 + range.to * 1000),
-          cause: CAUSE_CODE[label],
-        });
-      } catch {
-        return;
-      }
-    } else if (kind === "no") {
-      try {
-        await client.save({
-          recordingId: current.clip.id,
-          momentId: current.moment.id,
-          trembling: "no",
-        });
-      } catch {
-        return;
-      }
+  // Persist the label separately from navigation. Leaving Rewrite keeps the
+  // answer and the next button never posts a second copy.
+  const save = async (answer: { label: ReviewLabel; range: FragmentRange } | null) => {
+    if (!playing || busy) return false;
+    const { clip, moment } = playing;
+    setBusy(true);
+    setSaveFailed(false);
+    try {
+      await client.save({
+        recordingId: clip.id,
+        momentId: moment.id,
+        ...(answer ? {
+          trembling: "yes" as const,
+          fragmentStartMs: Math.round((moment.start + answer.range.from) * 1000),
+          fragmentEndMs: Math.round((moment.start + answer.range.to) * 1000),
+          cause: CAUSE_CODE[answer.label],
+        } : { trembling: "no" as const }),
+      });
+      const moments = (clip.moments ?? []).map((item) =>
+        item.id === moment.id ? { ...item, done: true, label: answer?.label ?? null } : item
+      );
+      remember({ ...clip, moments, labeled: moments.filter((item) => item.done).length });
+      return true;
+    } catch {
+      setSaveFailed(true);
+      return false;
+    } finally {
+      setBusy(false);
     }
-    const marked = current.clip.moments?.map((moment) => (
-      moment.id !== current.moment.id ? moment : {
-        ...moment,
-        done: kind !== "skip",
-        label: kind === "yes" && label ? label : kind === "no" ? null : moment.label,
-      }
-    )) ?? [];
-    const clipIndex = rowsRef.current.findIndex((row) => row.id === current.clip.id);
-    const momentIndex = marked.findIndex((moment) => moment.id === current.moment.id);
-    const sameRecording = Boolean(marked[momentIndex + 1]);
-    let nextClip: Row | undefined = sameRecording
-      ? { ...current.clip, moments: marked }
-      : rowsRef.current[clipIndex + 1];
-    const updated = {
-      ...current.clip,
-      moments: marked,
-      labeled: marked.filter((moment) => moment.done).length,
-      total: marked.length,
-    };
-    if (!marked[momentIndex + 1] && nextClip && nextClip.id !== current.clip.id && !nextClip.moments) {
-      try {
-        nextClip = await load(nextClip);
-      } catch {
-        nextClip = undefined;
-      }
+  };
+
+  const advance = async () => {
+    if (!playing) return;
+    setSaveFailed(false);
+    const { clip, moment } = playing;
+    const items = clip.moments ?? [];
+    const next = items[items.findIndex((item) => item.id === moment.id) + 1];
+    if (next) {
+      setMomentId(next.id);
+      return;
     }
-    const following = marked[momentIndex + 1] ?? nextClip?.moments?.[0] ?? null;
-    setRows((items) => items.map((row) => {
-      if (row.id === updated.id) return updated;
-      if (nextClip && row.id === nextClip.id && nextClip.moments) return nextClip;
-      return row;
-    }));
-    setMomentId(following?.id ?? null);
-    setOpenId((following ? (marked[momentIndex + 1] ? current.clip : nextClip) : current.clip)?.id ?? null);
+    const queue = rowsRef.current;
+    const following = queue[queue.findIndex((row) => row.id === clip.id) + 1];
+    if (!following) {
+      setMomentId(null);
+      return;
+    }
+    setBusy(true);
+    try {
+      const row = await load(following);
+      setOpenId(row.id);
+      setMomentId(row.moments?.[0]?.id ?? null);
+    } catch {
+      setMomentId(null);
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (playing) {
@@ -240,7 +238,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
         <div className="mx-auto w-full max-w-[640px] px-6 pt-8">
           <button
             type="button"
-            onClick={() => setMomentId(null)}
+            disabled={busy}
+            onClick={() => { setSaveFailed(false); setMomentId(null); }}
             className="text-sm"
             style={{ color: INK }}
           >
@@ -255,9 +254,12 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
             recordingSeconds: playing.clip.lengthMs / 1000,
           }}
           refreshUrl={async () => (await client.open(playing.clip.id)).playback.url}
-          onLabeled={(label, range) => void finish("yes", label, range)}
-          onNo={() => void finish("no")}
-          onSkip={() => void finish("skip")}
+          busy={busy}
+          failed={saveFailed}
+          onConfirm={(label, range) => save({ label, range })}
+          onLabeled={() => void advance()}
+          onNo={async () => { if (await save(null)) await advance(); }}
+          onSkip={() => void advance()}
         />
       </div>
     );

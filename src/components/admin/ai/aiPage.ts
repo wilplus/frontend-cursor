@@ -79,7 +79,7 @@ export const liveClient: AiPageClient = {
     `/api/v2/admin/ai-page/${id}`, await withSessionBearer({ cache: "no-store" })
   ),
   save: async (body) => {
-    await read(`/api/v2/admin/ai-page/${body.recordingId}`, {
+    const result = await read<{ saved?: boolean }>(`/api/v2/admin/ai-page/${body.recordingId}`, await withSessionBearer({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -89,7 +89,8 @@ export const liveClient: AiPageClient = {
         fragment_end_ms: body.fragmentEndMs,
         cause: body.cause,
       }),
-    });
+    }));
+    if (result?.saved !== true) throw new Error("Missing label receipt");
   },
   upload: async (file) => {
     const form = new FormData();
