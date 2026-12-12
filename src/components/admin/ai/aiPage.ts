@@ -75,7 +75,9 @@ export const liveClient: AiPageClient = {
     observeQueueAccess(request);
     return request;
   },
-  open: (id) => read<AiOpen>(`/api/v2/admin/ai-page/${id}`),
+  open: async (id) => read<AiOpen>(
+    `/api/v2/admin/ai-page/${id}`, await withSessionBearer({ cache: "no-store" })
+  ),
   save: async (body) => {
     await read(`/api/v2/admin/ai-page/${body.recordingId}`, {
       method: "POST",

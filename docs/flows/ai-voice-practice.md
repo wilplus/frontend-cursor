@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-12** · Opening a recording shows a spinner and uses the existing session token when available, with cookie fallback. Reopening the same row while it loads shares one request. If the request fails, click again to retry.
+
 - **2026-12-12** · On a returning device the menu can use the current founder queue request to recheck access. A missing or failed request falls back to the regular admin check. Recordings are never cached.
 
 - **2026-12-12** · In the AI review, click the waveform to play from that point. Drag to select a slice, then choose Yes to adjust it in Fragment. Play previews the selection. Confirm fragment carries those bounds to the label and writer cards.

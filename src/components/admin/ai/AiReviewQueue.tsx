@@ -54,6 +54,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [processing, setProcessing] = useState<Record<string, string>>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
   const checks = useRef(new Set<AbortController>());
+  const opening = useRef(new Map<string, Promise<Row>>());
   const rowsRef = useRef<Row[]>([]);
   const file = useRef<HTMLInputElement>(null);
   rowsRef.current = rows;
@@ -84,16 +85,23 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     return next;
   };
 
-  const load = async (row: Row) => {
-    if (row.moments) return row;
-    const opened = await client.open(row.id);
-    const moments = opened.moments.map((moment) => loadMoment(moment, opened.playback.url));
-    return remember({
-      ...row,
-      moments,
-      labeled: moments.filter((moment) => moment.done).length,
-      total: moments.length,
+  const load = (row: Row): Promise<Row> => {
+    if (row.moments) return Promise.resolve(row);
+    const pending = opening.current.get(row.id);
+    if (pending) return pending;
+    const request = client.open(row.id).then((opened) => {
+      const moments = opened.moments.map((moment) => loadMoment(moment, opened.playback.url));
+      return remember({
+        ...row,
+        moments,
+        labeled: moments.filter((moment) => moment.done).length,
+        total: moments.length,
+      });
+    }).finally(() => {
+      opening.current.delete(row.id);
     });
+    opening.current.set(row.id, request);
+    return request;
   };
 
   const choose = (id: string) => {
@@ -103,7 +111,9 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     }
     setOpenId(id);
     const row = rowsRef.current.find((item) => item.id === id);
-    if (row && !row.moments) void load(row).catch(() => undefined);
+    if (row && !row.moments) {
+      void load(row).catch(() => setOpenId((current) => current === id ? null : current));
+    }
   };
 
   const upload = async (list: FileList | null) => {
@@ -296,6 +306,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
               <button
                 type="button"
                 aria-expanded={open}
+                aria-busy={open && !clip.moments}
                 onClick={() => choose(clip.id)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left"
               >
@@ -305,6 +316,9 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
                     {clock(clip.lengthMs)} · {done} of {total}
                   </span>
                 </span>
+                {open && !clip.moments && (
+                  <Loader2 aria-hidden className="h-4 w-4 shrink-0 animate-spin text-orange-600" />
+                )}
                 <span
                   className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium"
                   style={{
