@@ -2,7 +2,7 @@
 /*
 STORY    As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.
 OUTCOME
-  O1  The list shows Internal and External, and Upload adds an External recording. While it sends, the button shows it is working. There is no progress bar.
+  O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
   O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
   O4  No keeps a no. Skip keeps nothing.
@@ -13,7 +13,7 @@ PROVES   O1 -> "the list names the source and an upload is external"
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiReviewQueue from "./AiReviewQueue";
 import type { AiMoment, AiOpen, AiPageClient, AiRecording, AiSave } from "./aiPage";
 
@@ -63,7 +63,7 @@ function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
     open: async (id): Promise<AiOpen> => ({
       id,
       playback: { url: "https://audio.example/take.m4a", duration_ms: id === TAKE ? 134000 : 362000 },
-      moments: MOMENTS[id] ?? [],
+      moments: MOMENTS[id] ?? [moment("new", 0, 7)],
     }),
     save: async (body) => {
       saved.push(body);
@@ -76,11 +76,13 @@ function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
         id: "33333333-3333-3333-3333-333333333333",
         title: file.name, length_ms: 68000, source: "external", labeled: 0, moments: 0,
       });
+      return rows[0].id;
     },
   };
 }
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -89,6 +91,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 async function show(page: AiPageClient) {
@@ -111,6 +115,16 @@ async function finishCards() {
   await press("Next");
 }
 
+async function selectFile() {
+  const input = container.querySelector("input[type=file]");
+  if (!(input instanceof HTMLInputElement)) throw new Error("missing upload");
+  const file = new File(["a"], "uploaded-clip.m4a", { type: "audio/mp4" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
 describe("the recording list", () => {
   it("names the source and an upload is external", async () => {
     const page = client();
@@ -121,26 +135,44 @@ describe("the recording list", () => {
     expect(container.textContent).toContain("board-meeting.m4a");
     expect(container.textContent).not.toContain("of 12");
     expect(container.querySelector("progress")).toBeNull();
-    const input = container.querySelector("input[type=file]");
-    if (!(input instanceof HTMLInputElement)) throw new Error("missing upload");
-    const file = new File(["a"], "uploaded-clip.m4a", { type: "audio/mp4" });
-    Object.defineProperty(input, "files", { value: [file] });
-    await act(async () => {
-      input.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    vi.useFakeTimers();
+    const status = vi.fn()
+      .mockResolvedValueOnce(Response.json({ status: "processing" }))
+      .mockResolvedValueOnce(Response.json({ status: "ready" }));
+    vi.stubGlobal("fetch", status);
+    await selectFile();
     const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Upload"));
     expect(button?.getAttribute("aria-busy")).toBe("true");
     expect(button?.hasAttribute("disabled")).toBe(true);
     expect(container.querySelector(".animate-spin")).not.toBeNull();
     expect(container.querySelector("progress")).toBeNull();
-    expect(container.textContent).not.toContain("uploaded-clip.m4a");
+    const feedback = container.querySelector('[role="status"]');
+    expect(feedback?.textContent).toContain("uploaded-clip.m4a");
+    expect(feedback?.textContent).toContain("Uploading…");
     await act(async () => {
       hold?.();
     });
     expect(button?.getAttribute("aria-busy")).toBeNull();
-    expect(container.textContent).toContain("uploaded-clip.m4a");
+    expect(feedback?.textContent).toContain("Uploaded · Processing…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(status.mock.calls[0][0]).toBe(`/api/v2/coach/training-imports/${page.rows[0].id}`);
+    expect(feedback?.textContent).toContain("Processing…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(feedback?.textContent).toBe("");
     const added = [...container.querySelectorAll("section")].find((section) => section.textContent?.includes("uploaded-clip.m4a"));
     expect(added?.textContent).toContain("External");
+    expect(added?.textContent).toContain("0 of 1");
+  });
+
+  it("allows another attempt after a failed upload", async () => {
+    const page = client();
+    page.upload = vi.fn().mockRejectedValue(new Error("network"));
+    await show(page);
+    await selectFile();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Upload failed");
+    expect(container.querySelector("button")?.disabled).toBe(false);
+    await selectFile();
+    expect(page.upload).toHaveBeenCalledTimes(2);
   });
 
   it("confirming a label keeps one answer and opens the next moment", async () => {

@@ -42,7 +42,7 @@ export type AiPageClient = {
   recordings: () => Promise<AiRecording[]>;
   open: (id: string) => Promise<AiOpen>;
   save: (body: AiSave) => Promise<void>;
-  upload: (file: File) => Promise<void>;
+  upload: (file: File) => Promise<string>;
 };
 
 export type LoadedMoment = {
@@ -84,7 +84,11 @@ export const liveClient: AiPageClient = {
   upload: async (file) => {
     const form = new FormData();
     form.append("audio_file", file);
-    await read("/api/v2/admin/ai-page/upload", { method: "POST", body: form });
+    const receipt = await read<{ session_id: string }>("/api/v2/admin/ai-page/upload", {
+      method: "POST", body: form,
+    });
+    if (!receipt.session_id) throw new Error("Missing upload receipt");
+    return receipt.session_id;
   },
 };
 
