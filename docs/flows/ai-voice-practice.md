@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-12 · N798** · After trimming, choose breath/pause, hard word, searching or can't tell. No choice is preselected and the prediction stays hidden. Confirm label saves the fragment and answer before Rewrite. A failed save keeps the selection for retry. Can't tell advances without cards. Leaving Rewrite keeps the label.
+
 - **2026-12-12** · Opening a recording shows a spinner and uses the existing session token when available, with cookie fallback. Reopening the same row while it loads shares one request. If the request fails, click again to retry.
 
 - **2026-12-12** · On a returning device the menu can use the current founder queue request to recheck access. A missing or failed request falls back to the regular admin check. Recordings are never cached.
