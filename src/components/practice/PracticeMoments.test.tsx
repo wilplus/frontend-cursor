@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 /*
 STORY    As a speaker, after a Take I pick a moment, read Will's line and try it again.
-OUTCOME  O1  The moments show as rows in the order the backend gives, each with its words and Practice.
+OUTCOME  O1  The moments show as rows in the order the backend gives, with Practice on coachable passages.
          O2  Practice shows the moment as my bubble and Will's line, with "Try this line again".
          O3  No number, score or cause reaches the screen.
          O4  Playback respects a short reviewed fragment even between browser time updates.
+         O5  A comparable steady example plays on its own without triggering coaching.
 PROVES   O1 -> "lists the moments with their words and Practice"
          O2 -> "practice answers with Will's line and the try button"
          O3 -> "shows no number on screen"
          O4 -> "plays just the reviewed range even after buffering"
+         O5 -> "plays a paired passage without overlapping the original or starting coaching"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -95,4 +97,30 @@ it("plays just the reviewed range even after buffering", async () => {
 it("shows no number on screen", async () => {
   await open();
   expect(host.textContent).not.toMatch(/\d/);
+});
+
+it("plays a paired passage without overlapping the original or starting coaching", async () => {
+  const players: { currentTime: number; pause: ReturnType<typeof vi.fn> }[] = [];
+  vi.stubGlobal("Audio", class {
+    currentTime = 0;
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor() { players.push(this); }
+  });
+  const example = { words: "Our next step", startMs: 9250, endMs: 11000 };
+  api.moments.mockResolvedValue({
+    playbackUrl: "https://audio.example/take",
+    moments: [
+      { id: "m1", words: "Our first step", startMs: 0, endMs: 2000, example },
+      { id: "m2", ...example, listenOnly: true },
+    ],
+  });
+  await open();
+  const buttons = [...host.querySelectorAll("button")];
+  expect(buttons.filter(b => b.textContent === PRACTICE_COPY.practice)).toHaveLength(1);
+  buttons[0].click();
+  buttons.find(b => b.textContent === PRACTICE_COPY.example)!.click();
+  expect(players[0].pause).toHaveBeenCalledOnce();
+  expect(players[1].currentTime).toBe(9.25);
+  expect(api.practise).not.toHaveBeenCalled();
 });

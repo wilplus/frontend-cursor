@@ -8,7 +8,15 @@ import { bffFetch } from "@/lib/api/bffFetch";
 
 export const TRY_MAX_MS = 30_000;
 
+interface Passage {
+  startMs: number;
+  endMs: number;
+  words: string;
+}
+
 export interface PracticeMoment {
+  listenOnly?: boolean;
+  example?: Passage;
   id: string;
   startMs: number;
   endMs: number;
@@ -36,10 +44,14 @@ export async function fetchPracticeMoments(takeId: string): Promise<PracticeMome
   return {
     playbackUrl: typeof body?.playback?.url === "string" ? body.playback.url : null,
     moments: rows.flatMap((row) => {
-      const item = row as { id?: unknown; start_ms?: unknown; end_ms?: unknown; words?: unknown; fragments?: PracticeMoment[] };
+      const item = row as { id?: unknown; start_ms?: unknown; end_ms?: unknown; words?: unknown; fragments?: PracticeMoment[]; listenOnly?: boolean; example?: Passage };
       if (typeof item.id !== "string" || typeof item.start_ms !== "number" || typeof item.end_ms !== "number") return [];
       const fragments = Array.isArray(item.fragments) ? item.fragments.filter(f => typeof f.id === "string" && typeof f.words === "string" && typeof f.startMs === "number" && typeof f.endMs === "number") : [];
-      return [{ id: item.id, startMs: item.start_ms, endMs: item.end_ms, words: typeof item.words === "string" ? item.words : "" }, ...fragments];
+      const match = item.example;
+      const example = match && typeof match.words === "string" && Number.isFinite(match.startMs)
+        && Number.isFinite(match.endMs) && match.startMs >= 0 && match.endMs > match.startMs
+        && (match.endMs <= item.start_ms || match.startMs >= item.end_ms) ? match : undefined;
+      return [{ id: item.id, example, listenOnly: item.listenOnly === true, startMs: item.start_ms, endMs: item.end_ms, words: typeof item.words === "string" ? item.words : "" }, ...fragments];
     }),
   };
 }

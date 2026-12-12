@@ -3005,3 +3005,5 @@ One line each, newest first: `date · N · what changed · PR`.
 - 2026-12-12 · N790, N793 · Personal chats open with one centred Record button. Typing before recording keeps the button available and gets the approved record-first reply. The paperclip uploads a recording. The composer has no mic except for an existing guided retry. Each ready Take in the linked personal project offers its moments and inline practice. Existing recordings, transcripts and reviews stay accessible.
 
 - 2026-12-12 · N797 · Practice keeps the whole moment available alongside its shorter lines. Each recording goes back with the private turn reference returned with the last instruction. Will can praise a steadier line even when following the instruction is uncertain. Only a followed instruction with a steadier line counts in memory.
+
+- 2026-12-12 · N799 · Every eligible moment offers a second play button with the speaker’s own words from a comparable steady passage in the same Take. Confirmed steady moments stay at the end for listening. No pairing or cause entry is added to admin review. Without reliable evidence, omit the comparison.
