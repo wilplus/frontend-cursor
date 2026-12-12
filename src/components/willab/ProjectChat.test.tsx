@@ -786,7 +786,7 @@ describe("project conversation", () => {
     const moments = vi.spyOn(api, "fetchPracticeMoments").mockResolvedValue({
       playbackUrl: null, moments: [{ id: "spot", words: "Here we go", startMs: 200, endMs: 700 }],
     });
-    const practice = vi.spyOn(api, "practiseMoment").mockResolvedValue("Pause before Here.");
+    const practice = vi.spyOn(api, "practiseMoment").mockResolvedValue({ line: "Pause before Here.", turn: "opaque" });
     try {
       render();
       await flush();

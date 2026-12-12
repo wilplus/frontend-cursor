@@ -36,7 +36,7 @@ beforeEach(() => {
       { id: "m1", startMs: 1000, endMs: 3000, words: "growth came" },
     ],
   });
-  api.practise.mockResolvedValue("Start with 'growth'.");
+  api.practise.mockResolvedValue({ line: "Start with 'growth'.", turn: "opaque-token" });
 });
 
 afterEach(() => {
@@ -62,6 +62,7 @@ it("practice answers with Will's line and the try button", async () => {
   expect(api.practise).toHaveBeenCalledWith("take-1", "m1");
   expect(host.textContent).toContain("Start with 'growth'.");
   expect(host.textContent).toContain(PRACTICE_COPY.again);
+  expect(host.textContent).not.toContain("opaque-token");
 });
 
 it("shows no number on screen", async () => {
