@@ -47,7 +47,7 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (rememberedAdmin()) setAdmin(true);
     let live = true;
-    void probeAdmin().then((ok) => live && setAdmin(ok));
+    void probeAdmin("menu").then((ok) => live && setAdmin(ok));
     try {
       setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     } catch {

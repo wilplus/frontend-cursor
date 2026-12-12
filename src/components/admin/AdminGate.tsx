@@ -89,8 +89,25 @@ function remember(ok: boolean) {
 // One probe per page load, shared by the gate and the admin menu.
 let probe: Promise<boolean> | null = null;
 
+// The founder queue also checks admin membership. Share only the pending
+// boolean with the menu, never recordings, and never authorize another page.
+let queueAccess: Promise<boolean> | null = null;
+
+export function observeQueueAccess(request: Promise<unknown>) {
+  const pending = request.then(() => true, () => false);
+  queueAccess = pending;
+  void pending.then(() => {
+    if (queueAccess === pending) queueAccess = null;
+  });
+}
+
 /** Whether the backend says this account is an admin. A failed probe is a no. */
-export function probeAdmin(): Promise<boolean> {
+export function probeAdmin(caller: "gate" | "menu" = "gate"): Promise<boolean> {
+  // A new visitor can see the menu as soon as whoami answers. On a
+  // returning device the menu is already visible during the recheck.
+  if (caller === "menu" && rememberedAdmin() && queueAccess) {
+    return queueAccess.then((ok) => ok || probeAdmin());
+  }
   probe ??= withSessionBearer({ cache: "no-store" })
     .then((init) => fetch("/api/v2/admin/whoami", init))
     .then((r) => r.ok)

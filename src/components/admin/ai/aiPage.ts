@@ -1,6 +1,8 @@
 /* The AI page's recordings, moments and labels. The screen words stay the
    founder's. A code is only how an answer is kept. */
 
+import { withSessionBearer } from "@/lib/api/sessionBearer";
+import { observeQueueAccess } from "../AdminGate";
 import { causeLabel, clock, type ReviewLabel } from "./momentReview";
 
 export type AiSource = "internal" | "external";
@@ -63,9 +65,15 @@ async function read<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const liveClient: AiPageClient = {
-  recordings: async () => {
-    const body = await read<{ recordings: AiRecording[] }>("/api/v2/admin/ai-page");
-    return body.recordings ?? [];
+  recordings: () => {
+    const request = withSessionBearer({ cache: "no-store" }).then((init) =>
+      read<{ recordings: AiRecording[] }>("/api/v2/admin/ai-page", init)
+    ).then((body) => {
+      if (!Array.isArray(body.recordings)) throw new Error("Missing recording list");
+      return body.recordings;
+    });
+    observeQueueAccess(request);
+    return request;
   },
   open: (id) => read<AiOpen>(`/api/v2/admin/ai-page/${id}`),
   save: async (body) => {
