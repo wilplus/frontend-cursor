@@ -490,9 +490,9 @@ function pollDelay(attempt: number): number {
 /** Poll until the import finishes. A network blip is NOT a failure — the
  *  analysis is still running server-side — so a failed poll waits and asks
  *  again rather than reporting an import dead that is about to succeed. */
-async function awaitImport(
+export async function awaitImport(
   sessionId: string,
-  token: string,
+  token: string | null,
   signal?: AbortSignal
 ): Promise<ImportOutcome> {
   const deadline = Date.now() + POLL_BUDGET_MS;
@@ -505,7 +505,7 @@ async function awaitImport(
     try {
       res = await fetch(
         `/api/v2/coach/training-imports/${encodeURIComponent(sessionId)}`,
-        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal }
+        { headers: token ? { Authorization: `Bearer ${token}` } : undefined, cache: "no-store", signal }
       );
     } catch {
       if (Date.now() > deadline) break;

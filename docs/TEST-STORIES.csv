@@ -286,7 +286,7 @@ O2  Confirm fragment opens Label, with searching chosen.
 O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.","O1 -> ""yes opens the fragment and a handle cannot cross the other""
 O2 -> ""confirm fragment opens the label""
 O3 -> ""the cards follow the cause and only an edit is kept""",
-src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.","O1  The list shows Internal and External, and Upload adds an External recording. While it sends, the button shows it is working. There is no progress bar.
+src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.","O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
 O2  Confirming a label keeps one answer and opens the next moment. The answer carries no measure and no suggestion.
 O3  Finishing the last moment of a recording opens the first moment of the next recording.
 O4  No keeps a no. Skip keeps nothing.","O1 -> ""the list names the source and an upload is external""

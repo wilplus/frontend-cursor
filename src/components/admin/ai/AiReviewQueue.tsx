@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { awaitImport } from "@/services/api/trainingCorpus";
 import AiMomentReview from "./AiMomentReview";
 import {
   liveClient,
@@ -49,7 +50,10 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [momentId, setMomentId] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [processing, setProcessing] = useState<Record<string, string>>({});
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const checks = useRef(new Set<AbortController>());
   const rowsRef = useRef<Row[]>([]);
   const file = useRef<HTMLInputElement>(null);
   rowsRef.current = rows;
@@ -57,13 +61,19 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
 
   useEffect(() => {
     let gone = false;
+    const activeChecks = checks.current;
     client.recordings().then((recordings) => {
-      if (!gone) setRows(recordings.map(rowFrom));
+      if (!gone) setRows((current) => {
+        // An upload can finish before the initial list request returns.
+        const existing = new Set(current.map((row) => row.id));
+        return [...current, ...recordings.filter((item) => !existing.has(item.id)).map(rowFrom)];
+      });
     }).catch(() => {
-      if (!gone) setRows([]);
+      // Keep any recording already added during the initial load.
     });
     return () => {
       gone = true;
+      for (const controller of activeChecks) controller.abort();
     };
   }, [client]);
 
@@ -97,14 +107,55 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const upload = async (list: FileList | null) => {
     const chosen = list?.[0];
     if (!chosen || sending) return;
-    setSending(true);
+    const controller = new AbortController();
+    checks.current.add(controller);
+    setUploadError(null);
+    setSending(chosen.name);
+    const sessionId = await client.upload(chosen).catch(() => null);
+    if (controller.signal.aborted) return;
+    setSending(null);
+    if (!sessionId) {
+      checks.current.delete(controller);
+      setUploadError(`${chosen.name} · Upload failed. Try again.`);
+      return;
+    }
+
+    setProcessing((current) => ({ ...current, [sessionId]: chosen.name }));
+    const refresh = `${chosen.name} · Uploaded. Refresh to check status.`;
     try {
-      await client.upload(chosen);
-      setRows((await client.recordings()).map(rowFrom));
+      // The upload receipt confirms delivery. The status route uses the admin session cookie.
+      const result = await awaitImport(sessionId, null, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result.ok) {
+        setUploadError(result.code ? refresh : `${chosen.name} · Processing failed.`);
+        return;
+      }
+      const recording = (await client.recordings()).find((item) => item.id === sessionId);
+      if (!recording) {
+        setUploadError(refresh);
+        return;
+      }
+      const ready = rowFrom(recording);
+      // A new import can become ready before the queue has stored its moments.
+      if (!ready.total) {
+        const { moments } = await client.open(sessionId);
+        if (!moments.length) {
+          setUploadError(refresh);
+          return;
+        }
+        ready.total = moments.length;
+        ready.labeled = moments.filter((moment) => moment.trembling !== null).length;
+      }
+      setRows((current) => [ready, ...current.filter((row) => row.id !== sessionId)]);
     } catch {
-      /* The screen has no words for a failed upload. */
+      setUploadError(refresh);
     } finally {
-      setSending(false);
+      checks.current.delete(controller);
+      setProcessing((current) => {
+        const next = { ...current };
+        delete next[sessionId];
+        return next;
+      });
     }
   };
 
@@ -212,15 +263,22 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
         <button
           type="button"
           onClick={() => file.current?.click()}
-          disabled={sending}
-          aria-busy={sending || undefined}
+          disabled={Boolean(sending)}
+          aria-busy={Boolean(sending) || undefined}
           className="flex h-9 items-center gap-2 rounded-full border px-4 text-sm disabled:opacity-60"
           style={{ borderColor: LINE, color: INK, background: "white" }}
         >
-          {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
           Upload
         </button>
       </div>
+
+      <div role="status" className="flex flex-col gap-2 empty:hidden">
+        {sending && <UploadStatus name={sending} status="Uploading…" />}
+        {Object.entries(processing).map(([id, name]) => (
+          <UploadStatus key={id} name={name} status="Uploaded · Processing…" />
+        ))}
+      </div>
+      {uploadError && <p role="alert" className="break-words text-sm text-red-700">{uploadError}</p>}
 
       <div className="flex flex-col gap-2">
         {rows.map((clip) => {
@@ -272,5 +330,17 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
         })}
       </div>
     </main>
+  );
+}
+
+function UploadStatus({ name, status }: { name: string; status: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border px-4 py-3" style={{ borderColor: LINE }}>
+      <Loader2 aria-hidden className="h-5 w-5 shrink-0 animate-spin text-orange-600" />
+      <div className="min-w-0">
+        <p className="truncate font-semibold">{name}</p>
+        <p className="text-sm text-neutral-600">{status}</p>
+      </div>
+    </div>
   );
 }

@@ -340,7 +340,7 @@ level still picks its problem (G7).
 
 ### Training
 
-- **2026-12-12** · While Upload is sending, the button shows it is working and stays labelled Upload. There is still no progress bar.
+- **2026-12-12** · Upload shows the filename and a spinner while sending and processing. A receipt moves the file to processing. The ready recording replaces its status automatically. Failures appear beside the list. There is no progress bar.
 
 - **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. No keeps a no. Skip keeps nothing. There is no progress bar. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
 
