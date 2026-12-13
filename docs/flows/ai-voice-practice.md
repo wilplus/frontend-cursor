@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-13 · N804** · Skip on Trembling? saves a private exclusion before advancing and counts the review once. A failed save stays on the moment. The reviewer can reopen it and answer Yes or No. Leaving without answering makes no change.
+
 - **2026-12-12 · N798** · After trimming, choose breath/pause, hard word, searching or can't tell. No choice is preselected and the prediction stays hidden. Confirm label saves the fragment and answer before Rewrite. A failed save keeps the selection for retry. Can't tell advances without cards. Leaving Rewrite keeps the label.
 
 - **2026-12-12** · Opening a recording shows a spinner and uses the existing session token when available, with cookie fallback. Reopening the same row while it loads shares one request. If the request fails, click again to retry.
@@ -350,7 +352,7 @@ level still picks its problem (G7).
 
 - **2026-12-12** · Upload shows the filename and a spinner while sending and processing. A receipt moves the file to processing. The ready recording replaces its status automatically. Failures appear beside the list. There is no progress bar.
 
-- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. No keeps a no. Skip keeps nothing. There is no progress bar. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
+- **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. No keeps a no. Skip originally kept nothing. N804 supersedes this behavior. There is no progress bar. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
 
 - **2026-12-10 · N782** · After Confirm label, the writer cards come one at a time. Breath/pause is Coaching, then Rephrase, then Praise. Hard word starts at Easier word. A typed word opens Rephrase (the sentence with that word), then Coaching ("Say it slower, every sound clear."), then Praise. none opens Coaching, then Praise. Searching is Coaching ("Start with 'growth'."), then a short Rephrase, then Praise. Unclear has no card. The headings are Coaching, Rephrase, Praise, and Easier word. The words sit in the box. They save as you type, and on Next. Edited shows once a change is saved. Next is the only button on the card. Next with no edit keeps no pair. The lines are admin-only placeholders the founder approved, until the pairs are kept. The step is titled Rewrite (N783).
 

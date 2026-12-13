@@ -12,6 +12,7 @@ OUTCOME  O1  The moments show as rows in the order the backend gives, with Pract
          O9  A fresh audio link restores playback without losing my place or inventing a quote.
          O10  A comparable steady example plays on its own without triggering coaching.
          O11  Next moment moves past listening examples.
+         O12  A private exclusion made after opening prevents stale playback and retries.
 PROVES   O1 -> "lists the moments with their words and Practice"
          O2 -> "practice answers with Will's line and the try button"
          O3 -> "shows no number on screen"
@@ -23,6 +24,7 @@ PROVES   O1 -> "lists the moments with their words and Practice"
          O9 -> "recovers audio for an unaligned comment without reopening the moment"
          O10 -> "plays a paired passage without overlapping the original or starting coaching"
          O11 -> "skips listening examples when moving to the next moment"
+         O12 -> "drops a withdrawn example before playback", "returns to listening after a withdrawn retry"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -277,7 +279,7 @@ it("plays a paired passage without overlapping the original or starting coaching
   const buttons = [...host.querySelectorAll("button")];
   expect(buttons.filter(b => b.textContent === PRACTICE_COPY.practice)).toHaveLength(1);
   act(() => buttons[0].click());
-  act(() => buttons.find(b => b.textContent === PRACTICE_COPY.example)!.click());
+  await press(PRACTICE_COPY.example);
   expect(players[0].pause).toHaveBeenCalledOnce();
   expect(players[1].currentTime).toBe(9.25);
   expect(api.practise).not.toHaveBeenCalled();
@@ -297,4 +299,37 @@ it("skips listening examples when moving to the next moment", async () => {
   await press("Next moment");
   expect(api.practise).toHaveBeenLastCalledWith("take-1", "m3");
   expect(host.textContent).not.toContain("Next moment");
+});
+
+it("drops a withdrawn example before playback", async () => {
+  const example = { words: "Steady", startMs: 9250, endMs: 11000 };
+  const moment = { id: "m1", words: "Original", startMs: 0, endMs: 2000 };
+  const playbackUrl = "https://audio.example/take";
+  api.moments.mockResolvedValueOnce({ playbackUrl, moments: [{ ...moment, example }] })
+    .mockResolvedValueOnce({ playbackUrl, moments: [moment] });
+  const play = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("Audio", class { play = play; pause = vi.fn(); });
+  await open();
+  await press(PRACTICE_COPY.example);
+  expect(play).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain(PRACTICE_COPY.example);
+  expect(host.textContent).toContain("Original");
+  expect(api.practise).not.toHaveBeenCalled();
+});
+
+it("returns to listening after a withdrawn retry", async () => {
+  microphone();
+  withPhrases();
+  api.send.mockResolvedValueOnce(null);
+  await open();
+  await press("Practice");
+  await press("Practice");
+  api.moments.mockResolvedValueOnce({
+    playbackUrl: "https://audio.example/take",
+    moments: [{ id: "m2", startMs: 4000, endMs: 6000, words: "slowly", listenOnly: true }],
+  });
+  await press("Stop");
+  expect(host.textContent).toContain("slowly");
+  expect(host.textContent).not.toMatch(/Retry|Practice|Finish the phrase|Skip/);
+  expect(api.send).toHaveBeenCalledOnce();
 });

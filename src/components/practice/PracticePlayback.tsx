@@ -10,6 +10,7 @@ export type Active = { source: string; at: number; only?: string };
 export type Playback = {
   url: string | null;
   failed: () => void;
+  beforePlay?: (clip: PracticeMoment, source: string) => Promise<boolean> | void;
   position?: (source: string, value: Active | null) => void;
 };
 
@@ -37,10 +38,12 @@ export function ClipButton({ playback, clip, source, children, only, label, desc
     };
   }, [url, startMs, endMs, position, source]);
 
-  function toggle() {
+  async function toggle() {
     if (!url) return;
+    if (playing) { audio.current?.pause(); return; }
+    const check = playback.beforePlay?.(clip, source);
+    if (check && !await check) return;
     const element = audio.current ?? new Audio(url);
-    if (playing) { element.pause(); return; }
     audio.current = element;
     function done() {
       window.clearTimeout(timer.current);
