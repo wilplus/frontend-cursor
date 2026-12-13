@@ -203,7 +203,7 @@ export default function AiMomentReview(props: {
   onKept?: (pairs: KeptPair[]) => void;
   /** No ends the moment. */
   onNo?: () => void;
-  /** Skip keeps nothing. */
+  /** The queue saves Skip before moving on. */
   onSkip?: () => void;
 }) {
   const { caption, clip, onConfirm, onLabeled, onKept, onNo, onSkip, busy, failed } = props ?? {};

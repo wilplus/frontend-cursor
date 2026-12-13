@@ -289,10 +289,10 @@ O3 -> ""the cards follow the cause and only an edit is kept""",
 src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.","O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
 O2  Confirm saves the blind answer before Rewrite, keeps the trim on retry and advances immediately for can't tell.
 O3  Finishing the last moment of a recording opens the first moment of the next recording.
-O4  No keeps a no. Skip keeps nothing.","O1 -> ""the list names the source and an upload is external""
+O4  No and Skip persist separately. A failed Skip stays on the same moment.","O1 -> ""the list names the source and an upload is external""
 O2 -> ""confirming a label keeps one answer and opens the next moment"", ""waits for the saved label"", ""the saved cause stays in the queue""
 O3 -> ""finishing a recording opens the next recording""
-O4 -> ""no keeps a no and skip keeps nothing""",
+O4 -> ""saves Skip separately from No and advances only on success"", ""reopens a skipped moment and replaces it with No""",
 src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
 O2  The timestamp is the range in minutes, seconds and tenths.","O1 -> ""the handles keep a gap and stay inside the moment""
 O2 -> ""the stamp matches the fragment screen""",
@@ -338,7 +338,8 @@ O7  I can skip ahead or abandon recording without submitting.
 O8  Identical words highlight the right comment while the moment plays.
 O9  A fresh audio link restores playback without losing my place or inventing a quote.
 O10  A comparable steady example plays on its own without triggering coaching.
-O11  Next moment moves past listening examples.","O1 -> ""lists the moments with their words and Practice""
+O11  Next moment moves past listening examples.
+O12  A private exclusion made after opening prevents stale playback and retries.","O1 -> ""lists the moments with their words and Practice""
 O2 -> ""practice answers with Will's line and the try button""
 O3 -> ""shows no number on screen""
 O4 -> ""plays just the reviewed range even after buffering""
@@ -348,7 +349,8 @@ O7 -> ""allows skipping an unrecorded moment and discards an abandoned recording
 O8 -> ""highlights the second occurrence by playback time and clears it on pause""
 O9 -> ""recovers audio for an unaligned comment without reopening the moment""
 O10 -> ""plays a paired passage without overlapping the original or starting coaching""
-O11 -> ""skips listening examples when moving to the next moment""",
+O11 -> ""skips listening examples when moving to the next moment""
+O12 -> ""drops a withdrawn example before playback"", ""returns to listening after a withdrawn retry""",
 src/components/pwa/pushAfterChatBoot.test.tsx,Story,"As a speaker opening the iPhone app, I want my chat drawn before the phone signs up for pushes, and a notification I tapped to open its page at once, so that the chat appears fast and pushes still reach me.","O1  Opening the chat, the phone's push address goes to the server only
 once the thread has painted, even while the members check is still
 out; the tap that opened the app is listened for at once.

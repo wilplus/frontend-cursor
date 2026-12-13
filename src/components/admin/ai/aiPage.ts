@@ -21,7 +21,7 @@ export type AiMoment = {
   start_ms: number;
   end_ms: number;
   rules: string;
-  trembling: "yes" | "no" | null;
+  trembling: "yes" | "no" | "skip" | null;
   cause: string | null;
 };
 
@@ -34,7 +34,7 @@ export type AiOpen = {
 export type AiSave = {
   recordingId: string;
   momentId: string;
-  trembling: "yes" | "no";
+  trembling: NonNullable<AiMoment["trembling"]>;
   fragmentStartMs?: number;
   fragmentEndMs?: number;
   cause?: string;
@@ -53,7 +53,7 @@ export type LoadedMoment = {
   to: string;
   start: number;
   end: number;
-  label: ReviewLabel | null;
+  label: ReviewLabel | "Skip" | null;
   done: boolean;
   url: string | null;
 };
@@ -110,8 +110,8 @@ export function loadMoment(moment: AiMoment, url: string | null): LoadedMoment {
     to: clock(moment.end_ms),
     start: moment.start_ms / 1000,
     end: moment.end_ms / 1000,
-    label: moment.trembling === "yes" ? causeLabel(moment.cause) : null,
-    done: moment.trembling === "yes" || moment.trembling === "no",
+    label: moment.trembling === "skip" ? "Skip" : moment.trembling === "yes" ? causeLabel(moment.cause) : null,
+    done: moment.trembling != null,
     url,
   };
 }

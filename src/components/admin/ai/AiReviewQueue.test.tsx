@@ -5,11 +5,11 @@ OUTCOME
   O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
   O2  Confirm saves the blind answer before Rewrite, keeps the trim on retry and advances immediately for can't tell.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
-  O4  No keeps a no. Skip keeps nothing.
+  O4  No and Skip persist separately. A failed Skip stays on the same moment.
 PROVES   O1 -> "the list names the source and an upload is external"
          O2 -> "confirming a label keeps one answer and opens the next moment", "waits for the saved label", "the saved cause stays in the queue"
          O3 -> "finishing a recording opens the next recording"
-         O4 -> "no keeps a no and skip keeps nothing"
+         O4 -> "saves Skip separately from No and advances only on success", "reopens a skipped moment and replaces it with No"
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -315,7 +315,26 @@ describe("the recording list", () => {
     expect(container.textContent).toContain("board-meeting.m4a · 0:18–0:27");
   });
 
-  it("keeps a no and keeps nothing for a skip", async () => {
+  it("reopens a skipped moment and replaces it with No", async () => {
+    const page = client();
+    const saved = await page.open(TAKE);
+    page.open = async () => ({
+      ...saved,
+      moments: saved.moments.map((row) => row.id === "t4-3" ? { ...row, trembling: "skip" as const } : row),
+    });
+    await show(page);
+    await press("Take 4");
+    expect(container.textContent).toContain("0:41–0:55Skip");
+    expect(container.textContent).toContain("3 of 5");
+    await press("0:41–0:55");
+    await press("No");
+    expect(page.saved).toEqual([{ recordingId: TAKE, momentId: "t4-3", trembling: "no" }]);
+    await press("Take 4");
+    expect(container.textContent).not.toContain("0:41–0:55Skip");
+    expect(container.textContent).toContain("3 of 5");
+  });
+
+  it("saves Skip separately from No and advances only on success", async () => {
     const page = client();
     await show(page);
     await press("Take 4");
@@ -323,8 +342,16 @@ describe("the recording list", () => {
     await press("No");
     expect(page.saved).toEqual([{ recordingId: TAKE, momentId: "t4-3", trembling: "no" }]);
     expect(container.textContent).toContain("Take 4 · 1:10–1:18");
+    const save = vi.spyOn(page, "save").mockRejectedValueOnce(new Error("offline"));
     await press("Skip");
-    expect(page.saved).toHaveLength(1);
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container.textContent).toContain("Take 4 · 1:10–1:18");
+    await press("Skip");
+    expect(save).toHaveBeenLastCalledWith({ recordingId: TAKE, momentId: "t4-4", trembling: "skip" });
+    expect(page.saved).toHaveLength(2);
     expect(container.textContent).toContain("Take 4 · 1:40–1:52");
+    await press("Take 4");
+    expect(container.textContent).toContain("1:10–1:18Skip");
+    expect(container.textContent).toContain("4 of 5");
   });
 });

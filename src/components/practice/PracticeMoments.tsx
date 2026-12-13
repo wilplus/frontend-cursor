@@ -68,6 +68,36 @@ function Session({ takeId }: { takeId: string }) {
     setThreads(old => new Map(old).set(key, next));
   }
 
+  // The reviewer can exclude a passage while the speaker has the list open.
+  // Keep normal listening immediate. Only a comparison needs a fresh match.
+  function beforePlay(clip: PracticeMoment, source: string) {
+    const id = ++request.current;
+    if (source === clip.id) return;
+    pausePlayback();
+    return fetchPracticeMoments(takeId).catch(() => null).then(found => {
+      if (id !== request.current) return false;
+      if (!found) { setAudioError(true); return false; }
+      const current = found.moments.find(item => item.id === clip.id && !item.listenOnly)?.example;
+      if (current && current.startMs === clip.startMs && current.endMs === clip.endMs) return true;
+      setData(found);
+      setAudioError(!found.playbackUrl);
+      return false;
+    });
+  }
+
+  async function noLongerAvailable(id: number, key: string) {
+    const found = await fetchPracticeMoments(takeId).catch(() => null);
+    if (id !== request.current) return true;
+    if (!found || found.moments.some(item => item.id === key && !item.listenOnly)) return false;
+    pausePlayback();
+    setWaiting(false);
+    setFailed(undefined);
+    setIndex(-1);
+    setData(found);
+    setAudioError(!found.playbackUrl);
+    return true;
+  }
+
   async function choose(next: number) {
     const selected = data?.moments[next];
     const id = ++request.current;
@@ -93,10 +123,13 @@ function Session({ takeId }: { takeId: string }) {
       container.current?.querySelector<HTMLButtonElement>("[data-back]")?.focus({ preventScroll: true });
       container.current?.scrollIntoView?.({ block: "start" });
     });
-    if (threads.has(selected.id)) return;
     setWaiting(true);
+    if (threads.has(selected.id)) {
+      if (!await noLongerAvailable(id, selected.id)) setWaiting(false);
+      return;
+    }
     const reply = await practiseMoment(takeId, selected.id).catch(() => null);
-    if (id !== request.current) return;
+    if (id !== request.current || (!reply && await noLongerAvailable(id, selected.id))) return;
     if (reply) {
       const valid = reply.fragments?.every(p => p.startMs >= selected.startMs && p.endMs <= selected.endMs);
       if (valid !== false) update(selected.id, { initial: reply, attempts: [] });
@@ -113,7 +146,7 @@ function Session({ takeId }: { takeId: string }) {
     setWaiting(true);
     setFailed(undefined);
     const reply = await sendTry(takeId, moment.id, capture.blob, capture.durationMs, turn, fragment).catch(() => null);
-    if (id !== request.current) return;
+    if (id !== request.current || (!reply && await noLongerAvailable(id, moment.id))) return;
     setWaiting(false);
     if (!reply) { setFailed({ capture, scope: target }); return; }
     const url = URL.createObjectURL(capture.blob);
@@ -140,7 +173,7 @@ function Session({ takeId }: { takeId: string }) {
   const practiced = (item: PracticeMoment) => threads.get(item.id)?.attempts.some(attempt => !attempt.fragment);
   return <div ref={container} data-practice-moments="" className="min-w-0 space-y-3">
     {!moment ? <ConversationBubble className="max-w-[96%]">
-      <MomentList items={data.moments} practiced={practiced} playback={{ ...playback, position: undefined }} choose={choose} />
+      <MomentList items={data.moments} practiced={practiced} playback={{ ...playback, beforePlay, position: undefined }} choose={choose} />
     </ConversationBubble> : <>
       {!scope ? <div className={cn(WILLAB_CONTENT_RAIL, "flex flex-wrap justify-between")}>
         <button type="button" data-back="" className={quiet} disabled={waiting && !!thread}

@@ -175,7 +175,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
 
   // Persist the label separately from navigation. Leaving Rewrite keeps the
   // answer and the next button never posts a second copy.
-  const save = async (answer: { label: ReviewLabel; range: FragmentRange } | null) => {
+  const save = async (answer: { label: ReviewLabel; range: FragmentRange } | "no" | "skip") => {
     if (!playing || busy) return false;
     const { clip, moment } = playing;
     setBusy(true);
@@ -184,15 +184,16 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
       await client.save({
         recordingId: clip.id,
         momentId: moment.id,
-        ...(answer ? {
+        ...(typeof answer === "object" ? {
           trembling: "yes" as const,
           fragmentStartMs: Math.round((moment.start + answer.range.from) * 1000),
           fragmentEndMs: Math.round((moment.start + answer.range.to) * 1000),
           cause: CAUSE_CODE[answer.label],
-        } : { trembling: "no" as const }),
+        } : { trembling: answer }),
       });
+      const label: LoadedMoment["label"] = typeof answer === "object" ? answer.label : answer === "skip" ? "Skip" : null;
       const moments = (clip.moments ?? []).map((item) =>
-        item.id === moment.id ? { ...item, done: true, label: answer?.label ?? null } : item
+        item.id === moment.id ? { ...item, done: true, label } : item
       );
       remember({ ...clip, moments, labeled: moments.filter((item) => item.done).length });
       return true;
@@ -258,8 +259,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           failed={saveFailed}
           onConfirm={(label, range) => save({ label, range })}
           onLabeled={() => void advance()}
-          onNo={async () => { if (await save(null)) await advance(); }}
-          onSkip={() => void advance()}
+          onNo={async () => { if (await save("no")) await advance(); }}
+          onSkip={async () => { if (await save("skip")) await advance(); }}
         />
       </div>
     );
