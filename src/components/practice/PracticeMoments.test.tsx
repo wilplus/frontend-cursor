@@ -24,7 +24,7 @@ PROVES   O1 -> "lists the moments with their words and Practice"
          O9 -> "recovers audio for an unaligned comment without reopening the moment"
          O10 -> "plays a paired passage without overlapping the original or starting coaching"
          O11 -> "skips listening examples when moving to the next moment"
-         O12 -> "drops a withdrawn example before playback", "returns to listening after a withdrawn retry"
+         O12 -> "drops a withdrawn example before playback", "returns to listening after a withdrawn retry", "withholds the microphone on a failed check", "withdraws a cached whole moment when only a phrase remains", "checks again after recording before sending"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -317,17 +317,72 @@ it("drops a withdrawn example before playback", async () => {
   expect(api.practise).not.toHaveBeenCalled();
 });
 
-it("returns to listening after a withdrawn retry", async () => {
+it("withholds the microphone on a failed check", async () => {
   microphone();
   withPhrases();
-  api.send.mockResolvedValueOnce(null);
+  await open();
+  await press("Practice");
+  api.moments.mockRejectedValueOnce(new Error("offline"));
+  await press("Practice");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  expect(host.textContent).toBe("Retry");
+  await press("Retry");
+  api.moments.mockResolvedValueOnce(null);
+  await press("Practice");
+  expect(host.textContent).toBe("Retry");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+});
+
+it("withdraws a cached whole moment when only a phrase remains", async () => {
+  microphone();
+  withPhrases();
+  await open();
+  await press("Practice");
+  const part = { id: "q", startMs: 4800, endMs: 5600, words: "slowly", line: "Finish the phrase." };
+  api.moments.mockResolvedValue({ playbackUrl: "https://audio.example/take",
+    moments: [{ id: "m2", startMs: 4000, endMs: 6000, words: "slowly slowly",
+      fragmentOnly: true, eligibleParts: [part] }] });
+  await press("Practice");
+  expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+  api.practise.mockResolvedValueOnce({ fragmentOnly: true, turn: "new", fragments: [part], line: part.line });
+  await press("Practice");
+  expect(host.querySelectorAll("[data-practice-phrase]")).toHaveLength(1);
+  expect(host.textContent).not.toContain("Pause here.");
+  expect([...host.querySelectorAll("button")].filter(b => b.textContent === "Practice")).toHaveLength(1);
+  await press("Practice");
+  api.send.mockResolvedValueOnce({ turn: "more", heard: "slowly", line: "Pause." });
+  await press("Stop");
+  expect(api.send).toHaveBeenCalledWith("take-1", "m2", expect.any(Blob), expect.any(Number), "new", "q");
+  expect(host.querySelector("[data-practice-phrase]")?.textContent).toContain("Practice");
+});
+
+it("checks again after recording before sending", async () => {
+  microphone();
+  withPhrases();
   await open();
   await press("Practice");
   await press("Practice");
-  api.moments.mockResolvedValueOnce({
-    playbackUrl: "https://audio.example/take",
-    moments: [{ id: "m2", startMs: 4000, endMs: 6000, words: "slowly", listenOnly: true }],
+  api.moments.mockResolvedValueOnce({ playbackUrl: "audio",
+    moments: [{ id: "m2", startMs: 4000, endMs: 6000, words: "slowly", listenOnly: true }] });
+  await press("Stop");
+  expect(api.send).not.toHaveBeenCalled();
+  expect(host.textContent).not.toContain("Practice");
+  expect(host.textContent).toContain("slowly");
+});
+
+it("returns to listening after a withdrawn retry", async () => {
+  microphone();
+  withPhrases();
+  api.send.mockImplementationOnce(async () => {
+    api.moments.mockResolvedValueOnce({
+      playbackUrl: "https://audio.example/take",
+      moments: [{ id: "m2", startMs: 4000, endMs: 6000, words: "slowly", listenOnly: true }],
+    });
+    return null;
   });
+  await open();
+  await press("Practice");
+  await press("Practice");
   await press("Stop");
   expect(host.textContent).toContain("slowly");
   expect(host.textContent).not.toMatch(/Retry|Practice|Finish the phrase|Skip/);

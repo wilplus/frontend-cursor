@@ -85,16 +85,31 @@ function Session({ takeId }: { takeId: string }) {
     });
   }
 
+  function matches(item: PracticeMoment, initial: Instruction) {
+    if (item.listenOnly || !!item.fragmentOnly !== !!initial.fragmentOnly) return false;
+    if (!item.fragmentOnly) return true;
+    return !!initial.fragments?.length && initial.fragments.length === item.eligibleParts?.length &&
+      initial.fragments.every(p => item.eligibleParts?.some(current => current.id === p.id &&
+        current.startMs === p.startMs && current.endMs === p.endMs));
+  }
+
   async function noLongerAvailable(id: number, key: string) {
     const found = await fetchPracticeMoments(takeId).catch(() => null);
     if (id !== request.current) return true;
-    if (!found || found.moments.some(item => item.id === key && !item.listenOnly)) return false;
+    const current = found?.moments.find(item => item.id === key);
+    const cached = threads.get(key);
+    if (current && !current.listenOnly && (!cached || matches(current, cached.initial))) return false;
     pausePlayback();
     setWaiting(false);
+    setScope(undefined);
     setFailed(undefined);
     setIndex(-1);
+    if (found && cached && current && !current.listenOnly) {
+      // The list now has a different set of safe phrases. Request fresh instructions on reentry.
+      setThreads(old => { const updated = new Map(old); updated.delete(key); return updated; });
+    }
     setData(found);
-    setAudioError(!found.playbackUrl);
+    setAudioError(!found?.playbackUrl);
     return true;
   }
 
@@ -131,10 +146,29 @@ function Session({ takeId }: { takeId: string }) {
     const reply = await practiseMoment(takeId, selected.id).catch(() => null);
     if (id !== request.current || (!reply && await noLongerAvailable(id, selected.id))) return;
     if (reply) {
+      if (!matches(selected, reply)) {
+        const fresh = await fetchPracticeMoments(takeId).catch(() => null);
+        if (id !== request.current) return;
+        setIndex(-1);
+        setData(fresh);
+        setAudioError(!fresh?.playbackUrl);
+        setWaiting(false);
+        return;
+      }
       const valid = reply.fragments?.every(p => p.startMs >= selected.startMs && p.endMs <= selected.endMs);
       if (valid !== false) update(selected.id, { initial: reply, attempts: [] });
     }
     setWaiting(false);
+  }
+
+  async function begin(target: Scope) {
+    if (waiting || !moment || !thread || (target === "whole" && thread.initial.fragmentOnly)) return;
+    pausePlayback();
+    const id = ++request.current;
+    setWaiting(true);
+    if (await noLongerAvailable(id, moment.id)) return;
+    setWaiting(false);
+    setScope(target);
   }
 
   async function submit(capture: Capture, target: Scope) {
@@ -145,6 +179,7 @@ function Session({ takeId }: { takeId: string }) {
     setScope(undefined);
     setWaiting(true);
     setFailed(undefined);
+    if (await noLongerAvailable(id, moment.id)) return;
     const reply = await sendTry(takeId, moment.id, capture.blob, capture.durationMs, turn, fragment).catch(() => null);
     if (id !== request.current || (!reply && await noLongerAvailable(id, moment.id))) return;
     setWaiting(false);
@@ -185,7 +220,7 @@ function Session({ takeId }: { takeId: string }) {
       </div> : null}
       {thread ? <MomentThread key={moment.id} moment={moment} thread={thread} earlier={earlier} active={active}
         playback={playback} scope={scope} changeScope={setScope} waiting={waiting} failed={failed}
-        submit={submit} dismiss={() => setFailed(undefined)} /> : waiting ? <TypingDots /> :
+        begin={begin} submit={submit} dismiss={() => setFailed(undefined)} /> : waiting ? <TypingDots /> :
         <button type="button" className={chatActionClass} onClick={() => void choose(index)}>Retry</button>}
       {!scope && !(thread && waiting) ? <div className={WILLAB_CONTENT_RAIL}>
         <button type="button" className={cn(quiet, thread && "ml-16")} onClick={() => void choose(next)}>
@@ -231,10 +266,10 @@ function MomentList({ items, practiced, playback, choose }: {
   </>;
 }
 
-function MomentThread({ moment, thread, earlier, active, playback, scope, changeScope, failed, waiting, submit, dismiss }: {
+function MomentThread({ moment, thread, earlier, active, playback, scope, changeScope, failed, waiting, begin, submit, dismiss }: {
   moment: PracticeMoment; thread: Thread; earlier: boolean; active: Active | null; playback: Playback;
   scope?: Scope; changeScope: (scope?: Scope) => void; failed?: Failed; waiting: boolean;
-  submit: (capture: Capture, target: Scope) => void; dismiss: () => void;
+  begin: (target: Scope) => void; submit: (capture: Capture, target: Scope) => void; dismiss: () => void;
 }) {
   const { initial, attempts } = thread;
   const latest = attempts.at(-1);
@@ -242,23 +277,21 @@ function MomentThread({ moment, thread, earlier, active, playback, scope, change
   const clip = scope && scope !== "whole" ? scope : undefined;
   const prompt = useRef<HTMLDivElement>(null);
   const initialProps = { moment, instruction: initial, active };
-  const begin = (target: Scope) => {
-    pausePlayback();
-    changeScope(target);
-    requestAnimationFrame(() => prompt.current?.scrollIntoView?.({ block: "nearest" }));
-  };
+  useEffect(() => {
+    if (scope) prompt.current?.scrollIntoView?.({ block: "nearest" });
+  }, [scope]);
   return <>
     <fieldset disabled={!!(scope || waiting || failed)} className="min-w-0 space-y-3">
-      {!latest || earlier ? <>
+      {!latest || earlier || initial.fragmentOnly ? <>
         <OriginalFeedback {...initialProps} playback={playback} practice={begin} />
-        {attempts.slice(0, -1).map(a => <PracticeExchange key={a.turn} attempt={a} />)}
+        {earlier && attempts.slice(0, -1).map(a => <PracticeExchange key={a.turn} attempt={a} />)}
       </> : null}
       {latest ? <div key={latest.turn} data-latest="" aria-live="polite"><PracticeExchange attempt={latest} /></div> : null}
     </fieldset>
     {waiting ? <TypingDots /> : failed ? <div role="alert" className={cn(WILLAB_CONTENT_RAIL, "space-x-3")}>
       <button type="button" className={chatActionClass} onClick={() => submit(failed.capture, failed.scope)}>Retry</button>
       <button type="button" className={quiet} onClick={dismiss}>Discard</button>
-    </div> : <ConversationBubble className="max-w-[96%] sm:max-w-[min(96%,600px)]">
+    </div> : initial.fragmentOnly && !scope ? null : <ConversationBubble className="max-w-[96%] sm:max-w-[min(96%,600px)]">
       <div ref={prompt} className="space-y-3">
         <div className="flex items-start gap-2">
           {!scope ? <ClipButton playback={full ? { ...playback, url: full.url, position: undefined } : playback}

@@ -4,6 +4,8 @@ export const TRY_MAX_MS = 30_000;
 
 export interface PracticeMoment {
   listenOnly?: boolean;
+  fragmentOnly?: boolean;
+  eligibleParts?: { id: string; startMs: number; endMs: number }[];
   example?: { startMs: number; endMs: number; words: string };
   id: string;
   startMs: number;
@@ -19,7 +21,7 @@ export interface PracticeMoments {
 export type Phrase = PracticeMoment & { line: string };
 export type Word = { startMs: number; endMs: number; text: string };
 export type Focus = { start: number; end: number };
-export type Instruction = { line: string; turn: string; fragments?: Phrase[]; spans?: Word[] };
+export type Instruction = { fragmentOnly?: boolean; line: string; turn: string; fragments?: Phrase[]; spans?: Word[] };
 export type TryReply = { turn: string; heard: string; line: string; focus?: Focus[] };
 
 const root = (takeId: string) => `/api/v2/practice/takes/${encodeURIComponent(takeId)}/moments`;
@@ -38,12 +40,21 @@ export async function fetchPracticeMoments(takeId: string): Promise<PracticeMome
   const { playback, moments } = reply.body;
   return {
     playbackUrl: object(playback) && typeof playback.url === "string" ? playback.url : null,
-    moments: rows(moments).flatMap(({ id, start_ms, end_ms, words, listenOnly, example }) => {
+    moments: rows(moments).flatMap(({ id, start_ms, end_ms, words, listenOnly, example, fragmentOnly, fragments }) => {
       const bounds = interval(start_ms, end_ms);
       if (!bounds || typeof id !== "string" || !id) return [];
       const item: PracticeMoment = { id, ...bounds, words: typeof words === "string" ? words : "" };
       if (listenOnly === true) item.listenOnly = true;
-      if (!item.listenOnly && object(example) && typeof example.words === "string") {
+      if (fragmentOnly === true) {
+        item.fragmentOnly = true;
+        item.eligibleParts = rows(fragments).flatMap(({ id, startMs, endMs }) => {
+          const part = interval(startMs, endMs);
+          return typeof id === "string" && id && part && part.startMs >= bounds.startMs && part.endMs <= bounds.endMs
+            ? [{ id, ...part }] : [];
+        });
+        if (!item.eligibleParts.length) item.listenOnly = true;
+      }
+      if (!item.listenOnly && !item.fragmentOnly && object(example) && typeof example.words === "string") {
         const match = interval(example.startMs, example.endMs);
         if (match && (match.endMs <= bounds.startMs || match.startMs >= bounds.endMs)) {
           item.example = { ...match, words: example.words };
@@ -64,6 +75,7 @@ export async function practiseMoment(takeId: string, momentId: string): Promise<
   if (moment_id !== momentId || typeof line !== "string" || !line.trim() || typeof turn !== "string" || !turn) return null;
   return {
     line, turn,
+    ...(reply.body.fragmentOnly === true ? { fragmentOnly: true } : {}),
     fragments: rows(fragments).flatMap(({ id, startMs, endMs, words, line: comment }) => {
       const bounds = interval(startMs, endMs);
       if (!bounds || typeof id !== "string" || !id || typeof comment !== "string" || !comment.trim()) return [];

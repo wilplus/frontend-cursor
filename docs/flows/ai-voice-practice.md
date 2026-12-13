@@ -340,6 +340,8 @@ level still picks its problem (G7).
 
 ### Training
 
+- **2026-12-13 · N806** · On Yes, select the range and its cause. + Fragment keeps the choice locally and opens another range. Edit or remove individual choices before Confirm label. One save keeps all the fragment IDs, times and causes together. Rewrite visits them in playback order. No and Skip apply to the entire moment. Saving never shares a comment. A skipped passage is excluded anywhere it appears within that Take.
+
 - **2026-12-13 · N804** · Skip on Trembling? saves a private exclusion before advancing and counts the review once. A failed save stays on the moment. The reviewer can reopen it and answer Yes or No. Leaving without answering makes no change.
 
 - **2026-12-12 · N798** · After trimming, choose breath/pause, hard word, searching or can't tell. No choice is preselected and the prediction stays hidden. Confirm label saves the fragment and answer before Rewrite. A failed save keeps the selection for retry. Can't tell advances without cards. Leaving Rewrite keeps the label.

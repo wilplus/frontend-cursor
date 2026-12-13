@@ -23,6 +23,15 @@ it("keeps the original and orders overlapping phrases by their own boundaries", 
     moments: [{ id: "m", startMs: 100, endMs: 400, words: "go go" }] });
   expect(await practiseMoment("take", "m")).toEqual({ turn: "t", line: first.line, spans: [], fragments: [first, last] });
   expect(JSON.parse(fetch.mock.calls.at(-1)![1].body)).toEqual({ scope: "moment" });
+  fetch.mockResolvedValueOnce(response({ moments: [
+    { id: "m", words: "go go", start_ms: 100, end_ms: 400, fragments: [fragments[1]], fragmentOnly: true },
+    { id: "n", words: "go", start_ms: 100, end_ms: 200, fragments, fragmentOnly: true },
+  ] })).mockResolvedValueOnce(response({ moment_id: "m", turn: "new", line: first.line,
+    fragmentOnly: true, fragments: [fragments[1]] }));
+  const items = (await fetchPracticeMoments("take"))!.moments;
+  expect(items[0].eligibleParts).toEqual([{ id: "one", startMs: 110, endMs: 250 }]);
+  expect(items[1].listenOnly).toBe(true);
+  expect((await practiseMoment("take", "m"))?.fragmentOnly).toBe(true);
 });
 
 it("binds each recording to the last turn and optional phrase", async () => {

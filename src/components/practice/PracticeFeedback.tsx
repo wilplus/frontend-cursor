@@ -35,7 +35,8 @@ export function Script({ moment, instruction, active, latest, prompt }: Original
   })}</>;
 }
 
-function PhraseReply({ phrase, playback, active, practice }: {
+function PhraseReply({ phrase, playback, active, practice, direct }: {
+  direct?: boolean;
   phrase: Phrase; playback: Playback; active: Active | null; practice: (phrase: Phrase) => void;
 }) {
   const [options, setOptions] = useState(false);
@@ -48,13 +49,13 @@ function PhraseReply({ phrase, playback, active, practice }: {
         label={phrase.words || "fragment"} describedBy={comment}>
         {phrase.words ? <span className="min-w-0 break-words pr-2 text-[15px]">“{phrase.words}”</span> : null}
       </ClipButton>
-      <button type="button" aria-expanded={options} aria-describedby={comment}
+      {!direct && <button type="button" aria-expanded={options} aria-describedby={comment}
         aria-label={"More options for " + (phrase.words || "fragment")}
         onClick={() => setOptions(!options)} className="grid size-11 shrink-0 place-items-center text-muted-foreground">
         <Ellipsis className="size-4" aria-hidden />
-      </button>
+      </button>}
     </div>
-    {options ? <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm"
+    {direct || options ? <button type="button" className="flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm"
       onClick={() => { setOptions(false); practice(phrase); }}><Mic className="size-4" aria-hidden />Practice</button> : null}
     <ConversationBubble className={cn("rounded-tl-md max-w-[95%]", current && "bg-orange-100 dark:bg-orange-950")}>
       <span id={comment}>{phrase.line}</span>
@@ -112,7 +113,7 @@ export function OriginalFeedback({ moment, instruction, active, playback, practi
       </div>
     </ConversationBubble>
     {instruction.fragments?.length ? instruction.fragments.map(phrase =>
-      <PhraseReply key={phrase.id} phrase={phrase} playback={playback} active={active} practice={practice} />)
+      <PhraseReply direct={instruction.fragmentOnly} key={phrase.id} phrase={phrase} playback={playback} active={active} practice={practice} />)
       : <ConversationBubble>{instruction.line}</ConversationBubble>}
   </div>;
 }
