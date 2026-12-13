@@ -12,9 +12,8 @@ import { useBackStop } from "../useBackDismiss";
 import ProductHome from "./ProductHome";
 import BuiltChatSection from "./BuiltChatSection";
 import { setOpenChat, setOpenOwnChat, setOpenPlace, useOpenOwnChat } from "./loungePlace";
-import { TopBar } from "./TopBar";
+import { PersonalChatHeader } from "./TopBar";
 import type { MemberChatContent } from "./ChatThread";
-import { WillMark } from "./ChatList";
 import { useChatList, useChatsDecided, useForgetChatsSignedOut } from "./useChats";
 import { useChatStructure } from "./useChatStructure";
 import type { PendingProjectTake } from "../usePendingProjectTakes";
@@ -129,7 +128,7 @@ export function useChatsDoor(onRecordAnswer?: (answer: AnswerFor) => void, optio
   const openedPerson = (chat: Chat) => open({ kind: "person", chat });
   const activeChat = pendingKey ? `pending:${pendingKey}` : project ? `project:${project.arcId}` : chatKey(destination);
   const heading = coachHeading ?
-    <TopBar ownChat title={uiText(locale, "newChat")} circle={<WillMark size={32} />} /> : null;
+    <PersonalChatHeader id={ownChat} title={uiText(locale, "newChat")} /> : null;
 
   const openPersonById = (id: string) => {
     const next = people?.find((chat) => chat.id === id);

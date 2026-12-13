@@ -104,7 +104,9 @@ Each chat uses the same scrollable message stream, bubble style and composer (N6
 
 Long message lists retain their natural height inside the shared scrolling pane, so the first message and the latest reply remain reachable while the header and composer stay in place. This also applies to expanded Take exchanges and long documents. (Founder, report of unreachable project chat history, 25 November 2026; restores N692.)
 
-In Settings, **Your projects** opens the archive and deletion requests (N737).
+The open chat shows the avatar from its sidebar row. **New chat** starts with N. Each personal chat keeps its color when its name changes or a recording is added. A presentation cover appears in both places when available. The WillpowerLab mark stays on the sidebar (N805).
+
+Open **Archived chats** from Settings to restore a conversation or request deletion. The sidebar keeps **Archive** on each chat’s menu (N737, N805).
 
 A project describes progress as the number of distinct slides or sections covered in completed spoken Takes. Repeating a slide adds a Take while leaving coverage at the same number. The live review opens in the active project as soon as its Take is ready. Leaving folds the exchange into a single preview below its recording. Opening the preview restores the conversation, including saved messages and practices across storage pages.
 
@@ -360,7 +362,7 @@ is unclear and offer an action suited to that moment.
   sidebar is drawn as before. `chats/ProductHome.tsx` (`OwnChatList`),
   `chats/loungePlace.tsx`, `chats/TopBar.tsx`, `ProjectChat.tsx`,
   `services/api/ownChats.ts`.
-- **B0 archive** (backend N14 and N735). Archive removes the row from the sidebar after success. **Your projects** lists the archived conversation and restores it with its history. Archived chats with or without linked projects can request deletion there (N737).
+- **B0 archive** (backend N14 and N735). Archive removes the row from the sidebar after success. **Archived chats** in Settings lists the archived conversation and restores it with its history. Archived chats with or without linked projects can request deletion there (N737, N805).
 - **B1** One thread, stored once: the Lounge thread (`lounge_messages`,
   kind `walk_step`). Every step is a message with one author: the speaker,
   the app (line bank), the coach, the rewrite (LLM) or the summary (GPT-4o).
@@ -3011,3 +3013,5 @@ One line each, newest first: `date · N · what changed · PR`.
 - 2026-12-13 · N804 · A moment skipped in admin remains available for listening. It cannot receive coaching, start or continue a practice attempt, or supply a steady comparison. The app checks the selected example again before playback and returns to the list if a retry is no longer available. An explicit later review replaces the skip. No private reason appears in chat.
 
 - 2026-12-12 · N803 · After processing, show one row per moment. Practice opens the speaker’s playback and words with each phrase and its separate comment underneath. Use the speaker’s shared answers or Will’s own instructions. A private admin save never publishes text. Practice records the full moment by default, or one phrase from its menu. Each instructed phrase is checked against the original. Will gives one reply. Practice repeats with the latest whole transcript. Next moment skips ahead. All moments returns to the list and Earlier messages preserves previous attempts in this chat. New chat starts another recording. Founder-Approved: speaker practice walkthrough and implementation approval, 2026-12-12.
+
+- 2026-12-13 · N805 · The chat header matches the selected row’s avatar. The archive shortcut moves from the sidebar to Settings. Each chat keeps its Archive and Chat data actions.

@@ -243,7 +243,7 @@ ordinary acceptance screen; accepting there hides the card.
 O2  No card when my receipt is current or I never agreed before.","O1 -> ""offers the update and opens the ordinary acceptance screen""
 O2 -> ""shows nothing when %s""","Founder 2026-09-28, decision 21."
 src/components/account/ProjectsCard.test.tsx,Story,"As a speaker, I want to see my projects in Data & consent, unarchive archived ones, and request project deletion only after a signed confirm and cancel it while pending, so that I manage my projects safely (deletion).","O1  When deletion is switched off (PROJECT_DELETE_ENABLED), the list
-opens as ""Your projects"" and no project can be deleted or cancelled.
+opens as ""Archived chats"" and no project can be deleted or cancelled.
 O2  Archived projects are listed and marked; Unarchive sends one request
 and unmarks the row; a failed unarchive says so and changes nothing.
 O3  Switched on, Delete asks first with the signed words and sends nothing
@@ -251,6 +251,7 @@ until ""Request deletion""; then the row says ""Deletion pending"".
 O4  Switched on, a pending row the backend says is cancellable offers
 ""Cancel deletion"", which puts the row back.","O1 -> ""switched off, no project can be deleted""
 O2 -> ""archived projects are marked and can be unarchived; a failure changes nothing""
+""loads archived chats only when opened from Settings""
 O3 -> ""asks first with the signed words, and sends nothing until confirmed""
 O4 -> ""offers Cancel deletion, which puts the row back""","Founder 2026-09-26 (N14), moved from chat menus on 2026-12-01 (N735)."
 src/components/account/SpeakingMatchCard.test.tsx,Story,"As a person whose practice buddies are matched by how I speak, I want the signed card ""Matching by how you speak"" in Settings, with Turn off, so that I can stop it at any time and have what Will learned from how I speak deleted, my chats kept.","O1  The card shows only while matching by how people speak is switched
@@ -778,7 +779,7 @@ close, the conversation stays and the taps go.
 O2  Where there is no chat (the Life Panel's pages), the lens draws
 its own frame.","O1 -> ""runs in the chat and stays after it closes""
 O2 -> ""keeps its own frame where there is no chat""",
-src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project swaps the main pane and keeps the sidebar.,Personal chats and project chats open from the same navigation.,
+src/components/willab/chats/chats.test.tsx,Story,"As a speaker, I want Speaking Coach and my chats in one sidebar that is available throughout the chat workspace.",Selecting a chat or project keeps the sidebar and shows the selected avatar in the header.,Personal and project chats open with the same initial and color as their row (N805).,
 src/components/willab/chats/hostChatMessages.test.tsx,Story,"As a person on the chat builder's ring recording Takes in my chat with a speaking host, I want the host's own messages in that chat too, each in its place among my Takes, so that nothing I had in the chat is gone once it shows my Takes (backend N648 item 8).","O1  Host messages appear in timestamp order among the Take rows.
 O2  A Take appears once when its member row references its existing coaching exchange.","O1 -> ""N648-8 the host's messages lie among the Takes by time""
 O2 -> ""keeps the member's messages and shows a Take made here only in its coaching exchange""",

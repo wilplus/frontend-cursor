@@ -23,6 +23,7 @@ import SpeakingMatchCard from "@/components/account/SpeakingMatchCard";
 import WhatsAppCard from "@/components/account/WhatsAppCard";
 import DumpScreenCard from "@/components/account/DumpScreenCard";
 import SharedTakes from "@/components/account/SharedTakes";
+import { ArchivedChatsCard } from "@/components/account/ProjectsCard";
 import AccountSignInCard from "@/components/account/AccountSignInCard";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
 import SupportCard from "@/components/account/SupportCard";
@@ -64,6 +65,7 @@ export default function DataConsentPage() {
         {/* The dump screen's one switch (backend N507 item 2). */}
         <DumpScreenCard />
         <SharedTakes quietHover="hover:bg-muted hover:text-foreground" />
+        <ArchivedChatsCard />
         <AccountSignInCard />
         <SupportCard />
         <DeleteAccountCard />

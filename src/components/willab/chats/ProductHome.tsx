@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Archive, Database, Pencil, Plus } from "lucide-react";
 import ProjectsCard, { type ChatDataSelection } from "@/components/account/ProjectsCard";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
@@ -12,7 +12,7 @@ import { takeTrainings } from "@/services/api/bootPrefetch";
 import { useUserId } from "../useUserId";
 import { protectedDrafts } from "./OwnChatDraft";
 import { VoiceMark } from "../LoadingState";
-import { PdfPage } from "../pdfSlides";
+import { ChatAvatar } from "./ChatAvatar";
 import { LetterCircle } from "./ChatList";
 import { OwnAvatar } from "./hostsetup/ChatIconPicker";
 import ProjectRowMenu, { type RowMenuAction } from "../ProjectRowMenu";
@@ -26,7 +26,6 @@ import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnCha
 import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { LoadingBubble } from "../LoadingState";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
-import { isIPhoneApp } from "@/lib/phone/chatSurface";
 import { useIPhoneChatRows } from "./IPhoneChatRows";
 
 type Status = "loading" | "ready" | "error";
@@ -190,19 +189,9 @@ export default function ProductHome({
             active={activeChat === `person:${chat.id}`} onOpen={() => onOpenPerson(chat)} />) : null}
           {!phone && <>{addChat}{failure}</>}
       </nav>
-      {phone ? <div className="iphone-new-chat">{failure}{addChat}</div>
-        : <ArchiveShortcut ready={ownChatsLoaded} onOpen={() => setChatData("archived")} />}
+      {phone ? <div className="iphone-new-chat">{failure}{addChat}</div> : null}
     </div>
   );
-}
-
-function ArchiveShortcut({ ready, onOpen }: { ready: boolean; onOpen: () => void }) {
-  const locale = useUiLocale();
-  if (!ready || isIPhoneApp()) return null;
-  return <button type="button" className="mx-2 flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-accent"
-    onClick={onOpen}><Archive size={16} aria-hidden />
-    {locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats"}
-  </button>;
 }
 
 const unavailableChange = async () => false;
@@ -328,7 +317,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
     if (resumeChat && resumeOwner && mine && !mine.unlinked) keepChatSelection(resumeOwner, mine.id);
   });
   const openTitle = (() => { const chat = chats.find((c) => c.id === open); return chat ? ownChatTitle_(chat, locale) : null; })();
-  useEffect(() => { setOpenOwnChatTitle(openTitle); }, [openTitle]);
+  useLayoutEffect(() => { setOpenOwnChatTitle(openTitle); }, [openTitle]);
   // A tap on the open chat's name renames it here, in its row.
   const sidebar = useWorkspaceSidebar();
   const renameAsk = useRenameAsk();
@@ -391,8 +380,7 @@ export function OwnChatList({ chats, setChats, projects, setProjects, activeChat
       const active = project ? activeChat === `project:${project.arcId}`
         : activeChat === "coach" && open === chat.id || Boolean(pending && activeChat === `pending:${pending.key}`);
       return <HomeRow key={chat.id} id={chat.id} title={title} section={chat.section ?? undefined} arc={chat.arcId ?? undefined}
-        circle={project ? <ProjectCircle project={project} />
-          : <LetterCircle id={chat.id} name={title} size={24} />}
+        circle={<ChatAvatar id={chat.unlinked ? null : chat.id} name={title} project={project} size={24} />}
         active={active}
         subtitle={project?.deletion ? uiText(locale, "projectDeletionPending") : null}
         disabled={Boolean(project?.deletion)}
@@ -424,75 +412,6 @@ async function archiveProjectRow(
     onRemove?.(project.arcId);
   }
   return ok;
-}
-
-const PROJECT_ICON_TONES = ["#244FC5", "#FF6A14", "#E8A317"] as const;
-
-function projectIconTone(identity: string): (typeof PROJECT_ICON_TONES)[number] {
-  let hash = 0;
-  for (let index = 0; index < identity.length; index += 1) {
-    hash = (hash * 31 + identity.charCodeAt(index)) >>> 0;
-  }
-  return PROJECT_ICON_TONES[hash % PROJECT_ICON_TONES.length];
-}
-
-/** True after an enabled element first enters the viewport. Browsers without
- * IntersectionObserver keep the compatible eager behaviour after mount. */
-function useVisibleOnce(ref: RefObject<HTMLElement | null>, enabled: boolean): boolean {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    if (visible || !enabled) return;
-    const element = ref.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      setVisible(true);
-      observer.disconnect();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [enabled, ref, visible]);
-  return visible;
-}
-
-/** A project keeps one palette colour for its identity. An uploaded deck uses
- * page one from the already-served `coverRef`; PdfPage shares its document
- * cache across every preview of that URL and only mounts when its row enters
- * the viewport. The colour stays underneath while the PDF waits, loads and if
- * it cannot be drawn, so the row never returns to an empty grey placeholder. */
-function ProjectCircle({ project }: { project: Pick<TrainingArc, "arcId" | "coverRef"> }) {
-  const tone = projectIconTone(project.arcId);
-  const iconRef = useRef<HTMLSpanElement | null>(null);
-  const showSlide = useVisibleOnce(iconRef, project.coverRef !== null);
-  return (
-    <span
-      ref={iconRef}
-      aria-hidden
-      data-project-icon={project.arcId}
-      data-project-icon-source={project.coverRef ? "slide" : "palette"}
-      className="relative size-6 shrink-0 overflow-hidden rounded-full"
-      style={{ backgroundColor: tone }}
-    >
-      {project.coverRef && showSlide ? (
-        <span
-          data-project-icon-slide=""
-          className="absolute -inset-0.5 scale-110 overflow-hidden blur-[1.25px] saturate-75"
-        >
-          <PdfPage
-            url={project.coverRef}
-            pageIndex={0}
-            fit
-            className="h-full w-full [&>div]:hidden [&>canvas]:!h-full [&>canvas]:!w-full [&>canvas]:!rounded-none [&>canvas]:!object-cover"
-          />
-        </span>
-      ) : null}
-      <span className="pointer-events-none absolute inset-0 bg-black/[0.06]" />
-    </span>
-  );
 }
 
 function PublishedChatRow({ title, change, activeChat, onOpenSection }: {
