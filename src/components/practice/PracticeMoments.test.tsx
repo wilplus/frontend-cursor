@@ -47,6 +47,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
+  api.send.mockReset();
   api.moments.mockResolvedValue({
     playbackUrl: null,
     moments: [
@@ -115,12 +116,15 @@ it("shows no number on screen", async () => {
 
 
 const press = async (label: string) => {
+  // A real recording has a nonzero duration even on a fast test runner.
+  if (label === "Stop") vi.setSystemTime(Date.now() + 1200);
   const button = [...host.querySelectorAll("button")].find(b => b.textContent === label || b.getAttribute("aria-label") === label);
   expect(button, label).toBeDefined();
   await act(async () => button!.click());
 };
 
 function microphone() {
+  vi.useFakeTimers({ toFake: ["Date"] });
   const stop = vi.fn();
   const next = vi.fn(() => "blob:sample");
   const release = vi.fn();
