@@ -716,7 +716,8 @@ O2 A retry keeps its audio and identity until the chat confirms the save.
 O3 A read-only moment or withdrawn practice permission never opens a microphone.
 O4 The transcript and original return to the same practice cue.","O1 -> plays the selected slice then shows its feedback
 O2 -> keeps one attempt on a failed save and records the exact source
-O3 -> keeps read-only and consent-withdrawn review available without recording
+O3 -> keeps read-only and consent-withdrawn review available without recording,
+checks a cached moment again before opening the microphone
 O4 -> returns from the transcript to the optional original and back to the practice cue",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words

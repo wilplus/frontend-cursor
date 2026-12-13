@@ -1711,6 +1711,7 @@ it("closes the improved Sniper retry and uses the same clip when AI Audio is req
   const preparingAudio = deferred<unknown>();
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   try {
+    momentApi.clip.mockResolvedValue({ src: audio, startOffsetMs: 0, durationMs: 2100, takeIndex: 1 });
     state.messages = [message("sniper-offer", "Utrzymaj piłeczkę na środku paska.", "bot", {
       coach_moment: { ...moment, intervention: "sniper" },
       chat_practice: { tool: "sniper", words },
@@ -1734,6 +1735,10 @@ it("closes the improved Sniper retry and uses the same clip when AI Audio is req
     const mic = host.querySelector<HTMLButtonElement>("[data-chat-mic][data-practice-ready]")!;
     expect(mic).toBeTruthy();
     expect(host.querySelectorAll("[data-chat-mic]")).toHaveLength(1);
+    momentApi.clip.mockResolvedValueOnce({ listenOnly: true });
+    await act(async () => mic.click());
+    await flush();
+    expect(state.transcribeChatAnswer).not.toHaveBeenCalled();
     await act(async () => mic.click());
     await flush();
     expect(state.transcribeChatAnswer).toHaveBeenCalledWith(expect.any(Blob), 1800,

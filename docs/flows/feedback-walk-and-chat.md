@@ -3010,7 +3010,7 @@ One line each, newest first: `date · N · what changed · PR`.
 
 - 2026-12-12 · N799 · Every eligible moment offers a second play button with the speaker’s own words from a comparable steady passage in the same Take. Confirmed steady moments stay at the end for listening. No pairing or cause entry is added to admin review. Without reliable evidence, omit the comparison.
 
-- 2026-12-13 · N806 · Recheck before opening the microphone and sending each try. A failed check offers Retry. Skip follows a phrase across moments of the same Take. Keep full playback. When only some phrases remain eligible, show Practice beside each available phrase and omit whole-moment practice. Keep private reviews out of chat.
+- 2026-12-13 · N806 · Recheck before opening the microphone and sending each try. A failed check offers Retry. Skip follows a phrase across moments of the same Take. Keep full playback. When only some phrases remain eligible, show Practice beside each available phrase and omit whole-moment practice. Keep private reviews out of chat. These checks cover earlier pace offers, saved practice prompts and iPhone retries too. The playback link remains usable when the practice invitation expires.
 
 - 2026-12-13 · N804 · A moment skipped in admin remains available for listening. It cannot receive coaching, start or continue a practice attempt, or supply a steady comparison. The app checks the selected example again before playback and returns to the list if a retry is no longer available. An explicit later review replaces the skip. No private reason appears in chat.
 

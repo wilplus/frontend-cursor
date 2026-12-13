@@ -397,7 +397,12 @@ function CoachMomentReview({ reference, clip, refreshClip, recordingDock, attach
         </InlineWalkHost.Provider>
       ) : practice ? (
         <MomentPractice preview={practice} wording={kept} busy={saving} status={status} replayOnly={replayOnly}
-          onPractise={() => setPractising(true)} onDecision={(item, decision) => void decide(item, decision)} />
+          onPractise={() => {
+            void fetchCoachMoment(reference).catch(() => null).then(current => {
+              if (current && !current.listenOnly) setPractising(true);
+              else void refreshClip();
+            });
+          }} onDecision={(item, decision) => void decide(item, decision)} />
       ) : null}
       {example ?? <MomentExample reference={reference}
         loaded={loaded} hasPractice={Boolean(practice)}
@@ -483,6 +488,12 @@ function CoachMomentCard({ reference, recordingDock, attachment, example, includ
   const refresh = useCallback(async () => setClip(await fetchCoachMoment(reference).catch(() => null)), [reference]);
   useEffect(() => { void refresh(); }, [refresh]);
   if (!clip) return <StructuredReplyArtifact inline content={attachment} example={onJumpToMoment ? undefined : example} />;
+  if (clip.listenOnly) {
+    return <MediaRefreshProvider payload={clip} refresh={refresh}>
+      <WalkPlayer seed={reference.snippet_id} src={clip.src} startOffsetMs={clip.startOffsetMs}
+        durationMs={clip.durationMs} label={clip.quote || "Original moment"} look="bare" />
+    </MediaRefreshProvider>;
+  }
   if (openIPhoneMoment && (onJumpToMoment || !reference.practise || replayOnly || cue || attachment?.intervention)) {
     return <IPhoneMomentEntry moment={{ reference: { ...reference, practise: reference.practise && !replayOnly }, clip,
       feedback: feedback || attachment?.moment || attachment?.intervention, cue: cue || attachment?.intervention,
