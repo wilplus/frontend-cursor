@@ -54,7 +54,8 @@ export async function fetchCoachMoment(moment: CoachMomentReference) {
   );
   if (response.kind !== "response" || !response.ok || !response.body) return null;
   const { arc_id, take_session_id, snippet_id, transcript, take_index, audio_url, start_offset_ms, duration_ms,
-    practice_id } = response.body as {
+    practice_id, listenOnly } = response.body as {
+    listenOnly?: boolean;
     arc_id?: string; take_session_id?: string; snippet_id?: string; transcript?: string;
     take_index?: number; audio_url?: string; start_offset_ms?: number; duration_ms?: number; practice_id?: string;
   };
@@ -67,6 +68,7 @@ export async function fetchCoachMoment(moment: CoachMomentReference) {
     src: audio_url, startOffsetMs: start_offset_ms, durationMs: duration_ms,
     takeIndex: typeof take_index === "number" ? take_index : null,
     ...(typeof transcript === "string" && transcript.trim() ? { quote: transcript.trim() } : {}),
-    practiceId: typeof practice_id === "string" && practice_id ? practice_id : null,
+    ...(listenOnly === true ? { listenOnly: true } : {}),
+    practiceId: !listenOnly && typeof practice_id === "string" && practice_id ? practice_id : null,
   };
 }

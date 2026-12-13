@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { fetchCoachMoment, type CoachMomentReference } from "@/services/api/coachMoment";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { useVoiceNote } from "../useVoiceNote";
 import type { ComposerMic, ComposerRecording, ComposerVoiceDraft } from "./ChatComposer";
@@ -10,9 +11,31 @@ const VOICE_COPY = {
   pl: { listen: "Odtwórz nagranie", again: "Nagraj ponownie", unavailable: "Mikrofon jest niedostępny. Sprawdź uprawnienia i spróbuj ponownie.", retry: "Nie udało się wysłać nagrania. Spróbuj ponownie." },
 };
 
+function usePracticeCheck(source: CoachMomentReference | null | undefined, scope?: string, reply?: string) {
+  const [checking, setChecking] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
+  const version = useRef(0);
+  useEffect(() => {
+    setWithdrawn(false);
+    setChecking(false);
+    return () => { version.current++; };
+  }, [scope, reply, source?.take_session_id, source?.snippet_id]);
+  async function verify() {
+    if (!source || checking) return false;
+    const id = ++version.current;
+    setChecking(true);
+    const current = await fetchCoachMoment(source).catch(() => null);
+    if (id !== version.current) return false;
+    setChecking(false);
+    setWithdrawn(!!current?.listenOnly);
+    return !!current && !current.listenOnly;
+  }
+  return { checking, withdrawn, verify };
+}
+
 export function useComposerVoice({
-  onSend, maxSeconds, enabled = true, held = false, label, attrs, scope, prepareOnStop = false, ready, onStream,
-  practiceReplyId, recordReady = false,
+  onSend: send, maxSeconds, enabled = true, held = false, label, attrs, scope, prepareOnStop = false, ready, onStream,
+  practiceReplyId, practiceSource, recordReady = false,
 }: {
   onSend: (audio: Blob, durationMs: number, recordingId?: string, practiceReplyId?: string, invited?: boolean, talkIntro?: boolean, direct?: boolean) => Promise<boolean> | boolean;
   maxSeconds: number;
@@ -25,13 +48,16 @@ export function useComposerVoice({
   ready?: boolean;
   onStream?: (stream: MediaStream) => (() => void) | undefined;
   practiceReplyId?: string;
+  practiceSource?: CoachMomentReference | null;
   recordReady?: boolean;
 }) {
   const copy = VOICE_COPY[useUiLocale()];
+  const check = usePracticeCheck(practiceSource, scope, practiceReplyId);
   const [take, setTake] = useState<{
     audio: Blob; durationMs: number; key: string; scope?: string; practiceReplyId?: string; invited?: boolean; talkIntro?: boolean; direct?: boolean;
   } | null>(null);
   const sendOnFinish = useRef(false);
+  const capturedSource = useRef<CoachMomentReference | null>(null);
   const capturedIn = useRef(scope);
   const capturedReply = useRef<string | undefined>(undefined);
   const capturedInvitation = useRef(false);
@@ -44,6 +70,14 @@ export function useComposerVoice({
   const [error, setError] = useState(false);
   const [failed, setFailed] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  async function onSend(...args: Parameters<typeof send>) {
+    const source = capturedSource.current;
+    if (source) {
+      const current = await fetchCoachMoment(source).catch(() => null);
+      if (!current || current.listenOnly || capturedIn.current !== activeScope.current) return false;
+    }
+    return send(...args);
+  }
   const note = useVoiceNote({
     maxSeconds,
     metered: true,
@@ -75,9 +109,11 @@ export function useComposerVoice({
     if (capturedIn.current !== scope && note.phase === "recording") note.cancel();
   }, [note, scope]);
 
-  function start(fresh = false, talkIntro = false) {
+  async function start(fresh = false, talkIntro = false) {
     if (!enabled || held || note.phase !== "idle") return;
+    if (ready && !fresh && practiceSource && !await check.verify()) return;
     sendOnFinish.current = false;
+    capturedSource.current = ready && !fresh ? practiceSource ?? null : null;
     capturedIn.current = scope;
     capturedReply.current = ready && !fresh ? practiceReplyId : undefined;
     capturedInvitation.current = fresh || recordReady;
@@ -91,8 +127,8 @@ export function useComposerVoice({
   const mic: ComposerMic | undefined = enabled ? {
     start: () => start(),
     label: audio ? copy.again : label,
-    disabled: held || note.phase !== "idle",
-    ready: ready || recordReady,
+    disabled: held || note.phase !== "idle" || check.checking,
+    ready: (ready && !check.withdrawn) || recordReady,
     attrs,
   } : undefined;
   const recording: ComposerRecording | undefined = note.phase === "recording" ? {

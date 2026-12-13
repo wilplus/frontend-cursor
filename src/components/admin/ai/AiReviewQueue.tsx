@@ -11,7 +11,7 @@ import {
   type AiRecording,
   type LoadedMoment,
 } from "./aiPage";
-import { CAUSE_CODE, clock, type FragmentRange, type ReviewLabel } from "./momentReview";
+import { CAUSE_CODE, clock, type ReviewedFragment } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
 /*  The recordings, then each moment (founder 2026-12-10). Internal is a Take. */
@@ -175,25 +175,28 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
 
   // Persist the label separately from navigation. Leaving Rewrite keeps the
   // answer and the next button never posts a second copy.
-  const save = async (answer: { label: ReviewLabel; range: FragmentRange } | "no" | "skip") => {
+  const save = async (answer: ReviewedFragment[] | "no" | "skip") => {
     if (!playing || busy) return false;
     const { clip, moment } = playing;
     setBusy(true);
     setSaveFailed(false);
+    const parts = Array.isArray(answer) ? answer : [];
+    const fragments = parts.map(({ id, range, label }) => ({
+      id, start_ms: Math.round((moment.start + range.from) * 1000),
+      end_ms: Math.round((moment.start + range.to) * 1000), cause: CAUSE_CODE[label],
+    }));
     try {
       await client.save({
         recordingId: clip.id,
         momentId: moment.id,
-        ...(typeof answer === "object" ? {
-          trembling: "yes" as const,
-          fragmentStartMs: Math.round((moment.start + answer.range.from) * 1000),
-          fragmentEndMs: Math.round((moment.start + answer.range.to) * 1000),
-          cause: CAUSE_CODE[answer.label],
+        ...(Array.isArray(answer) ? {
+          trembling: "yes" as const, fragments,
+          fragmentStartMs: fragments[0].start_ms, fragmentEndMs: fragments[0].end_ms, cause: fragments[0].cause,
         } : { trembling: answer }),
       });
-      const label: LoadedMoment["label"] = typeof answer === "object" ? answer.label : answer === "skip" ? "Skip" : null;
+      const label: LoadedMoment["label"] = Array.isArray(answer) ? parts[0].label : answer === "skip" ? "Skip" : null;
       const moments = (clip.moments ?? []).map((item) =>
-        item.id === moment.id ? { ...item, done: true, label } : item
+        item.id === moment.id ? { ...item, done: true, label, fragments: parts } : item
       );
       remember({ ...clip, moments, labeled: moments.filter((item) => item.done).length });
       return true;
@@ -257,7 +260,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           refreshUrl={async () => (await client.open(playing.clip.id)).playback.url}
           busy={busy}
           failed={saveFailed}
-          onConfirm={(label, range) => save({ label, range })}
+          initialFragments={playing.moment.fragments}
+          onConfirm={(_label, _range, parts) => save(parts)}
           onLabeled={() => void advance()}
           onNo={async () => { if (await save("no")) await advance(); }}
           onSkip={async () => { if (await save("skip")) await advance(); }}

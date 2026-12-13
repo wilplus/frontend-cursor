@@ -7,7 +7,7 @@ OUTCOME
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
   O4  No and Skip persist separately. A failed Skip stays on the same moment.
 PROVES   O1 -> "the list names the source and an upload is external"
-         O2 -> "confirming a label keeps one answer and opens the next moment", "waits for the saved label", "the saved cause stays in the queue"
+         O2 -> "confirming a label keeps one answer and opens the next moment", "waits for the saved label", "the saved cause stays in the queue", "saves two fragments with distinct causes in one review"
          O3 -> "finishing a recording opens the next recording"
          O4 -> "saves Skip separately from No and advances only on success", "reopens a skipped moment and replaces it with No"
 */
@@ -255,6 +255,42 @@ describe("the recording list", () => {
     expect(container.textContent).toContain("Take 4 · 1:10–1:18");
   });
 
+  it("saves two fragments with distinct causes in one review", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    const end = container.querySelector<HTMLInputElement>("[data-end]")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(end, "3.5");
+      end.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Confirm fragment");
+    await press("searching");
+    await press("+ Fragment");
+    expect(page.saved).toHaveLength(0);
+    await press("Confirm fragment");
+    await press("can't tell");
+    await press("Confirm label");
+    expect(page.saved).toHaveLength(1);
+    expect(page.saved[0].fragments).toEqual([
+      { id: expect.any(String), start_ms: 41000, end_ms: 44500, cause: "searching" },
+      { id: expect.any(String), start_ms: 44500, end_ms: 55000, cause: "can't tell" },
+    ]);
+    const ids = page.saved[0].fragments!.map(part => part.id);
+    expect(new Set(ids).size).toBe(2);
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ saved: true }));
+    vi.stubGlobal("fetch", fetcher);
+    await liveClient.save(page.saved[0]);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+      moment_id: "t4-3", trembling: "yes", fragments: page.saved[0].fragments,
+    });
+    expect(container.textContent).toContain("Coaching");
+    await finishCards();
+    expect(page.saved).toHaveLength(1);
+  });
+
   it("waits for the saved label, keeps the trim on retry and bypasses Rewrite for can't tell", async () => {
     const page = client();
     let finish!: () => void;
@@ -280,6 +316,7 @@ describe("the recording list", () => {
     expect(page.save).toHaveBeenLastCalledWith({
       recordingId: TAKE, momentId: "t4-3", trembling: "yes", cause: "can't tell",
       fragmentStartMs: 42250, fragmentEndMs: 55000,
+      fragments: [{ id: expect.any(String), start_ms: 42250, end_ms: 55000, cause: "can't tell" }],
     });
     expect(container.textContent).not.toContain("Trembling?");
     await act(async () => finish());

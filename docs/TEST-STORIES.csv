@@ -291,7 +291,7 @@ src/components/admin/ai/AiReviewQueue.test.tsx,Story,"As the founder, I want the
 O2  Confirm saves the blind answer before Rewrite, keeps the trim on retry and advances immediately for can't tell.
 O3  Finishing the last moment of a recording opens the first moment of the next recording.
 O4  No and Skip persist separately. A failed Skip stays on the same moment.","O1 -> ""the list names the source and an upload is external""
-O2 -> ""confirming a label keeps one answer and opens the next moment"", ""waits for the saved label"", ""the saved cause stays in the queue""
+O2 -> ""confirming a label keeps one answer and opens the next moment"", ""waits for the saved label"", ""the saved cause stays in the queue"", ""saves two fragments with distinct causes in one review""
 O3 -> ""finishing a recording opens the next recording""
 O4 -> ""saves Skip separately from No and advances only on success"", ""reopens a skipped moment and replaces it with No""",
 src/components/admin/ai/momentReview.test.ts,Story,"As the founder, I want the fragment handles to keep a real slice of the moment, so that confirming it saves the range I hear.","O1  A handle stops 0.2s short of the other, and stays inside the moment.
@@ -351,7 +351,7 @@ O8 -> ""highlights the second occurrence by playback time and clears it on pause
 O9 -> ""recovers audio for an unaligned comment without reopening the moment""
 O10 -> ""plays a paired passage without overlapping the original or starting coaching""
 O11 -> ""skips listening examples when moving to the next moment""
-O12 -> ""drops a withdrawn example before playback"", ""returns to listening after a withdrawn retry""",
+O12 -> ""drops a withdrawn example before playback"", ""returns to listening after a withdrawn retry"", ""withholds the microphone on a failed check"", ""withdraws a cached whole moment when only a phrase remains"", ""checks again after recording before sending""",
 src/components/pwa/pushAfterChatBoot.test.tsx,Story,"As a speaker opening the iPhone app, I want my chat drawn before the phone signs up for pushes, and a notification I tapped to open its page at once, so that the chat appears fast and pushes still reach me.","O1  Opening the chat, the phone's push address goes to the server only
 once the thread has painted, even while the members check is still
 out; the tap that opened the app is listened for at once.
@@ -716,7 +716,8 @@ O2 A retry keeps its audio and identity until the chat confirms the save.
 O3 A read-only moment or withdrawn practice permission never opens a microphone.
 O4 The transcript and original return to the same practice cue.","O1 -> plays the selected slice then shows its feedback
 O2 -> keeps one attempt on a failed save and records the exact source
-O3 -> keeps read-only and consent-withdrawn review available without recording
+O3 -> keeps read-only and consent-withdrawn review available without recording,
+checks a cached moment again before opening the microphone
 O4 -> returns from the transcript to the optional original and back to the practice cue",
 src/components/willab/chats/InquiryThread.test.tsx,Story,"As someone suggested for a Take, I want ""Read it"" in the asking chat to open the Take's words under its player, one paragraph per slide, so that I can read what the speaker said before I answer.","O1  Before ""Open Take"" the asking chat shows no words and no ""Read it"";
 after it, the Take's player with ""Read it"" under it, its words

@@ -8,7 +8,8 @@ OUTCOME
   O4 The transcript and original return to the same practice cue.
 PROVES   O1 -> plays the selected slice then shows its feedback
          O2 -> keeps one attempt on a failed save and records the exact source
-         O3 -> keeps read-only and consent-withdrawn review available without recording
+         O3 -> keeps read-only and consent-withdrawn review available without recording,
+               checks a cached moment again before opening the microphone
          O4 -> returns from the transcript to the optional original and back to the practice cue
 */
 import { act, useState, type ReactNode } from "react";
@@ -23,6 +24,8 @@ import IPhoneMomentHost, { hearMomentTry, IPhoneMomentEntry, type IPhoneMoment, 
 
 const audioBlob = new Blob(["my recording"], { type: "audio/mp4" });
 const micStarted = vi.fn();
+const recheck = vi.hoisted(() => vi.fn());
+vi.mock("@/services/api/coachMoment", () => ({ fetchCoachMoment: recheck }));
 vi.mock("@/hooks/useTakeMic", () => ({
   useTakeMic() {
     const [state, set] = useState<DualCaptureState>({ status: "idle" });
@@ -57,6 +60,7 @@ async function tap(label: string) {
   await act(async () => el!.click());
 }
 beforeEach(() => {
+  recheck.mockReset().mockResolvedValue(moment.clip);
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   vi.clearAllMocks();
   vi.mocked(readPractiseOffered).mockResolvedValue(true);
@@ -83,6 +87,16 @@ it("plays the selected slice then shows its feedback", async () => {
   await tap("Practise this moment");
   expect(micStarted).not.toHaveBeenCalled();
   expect(button("Record attempt")).toBeTruthy();
+});
+
+it("checks a cached moment again before opening the microphone", async () => {
+  await mount({ ...moment, start: "prepare" });
+  await tap("Practise this moment");
+  recheck.mockResolvedValue({ ...moment.clip, listenOnly: true });
+  await tap("Record attempt");
+  expect(micStarted).not.toHaveBeenCalled();
+  expect(document.querySelector("h1")?.textContent).toBe("Hear this moment");
+  expect(button("Record attempt")).toBeUndefined();
 });
 
 it("keeps one attempt on a failed save and records the exact source", async () => {

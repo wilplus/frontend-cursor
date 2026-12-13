@@ -541,7 +541,7 @@ function loungeVoiceInput(place: LoungePlace | null, practice: ReturnType<typeof
   const signed = !wordsAlways(place);
   if (cleared) return { signed, prepareOnStop: signed, recordReady: practice.recordReady };
   return { signed, prepareOnStop: signed, ready: practice.ready, recordReady: practice.recordReady,
-    practiceReplyId: practice.replyId, onStream: practice.listen };
+    practiceReplyId: practice.replyId, practiceSource: practice.reference, onStream: practice.listen };
 }
 
 function recordAnswerLabel(locale: "en" | "pl") {

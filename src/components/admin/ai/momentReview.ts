@@ -7,6 +7,7 @@ export type FragmentRange = { from: number; to: number };
 export const REVIEW_LABELS = ["breath/pause", "hard word", "searching", "can't tell"] as const;
 
 export type ReviewLabel = (typeof REVIEW_LABELS)[number];
+export type ReviewedFragment = { id: string; range: FragmentRange; label: ReviewLabel };
 
 /** How an answer is kept. The screen keeps the words above. "can't tell" stays those words (N785). */
 export const CAUSE_CODE: Record<ReviewLabel, string> = {

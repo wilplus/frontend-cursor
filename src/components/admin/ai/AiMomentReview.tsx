@@ -14,6 +14,7 @@ import {
   trimFragment,
   type FragmentRange,
   type KeptPair,
+  type ReviewedFragment,
   type ReviewLabel,
   type WriterCard,
 } from "./momentReview";
@@ -194,7 +195,8 @@ export default function AiMomentReview(props: {
   clip?: MomentClip;
   refreshUrl?: () => Promise<string | null>;
   /** A positive answer is saved here, even if the reviewer leaves during Rewrite. */
-  onConfirm?: (label: ReviewLabel, range: FragmentRange) => Promise<boolean>;
+  initialFragments?: ReviewedFragment[];
+  onConfirm?: (label: ReviewLabel, range: FragmentRange, parts: ReviewedFragment[]) => Promise<boolean>;
   busy?: boolean;
   failed?: boolean;
   /** The moment is finished. The list then opens the next moment. */
@@ -211,6 +213,9 @@ export default function AiMomentReview(props: {
   const [view, setView] = useState<View>("question");
   const [range, setRange] = useState<FragmentRange>({ from: 0, to: duration });
   const [label, setLabel] = useState<ReviewLabel | null>(null);
+  const [parts, setParts] = useState<ReviewedFragment[]>(props.initialFragments ?? []);
+  const [currentId, setCurrentId] = useState<string>(() => parts[0]?.id ?? crypto.randomUUID());
+  const remaining = useRef<ReviewedFragment[]>([]);
   const [cards, setCards] = useState<WriterCard[]>([]);
   const [cardAt, setCardAt] = useState(0);
   const [draft, setDraft] = useState("");
@@ -238,18 +243,40 @@ export default function AiMomentReview(props: {
     setView("card");
   };
 
+  const assembled = () => {
+    const rest = parts.filter(p => p.id !== currentId);
+    return label ? [...rest, { id: currentId, range, label }].sort((a, b) =>
+      a.range.from - b.range.from || a.range.to - b.range.to) : rest;
+  };
+
+  const edit = (part?: ReviewedFragment) => {
+    player.stop();
+    setCurrentId(part?.id ?? crypto.randomUUID());
+    setRange(part?.range ?? { from: range.to + 0.2 <= duration ? range.to : 0, to: duration });
+    setLabel(part?.label ?? null);
+    setView("fragment");
+  };
+
+  const nextFragment = () => {
+    const next = remaining.current.shift();
+    if (!next) {
+      onKept?.(kept.current);
+      if (label) onLabeled?.(label, range);
+      return;
+    }
+    setRange(next.range);
+    setLabel(next.label);
+    showCard(openingCards(next.label), 0);
+  };
+
   const openCards = async () => {
     if (!label || busy) return;
     player.stop();
-    if (onConfirm && !await onConfirm(label, range)) return;
-    const first = openingCards(label);
+    const reviewed = assembled();
+    if (onConfirm && !await onConfirm(label, range, reviewed)) return;
+    remaining.current = reviewed.filter(p => openingCards(p.label).length > 0);
     kept.current = [];
-    if (first.length === 0) {
-      onKept?.([]);
-      onLabeled?.(label, range);
-      return;
-    }
-    showCard(first, 0);
+    nextFragment();
   };
 
   const typeCard = (value: string) => {
@@ -274,11 +301,7 @@ export default function AiMomentReview(props: {
     }
     const list = current.kind === "easier" ? [current, ...cardsAfterEasierWord(draft)] : cards;
     const following = list[cardAt + 1];
-    if (!following) {
-      onKept?.(kept.current);
-      onLabeled?.(label, range);
-      return;
-    }
+    if (!following) return nextFragment();
     showCard(list, cardAt + 1);
   };
 
@@ -300,7 +323,10 @@ export default function AiMomentReview(props: {
             <button
               type="button"
               disabled={busy}
-              onClick={() => { player.stop(); setView("fragment"); }}
+              onClick={() => {
+                if (parts[0] && range.from === 0 && range.to === duration) edit(parts[0]);
+                else { player.stop(); setView("fragment"); }
+              }}
               className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full border bg-white text-[15px]"
               style={{ borderColor: LINE, color: INK }}
             >
@@ -320,6 +346,28 @@ export default function AiMomentReview(props: {
             </button>
           </div>
         </section>
+      ) : null}
+
+      {parts.length && (view === "fragment" || view === "label") ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {parts.map((part, i) => <div key={part.id} className="flex items-center rounded-full border text-sm"
+            style={{ borderColor: part.id === currentId ? ORANGE : LINE }}>
+            <button type="button" className="min-h-11 px-3" disabled={busy}
+              onClick={() => {
+                if (part.id === currentId) { player.stop(); setView("fragment"); return; }
+                if (label) setParts(assembled());
+                edit(part);
+              }}>
+              {fragmentStamp(part.range.from)}–{fragmentStamp(part.range.to)} · {part.label}
+            </button>
+            <button type="button" className="size-11" disabled={busy} aria-label={`Remove fragment ${i + 1}`}
+              onClick={() => {
+                const remainingParts = parts.filter(p => p.id !== part.id);
+                setParts(remainingParts);
+                if (currentId === part.id) edit(remainingParts[0]);
+              }}>×</button>
+          </div>)}
+        </div>
       ) : null}
 
       {view === "fragment" ? (
@@ -365,7 +413,13 @@ export default function AiMomentReview(props: {
               );
             })}
           </div>
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex flex-wrap justify-end gap-3">
+            <button type="button" disabled={busy} onClick={() => setView("fragment")}
+              className="mr-auto min-h-12 text-sm underline">
+              {fragmentStamp(range.from)}–{fragmentStamp(range.to)}
+            </button>
+            <button type="button" disabled={!label || busy} onClick={() => { setParts(assembled()); edit(); }}
+              className="h-12 rounded-full border px-5 text-[15px] disabled:opacity-40">+ Fragment</button>
             <button
               type="button"
               data-confirm-label

@@ -3,7 +3,7 @@
 
 import { withSessionBearer } from "@/lib/api/sessionBearer";
 import { observeQueueAccess } from "../AdminGate";
-import { causeLabel, clock, type ReviewLabel } from "./momentReview";
+import { causeLabel, clock, type ReviewedFragment, type ReviewLabel } from "./momentReview";
 
 export type AiSource = "internal" | "external";
 
@@ -16,7 +16,10 @@ export type AiRecording = {
   moments: number;
 };
 
+export type AiFragment = { id: string; start_ms: number; end_ms: number; cause: string };
+
 export type AiMoment = {
+  fragments?: AiFragment[];
   id: string;
   start_ms: number;
   end_ms: number;
@@ -32,6 +35,7 @@ export type AiOpen = {
 };
 
 export type AiSave = {
+  fragments?: AiFragment[];
   recordingId: string;
   momentId: string;
   trembling: NonNullable<AiMoment["trembling"]>;
@@ -48,6 +52,7 @@ export type AiPageClient = {
 };
 
 export type LoadedMoment = {
+  fragments: ReviewedFragment[];
   id: string;
   from: string;
   to: string;
@@ -85,9 +90,10 @@ export const liveClient: AiPageClient = {
       body: JSON.stringify({
         moment_id: body.momentId,
         trembling: body.trembling,
-        fragment_start_ms: body.fragmentStartMs,
-        fragment_end_ms: body.fragmentEndMs,
-        cause: body.cause,
+        // Send the whole review or the legacy single range, never a partial save.
+        ...(body.fragments ? { fragments: body.fragments } : {
+          fragment_start_ms: body.fragmentStartMs, fragment_end_ms: body.fragmentEndMs, cause: body.cause,
+        }),
       }),
     }));
     if (result?.saved !== true) throw new Error("Missing label receipt");
@@ -106,6 +112,11 @@ export const liveClient: AiPageClient = {
 export function loadMoment(moment: AiMoment, url: string | null): LoadedMoment {
   return {
     id: moment.id,
+    fragments: moment.trembling !== "yes" ? [] : (moment.fragments ?? []).flatMap(part => {
+      const label = causeLabel(part.cause);
+      const range = { from: (part.start_ms - moment.start_ms) / 1000, to: (part.end_ms - moment.start_ms) / 1000 };
+      return label ? [{ id: part.id, range, label }] : [];
+    }),
     from: clock(moment.start_ms),
     to: clock(moment.end_ms),
     start: moment.start_ms / 1000,

@@ -422,7 +422,7 @@ function typedQuestionTarget(project: TrainingArc, active: LoungeMessage | null,
 function practiceForComposer(practice: ReturnType<typeof useChatPractice>, cleared: boolean) {
   return cleared ? { recordReady: practice.recordReady } : {
     ready: practice.ready, recordReady: practice.recordReady,
-    practiceReplyId: practice.replyId, onStream: practice.listen,
+    practiceReplyId: practice.replyId, practiceSource: practice.reference, onStream: practice.listen,
   };
 }
 
@@ -648,7 +648,7 @@ export default function ProjectChat({
     maxSeconds: 120,
     label: cue ? (locale === "pl" ? "Nagraj próbę" : "Record a try") : "Record your answer",
     prepareOnStop: true,
-    ...(cue ? { ready: true, practiceReplyId: cue.replyId } : practiceForComposer(chatPractice, clipReply.cleared)),
+    ...(cue ? { ready: true, practiceReplyId: cue.replyId, practiceSource: cue.reference } : practiceForComposer(chatPractice, clipReply.cleared)),
     scope: voiceScope,
     onSend: async (audio, duration, turnId, practiceReplyId) => {
       if (!outbox.isCurrent()) return false;

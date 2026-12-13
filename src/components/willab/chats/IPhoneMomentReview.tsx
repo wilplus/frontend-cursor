@@ -169,7 +169,18 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
   const readQuote = useInChatMomentQuote(moment.reference);
   const quote = moment.quote || clip?.quote || readQuote;
   const feedback = moment.feedback?.trim() || moment.cue?.trim();
-  const permitted = allowed === true && moment.reference.practise;
+  const permitted = allowed === true && moment.reference.practise && !clip?.listenOnly;
+  const pending = useRef(0);
+  async function eligible() {
+    const id = ++pending.current;
+    const current = await fetchCoachMoment(moment.reference).catch(() => null);
+    if (!mounted.current || id !== pending.current) return false;
+    if (current && !current.listenOnly) return true;
+    if (current?.listenOnly) setAllowed(false);
+    retryClip();
+    resume("moment");
+    return false;
+  }
   const recording = capture.phase === "recording" || capture.phase === "stopping";
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
@@ -188,7 +199,7 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
     if (capture.saved) { resume("complete"); return; }
     if (!capture.attempt || saving.current) return;
     saving.current = true; setSave("saving");
-    const ok = await onSave(moment, capture.attempt).catch(() => false);
+    const ok = await eligible() && await onSave(moment, capture.attempt).catch(() => false);
     saving.current = false;
     if (!mounted.current) return;
     if (!ok) { setSave("failed"); return; }
@@ -207,6 +218,7 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
   function reset() { capture.reset(); setSave("idle"); resume("prepare"); }
   function back() {
     if (saving.current) return;
+    pending.current++;
     if (recording || capture.attempt && !capture.saved) {
       if (window.confirm(copy.discard)) reset();
       return;
@@ -225,7 +237,7 @@ export default function IPhoneMomentReview({ moment, held, onSave, onClose }: {
     }
     if (page === "feedback") return permitted ? { title: copy.prepare, run: () => visit("prepare") } : { title: copy.backTake, run: onClose };
     if (page === "prepare") return recording ? { title: copy.stop, run: capture.stop }
-      : { title: capture.phase === "opening" ? copy.micOpening : copy.record, run: capture.start };
+      : { title: capture.phase === "opening" ? copy.micOpening : copy.record, run: async () => { if (await eligible()) capture.start(); } };
     if (page === "attempt") {
       if (save !== "idle") return { title: save === "failed" ? copy.retry : copy.saving, run: saveAttempt };
       return { title: audio.playing ? copy.pause : copy.playAttempt, run: audio.toggle };
