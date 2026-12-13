@@ -6,7 +6,9 @@ import { DashboardAccountMenu } from "@/components/dashboard/DashboardHeader";
 import { ChevronLeft } from "lucide-react";
 import { CHUNK_SHEET_COPY } from "@/components/willab/idealEditCopy";
 import { useBackDismiss } from "@/components/willab/useBackDismiss";
-import { LetterCircle, WILL_ROW_TITLE, WillMark } from "./ChatList";
+import type { TrainingArc } from "@/services/api/trainings";
+import { WILL_ROW_TITLE, WillMark } from "./ChatList";
+import { ChatAvatar } from "./ChatAvatar";
 import { askRenameOpenOwnChat, PLACE_TITLES, useOpenOwnChatTitle, type LoungePlace } from "./loungePlace";
 import { PageHeader } from "../PageHeader";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
@@ -57,7 +59,7 @@ export function TopBar({
   /** One of the speaker's own chats: its own name, and a tap on it renames
    *  it (backend N700 item 4). */
   ownChat?: boolean;
-  circle: ReactNode;
+  circle: ReactNode | ((title: string) => ReactNode);
   title: string;
   subtitle?: string | null;
   onBack?: () => void;
@@ -77,7 +79,7 @@ export function TopBar({
   }
   const who = (
     <>
-      {circle}
+      {typeof circle === "function" ? circle(title) : circle}
       <span className="flex min-w-0 flex-col text-left">
         <span data-chat-name className="truncate text-[16px] font-semibold leading-tight text-foreground">
           {title}
@@ -122,6 +124,13 @@ export function TopBar({
       ) : null}
     </PageHeader>
   );
+}
+
+export function PersonalChatHeader({ id, title, project, onBack }: {
+  id: string | null; title: string; project?: TrainingArc; onBack?: () => void;
+}) {
+  return <TopBar ownChat={id !== null} title={title} onBack={onBack}
+    circle={(name) => <ChatAvatar id={id} name={name} project={project} size={36} />} />;
 }
 
 /** Will's chat's top bar, over the Lounge: his mark and his name; the

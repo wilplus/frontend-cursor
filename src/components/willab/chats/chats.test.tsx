@@ -2,8 +2,8 @@
 /*
 STORY    As a speaker, I want Speaking Coach and my chats in one sidebar that
          is available throughout the chat workspace.
-OUTCOME  Selecting a chat or project swaps the main pane and keeps the sidebar.
-PROVES   Personal chats and project chats open from the same navigation.
+OUTCOME  Selecting a chat or project keeps the sidebar and shows the selected avatar in the header.
+PROVES   Personal and project chats open with the same initial and color as their row (N805).
 */
 import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,7 +18,11 @@ const state = vi.hoisted(() => ({
 vi.mock("../useSignedIn", () => ({ useSignedIn: () => session.signedIn }));
 vi.mock("../useUserId", () => ({ useUserId: () => session.signedIn ? "signed-in-owner" : null }));
 vi.mock("@/services/api/ownChats", () => ({
-  listOwnChats: async () => [{ id: "chat-1", title: "New chat", arcId: null, section: null, lastUsedAt: null }],
+  listOwnChats: async () => [
+    { id: "chat-1", title: "New chat", arcId: null, section: null, lastUsedAt: null },
+    { id: "chat-2", title: "Ideas", arcId: null, section: null, lastUsedAt: null },
+    { id: "chat-3", title: "Rehearsal", arcId: "c", section: null, lastUsedAt: null },
+  ],
   createOwnChat: vi.fn(), renameOwnChat: vi.fn(), archiveOwnChat: vi.fn(),
 }));
 vi.mock("@/services/api/chatStructure", () => ({
@@ -38,6 +42,7 @@ vi.mock("@/components/dashboard/DashboardHeader", () => ({ DashboardAccountMenu:
 vi.mock("../useBackDismiss", () => ({ useBackStop: vi.fn(), useBackDismiss: vi.fn() }));
 
 import ChatWorkspace from "./ChatWorkspace";
+import { ProjectChatHeader } from "../ProjectChat";
 import { useChatsDoor } from "./useChatsDoor";
 
 const arc = (arcId: string, topic: string, archived = false): TrainingArc => ({
@@ -68,6 +73,7 @@ function Surface({ onOpenProject }: { onOpenProject: (project: TrainingArc) => v
   return (
     <ChatWorkspace sidebar={door.sidebar} viewKey={door.activeChat}>
       {door.heading}
+      {project ? <ProjectChatHeader project={project} /> : null}
       {door.pane}
       {project ? <div data-project-pane>{project.topic}</div> : null}
       {door.loungeCovered ? null : <div data-coach-pane="" />}
@@ -138,6 +144,23 @@ describe("the chat workspace", () => {
     expect(host.querySelectorAll("[data-new-chat]")).toHaveLength(1);
   });
 
+  it("uses the selected row’s avatar in the header and leaves archive management out of the sidebar", async () => {
+    state.fetchTrainings.mockResolvedValue([arc("c", "Recording")]);
+    act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
+    await flush();
+    expect(host.querySelector("aside")?.textContent).not.toContain("Archived chats");
+    for (const [id, title] of [["chat-1", "New chat"], ["chat-2", "Ideas"], ["chat-3", "Rehearsal"], ["chat-1", "New chat"]]) {
+      await click(row(id));
+      const avatar = row(id).querySelector<HTMLElement>("[data-chat-letter]");
+      const header = host.querySelector<HTMLElement>("[data-chat-header] [data-chat-letter]");
+      expect(host.querySelector("[data-chat-name]")?.textContent).toBe(title);
+      expect(avatar?.textContent).toBe(title[0]);
+      expect(header?.textContent).toBe(avatar?.textContent);
+      expect(header?.style.background).toBe(avatar?.style.background);
+      expect(header?.style.color).toBe(avatar?.style.color);
+    }
+  });
+
   it("has no dedicated coach or Builder entry", async () => {
     act(() => root.render(createElement(Surface, { onOpenProject: vi.fn() })));
     await flush();
@@ -156,6 +179,7 @@ describe("the chat workspace", () => {
     await click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(sidebar?.contains(row("b"))).toBe(true);
+    expect(sidebar?.textContent).not.toContain("Archived chats");
     await click(row("b"));
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(host.querySelector("[data-chat-main] [data-project-pane]")?.textContent).toBe("Team update");

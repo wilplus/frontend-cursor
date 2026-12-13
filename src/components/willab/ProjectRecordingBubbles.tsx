@@ -9,7 +9,7 @@ import { ChevronRight } from "lucide-react";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { readProcessingTake, type ProcessingTake } from "@/lib/willab/processingTake";
 import { LetterCircle } from "./chats/ChatList";
-import { TopBar } from "./chats/TopBar";
+import { PersonalChatHeader, TopBar } from "./chats/TopBar";
 import { TypingGlyph } from "./TypingDots";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { PROJECT_SPEAKER_BUBBLE } from "./walk/InlineWalkHost";
@@ -61,7 +61,8 @@ export function PendingRecordingBubbles({ take, onOpen, onRetry, retrying }: {
 export function PendingProjectChat({ take, onOpen }: { take?: PendingProjectTake; onOpen: (take: PendingProjectTake) => void }) {
   if (!take) return null;
   return <div data-pending-project-chat className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-    <TopBar circle={<LetterCircle id={take.key} name={take.topic} size={36} />} title={take.topic} />
+    {take.chatId ? <PersonalChatHeader id={take.chatId} title={take.topic} />
+      : <TopBar circle={<LetterCircle id={take.key} name={take.topic} size={36} />} title={take.topic} />}
     <div className="flex flex-1 flex-col justify-end overflow-y-auto px-4 py-4">
       <div className={WILLAB_CONTENT_RAIL + " flex flex-col gap-2"}>
         <PendingRecordingBubbles take={take} onOpen={() => onOpen(take)} />

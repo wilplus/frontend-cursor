@@ -6,7 +6,7 @@ STORY    As a speaker, I want to see my projects in Data & consent, unarchive
          safely (deletion).
 OUTCOME
   O1  When deletion is switched off (PROJECT_DELETE_ENABLED), the list
-      opens as "Your projects" and no project can be deleted or cancelled.
+      opens as "Archived chats" and no project can be deleted or cancelled.
   O2  Archived projects are listed and marked; Unarchive sends one request
       and unmarks the row; a failed unarchive says so and changes nothing.
   O3  Switched on, Delete asks first with the signed words and sends nothing
@@ -15,6 +15,7 @@ OUTCOME
       "Cancel deletion", which puts the row back.
 PROVES   O1 -> "switched off, no project can be deleted"
          O2 -> "archived projects are marked and can be unarchived; a failure changes nothing"
+               "loads archived chats only when opened from Settings"
          O3 -> "asks first with the signed words, and sends nothing until confirmed"
          O4 -> "offers Cancel deletion, which puts the row back"
 WHY      Founder 2026-09-26 (N14), moved from chat menus on 2026-12-01 (N735).
@@ -65,7 +66,7 @@ vi.mock("@/services/api/projectDeletion", async (importOriginal) => {
   };
 });
 
-import ProjectsCard, { type ChatDataSelection } from "./ProjectsCard";
+import ProjectsCard, { ArchivedChatsCard, type ChatDataSelection } from "./ProjectsCard";
 import { PROJECT_ARCHIVE_COPY as ARCHIVE } from "@/lib/willab/projectArchiveCopy";
 import { PROJECT_DELETION_COPY as COPY } from "@/lib/willab/projectDeletionCopy";
 import type { TrainingArc } from "@/services/api/trainings";
@@ -119,6 +120,17 @@ async function openWith(projects: TrainingArc[], selection: ChatDataSelection = 
   await flush();
   expect(api.fetchTrainings).toHaveBeenCalledWith({ includeArchived: true });
 }
+
+it("loads archived chats only when opened from Settings", async () => {
+  api.fetchTrainings.mockResolvedValue([project({ archived: true })]);
+  await act(async () => root.render(createElement(ArchivedChatsCard)));
+  expect(api.fetchTrainings).not.toHaveBeenCalled();
+  expect(api.listOwnChats).not.toHaveBeenCalled();
+  await act(async () => button("Archived chats")!.click());
+  await flush();
+  expect(api.fetchTrainings).toHaveBeenCalledWith({ includeArchived: true });
+  expect(button(ARCHIVE.unarchive)).toBeDefined();
+});
 
 it("keeps a text-only archive here and restores a project archived with the old chat control", async () => {
   const plain = { id: "chat-only", title: "Speech notes", arcId: null, archived: true };

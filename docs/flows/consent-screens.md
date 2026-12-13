@@ -39,7 +39,7 @@ CLAUDE.md points here.
    "Do not agree"), and **Nothing was recorded** ("Go back" / "Read the
    documents again").
 2. **Data & consent.** Personalised practice, Sensitive information in
-   recordings, Help improve WillpowerLab, Your projects, Email and password
+   recordings, Help improve WillpowerLab, Archived chats, Email and password
    (amended 2026-10-26, below), Delete my account
    with its confirm and the 7-day cancel, each with its confirm and its
    outcome line.
@@ -47,9 +47,9 @@ CLAUDE.md points here.
    switch is off: Skip is not remembered and it asks again before the next
    Take; Yes turns it on and it is never asked again.
 
-### Your projects
+### Archived chats
 
-Open **Your projects** from Settings (N735, N737). The list includes archived personal chats and projects. An archived chat without a project offers **Request deletion**. Confirming sends a request for scoped review. The row stays archived and shows **Deletion requested** after the request is saved. **Cancel deletion** withdraws the pending request. A linked project uses the existing signed confirmation, seven-day cancellation window and deletion process.
+Open **Archived chats** from Settings (N735, N737, N805). The list includes archived personal chats and projects. An archived chat without a project offers **Request deletion**. Confirming sends a request for scoped review. The row stays archived and shows **Deletion requested** after the request is saved. **Cancel deletion** withdraws the pending request. A linked project uses the existing signed confirmation, seven-day cancellation window and deletion process.
 
 ### How it scrolls (the reason for the lock)
 
@@ -192,7 +192,7 @@ Approved on the clickable prototype <https://claude.ai/artifact/5tNVcdnq9PjkTyHH
 in backend `docs/design/settings-email-password-2026-10-26.html`): "approved, implement it" (WIL-95).
 Written in the present tense.
 
-- **The card.** Data & consent has an **Email and password** card between Your projects and Support:
+- **The card.** Data & consent has an **Email and password** card between Archived chats and Support:
   **Email** with the address and **Change**; **Password** with dots and **Change**.
 - **Change email.** **New email** and, for an account with a password, **Current password**, then
   **Send link** / **Cancel**. A link goes to the new address and a notice to the old one, and the card
@@ -525,3 +525,5 @@ One line each, newest first: `date · N · what changed · PR`.
 - 2026-10-21 · N107 · this page replaces backend `FOUNDER-LOCK-consent-screens-2026-10-07.md` as the place the rules live; the lock stays as history · BE #1241, FE #928
 
 - 2026-12-04 · N757 · Open each chat’s data controls and the archive from the chat sidebar. Introduction and Take recording use the existing consent gate.
+
+- 2026-12-13 · N805 · Settings opens Archived chats on demand. Restore and deletion keep their existing controls and confirmations.

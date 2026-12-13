@@ -51,8 +51,7 @@ import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { automaticFeedbackRows, useAutomaticTakeFeedback } from "./useAutomaticTakeFeedback";
 import type { PendingProjectTake } from "./usePendingProjectTakes";
 import WillQuestionBubble, { SOMETHING_ELSE } from "./WillQuestion";
-import { LetterCircle } from "./chats/ChatList";
-import { TopBar } from "./chats/TopBar";
+import { PersonalChatHeader } from "./chats/TopBar";
 import { useBackDismiss } from "./useBackDismiss";
 import { useUserId } from "./useUserId";
 import { refreshLiveIdealDoc } from "./ReportCard";
@@ -398,8 +397,8 @@ function ProjectReviewContext({ target, onClear }: {
 export function ProjectChatHeader({ project, onBack }: {
   project: TrainingArc; onBack?: () => void;
 }) {
-  return <TopBar circle={<LetterCircle id={project.arcId} name={project.topic} size={36} />}
-    title={project.topic} onBack={onBack} ownChat />;
+  const chatId = useOwnChatForProject(project.arcId);
+  return <PersonalChatHeader id={chatId} project={project} title={project.topic} onBack={onBack} />;
 }
 
 function samePending(

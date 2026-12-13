@@ -7,6 +7,7 @@ import { SectionLoadingState } from "@/components/willab/LoadingState";
 import { ConfirmDelete } from "@/components/willab/ProjectRowMenu";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
+import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
 import { archiveOwnChat, listOwnChats, setOwnChatDeletionRequested, type OwnChat } from "@/services/api/ownChats";
 import { changeChatStructure, fetchChatStructure, type ChatStructure } from "@/services/api/chatStructure";
 import {
@@ -90,11 +91,27 @@ export function pendingLabel(
 
 export type ChatDataSelection = "archived" | { chatId: string; arcId: string | null };
 
+function archiveTitle(locale: string) {
+  return locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats";
+}
+
+export function ArchivedChatsCard() {
+  const locale = useUiLocale();
+  const [open, setOpen] = useState(false);
+  return <section id="projects" className="mt-6 scroll-mt-20 rounded-2xl border border-border p-5">
+    {open ? <ProjectsCard selection="archived" onChanged={() => void refreshProjectTrainings()} /> : (
+      <Button type="button" variant="outline" className={`rounded-full ${QUIET_HOVER}`} onClick={() => setOpen(true)}>
+        {archiveTitle(locale)}
+      </Button>
+    )}
+  </section>;
+}
+
 export default function ProjectsCard({ selection, onChanged }: { selection: ChatDataSelection; onChanged?: () => void }) {
   const locale = useUiLocale();
   const chatCopy = CHAT_DELETION[locale];
   const archiveView = selection === "archived";
-  const heading = archiveView ? (locale === "pl" ? "Zarchiwizowane czaty" : "Archived chats")
+  const heading = archiveView ? archiveTitle(locale)
     : (locale === "pl" ? "Dane czatu" : "Chat data");
   const [projects, setProjects] = useState<TrainingArc[] | null>(null);
   const [chats, setChats] = useState<OwnChat[]>([]);
