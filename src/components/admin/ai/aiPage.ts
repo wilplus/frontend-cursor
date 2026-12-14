@@ -21,6 +21,7 @@ export type AiRecording = {
 
 export type Bounds = { start_ms: number; end_ms: number };
 export type Scan = {
+  mark?: Bounds & { id: string };
   answer: "yes" | "no";
   ranges: (Bounds & { id: string })[];
   words: (Bounds & { text: string })[];
@@ -86,7 +87,7 @@ export type AiSave = {
 export type AiPageClient = {
   propose: (recordingId: string, momentId: string, rules: string, part: AiFragment) => Promise<Proposal | null>;
   confirmCause: (recordingId: string, momentId: string, state: CauseCheckpoint) => Promise<CauseCheckpoint>;
-  listen: (body: AiSave & { trembling: Scan["answer"] }) => Promise<Scan>;
+  listen: (body: AiSave & { trembling: Scan["answer"]; mark?: Bounds }) => Promise<Scan>;
   recordings: () => Promise<AiRecording[]>;
   open: (id: string) => Promise<AiOpen>;
   save: (body: AiSave) => Promise<AiFragment[] | void>;
@@ -132,7 +133,7 @@ export const liveClient: AiPageClient = {
   ),
   listen: (body) => read<Scan>(`/api/v2/admin/ai-page/${body.recordingId}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "listen", moment_id: body.momentId, trembling: body.trembling }),
+    body: JSON.stringify({ action: "listen", moment_id: body.momentId, trembling: body.trembling, mark: body.mark }),
   }),
   propose: async (recordingId, momentId, rules, part) => {
     const response = await fetch(`/api/v2/admin/ai-page/${recordingId}/intervention-proposal`,

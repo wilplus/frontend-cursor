@@ -354,6 +354,8 @@ level still picks its problem (G7).
 
 - **2026-12-12** · On a returning device the menu can use the current founder queue request to recheck access. A missing or failed request falls back to the regular admin check. Recordings are never cached.
 
+- **2026-12-14** · Dragging before the first Yes sends the exact range with the answer. The server keeps both before any suggestion. Yes without a selection keeps guided review. Removing all fragments returns to the question. Only an explicit No saves steady delivery. A saved review still needs separate checks for tremble training.
+
 - **2026-12-12** · In the AI review, click the waveform to play from that point. Drag to select a slice, then choose Yes to adjust it in Fragment. Play previews the selection. Confirm fragment carries those bounds to the label and writer cards.
 
 - **2026-12-14** · Choosing a file on the AI page keeps it local. Choose a new speaker by name or alias or select an existing one by name and short ID. Check the file and speaker, then Upload or Cancel. Matching names never merge speakers. The same speaker ID keeps the same corpus split. Choosing a speaker grants no training rights.

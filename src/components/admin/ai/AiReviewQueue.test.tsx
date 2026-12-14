@@ -389,6 +389,49 @@ describe("the recording list", () => {
     expect(container.querySelector("textarea")).toBeNull();
   });
 
+  it("commits the first drag before Yes and keeps its server ID through the final review", async () => {
+    const page = client();
+    const mark = { start_ms: 42000, end_ms: 44000 };
+    page.listen = vi.fn(async () => ({
+      answer: "yes" as const, words: [], ranges: [], mark: { id: "first", ...mark },
+    }));
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    const track = container.querySelector('[aria-label="Seek"]')!.parentElement!;
+    track.getBoundingClientRect = () => new DOMRect(100, 0, 700, 44);
+    track.setPointerCapture = vi.fn();
+    act(() => {
+      track.dispatchEvent(new PointerEvent("pointerdown", { clientX: 250, bubbles: true, isPrimary: true }));
+      track.dispatchEvent(new PointerEvent("pointerup", { clientX: 150, bubbles: true, isPrimary: true }));
+    });
+    expect(page.listen).not.toHaveBeenCalled();
+    await press("Yes");
+    expect(page.listen).toHaveBeenCalledWith({ recordingId: TAKE, momentId: "t4-3", trembling: "yes", mark });
+    await press("Confirm fragment");
+    await press("hard word");
+    await press("Skip");
+    expect(page.saved).toMatchObject([{ trembling: "yes", review: { choices: {}, complete: true },
+      fragments: [{ ...mark, id: "first", cause: "hard_word" }] }]);
+  });
+
+  it("requires a fresh judgment when every suggestion is rejected", async () => {
+    const page = client();
+    page.listen = async () => ({
+      answer: "yes", words: [], ranges: [{ id: "p1", start_ms: 42000, end_ms: 46000 }],
+    });
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    await press("Leave out");
+    await press("Reject");
+    await press("Trembling?");
+    expect(page.saved).toHaveLength(0);
+    await press("No");
+    expect(page.saved).toMatchObject([{ trembling: "no", review: { choices: { p1: "reject" } } }]);
+  });
+
   it("uses Command Enter for the current review step without choosing a judgment or cause", async () => {
     const page = client();
     page.listen = vi.fn(async () => ({
