@@ -76,6 +76,7 @@ function client(): AiPageClient & { saved: AiSave[]; rows: AiRecording[] } {
     save: async (body) => {
       saved.push(body);
     },
+    speakers: async () => [],
     upload: async (file) => {
       await new Promise<void>((resolve) => {
         hold = resolve;
@@ -143,7 +144,47 @@ async function selectFile() {
   });
 }
 
+async function chooseNew(name: string) {
+  await press("New speaker");
+  const input = container.querySelector<HTMLInputElement>('[aria-label="Name or alias"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
 describe("the recording list", () => {
+  it("keeps the file local through cancel and chooses a same-name speaker by ID only", async () => {
+    const page = client();
+    const speakers = ["12345678", "abcd1234"].map(prefix => ({
+      name: "Sam", id: prefix + "-8875-4877-8fa5-e52f00992571",
+    }));
+    page.speakers = async () => speakers;
+    const upload = vi.spyOn(page, "upload");
+    await show(page);
+    await selectFile();
+    expect(container.textContent).toContain("Who is speaking?");
+    await press("Upload");
+    await chooseNew("   ");
+    await press("Upload");
+    await press("Cancel");
+    expect(upload).not.toHaveBeenCalled();
+    await selectFile();
+    await chooseNew("Sam");
+    await press("Existing speaker");
+    const select = container.querySelector("select")!;
+    expect(select.value).toBe("");
+    expect(select.textContent).toContain("Sam · abcd1234");
+    await press("Upload");
+    expect(upload).not.toHaveBeenCalled();
+    act(() => {
+      select.value = speakers[1].id;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await press("Upload");
+    expect(upload).toHaveBeenCalledWith(expect.any(File), { id: speakers[1].id }, expect.any(String));
+  });
+
   it("shares the verified queue request with a returning admin menu and falls back on failure", async () => {
     const fetcher = vi.fn()
       .mockResolvedValueOnce(Response.json({ recordings: RECORDINGS }))
@@ -269,6 +310,8 @@ describe("the recording list", () => {
       .mockResolvedValueOnce(Response.json({ status: "ready" }));
     vi.stubGlobal("fetch", status);
     await selectFile();
+    await chooseNew("Sam");
+    await press("Upload");
     const button = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("Upload"));
     expect(button?.getAttribute("aria-busy")).toBe("true");
     expect(button?.hasAttribute("disabled")).toBe(true);
@@ -280,7 +323,7 @@ describe("the recording list", () => {
     await act(async () => {
       hold?.();
     });
-    expect(button?.getAttribute("aria-busy")).toBeNull();
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
     expect(feedback?.textContent).toContain("Uploaded · Processing…");
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(status.mock.calls[0][0]).toBe(`/api/v2/coach/training-imports/${page.rows[0].id}`);
@@ -297,10 +340,13 @@ describe("the recording list", () => {
     page.upload = vi.fn().mockRejectedValue(new Error("network"));
     await show(page);
     await selectFile();
+    await chooseNew("Sam");
+    await press("Upload");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Upload failed");
     expect(container.querySelector("button")?.disabled).toBe(false);
-    await selectFile();
+    await press("Upload");
     expect(page.upload).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(page.upload).mock.calls[0]).toEqual(vi.mocked(page.upload).mock.calls[1]);
   });
 
   it("saves Hard word directly and lets a second tap retry a failed save", async () => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { proxyRoute } from "@/app/api/_lib/proxyRoute";
 import { NextRequest, NextResponse } from "next/server";
 import { callBackend, failure, getAccessToken, type Failures } from "@/app/api/_lib/backend";
 
@@ -12,6 +13,8 @@ const FAILURES: Failures = {
   notConfigured: { status: 502, body: { code: "BACKEND_UNAVAILABLE", error: "Backend URL not configured" } },
   unreachable: { status: 502, body: { code: "PROXY_ERROR", error: "Import service unavailable." } },
 };
+
+export const GET = proxyRoute("GET", "/v2/admin/ai-page/upload", { noStore: true });
 
 export async function POST(req: NextRequest) {
   const token = await getAccessToken();

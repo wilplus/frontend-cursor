@@ -356,6 +356,8 @@ level still picks its problem (G7).
 
 - **2026-12-12** · In the AI review, click the waveform to play from that point. Drag to select a slice, then choose Yes to adjust it in Fragment. Play previews the selection. Confirm fragment carries those bounds to the label and writer cards.
 
+- **2026-12-14** · Choosing a file on the AI page keeps it local. Choose a new speaker by name or alias or select an existing one by name and short ID. Check the file and speaker, then Upload or Cancel. Matching names never merge speakers. The same speaker ID keeps the same corpus split. Choosing a speaker grants no training rights.
+
 - **2026-12-12** · Upload shows the filename and a spinner while sending and processing. A receipt moves the file to processing. The ready recording replaces its status automatically. Failures appear beside the list. There is no progress bar.
 
 - **2026-12-10** · `/admin/ai` opens on the recordings. Internal is a Take from the app. External is an upload, and Upload adds one. The page reads real recordings and keeps the answers. Opening a row lists the moment picker's trembling moments. Choosing a moment opens Trembling?, then Fragment, then Label. No keeps a no. Skip originally kept nothing. N804 supersedes this behavior. There is no progress bar. The title AI is gone. Waiting Room, Library, Experiments, Evals and Chat stay gone.
