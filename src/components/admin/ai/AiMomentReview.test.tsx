@@ -3,8 +3,8 @@
 STORY    As the founder, I want the AI page to walk Trembling?, Fragment, Label and the writer cards, so that I can mark the slice and correct Will's line.
 OUTCOME
   O1  The waveform seeks, plays the selected slice, and keeps the handles apart. Yes carries the slice into Fragment.
-  O2  Confirm fragment opens Label with four choices and no default.
-  O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next finishes the moment.
+  O2  Confirm fragment opens Label, with no suggestion.
+  O3  Confirm label opens the cards for that cause. Next with no edit keeps no pair. An edit is kept, and the last Next returns to the comment.
 PROVES   O1 -> "yes opens the fragment and a handle cannot cross the other"
          O2 -> "confirm fragment opens the label"
          O3 -> "the cards follow the cause and only an edit is kept"
@@ -13,7 +13,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AiMomentReview from "./AiMomentReview";
-import { SAMPLE_WILL, hardWordRephrase, type KeptPair, type ReviewLabel } from "./momentReview";
+import { SAMPLE_WILL, hardWordRephrase, type KeptPair } from "./momentReview";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -39,7 +39,7 @@ function click(selector: string) {
 }
 
 function clickText(text: string) {
-  const node = [...container.querySelectorAll("button")].find((button) => button.textContent?.includes(text));
+  const node = [...container.querySelectorAll("button,label")].find((button) => button.textContent?.includes(text)) as HTMLElement | undefined;
   if (!node) throw new Error(`missing ${text}`);
   act(() => node.click());
 }
@@ -104,35 +104,39 @@ describe("the AI review screens", () => {
     act(() => root.render(createElement(AiMomentReview, { clip: { start: 41, end: 45 } })));
     clickText("Yes");
     click("[data-confirm-fragment]");
-    expect(container.textContent).toContain("Label");
+    expect(container.textContent).toContain("Cause");
     expect(container.textContent).toContain("breath/pause");
     expect(container.textContent).toContain("hard word");
     expect(container.textContent).toContain("searching");
-    const chosen = container.querySelector("[aria-pressed='true']");
-    expect(container.textContent).toContain("can't tell");
+    const chosen = container.querySelector('input:checked, [aria-pressed="true"]');
     expect(chosen).toBeNull();
-    expect(container.querySelector<HTMLButtonElement>("[data-confirm-label]")?.disabled).toBe(true);
   });
 
   it("follows the cause and keeps only an edit", () => {
     vi.useFakeTimers();
     const kept: KeptPair[] = [];
-    let finished: ReviewLabel | "" = "";
+
     let pass = 0;
     const open = (cause: string) => {
       pass += 1;
       kept.length = 0;
-      finished = "";
+
       act(() => root.render(createElement(AiMomentReview, {
         key: `${cause}-${pass}`,
         clip: { start: 41, end: 45 },
         onKept: (pairs: KeptPair[]) => { kept.splice(0, kept.length, ...pairs); },
-        onLabeled: (label: ReviewLabel) => { finished = label; },
+
       })));
       clickText("Yes");
       click("[data-confirm-fragment]");
       clickText(cause);
-      click("[data-confirm-label]");
+      if (cause !== "hard word") clickText("Confirm label");
+      const kind = container.querySelector("select");
+      if (!kind) throw new Error("Missing intervention type");
+      act(() => {
+        kind.value = "cards";
+        kind.dispatchEvent(new Event("change", { bubbles: true }));
+      });
     };
     const box = () => {
       const node = container.querySelector("textarea");
@@ -166,7 +170,7 @@ describe("the AI review screens", () => {
     expect(container.textContent).toContain("Praise");
     expect(box().value).toBe(SAMPLE_WILL.breathPraise);
     click("[data-next]");
-    expect(finished).toBe("breath/pause");
+    expect(container.textContent).toContain("Intervention");
     expect(kept).toEqual([{ heading: "Rephrase", text: "Last year we doubled the team." }]);
 
     open("hard word");
@@ -179,7 +183,7 @@ describe("the AI review screens", () => {
     click("[data-next]");
     expect(box().value).toBe(SAMPLE_WILL.hardPraise);
     click("[data-next]");
-    expect(finished).toBe("hard word");
+    expect(container.textContent).toContain("Intervention");
     expect(kept).toEqual([]);
 
     open("hard word");
@@ -206,7 +210,7 @@ describe("the AI review screens", () => {
     expect(container.textContent).toContain("Praise");
     expect(box().value).toBe(SAMPLE_WILL.searchPraise);
     click("[data-next]");
-    expect(finished).toBe("searching");
+    expect(container.textContent).toContain("Intervention");
     expect(kept).toEqual([]);
     vi.useRealTimers();
   });

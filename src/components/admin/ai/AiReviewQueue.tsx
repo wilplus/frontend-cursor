@@ -8,11 +8,15 @@ import { useRecordingBuffer } from "./useMomentAudio";
 import {
   liveClient,
   loadMoment,
+  StaleFragment,
+  type AiFragment,
   type AiPageClient,
+  type CauseCheckpoint,
   type AiRecording,
   type LoadedMoment,
+  type Review,
 } from "./aiPage";
-import { CAUSE_CODE, clock, type ReviewedFragment } from "./momentReview";
+import { causeLabel, clock } from "./momentReview";
 
 /* -------------------------------------------------------------------------- */
 /*  The recordings, then each moment (founder 2026-12-10). Internal is a Take. */
@@ -55,8 +59,6 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [momentId, setMomentId] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [processing, setProcessing] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const checks = useRef(new Set<AbortController>());
   const opening = useRef(new Map<string, Promise<Row>>());
@@ -182,101 +184,102 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     }
   };
 
-  // Persist the label separately from navigation. Leaving Rewrite keeps the
-  // answer and the next button never posts a second copy.
-  const save = async (answer: ReviewedFragment[] | "no" | "skip") => {
-    if (!playing || busy) return false;
+  const confirmCause = async (state: CauseCheckpoint) => {
+    if (!playing) throw new Error("No open moment");
     const { clip, moment } = playing;
-    setBusy(true);
-    setSaveFailed(false);
-    const parts = Array.isArray(answer) ? answer : [];
-    const fragments = parts.map(({ id, range, label }) => ({
-      id, start_ms: Math.round((moment.start + range.from) * 1000),
-      end_ms: Math.round((moment.start + range.to) * 1000), cause: CAUSE_CODE[label],
-    }));
+    const checkpoint = await client.confirmCause(clip.id, moment.id, state);
+    const selected = state.fragments.find(part => part.id === state.current);
+    const stored = checkpoint.fragments.find(part => part.id === checkpoint.current);
+    if (!selected || !stored || stored.id !== selected.id || stored.cause !== selected.cause ||
+        stored.start_ms !== selected.start_ms || stored.end_ms !== selected.end_ms) {
+      throw new Error("Missing confirmed fragment");
+    }
+    remember({ ...clip, moments: (clip.moments ?? []).map(row =>
+      row.id === moment.id ? { ...row, checkpoint } : row) });
+    return checkpoint.can_propose !== false;
+  };
+
+  const propose = async (part: AiFragment) => {
+    if (!playing) throw new Error("No open moment");
+    const { clip, moment } = playing;
+    // A replacement for a skipped moment remains manual until the new Yes is saved.
+    if (moment.label === "Skip") return null;
     try {
-      await client.save({
-        recordingId: clip.id,
-        momentId: moment.id,
-        ...(Array.isArray(answer) ? {
-          trembling: "yes" as const, fragments,
-          fragmentStartMs: fragments[0].start_ms, fragmentEndMs: fragments[0].end_ms, cause: fragments[0].cause,
-        } : { trembling: answer }),
-      });
-      const label: LoadedMoment["label"] = Array.isArray(answer) ? parts[0].label : answer === "skip" ? "Skip" : null;
-      const moments = (clip.moments ?? []).map((item) =>
-        item.id === moment.id ? { ...item, done: true, label, fragments: parts } : item
-      );
-      remember({ ...clip, moments, labeled: moments.filter((item) => item.done).length });
-      return true;
-    } catch {
-      setSaveFailed(true);
-      return false;
-    } finally {
-      setBusy(false);
+      return await client.propose(clip.id, moment.id, moment.rules, part);
+    } catch (error) {
+      if (error instanceof StaleFragment) {
+        setMomentId(null);
+        void load(remember({ ...clip, moments: null })).catch(() => setOpenId(null));
+      }
+      throw error;
     }
   };
 
-  const advance = async () => {
-    if (!playing) return;
-    setSaveFailed(false);
+  // Only a successful save advances. Back leaves the moment unchanged.
+  const saveReview = async (fragments: AiFragment[], review: Review | "skip") => {
+    if (!playing) throw new Error("No open moment");
     const { clip, moment } = playing;
-    const items = clip.moments ?? [];
-    const next = items[items.findIndex((item) => item.id === moment.id) + 1];
-    if (next) {
-      setMomentId(next.id);
-      return;
+    const target = { recordingId: clip.id, momentId: moment.id };
+    const saved = await client.save(review !== "skip" ? {
+      ...target, review, trembling: fragments.length ? "yes" : "no",
+      ...(moment.label === "Skip" ? { replacesSkip: true as const } : {}),
+      ...(fragments.length ? { fragments } : {}),
+    } : { ...target, trembling: "skip" });
+    const kept = review !== "skip" ? saved ?? fragments : [];
+    const marked = (clip.moments ?? []).map((row) => row.id !== moment.id ? row : {
+      ...row, checkpoint: undefined, first_answer: undefined, done: true, fragments: kept, review: review === "skip" ? undefined : review,
+      label: review !== "skip" ? causeLabel(kept[0]?.cause ?? null) : "Skip" as const,
+    });
+    remember({ ...clip, moments: marked, labeled: marked.filter((row) => row.done).length });
+    return kept;
+  };
+
+  const advance = async () => {
+    const current = playing;
+    if (!current) return;
+    const marked = current.clip.moments ?? [];
+    const clipIndex = rowsRef.current.findIndex((row) => row.id === current.clip.id);
+    const momentIndex = marked.findIndex((moment) => moment.id === current.moment.id);
+    const sameRecording = Boolean(marked[momentIndex + 1]);
+    let nextClip: Row | undefined = sameRecording
+      ? { ...current.clip, moments: marked }
+      : rowsRef.current[clipIndex + 1];
+    if (!marked[momentIndex + 1] && nextClip && nextClip.id !== current.clip.id && !nextClip.moments) {
+      try {
+        nextClip = await load(nextClip);
+      } catch {
+        nextClip = undefined;
+      }
     }
-    const queue = rowsRef.current;
-    const following = queue[queue.findIndex((row) => row.id === clip.id) + 1];
-    if (!following) {
-      setMomentId(null);
-      return;
-    }
-    setBusy(true);
-    try {
-      const row = await load(following);
-      setOpenId(row.id);
-      setMomentId(row.moments?.[0]?.id ?? null);
-    } catch {
-      setMomentId(null);
-    } finally {
-      setBusy(false);
-    }
+    const following = marked[momentIndex + 1] ?? nextClip?.moments?.[0] ?? null;
+    setMomentId(following?.id ?? null);
+    setOpenId((following ? (marked[momentIndex + 1] ? current.clip : nextClip) : current.clip)?.id ?? null);
   };
 
   if (playing) {
     return (
-      <div>
-        <div className="mx-auto w-full max-w-[640px] px-6 pt-8">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => { setSaveFailed(false); setMomentId(null); }}
-            className="text-sm"
-            style={{ color: INK }}
-          >
-            {playing.clip.title}
-          </button>
-        </div>
         <AiMomentReview
           key={`${playing.clip.id}:${playing.moment.id}`}
-          caption={`${playing.clip.title} · ${playing.moment.from}–${playing.moment.to}`}
           clip={{
             start: playing.moment.start, end: playing.moment.end, url: playing.moment.url,
             recording,
             recordingSeconds: Math.max(playing.clip.lengthMs, playing.clip.playbackMs || 0) / 1000,
           }}
           refreshUrl={async () => (await client.open(playing.clip.id)).playback.url}
-          busy={busy}
-          failed={saveFailed}
-          initialFragments={playing.moment.fragments}
-          onConfirm={(_label, _range, parts) => save(parts)}
-          onLabeled={() => void advance()}
-          onNo={async () => { if (await save("no")) await advance(); }}
-          onSkip={async () => { if (await save("skip")) await advance(); }}
+          fragments={playing.moment.fragments}
+          onConfirmCause={confirmCause}
+          onProposal={propose}
+          checkpoint={playing.moment.checkpoint}
+          firstAnswer={playing.moment.first_answer}
+          review={playing.moment.review}
+          onListen={(trembling) => client.listen({
+            recordingId: playing.clip.id, momentId: playing.moment.id, trembling,
+          })}
+          onExit={() => setMomentId(null)}
+          onSkip={async () => { await saveReview([], "skip"); }}
+          onSave={saveReview}
+          onNext={advance}
         />
-      </div>
     );
   }
 
@@ -357,7 +360,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
                       style={{ background: "#FAF9F8", color: INK }}
                     >
                       <span className="tabular-nums">{moment.from}–{moment.to}</span>
-                      <span style={{ color: MUTED }}>{moment.label ?? ""}</span>
+                      <span style={{ color: MUTED }}>{moment.fragments.length > 1 ? moment.fragments.length + " fragments" : moment.label ?? (moment.done ? moment.fragments.length ? "Can’t tell" : "No" : "")}</span>
                     </button>
                   ))}
                 </div>
