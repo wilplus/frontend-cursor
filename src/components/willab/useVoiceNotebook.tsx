@@ -229,7 +229,7 @@ export type VoiceNotebook = ReturnType<typeof useVoiceNotebook>;
 const SETTLE_MS = 700;
 
 const OWN_ASKS: readonly OfferType[] = [
-  "sunday_note", "life_goals", "life_goals_quarter", "life_goals_change", "sales_step",
+  "sales_step",
   "your_why", "strengths",
 ];
 

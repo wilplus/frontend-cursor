@@ -6,7 +6,7 @@ OUTCOME  The kept list is fallback-only when the current read fails.
 PROVES   The retained people-chat read remains a backend side effect without
          becoming the primary Speaking Coach IA.
 */
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Chat } from "@/services/api/chats";
@@ -14,7 +14,7 @@ import type { Chat } from "@/services/api/chats";
 const api = vi.hoisted(() => ({
   takeChats: vi.fn(),
   getChats: vi.fn(),
-  getInquiries: vi.fn(),
+  bffFetch: vi.fn(),
   whoseChats: vi.fn(),
   keptChats: vi.fn(),
   keepChats: vi.fn(),
@@ -24,7 +24,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../useSignedIn", () => ({ useSignedIn: () => true }));
 vi.mock("@/services/api/chats", () => ({ getChats: api.getChats }));
 vi.mock("@/services/api/bootPrefetch", () => ({ takeChats: api.takeChats }));
-vi.mock("@/services/api/takeMatches", () => ({ getInquiries: api.getInquiries }));
+vi.mock("@/lib/api/bffFetch", () => ({ bffFetch: api.bffFetch }));
 vi.mock("./chatsKept", () => ({
   whoseChats: api.whoseChats,
   keptChats: api.keptChats,
@@ -56,7 +56,7 @@ beforeEach(() => {
   root = createRoot(host);
   api.takeChats.mockReset();
   api.getChats.mockReset();
-  api.getInquiries.mockReset().mockResolvedValue([]);
+  api.bffFetch.mockReset();
   api.whoseChats.mockReset().mockResolvedValue("speaker");
   api.keptChats.mockReset().mockReturnValue([chat("old")]);
   api.keepChats.mockReset();
@@ -102,6 +102,21 @@ describe("the people-chat read behind Speaking Coach", () => {
     act(() => document.dispatchEvent(new Event("visibilitychange")));
 
     expect(api.takeChats).toHaveBeenCalledTimes(1);
-    expect(api.getInquiries).toHaveBeenCalledTimes(1);
+    expect(api.getChats).not.toHaveBeenCalled();
+  });
+
+  it("uses only the chat list and keeps its rows if a later refresh fails", async () => {
+    api.takeChats.mockResolvedValue([chat("current")]);
+    api.getChats.mockResolvedValue(null);
+    act(() => root.render(createElement(Probe)));
+    await flush();
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    await flush();
+
+    expect(api.getChats).toHaveBeenCalledTimes(1);
+    expect(api.keepChats).toHaveBeenCalledExactlyOnceWith("speaker", [chat("current")]);
+    expect(host.querySelector("[data-chats]")?.getAttribute("data-chats")).toBe("current");
+    // Both chat reads are mocked. Any extra network request here is unrelated.
+    expect(api.bffFetch).not.toHaveBeenCalled();
   });
 });

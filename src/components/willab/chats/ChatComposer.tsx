@@ -7,9 +7,6 @@ import { LoadingBubble } from "../LoadingState";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Plus, Square, Trash2, X } from "lucide-react";
 import { useChatCapabilities, pickIPhoneChatFile } from "@/lib/phone/chatSurface";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
-import { isParticipating } from "@/lib/life/types";
-import { useLifeState } from "@/lib/life/useLifeState";
-import { createPersonalPrinciple } from "@/services/api/life";
 import { uiText } from "@/lib/uiLocale";
 import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
@@ -61,7 +58,6 @@ export type ComposerVoiceDraft = {
 };
 
 export type ChatComposerProps = {
-  personal?: boolean;
   hideMic?: boolean;
   phoneChat?: boolean;
   placeholder?: string;
@@ -140,12 +136,8 @@ function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerF
     "sendFile" in action && action.label === staged.choice.label && action.scope === staged.choice.scope);
 }
 
-export default function ChatComposer(props: ChatComposerProps) {
-  return props.personal ? <PersonalChatComposer {...props} /> : <ComposerBar {...props} />;
-}
-
 /** The three slots stay mounted as a chat moves from writing to capturing. */
-function ComposerBar({
+export default function ChatComposer({
   phoneChat = false,
   hideMic = false,
   placeholder,
@@ -434,7 +426,7 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
   }, [phone, open]);
   useEffect(() => { setOpen(false); }, [scope]);
   // A return to a previous chat must not revive an outstanding picker.
-  const owner = useMemo(() => ({}), [scope]);
+  const owner = useMemo(() => ({ scope }), [scope]);
   const current = useRef({ owner, files, disabled });
   current.current = { owner, files, disabled };
   const picking = useRef(false);
@@ -589,41 +581,4 @@ function RecordingCenter({ recording }: { recording: ComposerRecording }) {
       ) : null}
     </div>
   );
-}
-
-function PersonalChatComposer(props: ChatComposerProps) {
-  const locale = useUiLocale();
-  const { state } = useLifeState();
-  const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const label = "Add a principle";
-  const available = state?.menu.some(entry => entry.key === "principles");
-
-  function open() {
-    if (isParticipating(state)) setEditing(true);
-    else window.location.assign("/panel/principles");
-  }
-
-  async function save(words: string) {
-    setSaving(true);
-    try {
-      await createPersonalPrinciple(words);
-      setEditing(false);
-      return true;
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const files = available ? [...(props.files ?? []), { label, open }] : props.files;
-  return <>
-    <div hidden={editing} className={editing ? "hidden" : "contents"}>
-      <ComposerBar {...props} files={files} />
-    </div>
-    {editing && <ComposerBar phoneChat={props.phoneChat} className={props.className}
-      inputLabel={label} placeholder={label} newlines maxLength={20000}
-      sendLabel={locale === "pl" ? "Zapisz" : "Save"} onSend={save} busy={saving}
-      above={<button type="button" className="min-h-11 px-2 text-sm" disabled={saving}
-        onClick={() => setEditing(false)}>{uiText(locale, "cancel")}</button>} />}
-  </>;
 }

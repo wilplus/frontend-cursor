@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   getYourWhy: vi.fn(),
-  yourWhyToday: vi.fn(),
   answerYourWhyAsk: vi.fn(),
   draftYourWhy: vi.fn(),
   saveYourWhy: vi.fn(),
@@ -21,7 +20,7 @@ const api = vi.hoisted(() => ({
   WHY_LINES: ["why", "vision", "treat"],
 }));
 vi.mock("@/services/api/yourWhy", () => api);
-vi.mock("@/services/api/lifeGoals", () => ({ transcribeAnswer: vi.fn() }));
+vi.mock("@/services/api/willQuestion", () => ({ transcribeChatAnswer: vi.fn() }));
 
 import { useYourWhy } from "./LoungeYourWhy";
 
@@ -31,7 +30,7 @@ let why: ReturnType<typeof useYourWhy>;
 const reload = vi.fn(async () => undefined);
 
 function Harness() {
-  why = useYourWhy({ signedIn: true, reload });
+  why = useYourWhy({ reload });
   return why.lens;
 }
 
@@ -41,7 +40,6 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   api.getYourWhy.mockResolvedValue({ enabled: true, lines: { why: null, vision: null, treat: null }, set_on: null, changes: {} });
-  api.yourWhyToday.mockResolvedValue(false);
   api.answerYourWhyAsk.mockResolvedValue(true);
   api.saveYourWhy.mockResolvedValue(true);
   api.draftYourWhy.mockResolvedValue({

@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /*
-STORY    As a speaker, I want a strength, a life goal, my why or the Sunday
-         note to go on in my chat, not in a screen of its own (backend N691
+STORY    As a speaker, I want a strength or my why to go on in my chat, not in a screen of its own (backend N691
          item 5).
 OUTCOME  O1  In the chat, the lens's lines and answers are bubbles at the
              thread's end with its taps. Input uses the composer slot. On
              close, the conversation stays and the taps go.
-         O2  Where there is no chat (the Life Panel's pages), the lens draws
+         O2  Where there is no chat, the lens draws
              its own frame.
 PROVES   O1 -> "runs in the chat and stays after it closes"
          O2 -> "keeps its own frame where there is no chat"

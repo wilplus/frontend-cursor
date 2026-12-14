@@ -1,20 +1,13 @@
 // @vitest-environment jsdom
 /*
-STORY    As someone with the chat builder's ring, Principles tells me what it
-         is for before I write anything, and each chat's field says what to
-         do there (backend N640).
+STORY    As a speaker I can keep using chat without seeing retired offers or private Principles messages.
 OUTCOME
-  O1  Principles opens with "This is where your principles live. Write
-      what's on your mind, and I'll keep it." above everything in it, and
-      its field reads "Write here"; Will's chat has no such line and its
-      field reads "Message Will".
-  O2  In the list, the Principles row shows that line until something else
-      is written there, then the newest row's words.
-PROVES   O1 -> "Principles opens with its line and Write here; Will's field reads Message Will"
-         O2 -> "the list's Principles row shows the opening line until something is written"
-WHY      The founder's walk-through, 11 November 2026: Will's field and
-         Principles' both read "Type your answer", the field's one words for
-         every chat ("Message Will" was only its name for a screen reader).
+  O1  A retired conversation cannot replace Will's draft or leak into chat.
+  O2  A past Principles message cannot re-create its list entry or become another chat preview.
+  O3  A renamed chat still shows its own ordinary messages.
+PROVES   O1 -> "keeps Will available without old reflection prompts"
+         O2 -> "shows Speaking coach without a Principles entry or a leaked preview"
+         O3 -> "keeps ordinary words in a renamed chat without leaking retired offers"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -36,7 +29,7 @@ vi.mock("./hostsetup/hostWork", async (load) => ({
 import Lounge from "../Lounge";
 import ChatList from "./ChatList";
 import { LoungeThreadProvider } from "../LoungeThreadContext";
-import { PRINCIPLES_OPENING, setOpenPlace, type LoungePlace } from "./loungePlace";
+import { setOpenOwnChat, setOpenPlace, type LoungePlace } from "./loungePlace";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -60,6 +53,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  setOpenOwnChat(null);
   setOpenPlace(null);
   vi.unstubAllGlobals();
 });
@@ -80,39 +74,48 @@ async function lounge(place: LoungePlace) {
 }
 const field = () => host.querySelector("textarea")?.getAttribute("placeholder") ?? null;
 
-it("Principles opens with its line and Write here; Will's field reads Message Will", async () => {
-  rows = [{ client_id: "s1", role: "bot", kind: "text", body: "Your feedback is ready.", metadata: null, place: "speaking", client_created_at: "2026-11-11T06:00:00.000Z" }];
-  await lounge("principles");
-  const opening = host.querySelector("[data-place-opening]");
-  expect(opening?.textContent).toBe(PRINCIPLES_OPENING);
-  expect(host.querySelector("[data-row]")).toBe(opening);
-  expect(field()).toBe("Write here");
+const storedRows = [
+  { place: "principles" }, { offer: "sunday_note" }, { offer: "life_goals" },
+  { life_goals_open: true }, { offer: "life_goals_change" }, { offer: "life_goals_quarter" },
+].map((metadata, i) => ({
+  client_id: "old-" + i, role: "bot", kind: "text", body: "Private reflection " + i, metadata,
+  place: metadata.place ?? "will", client_created_at: "2026-11-11T06:00:00.000Z",
+}));
 
-  act(() => setOpenPlace("will"));
-  await settle();
-  expect(host.querySelector("[data-place-opening]")).toBeNull();
+it("keeps Will available without old reflection prompts", async () => {
+  rows = storedRows;
+  await lounge("will");
+  expect(host.textContent).not.toContain("Private reflection");
   expect(field()).toBe("Message Will");
+  const calls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+  expect(calls.some(url => /\/api\/v2\/(life(?:-goals)?|notebook\/sunday|your-why|strengths)(?:\/|$)/.test(url))).toBe(false);
+  expect(host.querySelector("[data-place-opening]")).toBeNull();
 });
 
-it("the list's Principles row shows the opening line until something is written", async () => {
-  const list = () =>
-    act(async () =>
-      root.render(
-        <LoungeThreadProvider signedIn>
-          <ChatList chats={[]} onOpenWill={() => {}} onOpenPlace={() => {}} onOpen={() => {}} />
-        </LoungeThreadProvider>,
-      ),
-    );
-  await list();
+it("shows Speaking coach without a Principles entry or a leaked preview", async () => {
+  rows = storedRows;
+  await act(async () => root.render(
+    <LoungeThreadProvider signedIn>
+      <ChatList chats={[]} onOpenWill={() => {}} onOpenPlace={() => {}} onOpen={() => {}} />
+    </LoungeThreadProvider>,
+  ));
   await settle();
-  expect(host.querySelector('[data-chat-row="principles"]')?.textContent).toContain(PRINCIPLES_OPENING);
+  expect(host.querySelector('[data-chat-row="speaking"]')).not.toBeNull();
+  expect(host.querySelector('[data-chat-row="principles"]')).toBeNull();
+  expect(host.textContent).not.toContain("Private reflection");
+});
 
-  act(() => root.unmount());
-  root = createRoot(host);
-  rows = [{ client_id: "p1", role: "user", kind: "text", body: "Say less, mean more", metadata: { place: "principles" }, place: "principles", client_created_at: "2026-11-11T06:01:00.000Z" }];
-  await list();
-  await settle();
-  const row = host.querySelector('[data-chat-row="principles"]')?.textContent ?? "";
-  expect(row).toContain("Say less, mean more");
-  expect(row).not.toContain(PRINCIPLES_OPENING);
+it("keeps ordinary words in a renamed chat without leaking retired offers", async () => {
+  const prior = { place: "principles", own_chat_id: "kept", role: "user", kind: "text",
+    client_created_at: "2026-11-11T06:00:00.000Z" };
+  rows = [
+    { ...prior, client_id: "one", body: "My actual question" },
+    { ...prior, client_id: "two", body: "Old prompt", metadata: { offer: "life_goals" } },
+    { ...prior, client_id: "three", own_chat_id: "other", body: "Separate chat" },
+  ];
+  setOpenOwnChat("kept");
+  await lounge("will");
+  expect(host.textContent).toContain("My actual question");
+  expect(host.textContent).not.toContain("Old prompt");
+  expect(host.textContent).not.toContain("Separate chat");
 });

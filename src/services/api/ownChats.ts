@@ -1,14 +1,6 @@
 import { bffFetch } from "@/lib/api/bffFetch";
 
-/* -------------------------------------------------------------------------- */
-/*  A person's own chats: one kind of chat, decided by use (backend N700).     */
-/*                                                                            */
-/*  Every chat of one's own is the same kind of chat, in one flat list. A     */
-/*  chat with a project (`arcId`) got it from its first Take or slides; a     */
-/*  chat with a `section` carries on one of the old three (speaking,           */
-/*  principles, will) and holds what was written there before.               */
-/* -------------------------------------------------------------------------- */
-
+/** Legacy sections still identify the owner’s archive and personal history. */
 export type OwnChatSection = "speaking" | "principles" | "will";
 
 export type OwnChat = {
@@ -41,12 +33,27 @@ function ownChatOf(raw: unknown): OwnChat | null {
 
 const ENDPOINT = "/api/v2/user/own-chats";
 
-/** The person's own chats, the newest used first; null when unreadable. */
-export async function listOwnChats(): Promise<OwnChat[] | null> {
+/** Match the server exactly. A renamed section or a linked project stays usable. */
+export function isRetiredSection(chat: OwnChat): boolean {
+  return chat.section === "principles" && !chat.arcId && (!chat.title || chat.title === "Principles");
+}
+
+/** The owner’s archived records can appear in both lists during the transition. */
+export async function listOwnChats({ includeRetired = false } = {}): Promise<OwnChat[] | null> {
   const result = await bffFetch(ENDPOINT, { cache: "no-store" });
   if (result.kind !== "response" || !result.ok) return null;
-  const chats = (result.body as { chats?: unknown } | null)?.chats;
-  return Array.isArray(chats) ? chats.map(ownChatOf).filter((chat): chat is OwnChat => chat !== null) : null;
+  const body = result.body as { chats?: unknown; retired?: unknown } | null;
+  if (!Array.isArray(body?.chats)) return null;
+  const chats = body.chats.map(ownChatOf).filter((chat): chat is OwnChat => chat !== null);
+  if (!includeRetired || !Array.isArray(body.retired)) return chats;
+  const seen = new Set(chats.map(chat => chat.id));
+  for (const raw of body.retired) {
+    const chat = ownChatOf(raw);
+    if (!chat || !isRetiredSection(chat) || seen.has(chat.id)) continue;
+    seen.add(chat.id);
+    chats.push(chat);
+  }
+  return chats;
 }
 
 export async function createOwnChat(title?: string, protectedIds?: string[]): Promise<OwnChat | null> {

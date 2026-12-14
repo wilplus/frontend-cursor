@@ -61,11 +61,28 @@ export function projectIdOf(message: Pick<LoungeMessage, "metadata">): string | 
   return null;
 }
 
-/** Strengths and weekly principles are speaker-wide, including older rows tagged with an arc. */
+/** Exclude retired prompts before building either a preview or a model history.
+ * An ordinary conversation about someone's goals has no such marker. */
+export function isRetiredReflection(
+  message: Pick<LoungeMessage, "metadata"> & { place?: unknown; own_chat_id?: string | null },
+  ownChat?: string | null,
+): boolean {
+  const meta = message.metadata;
+  // A renamed or project-linked section keeps its ordinary conversation.
+  // Never reuse it in a different chat, a preview, or unscoped history.
+  if (message.place === "principles" || meta?.place === "principles") {
+    const owner = message.own_chat_id === undefined ? meta?.chat_id : message.own_chat_id;
+    if (!ownChat || owner !== ownChat) return true;
+  }
+  if (!meta) return false;
+  return meta.intent === "life_panel" || meta.intent === "sunday_note" || meta.intent === "life_goals" ||
+    meta.offer === "sunday_note" || meta.offer === "life_goals" || meta.offer === "life_goals_change" ||
+    meta.offer === "life_goals_quarter" || Object.keys(meta).some(key => key.startsWith("sunday_") || key.startsWith("life_goal"));
+}
+
 export function isSpeakingCoachFeature(message: Pick<LoungeMessage, "metadata">): boolean {
   const meta = message.metadata ?? {};
-  return meta.offer === "strengths" || meta.offer === "sunday_note" ||
-    [meta.strength_id, meta.strength_talk, meta.sunday_note_id, meta.sunday_step, meta.sunday_empty].some(Boolean);
+  return meta.offer === "strengths" || Boolean(meta.strength_id || meta.strength_talk);
 }
 
 export function isProjectMessage(message: Pick<LoungeMessage, "metadata">): boolean {
@@ -78,7 +95,7 @@ export function isProjectMessage(message: Pick<LoungeMessage, "metadata">): bool
 export function speakingCoachMessages(
   messages: readonly LoungeMessage[],
 ): LoungeMessage[] {
-  return messages.filter((message) => !isProjectMessage(message));
+  return messages.filter((message) => !isRetiredReflection(message) && !isProjectMessage(message));
 }
 
 /** Keep the established after-Take prompts in the Lounge. Questions asked
@@ -141,6 +158,7 @@ export function typedProjectErrorMetadata({
 
 export function messagesForProject(messages: readonly LoungeMessage[], arcId: string, ownChatId?: string | null): LoungeMessage[] {
   return messages.filter((message) => {
+    if (isRetiredReflection(message, ownChatId)) return false;
     const project = projectIdOf(message);
     const fromSetupChat = !project && ownChatId && message.metadata?.chat_id === ownChatId &&
       (message.kind === "text" || message.kind === "recording_summary");

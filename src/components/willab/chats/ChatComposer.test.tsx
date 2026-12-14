@@ -6,9 +6,11 @@ OUTCOME
   O1  Recording keeps the mic position and restores the typed and file drafts.
   O2  A refusal leaves a draft available for retry and an in-flight send is not duplicated.
   O3  A queued attachment can be sent only in its original question scope.
+  O4  The attachment menu offers only the available actions and keeps the draft.
 PROVES   O1 -> "keeps a typed draft and an attachment during recording, then submits each once"
          O2 -> "keeps a refused message available and coalesces clicks while a send is pending"
          O3 -> "will only send an attachment in its original question scope"
+         O4 -> "offers only the supplied attachment actions and keeps the draft"
 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -138,4 +140,18 @@ it("will only send an attachment in its original question scope", async () => {
   draw("first", first);
   await click(send()!);
   expect(first).toHaveBeenCalledExactlyOnceWith(file);
+});
+
+it("offers only the supplied attachment actions and keeps the draft", async () => {
+  const open = vi.fn();
+  const onSend = vi.fn();
+  act(() => root.render(<ChatComposer initialValue="My draft" onSend={onSend}
+    files={[{ label: "Upload audio", open }]} />));
+  await click(host.querySelector<HTMLButtonElement>("[data-chat-files]")!);
+  const items = [...host.querySelectorAll<HTMLButtonElement>("[data-chat-files-menu] button")];
+  expect(items.map(item => item.textContent)).toEqual(["Upload audio"]);
+  await click(items[0]);
+  expect(open).toHaveBeenCalledOnce();
+  expect(onSend).not.toHaveBeenCalled();
+  expect(field().value).toBe("My draft");
 });

@@ -1,5 +1,7 @@
 # The Feedback walk and the chat
 
+**14 December 2026 · N810.** Remove the Principles chat, its attachment, Sunday note prompts and life goal prompts. Earlier content stays out of previews and new model requests. Keep ordinary chats with similar titles, renamed conversations and linked projects. Strengths and Your Why share existing chat controls. A spoken Your Why answer uses the authenticated chat transcription path with no new Take or turn.
+
 - 2026-12-01 · N738 · Empty personal chats offer a presentation upload or a short voice introduction. Delivery questions with no usable recording show **Record a short clip** and **General advice** together.
 - 2026-12-01 · N737 · The current sidebar loads in place. **New chat** follows the chat rows. Tset and the sidebar footer link are gone. In Settings, **Your projects** accepts requests to delete archived personal chats with or without a linked project.
 - 2026-12-01 · N735 · **New chat** is the sidebar's single creation action. An empty personal chat opens with the shared composer and a centred **Upload presentation** button that carries the selected PDF into its first Take setup. The personal chat menu has Edit and red Archive. Archived conversations are managed in **Your projects** under Settings. Linked projects use the existing deletion request there. The retired Warm-up rows are hidden. Founder-Approved: Speaking Coach chat, 2026-12-01.

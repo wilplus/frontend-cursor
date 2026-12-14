@@ -13,11 +13,13 @@ OUTCOME
       until "Request deletion"; then the row says "Deletion pending".
   O4  Switched on, a pending row the backend says is cancellable offers
       "Cancel deletion", which puts the row back.
+  O5  The old Principles section stays available for deletion without a broken restore action.
 PROVES   O1 -> "switched off, no project can be deleted"
          O2 -> "archived projects are marked and can be unarchived; a failure changes nothing"
                "loads archived chats only when opened from Settings"
          O3 -> "asks first with the signed words, and sends nothing until confirmed"
          O4 -> "offers Cancel deletion, which puts the row back"
+         O5 -> "keeps retired chat data manageable exactly once, with confirmation and cancellation"
 WHY      Founder 2026-09-26 (N14), moved from chat menus on 2026-12-01 (N735).
 */
 import { act, createElement } from "react";
@@ -26,6 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const flag = vi.hoisted(() => ({ on: true }));
 const api = vi.hoisted(() => ({
+  bffFetch: vi.fn(),
   fetchTrainings: vi.fn(),
   unarchiveProject: vi.fn(),
   requestProjectDeletion: vi.fn(),
@@ -37,8 +40,12 @@ const api = vi.hoisted(() => ({
   setOwnChatDeletionRequested: vi.fn(),
 }));
 
-vi.mock("@/services/api/ownChats", () => ({ listOwnChats: api.listOwnChats, archiveOwnChat: api.archiveOwnChat,
-  setOwnChatDeletionRequested: api.setOwnChatDeletionRequested }));
+vi.mock("@/lib/api/bffFetch", () => ({ bffFetch: api.bffFetch }));
+vi.mock("@/services/api/ownChats", async (original) => ({
+  ...await original<typeof import("@/services/api/ownChats")>(),
+  listOwnChats: api.listOwnChats, archiveOwnChat: api.archiveOwnChat,
+  setOwnChatDeletionRequested: api.setOwnChatDeletionRequested,
+}));
 vi.mock("@/services/api/chatStructure", () => ({ fetchChatStructure: api.fetchChatStructure, changeChatStructure: vi.fn() }));
 
 vi.mock("@/lib/willab/projectDeletionCopy", async (importOriginal) => {
@@ -174,6 +181,41 @@ it("requests deletion for a text-only archive and can cancel the saved request a
   await act(async () => button(COPY.cancel)?.click());
   expect(api.setOwnChatDeletionRequested).toHaveBeenLastCalledWith(chat.id, false);
   expect(button(ARCHIVE.unarchive)).toBeDefined();
+});
+
+it("keeps retired chat data manageable exactly once, with confirmation and cancellation", async () => {
+  const { listOwnChats } = await vi.importActual<typeof import("@/services/api/ownChats")>("@/services/api/ownChats");
+  const raw = { id: "history", title: "", section: "principles", archived: false, deletion_requested: false };
+  api.bffFetch.mockResolvedValue({ kind: "response", ok: true, body: { chats: [], retired: [raw] } });
+  api.listOwnChats.mockImplementation(listOwnChats);
+  expect(await listOwnChats()).toEqual([]);
+  const archived = { id: raw.id, title: "", section: raw.section, archived: true, deletionRequested: false };
+  api.archiveOwnChat.mockResolvedValue(archived);
+  api.setOwnChatDeletionRequested.mockImplementation(async (_id: string, requested: boolean) => ({
+    ...archived, deletionRequested: requested,
+  }));
+
+  await openWith([]);
+  expect(container.textContent).toContain("Principles");
+  expect(button(ARCHIVE.unarchive)).toBeUndefined();
+  await act(async () => button(COPY.confirm)!.click());
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain('Delete "Principles"?');
+  expect(api.archiveOwnChat).not.toHaveBeenCalled();
+  expect(api.setOwnChatDeletionRequested).not.toHaveBeenCalled();
+  await act(async () => button(COPY.confirm, dialog)!.click());
+  expect(api.archiveOwnChat).toHaveBeenCalledExactlyOnceWith(raw.id, true);
+  expect(api.setOwnChatDeletionRequested).toHaveBeenCalledExactlyOnceWith(raw.id, true);
+
+  const pending = { ...raw, archived: true, deletion_requested: true };
+  api.bffFetch.mockResolvedValue({ kind: "response", ok: true, body: { chats: [pending], retired: [pending] } });
+  await act(async () => root.render(<ProjectsCard key="reload" selection="archived" />));
+  expect(container.querySelectorAll("li")).toHaveLength(1);
+  expect(container.textContent).toContain("Deletion requested");
+  await act(async () => button(COPY.cancel)!.click());
+  expect(api.setOwnChatDeletionRequested).toHaveBeenLastCalledWith(raw.id, false);
+  expect(button(ARCHIVE.unarchive)).toBeUndefined();
+  expect(button(COPY.confirm)).toBeDefined();
 });
 
 it("accepts a request for a carried-over coach chat archived before the unified list", async () => {

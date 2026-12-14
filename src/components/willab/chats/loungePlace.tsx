@@ -3,21 +3,9 @@ import type { LoungeMessage } from "@/services/api/loungeMessages";
 import { isSpeakingCoachFeature } from "@/lib/willab/projectChat";
 import { uiText, type UiLocale } from "@/lib/uiLocale";
 
-/* -------------------------------------------------------------------------- */
-/*  Three chats over the one Lounge thread (backend N635, N636 items 1 to 5), */
-/*  for whoever has the ring row `chat_builder`: Will (the model, the chat's  */
-/*  setup, what needs you), the speaking chat ("Speaking coach": the Takes    */
-/*  and the record button) and "Principles". Nothing is stored differently:   */
-/*  each row carries the place the backend gives it, and each chat draws only */
-/*  its own. The door says which one is open; the Lounge reads it here.       */
-/*  Without the ring there is no place: one chat, as it was.                  */
-/* -------------------------------------------------------------------------- */
-
-export type LoungePlace = "will" | "speaking" | "principles";
-export const PLACES: readonly LoungePlace[] = ["will", "speaking", "principles"];
-
-/** The rows' titles: Will's own, and the founder's two (N636 item 1). */
-export const PLACE_TITLES: Record<LoungePlace, string> = { will: "Will", speaking: "Speaking coach", principles: "Principles" };
+// Retired Principles rows keep their stored identity and never fall back to Speaking coach.
+export type LoungePlace = "will" | "speaking";
+export const PLACE_TITLES = { will: "Will", speaking: "Speaking coach", principles: "Principles" } as const;
 
 type Placed = Pick<LoungeMessage, "metadata"> & { place?: unknown; client_id?: string };
 
@@ -33,10 +21,10 @@ export function rememberPlace(clientId: string, place: LoungePlace | null): void
 /** The place the backend gives a row (top-level `place`, every message of
  *  GET /v2/user/lounge/messages, backend #1926); else where it was just
  *  written; null when neither. */
-export function placeOf(message: Placed): LoungePlace | null {
+export function placeOf(message: Placed): keyof typeof PLACE_TITLES | null {
   if (isSpeakingCoachFeature(message)) return "speaking";
   const raw = message.place ?? (message.metadata as Record<string, unknown> | null | undefined)?.place;
-  if (typeof raw === "string" && (PLACES as readonly string[]).includes(raw)) return raw as LoungePlace;
+  if (raw === "will" || raw === "speaking" || raw === "principles") return raw;
   return (message.client_id && written.get(message.client_id)) || null;
 }
 
@@ -55,7 +43,7 @@ export function chatOfRow(message: Placed): string | null {
 /** Is this row one of this chat's? A row with no place is the speaking
  *  chat's: everything there was before the three chats was the speaking
  *  loop's, and a Take is never hidden (N635 item 3). A host's chat's row
- *  is never Will's, the speaking chat's or Principles'. */
+ *  is never Will's, or the speaking chat's. */
 export function inPlace(message: Placed, place: LoungePlace): boolean {
   if (chatOfRow(message) !== null) return false;
   return (placeOf(message) ?? "speaking") === place;
@@ -84,10 +72,8 @@ export function PlaceOnly({ place, in: places, children }: { place: LoungePlace 
   return !place || places.includes(place) ? <>{children}</> : null;
 }
 
-/** Will's chat and Principles are chats in words: their bar is the text
- *  field, always (N635 item 2, N636 item 1). */
 export function wordsAlways(place: LoungePlace | null): boolean {
-  return place === "will" || place === "principles";
+  return place === "will";
 }
 
 /** The bar's typing is off where the chat asks for none, never in a chat
@@ -123,7 +109,7 @@ export function typedHint(place: LoungePlace | null, arcId: string | null | unde
 let open: LoungePlace | null = null;
 const listeners = new Set<() => void>();
 
-/** The door: which of the three chats is open (null: none, or no ring). */
+/** The door: which chat is open (null: none, or no ring). */
 export function setOpenPlace(place: LoungePlace | null): void {
   if (open === place) return;
   open = place;
@@ -219,32 +205,8 @@ export function openChatNow(): string | null {
   return openChat;
 }
 
-/** Principles' opening line, above everything in that chat, and its line
- *  in the list until something else is written there (backend N640). */
-export const PRINCIPLES_OPENING = "This is where your principles live. Write what's on your mind, and I'll keep it.";
-
-/** Will's line at the top of Principles; nothing in any other chat. */
-export function PlaceOpening({ place }: { place: LoungePlace | null }) {
-  if (place !== "principles") return null;
-  return (
-    <div data-row="app" data-place-opening="" className="mr-auto max-w-[88%] whitespace-pre-wrap break-words rounded-[16px] bg-muted px-3 py-2 text-left text-[15px] leading-[1.45] text-foreground">
-      {PRINCIPLES_OPENING}
-    </div>
-  );
-}
-
-/** The empty Lounge's hello is the speaking loop's: Principles opens with
- *  its own line instead (backend N640). */
-export function emptyHelloIn(place: LoungePlace | null, threadEmpty: boolean): boolean {
-  return threadEmpty && place !== "principles";
-}
-
-/** The text field's words (backend N640): "Message Will" in Will's chat,
- *  "Write here" in Principles; else the field's own, "Type your answer"
- *  (the speaking chat's, and everyone's without the ring). */
 export function placeholderIn(place: LoungePlace | null, locale: UiLocale = "en"): string {
   if (place === "will") return uiText(locale, "messageWill");
-  if (place === "principles") return uiText(locale, "writeHere");
   return uiText(locale, "typeYourAnswer");
 }
 
@@ -262,7 +224,7 @@ export function onAskedPlace(open: (place: LoungePlace) => void): () => void {
 }
 
 /** The plan rows' taps whose sheets are the speaking chat's (plan.sheets,
- *  the booking dock): from Will's chat or Principles they open the speaking
+ *  the booking dock): from Will's chat they open the speaking
  *  chat first, so the tap never looks dead (N636 item 2). */
 export function speakingFirst<T extends { onSeePlan: () => void; onChangePlan: () => void; onBook: (...a: never[]) => void }>(
   rows: T | undefined,

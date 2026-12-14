@@ -63,13 +63,6 @@ function inquiryOf(raw: unknown): Inquiry | null {
 
 const path = (id: string, tail = "") => `/api/v2/take-matches/${encodeURIComponent(id)}${tail}`;
 
-/** The asking chats, newest first; [] when off or on any failure. */
-export async function getInquiries(): Promise<Inquiry[]> {
-  const body = await call("/api/v2/take-matches/inquiries", { method: "GET" });
-  const list = Array.isArray(body?.inquiries) ? body!.inquiries : [];
-  return list.map(inquiryOf).filter((i): i is Inquiry => i !== null && i.state !== "answered");
-}
-
 function takeOf(body: Record<string, unknown> | null): Inquiry | InquiryTake | null {
   const raw = rec(body?.match);
   const base = inquiryOf(raw);

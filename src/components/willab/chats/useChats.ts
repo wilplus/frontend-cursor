@@ -5,20 +5,6 @@ import { useSignedIn } from "../useSignedIn";
 import { getChats, type Chat } from "@/services/api/chats";
 import { takeChats } from "@/services/api/bootPrefetch";
 import { forgetChats, keepChats, keptChats, whoseChats } from "./chatsKept";
-import { getInquiries, type Inquiry } from "@/services/api/takeMatches";
-
-/** An asking chat in the list (backend N485): its own row, under its
- *  pseudonym until Open Take, then the asker's name. */
-function inquiryChat(inquiry: Inquiry): Chat {
-  return {
-    id: `inquiry:${inquiry.id}`,
-    kind: "team",
-    title: inquiry.state === "new" ? inquiry.pseudonym : inquiry.name || inquiry.pseudonym,
-    subtitle: inquiry.role ?? "",
-    last: null,
-    inquiry,
-  };
-}
 
 /** Whether the chats are on: for every signed-in person, everywhere
  *  (backend N456; was ring 6, feature `chats`). No ring is read. */
@@ -63,23 +49,20 @@ export function useChatList(on: boolean): { chats: Chat[] | null; reload: () => 
   const load = useCallback(() => {
     // The list has both a 20-second timer and visibility/back-to-list hooks.
     // They can fire together while a slow BFF read is still pending; reuse
-    // that read instead of queueing duplicate chats and inquiry requests.
+    // that read instead of queueing another one.
     if (inFlight.current) return inFlight.current;
     const request = (async () => {
       const isFirst = first.current;
       first.current = false;
       const read = (isFirst ? takeChats : getChats)();
-      const asking = getInquiries();
       const who = await whoseChats();
       const kept = isFirst ? keptChats(who) : null;
-      const [list, inquiries] = await Promise.all([read, asking]);
-      const askingRows = inquiries.map(inquiryChat);
+      const list = await read;
       if (list) {
-        const shown = [...askingRows, ...list];
-        keepChats(who, shown);
-        if (alive.current) setChats(shown);
+        keepChats(who, list);
+        if (alive.current) setChats(list);
       } else if (alive.current) {
-        setChats((now) => now ?? kept ?? askingRows);
+        setChats((now) => now ?? kept ?? []);
       }
     })();
     inFlight.current = request;

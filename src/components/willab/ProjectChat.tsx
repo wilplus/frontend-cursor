@@ -1136,7 +1136,7 @@ export default function ProjectChat({
           </button>
         ) : null}
       </div>
-      <ChatComposer personal={!ownChatId} hideMic={Boolean(ownChatId && !cue)} phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
+      <ChatComposer hideMic={Boolean(ownChatId && !cue)} phoneChat key={activeProject.arcId} className={WILLAB_CONTENT_RAIL}
         inputRef={composerRef}
         above={askTarget || cue ? undefined : <ClipReplyContext messages={messages} enabled={!clipReply.cleared}
           hidePracticeOffer={Boolean(ownChatId)} onClear={clearReplyContext} />}

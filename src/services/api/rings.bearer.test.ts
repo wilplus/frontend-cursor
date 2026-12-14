@@ -3,10 +3,8 @@ STORY    As a speaker opening the app, I want each read it makes as it opens
          to say who I am, so that our server does not first ask the sign-in
          service who is calling, once per read.
 OUTCOME
-  O1  Signed in, the ring read and the Life panel's reads send the session's
-      Bearer token; signed out, they go without one, as before (the cookie
-      answers), and their answers are what they were.
-PROVES   O1 -> "the ring read and the Life panel's reads carry the session's token, and go as before signed out"
+  O1  The signed-in ring read sends a Bearer token. The signed-out read uses the cookie.
+PROVES   O1 -> "the ring read carries the session token only while signed in"
 WHY      Loading time (2026-11-05): without the header, the BFF asked
          Supabase getUser() before every one of these reads
          (src/app/api/_lib/backend.ts getAccessToken).
@@ -17,7 +15,6 @@ const session = vi.hoisted(() => ({ token: null as string | null }));
 vi.mock("@/lib/api/auth-client", () => ({ getAuthToken: async () => session.token }));
 
 import { fetchRingState } from "./rings";
-import { fetchLifeState } from "./life";
 
 const fetchMock = vi.fn();
 const sent = () =>
@@ -41,22 +38,18 @@ afterEach(() => {
 });
 
 describe("the reads as /chat opens", () => {
-  it("the ring read and the Life panel's reads carry the session's token, and go as before signed out", async () => {
+  it("the ring read carries the session token only while signed in", async () => {
     session.token = "token-maria";
     expect([...(await fetchRingState()).featuresOn]).toEqual(["practise"]);
-    expect(await fetchLifeState()).toBeNull(); // 404: no panel for this person
     expect(sent()).toEqual([
       { url: "/api/v2/user/rings", auth: "Bearer token-maria" },
-      { url: "/api/v2/life/state", auth: "Bearer token-maria" },
     ]);
 
     fetchMock.mockClear();
     session.token = null;
     expect([...(await fetchRingState()).featuresOn]).toEqual(["practise"]);
-    expect(await fetchLifeState()).toBeNull();
     expect(sent()).toEqual([
       { url: "/api/v2/user/rings", auth: null },
-      { url: "/api/v2/life/state", auth: null },
     ]);
   });
 });

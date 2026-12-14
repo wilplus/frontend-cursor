@@ -17,7 +17,8 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../useSignedIn", () => ({ useSignedIn: () => session.signedIn }));
 vi.mock("../useUserId", () => ({ useUserId: () => session.signedIn ? "signed-in-owner" : null }));
-vi.mock("@/services/api/ownChats", () => ({
+vi.mock("@/services/api/ownChats", async (original) => ({
+  ...await original<typeof import("@/services/api/ownChats")>(),
   listOwnChats: async () => [
     { id: "chat-1", title: "New chat", arcId: null, section: null, lastUsedAt: null },
     { id: "chat-2", title: "Ideas", arcId: null, section: null, lastUsedAt: null },

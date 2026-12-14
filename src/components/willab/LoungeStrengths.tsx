@@ -1,11 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
-import { LIFE_GOALS_COPY as LG } from "@/lib/willab/lifeGoals";
-import { askWhenLoungeOpens } from "./loungeOpenAsks";
-import { answerStrengthAsk, decideStrength, getSuggestion, strengthsToday, type Suggestion } from "@/services/api/lifeStrengths";
-import { Closed, DockColumn, EditorDock, LensFrame, script, type Item, type Script, type Ui } from "./LoungeLifeGoals";
+import { LENS_COPY as COPY } from "@/lib/willab/lensCopy";
+import { answerStrengthAsk, decideStrength, getSuggestion, type Suggestion } from "@/services/api/lifeStrengths";
+import { Closed, DockColumn, EditorDock, LensFrame, script, type Item, type Script, type Ui } from "./LensControls";
 import ChatLens from "./chats/ChatLens";
 import { WalkLink, WalkPill } from "./walk/WalkFooter";
 
@@ -46,8 +44,8 @@ async function decide(s: Script, strength: Suggestion, reload: () => Promise<unk
   for (;;) {
     const choice = await s.ask<"accept" | "edit" | "not_now">((done) => (
       <DockColumn>
-        <WalkPill action={{ label: LG.accept, onClick: () => done("accept") }} />
-        <WalkPill outline action={{ label: LG.edit, onClick: () => done("edit") }} />
+        <WalkPill action={{ label: COPY.accept, onClick: () => done("accept") }} />
+        <WalkPill outline action={{ label: COPY.edit, onClick: () => done("edit") }} />
         <WalkLink action={{ label: STRENGTH_COPY.notNow, onClick: () => done("not_now") }} />
       </DockColumn>
     ));
@@ -59,7 +57,7 @@ async function decide(s: Script, strength: Suggestion, reload: () => Promise<unk
       if (!edited) continue;
       text = edited;
     }
-    await s.me(text ?? (choice === "accept" ? LG.accept : STRENGTH_COPY.notNow));
+    await s.me(text ?? (choice === "accept" ? COPY.accept : STRENGTH_COPY.notNow));
     if (!(await decideStrength(strength.id, choice, text))) return;
     await s.say(choice === "not_now" ? STRENGTH_COPY.noted : STRENGTH_COPY.added);
     await reload();
@@ -95,7 +93,6 @@ function StrengthLens({
   const [dock, setDock] = useState<ReactNode>(null);
   const run = useRef(0);
   const seq = useRef(0);
-  const fast = useRef(false);
   const nonce = open?.nonce;
 
   useEffect(() => {
@@ -109,9 +106,8 @@ function StrengthLens({
       typing: (on) => run.current === id && setTyping(on),
       dock: (node) => run.current === id && setDock(node),
       alive: () => run.current === id,
-      fast,
     };
-    const close = <DockColumn><WalkPill action={{ label: LG.close, onClick: onClose }} /></DockColumn>;
+    const close = <DockColumn><WalkPill action={{ label: COPY.close, onClick: onClose }} /></DockColumn>;
     void suggest(script(ui), open.id, reload)
       .then(() => ui.dock(close))
       .catch((error: unknown) => {
@@ -133,17 +129,8 @@ function StrengthLens({
 
 /** Strengths for the Lounge: the first open of the day before a talk, the
  *  ask's answer, and the lens. */
-export function useStrengths({ signedIn, reload }: { signedIn: boolean; reload: () => Promise<unknown> }) {
+export function useStrengths({ reload }: { reload: () => Promise<unknown> }) {
   const [open, setOpen] = useState<{ id: string; nonce: number } | null>(null);
-
-  // The Lounge opened: one kept strength the day before a talk (N4), once
-  // the thread has painted (loungeOpenAsks.ts).
-  useEffect(() => {
-    if (!signedIn) return;
-    return askWhenLoungeOpens(strengthsToday, reload);
-    // Once per opening of the Lounge.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
 
   const openLens = useCallback((id: string) => setOpen({ id, nonce: Date.now() }), []);
 
@@ -182,12 +169,6 @@ export function strengthHeadOf(metadata: Record<string, unknown> | null | undefi
   return metadata?.strength_step === "head" && typeof id === "string" ? id : null;
 }
 
-/** "That's your 💪 … again.": the strength it names, or null. */
-export function strengthAgainOf(metadata: Record<string, unknown> | null | undefined): string | null {
-  const id = metadata?.strength_again;
-  return typeof id === "string" ? id : null;
-}
-
 const BUBBLE =
   "relative rounded-[16px] bg-muted px-3 py-2 pr-8 text-left text-[15px] leading-[1.45] text-foreground";
 const CHEVRON = "absolute right-2.5 top-1/2 -translate-y-1/2 text-[19px] text-muted-foreground";
@@ -202,20 +183,6 @@ export function StrengthHeadBubble({ body, onOpen }: { body: string; onOpen: () 
           ›
         </span>
       </button>
-    </div>
-  );
-}
-
-/** "That's your 💪 … again." with a › to the Life Panel's Strengths (N3). */
-export function StrengthAgainBubble({ body, strengthId }: { body: string; strengthId: string }) {
-  return (
-    <div className="mr-auto flex max-w-[88%] items-end gap-1.5">
-      <Link href={`/panel/strengths?open=${encodeURIComponent(strengthId)}`} data-strength-again className={BUBBLE}>
-        {body}
-        <span aria-hidden className={CHEVRON}>
-          ›
-        </span>
-      </Link>
     </div>
   );
 }

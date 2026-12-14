@@ -161,20 +161,15 @@ import {
   salesAskOf,
   type VoiceNotebook,
 } from "./useVoiceNotebook";
-import SundayLens, { SundayHeadBubble } from "./SundayLens";
-import { sundayAskOf, sundayHeadOf, sundayWaiting } from "@/lib/willab/sundayNote";
-import { LifeGoalBubble, lensAskOf, lifeGoalOf, quarterAskOf, changeAskOf, useLifeGoals } from "./LoungeLifeGoals";
 import { YourWhyBubble, useYourWhy, yourWhyLineOf, yourWhyOpenOf } from "./LoungeYourWhy";
 import type { WhyLine } from "@/services/api/yourWhy";
 import {
-  StrengthAgainBubble,
   StrengthHeadBubble,
-  strengthAgainOf,
   strengthAskOf,
   strengthHeadOf,
   useStrengths,
 } from "./LoungeStrengths";
-import { answerSundayNote, type SalesStep } from "@/services/api/voiceNotebook";
+import type { SalesStep } from "@/services/api/voiceNotebook";
 import { postWillQuestion, transcribeChatAnswer, type SpokenChatAnswer } from "@/services/api/willQuestion";
 import { keepChatReplyAudio } from "@/lib/willab/voiceNoteOutbox";
 import {
@@ -205,14 +200,9 @@ import { useKeyLineHear, type KeyLineHear } from "./WillVoiceAnswer";
 import { JoinSetupBubble, joinSetupOf, joinSetupWaiting, useJoinSetup, type JoinSetup } from "./chats/JoinSetup";
 import BundleQueue from "./chats/BundleQueue";
 import type { AnswerFor } from "@/lib/willab/chatAnswer";
-import { PlaceOnly, PlaceOpening, emptyHelloIn, placeholderIn, rememberPlace, shownIn, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
+import { PlaceOnly, placeholderIn, rememberPlace, shownIn, typedHint, useOpenOwnChat, useOpenPlace, withHint, wordsAlways, type LoungePlace } from "./chats/loungePlace";
 import { requestOpenSpeaker } from "@/lib/willab/openSpeaker";
 import type { RecordingProgress } from "@/services/api/recordingProgress";
-import {
-  announceDiscoveriesFromPersistedMessages,
-  productActionFromMetadata,
-  productSpec,
-} from "@/lib/productDiscovery";
 import ProcessingResumeOverlay from "./ProcessingResumeOverlay";
 import { useWaitScreen } from "./useWaitScreen";
 import { useEarlierChatMessages, useKeepPlaceAbove, useLandOnProcessing, usePinThreadBottom } from "./usePinThreadBottom";
@@ -238,9 +228,6 @@ import {
 const CoachWalkEntry = dynamic(() => import("./coachwalk/CoachWalkEntry"), { ssr: false });
 // What needs you, for the chat builder's ring (backend N629): off the boot bundle.
 const ConfidencePracticeOverlay = dynamic(() => import("./ConfidencePracticeOverlay"), { ssr: false });
-// Off the boot bundle, warmed after the thread paints (founder 2026-10-16):
-// the Life panel's chat card. `warmOverlays` below fetches its chunk once the
-// thread is in, so a tap finds it ready.
 
 /** The cards that brought results on their own (N691 item 4). */
 const RESULT_CARD_KINDS: ReadonlySet<string> = new Set(["insight", "feedback", "best_presentation_ready"]);
@@ -249,9 +236,6 @@ const LifeChatCard = dynamic(
   () => import("@/components/life/LifeChatLayer").then((m) => m.LifeChatCard),
   { ssr: false },
 );
-function warmOverlays(): void {
-  void import("@/components/life/LifeChatLayer");
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Lounge — the always-mounted science-chat home (§3 / §6a / §7)             */
@@ -442,7 +426,6 @@ function chatReplyBody(response: ChatQueryResponse, fallback: string | null): st
 function chatReplyMetadata(response: ChatQueryResponse): Record<string, unknown> {
   const suggested = coerceSuggestedAction(response.suggested_action);
   const suggestedActions = coerceSuggestedActions(response.suggested_actions);
-  const productAction = productActionFromMetadata({ product_action: response.product_action });
   const moment = coachMomentFromMetadata(response.row_metadata?.coach_moment);
   const artifact = chatArtifactContent(response.row_metadata?.chat_artifact);
   const wording = coachWording(response.row_metadata?.coach_wording);
@@ -453,7 +436,6 @@ function chatReplyMetadata(response: ChatQueryResponse): Record<string, unknown>
         ? { suggested_action: suggested }
         : {}),
     ...(offersNextTake(response) ? { suggested_action: "record_again" } : {}),
-    ...(productAction ? { product_action: productAction } : {}),
     ...(moment ? { coach_moment: moment } : {}),
     ...(artifact ? { chat_artifact: artifact } : {}),
     ...(wording ? { coach_wording: wording } : {}),
@@ -787,11 +769,10 @@ function MemberConversationFrame({ member, children }: { member?: MemberChatCont
 }
 
 function LoungeMessageRows({
-  member, waiting, place, empty, hidesEmpty, emptyActions, rows, hostRowsAfter,
+  member, waiting, empty, hidesEmpty, emptyActions, rows, hostRowsAfter,
 }: {
   member?: MemberChatContent;
   waiting: boolean;
-  place: LoungePlace | null;
   empty: boolean;
   hidesEmpty: boolean;
   emptyActions?: ReactNode;
@@ -799,10 +780,9 @@ function LoungeMessageRows({
   hostRowsAfter: () => ReactNode;
 }) {
   return <>
-    <PlaceOpening place={place} />
     {waiting || member?.messages === null ? <LoadingState placement="surface" /> :
       !member && empty && emptyActions ? emptyActions :
-        !member && emptyHelloIn(place, empty) ? <LoungeEmptyState hidden={hidesEmpty} /> : rows()}
+        !member && empty ? <LoungeEmptyState hidden={hidesEmpty} /> : rows()}
     {hostRowsAfter()}
     {member && !member.blocked ? member.followUps : null}
   </>;
@@ -905,13 +885,6 @@ export default function Lounge({
   currentCitation.current = citation;
   currentComposerScope.current = draftScope;
   useEffect(() => { setCitation(null); }, [composerScope]);
-  // FE-5 — the Life Panel's # layer. `enabled` is false for every user who has
-  // not consented AND completed setup, which is everyone until they opt in, so
-  // for them nothing below mounts and this component behaves exactly as it did
-  // before the panel existed. Anonymous visitors make no request for it at all.
-  // Sending is untouched either way: routing happens on the backend, and the
-  // composer still posts the same /v2/chat/query.
-  useEffect(() => afterChatBoot(warmOverlays), []);
   const [thinkingHere, setBotThinking] = useState(false);
   const botThinking = outbox.busy(thinkingHere);
 
@@ -958,10 +931,10 @@ export default function Lounge({
     const seenIds = new Set<string>();
     const items: ThreadItem[] = [];
     for (const m of messages) {
-      if (isRetiredLoungeMessage(m)) continue;
+      if (isRetiredLoungeMessage(m, openChat ? null : ownChat)) continue;
       if (isPersistedTerminalReplay(m, messages)) continue;
       // Project-specific Takes, feedback and questions live in that project's
-      // chat. Will keeps only cross-project patterns, principles and mindset.
+      // chat. Will keeps only cross-project patterns and mindset.
       if (!openChat && isProjectMessage(m) && (!showTakeArtifacts || !projectMessageStaysInLounge(m))) continue;
       if (m.client_id) {
         if (seenIds.has(m.client_id)) continue;
@@ -980,7 +953,7 @@ export default function Lounge({
     // One action at a time (founder 2026-10-20): the message after a Take
     // waits, undrawn, under its ask; the card comes first.
     return afterTakeOrder(items);
-  }, [messages, showTakeArtifacts, openChat]);
+  }, [messages, showTakeArtifacts, openChat, ownChat]);
   // The thread in the order it is drawn (founder 2026-10-20): what the
   // chat reads as "the newest" is what shows last.
   const drawn = useMemo(() => threadItems.map((item) => item.message), [threadItems]);
@@ -1006,7 +979,7 @@ export default function Lounge({
     return threadItems.filter(
       (item) => !hidden.has(item.message.client_id) && chatShows(item.message, walkAt, closing) && shownIn(item.message, place, openChat),
     );
-  }, [threadItems, walkAt, place, openChat, ownChat]);
+  }, [threadItems, walkAt, place, openChat]);
   // Each Take's Ideal Text card right under its Feedback walk, one pair
   // (founder 2026-10-26, N202); a walk that still runs has no card yet.
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);
@@ -1948,7 +1921,7 @@ export default function Lounge({
     if (type === "joke") return;
     const rank: Record<OfferType, number> = {
       joke: 2, whatsapp: 0, feedback_check: 0,
-      voice_notebook: 0, sunday_note: 0, life_goals: 0, life_goals_quarter: 0, life_goals_change: 0,
+      voice_notebook: 0,
       sales_step: 0, your_why: 0, strengths: 0,
     };
     setActiveOffer((prev) => (prev && rank[prev] >= rank[type] ? prev : type));
@@ -2032,16 +2005,9 @@ export default function Lounge({
     openOffer,
     reload,
   });
-  // Life goals (Will learning plan, step 3, N172): the ask's Start, a
-  // ladder's ›, or a reply that opens the lens.
-  const lifeGoals = useLifeGoals({ signedIn: thread.signedIn, reload });
   // Your why (N255): its asks, the day's rows, and its lens.
-  const why = useYourWhy({ signedIn: thread.signedIn, reload });
-  const strengths = useStrengths({ signedIn: thread.signedIn, reload });
-  // The Sunday note's lens, opened on one note (N158 L3, L8).
-  const [sunday, setSunday] = useState<{ id: string; nonce: number } | null>(null);
-  const openSunday = useCallback((id: string) => setSunday({ id, nonce: Date.now() }), []);
-
+  const why = useYourWhy({ reload });
+  const strengths = useStrengths({ reload });
   // A message still waiting while no ask is in front of the speaker would
   // never show (a typed turn the backend could not store, say): let it go,
   // once per message.
@@ -2357,8 +2323,6 @@ export default function Lounge({
     // A new deck stays in this project (N257): Will's `update_slides` puts
     // the upload card in place of the message box, never a chip.
     if (offersUpdateSlides(resp.suggested_actions)) slidesAsk.open();
-    const lens = lensAskOf(resp.row_metadata);
-    if (lens) lifeGoals.openLens(lens);
     if (yourWhyOpenOf(resp.row_metadata)) why.openLens({ mode: "sit" });
     if (resp.after_take) {
       setActiveOffer(null);
@@ -2484,7 +2448,6 @@ export default function Lounge({
       setDraftText((draft) => draft === turn.draft ? "" : draft);
       rememberPlace(result.reply.client_id, place);
       if (thread.signedIn) {
-        announceDiscoveriesFromPersistedMessages([result.reply]);
         if (project) await reload();
         else openReplyActions(result.response, turn.user.body, shownMessages);
       }
@@ -2636,11 +2599,8 @@ export default function Lounge({
         willOpen={i === shownItems.length - 1}
         willBusy={botThinking}
         onWillAnswer={answerWillQuestion}
-        onOpenLifeGoal={(goalId) => lifeGoals.openLens({ mode: "see", goalId })}
-        onOpenSunday={openSunday}
         onOpenWhy={(line) => why.openLens({ mode: "change", line })}
         onOpenStrength={strengths.openLens}
-        sundayWaiting={(id) => sundayWaiting(messages, id)}
         animate={
           i === shownItems.length - 1 &&
           baselineRef.current !== null &&
@@ -2729,17 +2689,8 @@ export default function Lounge({
         {/* The lenses draw into the thread and the composer's slot (ChatLens);
             where they mount takes no room in the column. */}
         <div className="absolute">
-          {lifeGoals.lens}
           {why.lens}
           {strengths.lens}
-          <SundayLens
-            noteId={sunday?.id ?? null}
-            nonce={sunday?.nonce ?? 0}
-            onClose={() => {
-              setSunday(null);
-              void reload();
-            }}
-          />
         </div>
         {/* Notifications: one at a time, in a bar at the top, never in the
             buttons under the chat (founder 2026-11-03, backend N391). */}
@@ -2756,7 +2707,7 @@ export default function Lounge({
           className={recordingWithSlides ? "hidden" : thread.loading || showStartActions ? "-mb-1" : "-mb-1 [&>:first-child]:mt-auto"}>
           {member?.introduction}
 
-          <LoungeMessageRows member={member} waiting={outbox.waitingForHistory} place={place}
+          <LoungeMessageRows member={member} waiting={outbox.waitingForHistory}
             empty={introductoryOpeningOnly || threadItems.length === 0} hidesEmpty={false} hostRowsAfter={hostRowsAfter}
             emptyActions={personalStart}
             rows={() => shownItems.map((item, i) => {
@@ -2827,15 +2778,6 @@ export default function Lounge({
                   if (target) void answerFeedbackCheck(target, choice);
                 }}
                 onNotebook={notebook.answer}
-                onSundayNote={(choice) => {
-                  const id = sundayAskOf(messages);
-                  if (!id) return;
-                  if (choice === "investigate") openSunday(id);
-                  else void answerSundayNote(id, "dismiss").then(() => reload());
-                }}
-                onLifeGoals={lifeGoals.answerAsk}
-                onLifeGoalsQuarter={(choice) => lifeGoals.answerQuarter(quarterAskOf(messages), choice)}
-                onLifeGoalsChange={(choice) => lifeGoals.answerChange(changeAskOf(messages), choice)}
                 onSalesStep={(step) => notebook.answerSales(salesAskOf(messages), step)}
                 onYourWhy={why.answerAsk}
                 onStrengths={(choice) => strengths.answerAsk(strengthAskOf(messages), choice)}
@@ -2908,10 +2850,6 @@ function OfferActions({
   whatsapp,
   onFeedbackCheck,
   onNotebook,
-  onSundayNote,
-  onLifeGoals,
-  onLifeGoalsQuarter,
-  onLifeGoalsChange,
   onSalesStep,
   onYourWhy,
   onStrengths,
@@ -2923,15 +2861,6 @@ function OfferActions({
   onFeedbackCheck: (choice: FeedbackCheckChoice) => void;
   /** "Keep a voice notebook?" (Will learning plan, step 1). */
   onNotebook: (choice: "yes" | "not_now") => void;
-  /** The Sunday note's Old | New, then Not now | Add principle (step 2). */
-  /** The Sunday note's case: Not now | Investigate (N158 L2). */
-  onSundayNote: (choice: "investigate" | "not_now") => void;
-  /** "One more thing: your life goals." (step 3, N172 M1). */
-  onLifeGoals: (choice: "start" | "not_now") => void;
-  /** "{emoji} {step}. Did it move?" (N172 M13, N186). */
-  onLifeGoalsQuarter: (choice: "start" | "not_now") => void;
-  /** "Change {emoji} this quarter to “…”?" (N172 M14, N191). */
-  onLifeGoalsChange: (choice: "change" | "not_now") => void;
   /** "Which step did it stall at?" (backend N241 P2). */
   onSalesStep: (step: SalesStep) => void;
   /** "One more thing: your why." (backend N255 Q1). */
@@ -2961,55 +2890,6 @@ function OfferActions({
       <SalesSteps
         onPick={(step) => {
           onSalesStep(step);
-          onResolve();
-        }}
-      />
-    );
-  }
-  if (type === "sunday_note") {
-    return (
-      <AnswerPair
-        closeLabel={NOT_NOW}
-        onClose={() => {
-          onSundayNote("not_now");
-          onResolve();
-        }}
-        actionLabel="Investigate"
-        onAction={() => {
-          onSundayNote("investigate");
-          onResolve();
-        }}
-      />
-    );
-  }
-  if (type === "life_goals_change") {
-    return (
-      <AnswerPair
-        closeLabel={NOT_NOW}
-        onClose={() => {
-          onLifeGoalsChange("not_now");
-          onResolve();
-        }}
-        actionLabel="Change"
-        onAction={() => {
-          onLifeGoalsChange("change");
-          onResolve();
-        }}
-      />
-    );
-  }
-  if (type === "life_goals" || type === "life_goals_quarter") {
-    const pick = type === "life_goals" ? onLifeGoals : onLifeGoalsQuarter;
-    return (
-      <AnswerPair
-        closeLabel={NOT_NOW}
-        onClose={() => {
-          pick("not_now");
-          onResolve();
-        }}
-        actionLabel="Start"
-        onAction={() => {
-          pick("start");
           onResolve();
         }}
       />
@@ -3075,10 +2955,6 @@ function BotWays({
   const uiLocale = useUiLocale();
   const setup = metadata?.speaking_setup as Record<string, unknown> | undefined;
   const introduction = setup?.introduction === true;
-  const productAction = productActionFromMetadata(metadata);
-  const productDestination = productAction
-    ? productSpec(productAction.product)
-    : null;
   const confidenceCorrection =
     metadata?.confidence_material_correction === true &&
     typeof metadata?.arc_id === "string" &&
@@ -3113,9 +2989,6 @@ function BotWays({
       {/* Ways to go are links on Will's side, one per line; "Skip" is a
           grey word on the right (N467 items 4 and 5). */}
       <ChatLinks>
-        {productDestination ? (
-          <ChatLink label={productDestination.actionLabel} href={productDestination.href} />
-        ) : null}
         {confidenceCorrection && onOpenFeedback ? (
           <ChatLink label="Review coach feedback" onClick={() => onOpenFeedback?.(confidenceCorrection)} />
         ) : null}
@@ -3200,36 +3073,22 @@ function askBubble(
     willOpen,
     willBusy,
     onWillAnswer,
-    onOpenLifeGoal,
-    onOpenSunday,
     onOpenWhy,
     onOpenStrength,
-    sundayWaiting,
   }: {
     activeOffer?: OfferType | null;
     onOpenOffer?: (type: OfferType) => void;
     willOpen: boolean;
     willBusy: boolean;
     onWillAnswer?: (target: WillQuestionTarget, choice: string) => Promise<void>;
-    onOpenLifeGoal?: (goalId: string) => void;
-    onOpenSunday?: (noteId: string) => void;
     onOpenWhy?: (line: WhyLine) => void;
     onOpenStrength?: (strengthId: string) => void;
-    sundayWaiting?: (noteId: string) => boolean;
   },
 ) {
-  const head = sundayHeadOf(message.metadata);
-  if (head) {
-    return <SundayHeadBubble body={message.body} waiting={sundayWaiting?.(head) ?? false} onOpen={() => onOpenSunday?.(head)} />;
-  }
-  const goal = lifeGoalOf(message.metadata);
-  if (goal) return <LifeGoalBubble goal={goal} onOpen={() => onOpenLifeGoal?.(goal.id)} />;
   const whyLine = yourWhyLineOf(message.metadata);
   if (whyLine) return <YourWhyBubble body={message.body} onOpen={() => onOpenWhy?.(whyLine)} />;
   const strengthHead = strengthHeadOf(message.metadata);
   if (strengthHead) return <StrengthHeadBubble body={message.body} onOpen={() => onOpenStrength?.(strengthHead)} />;
-  const strengthAgain = strengthAgainOf(message.metadata);
-  if (strengthAgain) return <StrengthAgainBubble body={message.body} strengthId={strengthAgain} />;
   const will = willQuestionOf(message.metadata);
   if (will) {
     return (
@@ -3298,11 +3157,8 @@ function BubbleBody({
   willOpen = false,
   willBusy = false,
   onWillAnswer,
-  onOpenLifeGoal,
-  onOpenSunday,
   onOpenWhy,
   onOpenStrength,
-  sundayWaiting,
   animate = false,
   latestForArc = false,
   shareLine = null,
@@ -3346,20 +3202,14 @@ function BubbleBody({
   willOpen?: boolean;
   willBusy?: boolean;
   onWillAnswer?: (target: WillQuestionTarget, choice: string) => Promise<void>;
-  /** A set life goal's ladder: its › opens the lens on it (N172 M10). */
-  onOpenLifeGoal?: (goalId: string) => void;
-  /** The Sunday note's "We spotted a pattern!": its › opens the lens again
-   *  where it stands, with the orange outline while it waits (N158 L8). */
-  onOpenSunday?: (noteId: string) => void;
   /** The day's why: its › opens the line to change it (backend N255 Q6). */
   onOpenWhy?: (line: WhyLine) => void;
   onOpenStrength?: (strengthId: string) => void;
-  sundayWaiting?: (noteId: string) => boolean;
   /** U3 — true only for a freshly-arrived last message → sequential reveal. */
   animate?: boolean;
 }) {
   const ask = askBubble(message, {
-    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenLifeGoal, onOpenSunday, onOpenWhy, onOpenStrength, sundayWaiting,
+    activeOffer, onOpenOffer, willOpen, willBusy, onWillAnswer, onOpenWhy, onOpenStrength,
   });
   if (ask) return ask;
   // Insights come only when asked (backend N691 item 4): the cards that
