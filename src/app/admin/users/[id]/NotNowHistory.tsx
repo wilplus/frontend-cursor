@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { useEffect, useState } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -40,7 +41,7 @@ export default function NotNowHistory({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/v2/admin/people/${encodeURIComponent(id)}/not-now`, { cache: "no-store" })
+    readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}/not-now`)
       .then((res) => (res.ok ? res.json() : null))
       .then((body: History | null) => live && setData(body && Array.isArray(body.declines) ? body : null))
       .catch(() => live && setData(null));

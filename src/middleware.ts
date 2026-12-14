@@ -372,8 +372,8 @@ export async function middleware(req: NextRequest) {
    * answer decided nothing: no redirect reads it there, yet every /chat open
    * waited on that round trip before the first byte.
    *
-   * Where a redirect depends on it (signed-in-only, admin, the landing and
-   * the auth pages) it is still getUser(). Everywhere else getSession() keeps
+   * Where the redirect needs a verified user, it is still getUser().
+   * Everywhere else getSession() keeps
    * what this block is also for: an expired access token is refreshed and the
    * new cookies ride the response (handoff §C2). A token that is still valid
    * costs no network at all. Nothing is authorised here either way — the
@@ -387,7 +387,7 @@ export async function middleware(req: NextRequest) {
    * getUser(): a valid token costs nothing, and no cookie is null at once. */
   const authStartedAt = Date.now();
   const appChat = isAppChatOpen(req, pathname);
-  const session = await readSession(supabase, pathname, appChat);
+  const session = await readSession(supabase, pathname, appChat, url.search);
   // Shown in DevTools → Network → Timing → Server Timing.
   res.headers.set("Server-Timing", `auth;dur=${Date.now() - authStartedAt};desc="sign-in check"`);
 
@@ -434,17 +434,21 @@ export async function middleware(req: NextRequest) {
 }
 
 /** The verified user where a redirect needs one; elsewhere only the token
- *  refresh, and null, except the app's /chat (`fromCookie`), which reads the
- *  session from the cookie, unverified: it only picks the page, and the
- *  backend checks every token. Never throws: a bad refresh token reads as
- *  signed out. */
+ *  refresh and null. With `fromCookie`, session presence can only choose
+ *  a redirect. It never authenticates the visitor or supplies an identity.
+ *  Never throws: a bad refresh token reads as signed out. */
 async function readSession(
   supabase: ReturnType<typeof createServerClient>,
   pathname: string,
-  fromCookie: boolean,
+  appChat: boolean,
+  search: string,
 ): Promise<{ user: unknown } | null> {
+  // Both server pages verify getUser() and the founder email before rendering.
+  // Keep the verified middleware redirect for deep links to preserve the query.
+  const verifiedInPage = !search && (pathname === "/admin/ai" || pathname === "/admin/rings");
+  const fromCookie = appChat || verifiedInPage;
   try {
-    if (!sessionDecidesRoute(pathname)) {
+    if (fromCookie || !sessionDecidesRoute(pathname)) {
       const { data } = await supabase.auth.getSession();
       // `data.session.user` is never read: on a server, Supabase warns that
       // it is unverified, and only whether there is a session matters here.

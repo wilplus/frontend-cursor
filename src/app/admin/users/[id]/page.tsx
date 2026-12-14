@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminGate from "@/components/admin/AdminGate";
@@ -93,7 +94,7 @@ function PersonProfile({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`/api/v2/admin/people/${encodeURIComponent(id)}`, { cache: "no-store" });
+      const res = await readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}`);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return setError(body.error || `Could not load this person (${res.status}).`);
       setP(body as Person);

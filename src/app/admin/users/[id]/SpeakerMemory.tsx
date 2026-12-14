@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { useEffect, useState } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -19,7 +20,7 @@ interface Memory {
   events: number;
 }
 
-const url = (id: string) => `/api/v2/admin/people/${encodeURIComponent(id)}/speaker-memory`;
+const url = (id: string) => `/api/v2/admin/people/${encodeURIComponent(id)}/speaker-memory` as const;
 
 export default function SpeakerMemory({ id }: { id: string }) {
   const [data, setData] = useState<Memory | null>(null);
@@ -29,7 +30,7 @@ export default function SpeakerMemory({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true;
-    fetch(url(id), { cache: "no-store" })
+    readAdmin(url(id))
       .then((res) => (res.ok ? res.json() : null))
       .then((body: Memory | null) => live && setData(body && typeof body.note === "string" ? body : null))
       .catch(() => live && setData(null));

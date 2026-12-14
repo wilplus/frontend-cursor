@@ -160,6 +160,62 @@ describe("the recording list", () => {
     }
   });
 
+  it("reuses a short recording across moments only while that row and signed link are current", async () => {
+    const fetcher = vi.fn(async () => new Response(new ArrayBuffer(16)));
+    vi.stubGlobal("fetch", fetcher);
+    vi.stubGlobal("OfflineAudioContext", class {
+      async decodeAudioData() {
+        return { duration: 134, sampleRate: 10, getChannelData: () => new Float32Array(1340) };
+      }
+    });
+    const start = vi.fn();
+    const stop = vi.fn();
+    const close = vi.fn();
+    const suspend = vi.fn(async () => {});
+    const created = vi.fn();
+    vi.stubGlobal("AudioContext", class {
+      constructor() { created(); }
+      currentTime = 0;
+      async resume() {}
+      suspend = suspend;
+      close = close;
+      createBufferSource() { return { connect: vi.fn(), start, stop }; }
+    });
+    const play = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Play"]')!.click());
+    };
+    vi.useFakeTimers();
+    await show(client());
+    await press("Take 4");
+    await press("0:04–0:11");
+    expect(created).not.toHaveBeenCalled();
+    await play();
+    await press("No");
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(suspend).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain("0:22–0:31");
+    await play();
+    expect(start.mock.calls).toEqual([[0, 4, 7], [0, 22, 9]]);
+    expect(created).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+
+    await press("Take 4"); // back to the expanded row
+    await press("Take 4"); // collapse
+    expect(close).toHaveBeenCalledTimes(1);
+    await press("Take 4");
+    await press("0:04–0:11");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    act(() => { vi.advanceTimersByTime(300_001); });
+    await press("No");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+
+    await press("Take 4");
+    await press("board-meeting.m4a");
+    await press("0:18–0:27");
+    expect(fetcher).toHaveBeenCalledTimes(3); // long recordings still stream
+  });
+
   it("shares one authenticated open while loading and lets a failed open retry", async () => {
     let finish!: (response: Response) => void;
     const fetcher = vi.fn()

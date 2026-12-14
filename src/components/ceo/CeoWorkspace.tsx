@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CeoBugCapture from "@/components/ceo/CeoBugCapture";
-import CeoTasks from "@/components/ceo/CeoTasks";
 import { cn } from "@/lib/utils";
 import { withSessionBearer } from "@/lib/api/sessionBearer";
 import {
@@ -13,6 +12,9 @@ import {
   type CeoSurface,
   type CeoViewState,
 } from "@/lib/ceo/domain";
+
+const loadTasks = () => import("@/components/ceo/CeoTasks");
+const warmTasks = () => { void loadTasks().catch(() => {}); };
 
 const SURFACE_LABELS: Record<CeoSurface, string> = {
   overview: "Overview",
@@ -31,18 +33,20 @@ function initialState(rows: CeoViewState[]): CeoViewState {
   return { ...saved, surface: "bugs" };
 }
 
+type WorkspaceData = Pick<CeoBootstrap, "features" | "view_state">;
+
 const BOOTSTRAP_KEY = "ceo-bootstrap:v1";
 
-function readCachedBootstrap(): CeoBootstrap | null {
+function readCachedBootstrap(): WorkspaceData | null {
   try {
     const raw = window.localStorage.getItem(BOOTSTRAP_KEY);
-    return raw ? (JSON.parse(raw) as CeoBootstrap) : null;
+    return raw ? (JSON.parse(raw) as WorkspaceData) : null;
   } catch {
     return null;
   }
 }
 
-function cacheBootstrap(data: CeoBootstrap) {
+function cacheBootstrap(data: WorkspaceData) {
   try {
     window.localStorage.setItem(BOOTSTRAP_KEY, JSON.stringify(data));
   } catch {
@@ -59,10 +63,25 @@ async function readJson(response: Response): Promise<Record<string, unknown>> {
 }
 
 export default function CeoWorkspace() {
-  const [data, setData] = useState<CeoBootstrap | null>(null);
+  const [data, setData] = useState<WorkspaceData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [state, setState] = useState<CeoViewState>(() => initialState([]));
   const [bugDraft, setBugDraft] = useState("");
+  const [CeoTasks, setTasks] = useState<typeof import("./CeoTasks").default>();
+
+  // Warm only the code on intent. Start the task reads as soon as the tab
+  // is selected and its code is ready, without suspending the whole workspace.
+  useEffect(() => {
+    if (state.surface !== "tasks" || CeoTasks) return;
+    let active = true;
+    void loadTasks().then(({ default: Tasks }) => {
+      if (active) setTasks(() => Tasks);
+    }).catch(() => {
+      if (active) setLoadError("CEO could not be loaded.");
+    });
+    return () => { active = false; };
+  }, [state.surface, CeoTasks]);
+
   useEffect(() => {
     setBugDraft(window.localStorage.getItem(`ceo-bug-draft-${project}`) ?? "");
     // SPEED (founder 2026-10-14): open on the last copy at once and refresh
@@ -75,7 +94,7 @@ export default function CeoWorkspace() {
     }
     const controller = new AbortController();
     void withSessionBearer({ cache: "no-store", signal: controller.signal })
-      .then((init) => fetch("/api/v2/admin/ceo/bootstrap", init))
+      .then((init) => fetch("/api/v2/admin/ceo/bootstrap?view=workspace", init))
       .then(async (response) => {
         const body = await readJson(response);
         if (!response.ok) {
@@ -85,7 +104,7 @@ export default function CeoWorkspace() {
               : "CEO could not be loaded."
           );
         }
-        const bootstrap = body as unknown as CeoBootstrap;
+        const bootstrap = body as unknown as WorkspaceData;
         cacheBootstrap(bootstrap);
         setData(bootstrap);
         // The fresh copy never moves someone off the tab they already tapped.
@@ -171,6 +190,8 @@ export default function CeoWorkspace() {
                 <button
                   key={surface}
                   type="button"
+                  onPointerEnter={surface === "tasks" ? warmTasks : undefined}
+                  onFocus={surface === "tasks" ? warmTasks : undefined}
                   onClick={() => updateState({ surface })}
                   aria-current={state.surface === surface ? "page" : undefined}
                   className={cn(
@@ -194,7 +215,7 @@ export default function CeoWorkspace() {
               onChange={updateBugDraft}
             />
           ) : null}
-          {state.surface === "tasks" ? (
+          {state.surface === "tasks" && CeoTasks ? (
             <CeoTasks project={project} features={features} />
           ) : null}
         </section>

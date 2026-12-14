@@ -18,3 +18,8 @@ export async function withSessionBearer(init: RequestInit = {}): Promise<Request
   if (!headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
   return { ...init, headers };
 }
+
+/** The backend verifies the session on every admin read. Never persist its response. */
+export async function readAdmin(path: `/api/v2/admin/${string}`): Promise<Response> {
+  return fetch(path, await withSessionBearer({ cache: "no-store" }));
+}

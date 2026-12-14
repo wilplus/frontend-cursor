@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { Fragment, useEffect, useMemo, useState } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -111,7 +112,7 @@ const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-US", {
  *  anyone else (or on any failure) the map is empty and the column stays blank. */
 async function fetchTranscripts(id: string): Promise<Record<string, string>> {
   try {
-    const r = await fetch(`/api/v2/admin/people/${encodeURIComponent(id)}/transcripts`, { cache: "no-store" });
+    const r = await readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}/transcripts`);
     const b = await r.json().catch(() => ({}));
     return r.ok && b.allowed === true && b.transcripts ? b.transcripts : {};
   } catch {
@@ -146,7 +147,7 @@ export default function TakesExplorer({ id }: { id: string }) {
   const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/v2/admin/people/${encodeURIComponent(id)}/takes`, { cache: "no-store" })
+    readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}/takes`)
       .then(async (r) => {
         const b = await r.json().catch(() => ({}));
         if (!r.ok) return setError(b.error || `Could not load Takes (${r.status}).`);
@@ -273,7 +274,7 @@ function PiecesTable({ id, sessionId }: { id: string; sessionId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`/api/v2/admin/people/${encodeURIComponent(id)}/takes/${encodeURIComponent(sessionId)}`, { cache: "no-store" })
+    readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}/takes/${encodeURIComponent(sessionId)}`)
       .then(async (r) => {
         const b = await r.json().catch(() => ({}));
         if (!r.ok) return setError(b.error || "Could not load the pieces.");
