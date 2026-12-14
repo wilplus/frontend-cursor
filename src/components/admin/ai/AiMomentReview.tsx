@@ -113,6 +113,19 @@ export default function AiMomentReview(props: {
     ...where, id: crypto.randomUUID(), cause: "", comment: "", quote: quote(scan, where),
   });
 
+  const coachingButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (view !== "comment" || current?.kind === "rephrase" || busy || request) return;
+    function acceptCoaching(event: KeyboardEvent) {
+      if (event.key !== "Enter" || !event.metaKey || event.shiftKey || event.altKey || event.ctrlKey
+          || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      if (!event.repeat) coachingButton.current?.click();
+    }
+    window.addEventListener("keydown", acceptCoaching);
+    return () => window.removeEventListener("keydown", acceptCoaching);
+  }, [view, current?.kind, busy, request]);
+
   // Only the confirmed fragment can request wording. A restored checkpoint already
   // has that confirmation. Neither a reload nor a network retry writes it again.
   useEffect(() => {
@@ -437,7 +450,9 @@ export default function AiMomentReview(props: {
           }}/>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <button type="button" className="h-11" onClick={() => apply("skip")}>Skip</button>
-          <button type="button" className={primary} disabled={!current.comment.trim()} onClick={() => apply("use")}>
+          <button type="button" className={primary} disabled={!current.comment.trim()} onClick={() => apply("use")}
+            ref={current.kind === "rephrase" ? undefined : coachingButton}
+            aria-keyshortcuts={current.kind === "rephrase" ? undefined : "Meta+Enter"}>
             {current.kind === "rephrase" ? "Use rephrase" : "Use coaching"}
           </button>
         </div>
