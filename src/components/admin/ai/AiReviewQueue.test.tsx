@@ -3,11 +3,11 @@
 STORY    As the founder, I want the AI page to start from real recordings, so that finishing one moment keeps the answer and opens the next.
 OUTCOME
   O1  The list shows Internal and External, and Upload adds an External recording. The file stays visible through upload and processing. Failed uploads can be retried. There is no progress bar.
-  O2  Confirming a cause requests the picker for that fragment. The final save keeps separate drafts and corrections and opens the next moment.
+  O2  Confirming a cause requests the picker for that fragment. Command Enter accepts coaching. The final save keeps separate drafts and corrections and opens the next moment.
   O3  Finishing the last moment of a recording opens the first moment of the next recording.
   O4  No and Skip persist separately. A failed Skip stays on the moment. Back keeps the previous answer.
 PROVES   O1 -> "the list names the source and an upload is external"
-         O2 -> "asks the picker after the checkpoint", "automatically groups matching interventions", "resumes a confirmed fragment", "refreshes after a stale checkpoint"
+         O2 -> "accepts the current coaching edit", "asks the picker after the checkpoint", "automatically groups matching interventions", "resumes a confirmed fragment", "refreshes after a stale checkpoint"
          O3 -> "finishing a recording opens the next recording"
          O4 -> "No advances and Back leaves the next moment unlabeled", "saves Skip separately from No and advances only on success", "reopens a skipped moment and replaces it with No"
 */
@@ -341,6 +341,32 @@ describe("the recording list", () => {
     expect(page.propose).not.toHaveBeenCalled();
     expect(page.saved[0].fragments).toMatchObject([{ kind: "skip", cause: "can't tell", comment: "" }]);
     expect(container.querySelector("textarea")).toBeNull();
+  });
+
+  it("accepts the current coaching edit with Command Enter and leaves Enter for new lines", async () => {
+    const page = client();
+    await show(page);
+    await press("Take 4");
+    await press("0:41–0:55");
+    await press("Yes");
+    await press("Confirm fragment");
+    await press("hard word");
+    const box = container.querySelector("textarea")!;
+    const enter = async (options: KeyboardEventInit) => {
+      const key = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...options });
+      await act(async () => { box.dispatchEvent(key); });
+      return key.defaultPrevented;
+    };
+    writeNote("  ");
+    await enter({ metaKey: true });
+    writeNote("Pause here.");
+    expect(await enter({})).toBe(false);
+    await enter({ metaKey: true, repeat: true });
+    expect(page.saved).toHaveLength(0);
+    expect(await enter({ metaKey: true })).toBe(true);
+    expect(page.saved).toHaveLength(1);
+    expect(page.saved[0].fragments).toMatchObject([{ kind: "coaching", comment: "Pause here." }]);
+    expect(container.textContent).toContain("Trembling?");
   });
 
   it("asks the picker after the checkpoint and keeps the selected draft apart from its correction", async () => {
