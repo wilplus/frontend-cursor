@@ -5,6 +5,9 @@ import { withSessionBearer } from "@/lib/api/sessionBearer";
 import { observeQueueAccess } from "../AdminGate";
 import { causeLabel, clock, type ReviewLabel } from "./momentReview";
 
+export type Speaker = { id: string; name: string };
+export type SpeakerChoice = { id: string } | { name: string };
+
 export type AiSource = "internal" | "external";
 
 export type AiRecording = {
@@ -87,7 +90,8 @@ export type AiPageClient = {
   recordings: () => Promise<AiRecording[]>;
   open: (id: string) => Promise<AiOpen>;
   save: (body: AiSave) => Promise<AiFragment[] | void>;
-  upload: (file: File) => Promise<string>;
+  speakers: () => Promise<Speaker[]>;
+  upload: (file: File, speaker: SpeakerChoice, requestId: string) => Promise<string>;
 };
 
 export type LoadedMoment = {
@@ -179,8 +183,16 @@ export const liveClient: AiPageClient = {
     if (body.fragments && !result.fragments?.length) throw new Error("Missing saved fragments");
     return result.fragments;
   },
-  upload: async (file) => {
+  speakers: async () => {
+    const result = await read<{ speakers: Speaker[] }>("/api/v2/admin/ai-page/upload", { cache: "no-store" });
+    if (!Array.isArray(result.speakers)) throw new Error("Missing speaker list");
+    return result.speakers;
+  },
+  upload: async (file, speaker, requestId) => {
     const form = new FormData();
+    form.append("idempotency_key", requestId);
+    if ("id" in speaker) form.append("speaker_id", speaker.id);
+    else form.append("speaker_name", speaker.name);
     form.append("audio_file", file);
     const receipt = await read<{ session_id: string }>("/api/v2/admin/ai-page/upload", {
       method: "POST", body: form,

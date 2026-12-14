@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { awaitImport } from "@/services/api/trainingCorpus";
+import { SpeakerUpload } from "./SpeakerUpload";
 import AiMomentReview from "./AiMomentReview";
 import { useRecordingBuffer } from "./useMomentAudio";
 import {
@@ -15,6 +16,7 @@ import {
   type AiRecording,
   type LoadedMoment,
   type Review,
+  type SpeakerChoice,
 } from "./aiPage";
 import { causeLabel, clock } from "./momentReview";
 
@@ -57,6 +59,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [momentId, setMomentId] = useState<string | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [processing, setProcessing] = useState<Record<string, string>>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -129,14 +132,14 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     }
   };
 
-  const upload = async (list: FileList | null) => {
-    const chosen = list?.[0];
+  const upload = async (speaker: SpeakerChoice, requestId: string) => {
+    const chosen = pendingFile;
     if (!chosen || sending) return;
     const controller = new AbortController();
     checks.current.add(controller);
     setUploadError(null);
     setSending(chosen.name);
-    const sessionId = await client.upload(chosen).catch(() => null);
+    const sessionId = await client.upload(chosen, speaker, requestId).catch(() => null);
     if (controller.signal.aborted) return;
     setSending(null);
     if (!sessionId) {
@@ -145,6 +148,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
       return;
     }
 
+    setPendingFile(null);
     setProcessing((current) => ({ ...current, [sessionId]: chosen.name }));
     const refresh = `${chosen.name} · Uploaded. Refresh to check status.`;
     try {
@@ -292,11 +296,13 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           accept="audio/*"
           className="hidden"
           onChange={(event) => {
-            void upload(event.target.files);
+            setUploadError(null);
+            setPendingFile(event.target.files?.[0] ?? null);
             event.target.value = "";
           }}
         />
-        <button
+        {pendingFile ? <SpeakerUpload file={pendingFile} busy={Boolean(sending)} list={client.speakers}
+          cancel={() => { setPendingFile(null); setUploadError(null); }} confirm={upload} /> : <button
           type="button"
           onClick={() => file.current?.click()}
           disabled={Boolean(sending)}
@@ -305,7 +311,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           style={{ borderColor: LINE, color: INK, background: "white" }}
         >
           Upload
-        </button>
+        </button>}
       </div>
 
       <div role="status" className="flex flex-col gap-2 empty:hidden">
