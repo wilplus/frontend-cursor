@@ -3,7 +3,7 @@
 
 import { withSessionBearer } from "@/lib/api/sessionBearer";
 import { observeQueueAccess } from "../AdminGate";
-import { causeLabel, clock, type ReviewedFragment, type ReviewLabel } from "./momentReview";
+import { causeLabel, clock, type ReviewLabel } from "./momentReview";
 
 export type AiSource = "internal" | "external";
 
@@ -16,9 +16,46 @@ export type AiRecording = {
   moments: number;
 };
 
-export type AiFragment = { id: string; start_ms: number; end_ms: number; cause: string };
+export type Bounds = { start_ms: number; end_ms: number };
+export type Scan = {
+  answer: "yes" | "no";
+  ranges: (Bounds & { id: string })[];
+  words: (Bounds & { text: string })[];
+};
+export type Review = { choices: Record<string, string>; complete: boolean };
+export type AiFragment = {
+  id: string;
+  start_ms: number;
+  end_ms: number;
+  cause: string;
+  comment: string;
+  quote?: string;
+  intervention_id?: string;
+  kind?: "coaching" | "rephrase" | "skip";
+  draft?: string;
+};
 
+export type Proposal = Bounds & {
+  proposal_id: string;
+  fragment_id: string;
+  kind: "coaching" | "rephrase";
+  text: string;
+  cards: Partial<Record<"coaching" | "rephrase", string>>;
+};
+
+export class StaleFragment extends Error {}
+
+export type CauseCheckpoint = {
+  can_propose?: false;
+  fragments: AiFragment[];
+  current: string;
+  single: boolean;
+  choices: Review["choices"];
+};
 export type AiMoment = {
+  checkpoint?: CauseCheckpoint;
+  first_answer?: Scan["answer"];
+  review?: Review;
   fragments?: AiFragment[];
   id: string;
   start_ms: number;
@@ -35,24 +72,30 @@ export type AiOpen = {
 };
 
 export type AiSave = {
-  fragments?: AiFragment[];
+  review?: Review;
   recordingId: string;
   momentId: string;
-  trembling: NonNullable<AiMoment["trembling"]>;
-  fragmentStartMs?: number;
-  fragmentEndMs?: number;
-  cause?: string;
+  trembling: "yes" | "no" | "skip";
+  replacesSkip?: true;
+  fragments?: AiFragment[];
 };
 
 export type AiPageClient = {
+  propose: (recordingId: string, momentId: string, rules: string, part: AiFragment) => Promise<Proposal | null>;
+  confirmCause: (recordingId: string, momentId: string, state: CauseCheckpoint) => Promise<CauseCheckpoint>;
+  listen: (body: AiSave & { trembling: Scan["answer"] }) => Promise<Scan>;
   recordings: () => Promise<AiRecording[]>;
   open: (id: string) => Promise<AiOpen>;
-  save: (body: AiSave) => Promise<void>;
+  save: (body: AiSave) => Promise<AiFragment[] | void>;
   upload: (file: File) => Promise<string>;
 };
 
 export type LoadedMoment = {
-  fragments: ReviewedFragment[];
+  rules: string;
+  checkpoint?: CauseCheckpoint;
+  first_answer?: Scan["answer"];
+  review?: Review;
+  fragments: AiFragment[];
   id: string;
   from: string;
   to: string;
@@ -83,20 +126,58 @@ export const liveClient: AiPageClient = {
   open: async (id) => read<AiOpen>(
     `/api/v2/admin/ai-page/${id}`, await withSessionBearer({ cache: "no-store" })
   ),
+  listen: (body) => read<Scan>(`/api/v2/admin/ai-page/${body.recordingId}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "listen", moment_id: body.momentId, trembling: body.trembling }),
+  }),
+  propose: async (recordingId, momentId, rules, part) => {
+    const response = await fetch(`/api/v2/admin/ai-page/${recordingId}/intervention-proposal`,
+      await withSessionBearer({
+        method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moment_id: momentId, rules_version: rules, fragment_id: part.id }),
+      }));
+    if (response.status === 409 || response.status === 404) throw new StaleFragment();
+    if (!response.ok) throw new Error(String(response.status));
+    const { proposal }: { proposal: Proposal | null } = await response.json();
+    if (proposal === null) return null;
+    if (!proposal || typeof proposal.proposal_id !== "string" || !proposal.proposal_id.trim() ||
+        !["coaching", "rephrase"].includes(proposal.kind) || !proposal.cards ||
+        typeof proposal.text !== "string" || proposal.text !== proposal.cards[proposal.kind] ||
+        Object.entries(proposal.cards).some(([kind, text]) => !["coaching", "rephrase"].includes(kind) ||
+          typeof text !== "string" || !text.trim() || text.length > 320 || text.includes("\0"))) {
+      throw new Error("Invalid proposal");
+    }
+    if (proposal.fragment_id !== part.id || proposal.start_ms !== part.start_ms || proposal.end_ms !== part.end_ms)
+      throw new StaleFragment();
+    return proposal;
+  },
+  confirmCause: async (recordingId, momentId, state) => {
+    const result = await read<{ saved: boolean; checkpoint: CauseCheckpoint }>(`/api/v2/admin/ai-page/${recordingId}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "confirm_cause", moment_id: momentId, current: state.current, single: state.single,
+        fragments: state.fragments.map(({ quote: _quote, ...fragment }) => fragment),
+        review: { choices: state.choices, complete: false },
+      }),
+    });
+    if (!result.saved || result.checkpoint?.current !== state.current) throw new Error("Missing cause");
+    return result.checkpoint;
+  },
   save: async (body) => {
-    const result = await read<{ saved?: boolean }>(`/api/v2/admin/ai-page/${body.recordingId}`, await withSessionBearer({
+    const result = await read<{ saved: boolean; fragments?: AiFragment[] }>(`/api/v2/admin/ai-page/${body.recordingId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         moment_id: body.momentId,
         trembling: body.trembling,
-        // Send the whole review or the legacy single range, never a partial save.
-        ...(body.fragments ? { fragments: body.fragments } : {
-          fragment_start_ms: body.fragmentStartMs, fragment_end_ms: body.fragmentEndMs, cause: body.cause,
-        }),
+        replaces_skip: body.replacesSkip,
+        review: body.review,
+        fragments: body.fragments?.map(({ quote: _quote, ...fragment }) => fragment),
       }),
-    }));
-    if (result?.saved !== true) throw new Error("Missing label receipt");
+    });
+    if (result.saved !== true) throw new Error("Missing save receipt");
+    if (body.fragments && !result.fragments?.length) throw new Error("Missing saved fragments");
+    return result.fragments;
   },
   upload: async (file) => {
     const form = new FormData();
@@ -110,18 +191,19 @@ export const liveClient: AiPageClient = {
 };
 
 export function loadMoment(moment: AiMoment, url: string | null): LoadedMoment {
+  const skipped = moment.trembling === "skip";
   return {
     id: moment.id,
-    fragments: moment.trembling !== "yes" ? [] : (moment.fragments ?? []).flatMap(part => {
-      const label = causeLabel(part.cause);
-      const range = { from: (part.start_ms - moment.start_ms) / 1000, to: (part.end_ms - moment.start_ms) / 1000 };
-      return label ? [{ id: part.id, range, label }] : [];
-    }),
+    rules: moment.rules,
+    fragments: skipped ? [] : moment.fragments ?? [],
+    checkpoint: skipped ? undefined : moment.checkpoint,
+    first_answer: skipped ? undefined : moment.first_answer,
+    review: skipped ? undefined : moment.review,
     from: clock(moment.start_ms),
     to: clock(moment.end_ms),
     start: moment.start_ms / 1000,
     end: moment.end_ms / 1000,
-    label: moment.trembling === "skip" ? "Skip" : moment.trembling === "yes" ? causeLabel(moment.cause) : null,
+    label: skipped ? "Skip" : moment.trembling === "yes" ? causeLabel(moment.cause) : null,
     done: moment.trembling != null,
     url,
   };
