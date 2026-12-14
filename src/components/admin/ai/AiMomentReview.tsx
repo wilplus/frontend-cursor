@@ -72,7 +72,7 @@ export default function AiMomentReview(props: {
   fragments?: AiFragment[];
   review?: Review;
   firstAnswer?: Scan["answer"];
-  onListen?: (answer: "yes" | "no") => Promise<Scan>;
+  onListen?: (answer: "yes" | "no", mark?: Bounds) => Promise<Scan>;
   onSave?: (fragments: AiFragment[], review: Review) => Promise<AiFragment[] | void>;
   onSkip?: () => Promise<void>;
   onNext?: () => Promise<void>;
@@ -207,18 +207,22 @@ export default function AiMomentReview(props: {
   function begin(answer: "yes" | "no") {
     const start = (plan: Scan) => {
       setScan(plan);
-      if (answer === "no") return persist([], {}, false, true);
+      if (answer === "no") return persist([], choices, false, true);
       if (props.fragments?.length && parts.length) go("review");
       else if (parts.length) go("check");
       else if (plan.ranges.length && range.from === 0 && range.to === duration) proposal(plan, 0);
       else {
-        setCurrent(null);
+        // The server returns the original mark even after a timeout or reload.
+        const mark = plan.mark;
+        setCurrent(mark ? { ...mark, cause: "", comment: "", quote: quote(plan, mark) } : null);
+        if (mark) setRange(inRange(mark));
         setSingle(false);
         go("fragment");
       }
     };
     if (!props.onListen) { void start({ answer, words: [], ranges: [] }); return; }
-    void run(async () => { await start(scan ?? await props.onListen!(answer)); });
+    const drawn = answer === "yes" && (range.from > 0 || range.to < duration);
+    void run(async () => { await start(scan ?? await props.onListen!(answer, drawn ? bounds : undefined)); });
   }
 
   function choose(action: "accept" | "reject" | "skip") {
@@ -317,7 +321,7 @@ export default function AiMomentReview(props: {
     const list = parts.filter(x => x.id !== current.id);
     const changed = Object.fromEntries(Object.entries(choices).map(([k,v]) => [k, v === current.id ? "reject" : v]));
     const undo = { part: current, choices };
-    if (single && !list.length) void run(() => persist([], changed, false, true));
+    if (single && !list.length) { setParts([]); setChoices(changed); go("question"); }
     else if (single) void run(async () => { await persist(list, changed, !!props.review?.complete); setRemoved(undo); });
     else { setRemoved(undo); setParts(list); setChoices(changed); go("check"); }
   }
@@ -496,7 +500,7 @@ export default function AiMomentReview(props: {
         <FragmentList key={view} player={player} offset={offset} duration={duration} fragments={parts}
           onReconsider={() => go("question")} checking={view === "check"} onEdit={edit} addedId={addedId}
           onMarked={() => {
-            if (empty) void run(() => persist([], choices, true, true));
+            if (empty) go("question");
             else { setSingle(false); tag(parts[0]); }
           }}
           resume={!!pending.current} onUndo={removed ? undoRemoval : undefined} />

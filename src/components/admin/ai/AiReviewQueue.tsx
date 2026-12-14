@@ -276,8 +276,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           checkpoint={playing.moment.checkpoint}
           firstAnswer={playing.moment.first_answer}
           review={playing.moment.review}
-          onListen={(trembling) => client.listen({
-            recordingId: playing.clip.id, momentId: playing.moment.id, trembling,
+          onListen={(trembling, mark) => client.listen({
+            recordingId: playing.clip.id, momentId: playing.moment.id, trembling, ...(mark && { mark }),
           })}
           onExit={() => setMomentId(null)}
           onSkip={async () => { await saveReview([], "skip"); }}
