@@ -107,7 +107,7 @@ export function FragmentList({ fragments, player, offset, duration, checking, ad
       {secondary()}
       {!checking && <button type="button" className="h-12 px-2 font-medium" onClick={onReconsider}>Trembling?</button>}
       {checking && <button type="button" className="h-12 rounded-full bg-[#151515] px-5 font-medium text-white"
-        onClick={onMarked}>{fragments.length ? "All marked" : "No tremble here"}</button>}
+        aria-keyshortcuts="Meta+Enter" onClick={onMarked}>{fragments.length ? "All marked" : "No tremble here"}</button>}
     </div>
   </section>;
 }
