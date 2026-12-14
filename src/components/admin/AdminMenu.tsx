@@ -81,7 +81,7 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
           {items.map(([href, label, Icon]) => {
             const current = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} title={label} aria-current={current ? "page" : undefined}
+              <Link key={href} href={href} prefetch={false} title={label} aria-current={current ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-2.5 py-2 text-sm font-medium text-muted-foreground no-underline hover:bg-muted hover:text-foreground",
                   current && "bg-muted text-foreground",

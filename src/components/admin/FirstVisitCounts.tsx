@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { useEffect, useState } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -89,7 +90,7 @@ export default function FirstVisitCounts() {
 
   useEffect(() => {
     let live = true;
-    void fetch("/api/v2/admin/first-visit-counts", { cache: "no-store" })
+    void readAdmin("/api/v2/admin/first-visit-counts")
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as Counts;

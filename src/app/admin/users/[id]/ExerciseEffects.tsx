@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { useEffect, useState } from "react";
 
 /* -------------------------------------------------------------------------- */
@@ -44,7 +45,7 @@ export default function ExerciseEffects({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/v2/admin/people/${encodeURIComponent(id)}/practice-effects`, { cache: "no-store" })
+    readAdmin(`/api/v2/admin/people/${encodeURIComponent(id)}/practice-effects`)
       .then((res) => (res.ok ? res.json() : null))
       .then((body: Effects | null) => live && setData(body && Array.isArray(body.exercises) ? body : null))
       .catch(() => live && setData(null));

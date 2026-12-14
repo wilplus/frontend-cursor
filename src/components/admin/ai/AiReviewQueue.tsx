@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { awaitImport } from "@/services/api/trainingCorpus";
 import AiMomentReview from "./AiMomentReview";
+import { useRecordingBuffer } from "./useMomentAudio";
 import {
   liveClient,
   loadMoment,
@@ -31,6 +32,8 @@ type Row = {
   labeled: number;
   total: number;
   moments: LoadedMoment[] | null;
+  playbackExpiresAt?: number;
+  playbackMs?: number;
 };
 
 function rowFrom(recording: AiRecording): Row {
@@ -61,6 +64,7 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
   const file = useRef<HTMLInputElement>(null);
   rowsRef.current = rows;
   const clip = rows.find((row) => row.id === openId);
+  const recording = useRecordingBuffer(openId, clip?.playbackExpiresAt);
   const moment = clip?.moments?.find((item) => item.id === momentId);
   const playing = clip && moment ? { clip, moment } : null;
 
@@ -91,10 +95,15 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
     if (row.moments) return Promise.resolve(row);
     const pending = opening.current.get(row.id);
     if (pending) return pending;
+    // The backend signs for 300 seconds. Start before the request so the
+    // reuse window never includes time spent waiting for the response.
+    const playbackExpiresAt = Date.now() + 300_000;
     const request = client.open(row.id).then((opened) => {
       const moments = opened.moments.map((moment) => loadMoment(moment, opened.playback.url));
       return remember({
         ...row,
+        playbackExpiresAt,
+        playbackMs: opened.playback.duration_ms,
         moments,
         labeled: moments.filter((moment) => moment.done).length,
         total: moments.length,
@@ -255,7 +264,8 @@ export default function AiReviewQueue(props: { client?: AiPageClient }) {
           caption={`${playing.clip.title} · ${playing.moment.from}–${playing.moment.to}`}
           clip={{
             start: playing.moment.start, end: playing.moment.end, url: playing.moment.url,
-            recordingSeconds: playing.clip.lengthMs / 1000,
+            recording,
+            recordingSeconds: Math.max(playing.clip.lengthMs, playing.clip.playbackMs || 0) / 1000,
           }}
           refreshUrl={async () => (await client.open(playing.clip.id)).playback.url}
           busy={busy}

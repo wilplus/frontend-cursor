@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
@@ -70,9 +71,7 @@ export function ProjectDeletionQueue() {
     setBusy("load");
     setError(null);
     try {
-      const response = await fetch("/api/v2/admin/project-deletions", {
-        cache: "no-store",
-      });
+      const response = await readAdmin("/api/v2/admin/project-deletions");
       const body = await readJson<QueueResponse>(response);
       if (!response.ok) {
         setError(body.error ?? `Could not load requests (${response.status}).`);

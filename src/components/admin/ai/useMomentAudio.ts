@@ -1,11 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type MomentClip = {
   start: number;
   end: number;
   url?: string | null;
   recordingSeconds?: number;
+  recording?: ReturnType<typeof useRecordingBuffer>;
 };
+
+// A moment remounts the player. Keep one completed decode in the expanded
+// row's lifetime, bounded by the signed playback link. No shared URL cache.
+export function useRecordingBuffer(id: string | null, expiresAt = 0) {
+  const recording = useMemo(() => ({
+    id, expiresAt, decoded: null as { url: string; buffer: AudioBuffer } | null,
+    output: { current: null as AudioContext | null },
+  }), [id, expiresAt]);
+  useEffect(() => {
+    const timer = setTimeout(() => { recording.decoded = null; }, Math.max(0, expiresAt - Date.now()));
+    return () => {
+      clearTimeout(timer);
+      recording.decoded = null;
+      void recording.output.current?.close();
+      recording.output.current = null;
+    };
+  }, [recording, expiresAt]);
+  return recording;
+}
 
 type Playback = "idle" | "loading" | "playing" | "error";
 
@@ -28,13 +48,14 @@ function peaks(buffer: AudioBuffer, start: number, end: number) {
 }
 
 export function useMomentAudio(clip?: MomentClip, refreshUrl?: () => Promise<string | null>) {
-  const { start = 0, end = 0, url, recordingSeconds } = clip ?? {};
+  const { start = 0, end = 0, url, recordingSeconds, recording } = clip ?? {};
   const [bars, setBars] = useState<number[]>([]);
   const [status, setStatus] = useState<Playback>("idle");
   const [position, setPosition] = useState<number | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const buffer = useRef<AudioBuffer | null>(null);
-  const context = useRef<AudioContext | null>(null);
+  const localContext = useRef<AudioContext | null>(null);
+  const context = recording?.output ?? localContext;
   const source = useRef<AudioBufferSourceNode | null>(null);
   const frame = useRef(0);
   const attempt = useRef(0);
@@ -67,10 +88,18 @@ export function useMomentAudio(clip?: MomentClip, refreshUrl?: () => Promise<str
     const controller = new AbortController();
     async function prepare(address: string) {
       if (!window.OfflineAudioContext || (recordingSeconds ?? end) > 300) return;
-      const response = await fetch(address, { signal: controller.signal });
-      if (!response.ok) throw new Error("Audio request failed");
-      const decoder = new OfflineAudioContext(1, 1, 44100);
-      const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
+      const saved = recording?.decoded;
+      let decoded = saved?.url === address && recording && Date.now() < recording.expiresAt
+        ? saved.buffer : null;
+      if (!decoded) {
+        const response = await fetch(address, { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Audio request failed");
+        const decoder = new OfflineAudioContext(1, 1, 44100);
+        decoded = await decoder.decodeAudioData(await response.arrayBuffer());
+        if (!controller.signal.aborted && recording && Date.now() < recording.expiresAt) {
+          recording.decoded = { url: address, buffer: decoded };
+        }
+      }
       if (controller.signal.aborted || decoded.duration <= start) return;
       buffer.current = decoded;
       setBars(peaks(decoded, start, end));
@@ -86,10 +115,16 @@ export function useMomentAudio(clip?: MomentClip, refreshUrl?: () => Promise<str
       if (node.networkState !== 0) node.load();
       audio.current = null;
       buffer.current = null;
-      void context.current?.close();
-      context.current = null;
+      // Release the device between moments. Only Play resumes it, on a
+      // user gesture. The expanded recording owns and closes its output.
+      if (recording) {
+        void context.current?.suspend().catch(() => {});
+      } else {
+        void context.current?.close();
+        context.current = null;
+      }
     };
-  }, [url, start, end, recordingSeconds, stop]);
+  }, [url, start, end, recordingSeconds, recording, context, stop]);
 
   const play = async (from: number, to: number) => {
     stop(from);

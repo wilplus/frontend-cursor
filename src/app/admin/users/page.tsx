@@ -1,5 +1,6 @@
 "use client";
 
+import { readAdmin } from "@/lib/api/sessionBearer";
 import Link from "next/link";
 import { Search, UserRound, WalletCards } from "lucide-react";
 import {
@@ -104,9 +105,7 @@ function UserDirectory() {
       if (search) params.set("search", search);
 
       try {
-        const response = await fetch(`/api/v2/admin/users?${params}`, {
-          cache: "no-store",
-        });
+        const response = await readAdmin(`/api/v2/admin/users?${params}`);
         const body = await readJson(response);
         if (!response.ok) {
           setError(body.error ?? `Could not load users (${response.status}).`);
@@ -387,6 +386,7 @@ function UserRow({
 
       <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto">
         <Link
+          prefetch={false}
           href={`/admin/users/${encodeURIComponent(user.user_id)}`}
           className="inline-flex items-center justify-center gap-2 rounded-xl border border-foreground/15 px-3 py-2 text-sm font-medium transition-colors hover:bg-foreground/[0.05]"
         >
