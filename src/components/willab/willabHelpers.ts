@@ -1,7 +1,7 @@
 import type { LoungeMessage } from "@/services/api/loungeMessages";
 import type { ChatHistoryEntry } from "@/services/api/chatQuery";
 import { coachWording } from "@/services/api/coachWording";
-import { speakingCoachMessages } from "@/lib/willab/projectChat";
+import { isRetiredReflection, speakingCoachMessages } from "@/lib/willab/projectChat";
 
 /* -------------------------------------------------------------------------- */
 /*  willabHelpers — pure functions shared by the willab surfaces              */
@@ -36,9 +36,10 @@ export function isRetiredStrengthsMessage(
  * omitted from the visible Lounge thread. Keep these checks strict so malformed
  * or unrelated historic messages are never hidden by accident. */
 export function isRetiredLoungeMessage(
-  message: Pick<LoungeMessage, "role" | "kind" | "metadata">
+  message: Pick<LoungeMessage, "role" | "kind" | "metadata">,
+  ownChat?: string | null,
 ): boolean {
-  return isRetiredCoachScheduling(message) || isRetiredStrengthsMessage(message) || (
+  return isRetiredReflection(message, ownChat) || isRetiredCoachScheduling(message) || isRetiredStrengthsMessage(message) || (
     message.role === "bot" &&
     ((message.kind === "cadence" && message.metadata?.beat === 0) ||
       (message.kind === "text" && message.metadata?.note === "human_check") ||

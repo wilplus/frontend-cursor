@@ -40,13 +40,6 @@ export async function getYourWhy(): Promise<YourWhyState> {
   return stateOf(await call("/api/v2/your-why", { method: "GET" }));
 }
 
-/** The Lounge opened: the ask, or the day's why; true when rows were
- *  written, so the caller reloads. */
-export async function yourWhyToday(): Promise<boolean> {
-  const body = (await call("/api/v2/your-why/today", { method: "POST", json: {} })) as { messages?: unknown } | null;
-  return Array.isArray(body?.messages) && body.messages.length > 0;
-}
-
 export async function answerYourWhyAsk(choice: "start" | "not_now"): Promise<boolean> {
   return (await call("/api/v2/your-why/ask", { method: "POST", json: { choice } })) !== null;
 }

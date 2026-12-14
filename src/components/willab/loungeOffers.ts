@@ -28,10 +28,6 @@ export type OfferType =
   | "joke"
   | "feedback_check"
   | "voice_notebook"
-  | "sunday_note"
-  | "life_goals"
-  | "life_goals_quarter"
-  | "life_goals_change"
   | "sales_step"
   | "your_why"
   | "strengths";
@@ -41,10 +37,6 @@ const OFFER_TYPES: readonly OfferType[] = [
   "joke",
   "feedback_check",
   "voice_notebook",
-  "sunday_note",
-  "life_goals",
-  "life_goals_quarter",
-  "life_goals_change",
   "sales_step",
   "your_why",
   "strengths",
@@ -67,21 +59,6 @@ export const OFFER_PROMPT: Record<OfferType, string> = {
   // N411 (signed 2026-11-03): the intro and the three lines are drawn above
   // it (NotebookPrivacy.tsx).
   voice_notebook: "Do you understand the rules and want this feature on?",
-  // The Sunday note as a lens (Will learning plan, step 2; backend N158
-  // L2): the backend writes the case under "We spotted a pattern!" with Not
-  // now | Investigate (services/sunday_note.py); this is only the fallback.
-  sunday_note: "We spotted a pattern!",
-  // Life goals (Will learning plan, step 3; backend N172 M1): asked after
-  // the first # note, Not now | Start. Backend COPY["ask_more"] in
-  // services/life_goals.py; this is only the fallback.
-  life_goals: "One goal today. Say or type your answers.",
-  // The quarter comes back (backend N172 M13, N186): Not now | Start. The
-  // backend writes "{emoji} {step}. Did it move?"; this is only the fallback.
-  life_goals_quarter: "Did it move?",
-  // A note that sounds like a change (backend N172 M14, N191): Not now |
-  // Change. The backend writes the ask quoting the note; this is only the
-  // fallback.
-  life_goals_change: "Change this quarter?",
   sales_step: "Which step did it stall at?",
   // Your why (backend N255 Q1, signed N258): Not now | Start after the first
   // goal. Backend COPY["ask_more"] in services/your_why.py; the fallback.

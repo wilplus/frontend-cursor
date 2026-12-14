@@ -9,7 +9,7 @@ OUTCOME  O1  The open project question keeps its composer, uses contextual
          O3  The accepted bubble and reply are scrolled into view, structured
              replies cannot replace the turn, and stale terminal walk copy is
              rejected as a new answer.
-         O4  The general coach keeps old advice as text and shows the weekly
+         O4  The general coach keeps old advice as text and omits the weekly
              note while project artifacts stay inside the project.
          O5  A hosted chat shows the host's messages and Take feedback in
              one timeline, routes each reply, and opens a new Take in place.
@@ -20,7 +20,7 @@ PROVES   O1 -> "uses backend-owned persistence, keeps authoritative metadata loc
          O2 -> "keeps a refused quick choice once with an explicit recoverable error"
          O3 -> "keeps a structured contextual turn ordered through refresh and scrolls both sides into view"
          O3 -> "does not replay an old terminal walk line as the answer to a new message"
-         O4 -> "keeps old suggested words as text and puts the weekly note in Speaking Coach"
+         O4 -> "keeps old suggested words as text and keeps retired notes out of Speaking Coach"
          O5 -> "answers a selected Take and the waiting host from the same composer"
          O6 -> "opens the project picker from the "+" inside the chat workspace"
 WHY      Founder lock N655, 2026-11-16; release-blocking chat audit,
@@ -614,7 +614,7 @@ describe("typed answer in the main Will/Lounge chat", () => {
     expect(harness.query.mock.calls[0][0].history).toEqual([{ role: "assistant", content: "A deliberate pause helps." }]);
   });
 
-  it("keeps old suggested words as text and puts the weekly note in Speaking Coach", async () => {
+  it("keeps old suggested words as text and keeps retired notes out of Speaking Coach", async () => {
     const doc = "https://www.willpowerlab.com/chat?idealArc=00000000-0000-4000-8000-000000000001";
     harness.rows.push({
       ...QUESTION, client_id: "old-wording", body: `Say it directly.\n\nIdeal Text ${doc}`,
@@ -626,7 +626,7 @@ describe("typed answer in the main Will/Lounge chat", () => {
     await renderLounge(true, true);
     expect(host.textContent).toContain("I recommend the pilot.");
     expect(host.textContent).toContain("Pause before the request.");
-    expect(host.textContent).toContain("A theme for this week is to state your ask early.");
+    expect(host.textContent).not.toContain("A theme for this week is to state your ask early.");
     expect(host.querySelector("[data-coach-wording]")).toBeNull();
     expect(host.querySelector(`a[href="${doc}"]`)).toBeNull();
   });

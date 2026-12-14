@@ -27,7 +27,8 @@ import { publishProjectTrainings, removeProjectTraining } from "@/lib/willab/pro
 import type { TrainingArc } from "@/services/api/trainings";
 
 const api = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), rename: vi.fn(), trainings: vi.fn(), archive: vi.fn(), archiveChat: vi.fn() }));
-vi.mock("@/services/api/ownChats", () => ({
+vi.mock("@/services/api/ownChats", async (original) => ({
+  ...await original<typeof import("@/services/api/ownChats")>(),
   listOwnChats: api.list, createOwnChat: api.create, renameOwnChat: api.rename, giveOwnChatProject: vi.fn(), archiveOwnChat: api.archiveChat,
 }));
 vi.mock("@/services/api/bootPrefetch", () => ({ takeTrainings: api.trainings }));

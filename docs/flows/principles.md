@@ -1,5 +1,7 @@
 # The principles: the Sunday note and life goals
 
+**14 December 2026 · N810.** The Principles section, Sunday notes and life goals are retired. Previous instructions for starting them, generating cards or offering follow-ups are historical. The remaining notebook, Strengths, Your Why, privacy and coaching rules still apply. Owner access, export, erasure, archived requests and cancellation remain available. No stored content moves into another conversation.
+
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
 
 A reflection and cohesion tool: grounding,

@@ -1,21 +1,9 @@
 // @vitest-environment jsdom
 /*
-STORY    As someone with the chat builder's ring, what I type in Principles
-         (or Will's chat, or the speaking chat) is drawn as mine: orange, on
-         the right, like anything I send (the founder's walk-through, 11
-         November 2026: "What are my strengths" in Principles drawn grey on
-         the left, like Will's).
+STORY    As a speaker I can distinguish my messages from Will's even on older rows.
 OUTCOME
-  O1  My own row in Principles is drawn as mine, also one written with an
-      offer's mark (the mark #1391 gave it), which is never drawn as Will's
-      offer; Will's own offer row is still his.
-  O2  What I type in a chat carries only its chat (and, in the speaking
-      chat, its Take), never an offer's mark.
-PROVES   O1 -> "my own words in Principles are mine, on the right"
-         O2 -> loungePlace.test.tsx "N636-2"
-WHY      #1391 marked a row typed in Principles with offer "voice_notebook",
-         and a row with an offer's mark was drawn as Will's offer whoever
-         wrote it.
+  O1  My typed answer stays on my side even when it carries an old offer marker.
+PROVES   O1 -> "my own words in Will are mine, on the right"
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,12 +26,12 @@ import { setOpenPlace } from "./loungePlace";
 
 const at = (minute: number) => `2026-11-11T06:${String(minute).padStart(2, "0")}:00.000Z`;
 const ROWS = [
-  { client_id: "b1", role: "bot", kind: "text", body: "Do you understand the rules and want this feature on?", metadata: { offer: "voice_notebook" }, place: "principles", client_created_at: at(1) },
-  { client_id: "u1", role: "user", kind: "text", body: "What are my strengths", metadata: { place: "principles", offer: "voice_notebook" }, place: "principles", client_created_at: at(2) },
-  { client_id: "u2", role: "user", kind: "text", body: "And my habits", metadata: { place: "principles" }, place: "principles", client_created_at: at(3) },
+  { client_id: "b1", role: "bot", kind: "text", body: "Do you understand the rules and want this feature on?", metadata: { offer: "voice_notebook" }, place: "will", client_created_at: at(1) },
+  { client_id: "u1", role: "user", kind: "text", body: "What are my strengths", metadata: { place: "will", offer: "voice_notebook" }, place: "will", client_created_at: at(2) },
+  { client_id: "u2", role: "user", kind: "text", body: "And my habits", metadata: { place: "will" }, place: "will", client_created_at: at(3) },
 ];
 
-it("my own words in Principles are mine, on the right", async () => {
+it("my own words in Will are mine, on the right", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) =>
@@ -55,7 +43,7 @@ it("my own words in Principles are mine, on the right", async () => {
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
-  setOpenPlace("principles");
+  setOpenPlace("will");
   await act(async () =>
     root.render(
       <LoungeThreadProvider signedIn>

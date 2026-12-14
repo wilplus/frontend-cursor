@@ -8,7 +8,7 @@ import { ConfirmDelete } from "@/components/willab/ProjectRowMenu";
 import { fetchTrainings, type TrainingArc } from "@/services/api/trainings";
 import { unarchiveProject } from "@/services/api/projectArchive";
 import { refreshProjectTrainings } from "@/lib/willab/projectTrainings";
-import { archiveOwnChat, listOwnChats, setOwnChatDeletionRequested, type OwnChat } from "@/services/api/ownChats";
+import { archiveOwnChat, isRetiredSection, listOwnChats, setOwnChatDeletionRequested, type OwnChat } from "@/services/api/ownChats";
 import { changeChatStructure, fetchChatStructure, type ChatStructure } from "@/services/api/chatStructure";
 import {
   cancelProjectDeletion,
@@ -129,7 +129,7 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
     const [list, training, ownChats, oldChats] = await Promise.all([
       fetchTrainings({ includeArchived: true }),
       PROJECT_DELETE_ENABLED ? fetchTrainingConsent() : Promise.resolve(null),
-      listOwnChats().catch(() => null),
+      listOwnChats({ includeRetired: archiveView }).catch(() => null),
       fetchChatStructure().catch(() => null),
     ]);
     setTrainingYes(training?.active === true);
@@ -140,7 +140,7 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
       return;
     }
     setProjects(list.filter((p) => p.topic.trim().length > 0));
-  }, []);
+  }, [archiveView]);
   useEffect(() => { void load(); }, [load]);
 
   function update(arcId: string, change: Partial<TrainingArc>) {
@@ -210,7 +210,7 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
   }
 
   const listedChats = chats.filter((chat) => !chat.arcId && (archiveView
-    ? chat.archived || chat.section === "speaking" && legacy?.coach === "archived" : chat.id === selection.chatId));
+    ? chat.archived || isRetiredSection(chat) || chat.section === "speaking" && legacy?.coach === "archived" : chat.id === selection.chatId));
   const archivedByProject = new Map(chats.filter((chat) => chat.archived && chat.arcId).map((chat) => [chat.arcId, chat]));
   const listedProjects = projects?.filter((project) => archiveView
     ? project.archived || Boolean(project.deletion) || archivedByProject.has(project.arcId) : project.arcId === selection.arcId) ?? [];
@@ -323,9 +323,9 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
       {listedChats.length || legacyRows.length ? (
         <ul className="mt-3 divide-y divide-border">
           {listedChats.map((chat) => (
-            <ArchivedConversation key={chat.id} title={chat.title} failed={rowFailed === chat.id}
+            <ArchivedConversation key={chat.id} title={archiveChatTitle(chat)} failed={rowFailed === chat.id}
               archived={archiveView || chat.archived}
-              onRestore={chat.deletionRequested || !(archiveView || chat.archived) ? undefined : () => void run(chat.id, () => restoreChat(chat))}
+              onRestore={isRetiredSection(chat) || chat.deletionRequested || !(archiveView || chat.archived) ? undefined : () => void run(chat.id, () => restoreChat(chat))}
               action={chat.deletionRequested === undefined ? undefined : chat.deletionRequested
                 ? { label: chatCopy.cancel, onClick: () => void run(chat.id, () => requestChatDelete(chat, false)) }
                 : { label: chatCopy.request, onClick: () => setConfirmingChat(chat) }}
@@ -339,7 +339,7 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
       ) : null}
       {confirmingChat ? (
         <ConfirmDelete
-          copy={{ title: chatCopy.title(confirmingChat.title), body: chatCopy.body, confirmLabel: chatCopy.request }}
+          copy={{ title: chatCopy.title(archiveChatTitle(confirmingChat)), body: chatCopy.body, confirmLabel: chatCopy.request }}
           onCancel={() => setConfirmingChat(null)}
           onDelete={() => requestChatDelete(confirmingChat, true)}
         />
@@ -357,6 +357,10 @@ export default function ProjectsCard({ selection, onChanged }: { selection: Chat
       ) : null}
     </section>
   );
+}
+
+function archiveChatTitle(chat: OwnChat): string {
+  return !chat.title && isRetiredSection(chat) ? "Principles" : chat.title;
 }
 
 function ArchivedConversation({ title, failed, onRestore, action, status, archived = true }: {

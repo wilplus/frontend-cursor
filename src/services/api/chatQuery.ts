@@ -116,8 +116,6 @@ export interface ChatQueryResponse {
   suggested_action?: "trainings" | "record_again" | null;
   /** Project-boundary replies sometimes require a deliberate pair of choices. */
   suggested_actions?: string[];
-  /** Explicit, versioned product destination. Copy never controls routing. */
-  product_action?: import("@/lib/productDiscovery").ProductAction;
   /** The Lounge offer the chat opened this turn ("whatsapp", "install"),
    *  signed-in only. The backend already stored its bubble after the reply. */
   offer?: string | null;

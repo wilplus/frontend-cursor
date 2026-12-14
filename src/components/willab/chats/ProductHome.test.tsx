@@ -26,12 +26,14 @@ const api = vi.hoisted(() => ({
   archiveOwnChat: vi.fn(),
 }));
 const pdf = vi.hoisted(() => ({ page: vi.fn() }));
+vi.mock("../useUserId", () => ({ useUserId: () => "speaker" }));
 vi.mock("@/services/api/trainings", () => ({ fetchTrainings: api.fetchTrainings }));
 vi.mock("@/services/api/bootPrefetch", () => ({ takeTrainings: api.takeTrainings }));
 vi.mock("@/services/api/projectArchive", () => ({ archiveProject: api.archiveProject }));
 vi.mock("@/services/api/projectDeletion", () => ({ requestProjectDeletion: api.requestProjectDeletion }));
 vi.mock("@/services/api/projectRename", () => ({ renameProject: api.renameProject }));
-vi.mock("@/services/api/ownChats", () => ({
+vi.mock("@/services/api/ownChats", async (original) => ({
+  ...await original<typeof import("@/services/api/ownChats")>(),
   listOwnChats: api.listOwnChats,
   archiveOwnChat: api.archiveOwnChat,
   createOwnChat: vi.fn(),
@@ -48,7 +50,7 @@ vi.mock("../pdfSlides", () => ({
 }));
 
 import ProductHome, { OwnChatList } from "./ProductHome";
-import { setOpenOwnChat } from "./loungePlace";
+import { openOwnChatNow, setOpenOwnChat } from "./loungePlace";
 import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 
 const arc = (
@@ -94,6 +96,7 @@ class TestIntersectionObserver implements IntersectionObserver {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -157,6 +160,36 @@ describe("Personal chat list", () => {
       await act(async () => root.render(null));
       setOpenOwnChat(null);
       sessionStorage.removeItem(selectionKey);
+    }
+  });
+
+  it("ignores an old default Principles selection while keeping user titles, projects and renamed chats", async () => {
+    const key = "willab.selected-personal-chat:speaker";
+    const original = { id: "retired", title: "Principles", section: "principles", arcId: null };
+    sessionStorage.setItem(key, original.id);
+    setOpenOwnChat(original.id);
+    api.listOwnChats.mockResolvedValue([
+      original,
+      { ...original, id: "empty", title: "" },
+      { ...original, id: "ordinary", section: null },
+      { ...original, id: "renamed", title: "My old notes" },
+      { ...original, id: "linked", arcId: "linked-project" },
+      { ...original, id: "archived", archived: true },
+    ]);
+    const open = vi.fn();
+    try {
+      await act(async () => root.render(<ProductHome activeChat="coach" resumeChat
+        knownProjects={[arc("linked-project", "Pitch")]} onOpenProject={vi.fn()} onOpenSpeaking={open} />));
+      const rows = [...host.querySelectorAll<HTMLButtonElement>("[data-chat-row]")];
+      expect(rows.map(row => row.dataset.chatRow)).toEqual(["ordinary", "renamed", "linked"]);
+      expect(openOwnChatNow()).toBe("ordinary");
+      expect(sessionStorage.getItem(key)).toBe("ordinary");
+      expect(open).not.toHaveBeenCalled();
+      expect(api.archiveOwnChat).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root.render(null));
+      setOpenOwnChat(null);
+      sessionStorage.removeItem(key);
     }
   });
 

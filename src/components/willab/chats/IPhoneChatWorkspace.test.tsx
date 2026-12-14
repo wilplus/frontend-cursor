@@ -39,8 +39,6 @@ vi.mock("@/services/api/chatMessageSearch", () => ({ searchChatMessages: history
 const { logout } = vi.hoisted(() => ({ logout: vi.fn() }));
 vi.mock("@/hooks/useAppMenuData", () => ({ useAppMenuData: () => ({
   authState: "signed_in", userName: "Ada", userEmail: "ada@example.com", tokensLabel: "100",
-  productMenu: [{ product: "voice", href: "/voice-album", label: "Voice" }],
-  lifeMenu: [{ key: "community", href: "https://example.com/community", label: "Community", external: true }],
   logout, loggingOut: false,
 }) }));
 vi.mock("next/navigation", async original => ({ ...await original<typeof import("next/navigation")>(), usePathname: () => "/chat" }));
@@ -91,9 +89,10 @@ it("opens the account actions above Language without a second menu", async () =>
     const language = panel.querySelector('[role="group"][aria-label="Language"]')!;
     const links = Array.from(panel.querySelectorAll("a[href]"));
     expect(links.map(link => link.getAttribute("href"))).toEqual([
-      "/profile", "/account/data-consent", "/dashboard/pricing", "/voice-album", "https://example.com/community",
-      "/about", "/blog", "/terms",
+      "/account/data-consent", "/dashboard/pricing",
+      "/about", "/blog", "/privacy",
     ]);
+    expect(links.find(link => link.textContent === "Privacy")?.getAttribute("href")).toBe("/privacy");
     const signOut = Array.from(panel.querySelectorAll("button")).find(button => button.textContent === "Sign out")!;
     for (const action of [...links, signOut]) {
       expect(action.compareDocumentPosition(language) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -154,7 +153,11 @@ it("shows local results during a slow search and takes Language to its choices",
     await act(async () => vi.advanceTimersByTime(210));
     expect(historySearch).toHaveBeenCalledWith("język", null);
     expect(buttons().some(b => b.textContent === "Język")).toBe(true);
-    await act(async () => resolve({ hits: [{ id: "older", chat: "room", text: "starsza wiadomość" }], next_cursor: null }));
+    await act(async () => resolve({ hits: [
+      { id: "older", chat: "room", text: "starsza wiadomość" },
+      { id: "from-cache", chat: "retired", text: "hidden archived words" },
+    ], next_cursor: null }));
+    expect(host.textContent).not.toContain("hidden archived words");
     expect(buttons().some(b => b.textContent?.includes("starsza wiadomość"))).toBe(true);
     await act(async () => buttons().find(b => b.textContent === "Język")!.click());
     expect(document.activeElement).toBe(host.querySelector('[role="group"][aria-label="Język"]'));

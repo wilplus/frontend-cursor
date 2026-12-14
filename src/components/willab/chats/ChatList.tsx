@@ -9,7 +9,8 @@ import { chatIsNew, isNewSince, markChatOpened } from "./chatOpened";
 import { listTime, timeOf } from "./chatTime";
 import { openSetupFromNote, useKnownSetup } from "./hostsetup/hostSetupDoor";
 import { useHostWork } from "./hostsetup/hostWork";
-import { PLACE_TITLES, PRINCIPLES_OPENING, inPlace, type LoungePlace } from "./loungePlace";
+import { isRetiredReflection } from "@/lib/willab/projectChat";
+import { PLACE_TITLES, inPlace, type LoungePlace } from "./loungePlace";
 import { W as HOST_WORDS } from "./hostsetup/hostSetupCopy";
 import { ADD_SHEET_TITLE, SETUP_NOTE, SET_THEM, answersOf, asksYouAbout, joinedThanks } from "./joinCopy";
 import { AddSomeoneSheet } from "./AddSomeoneSheet";
@@ -364,6 +365,7 @@ const WILL_LINE_KINDS: ReadonlySet<LoungeKind> = new Set<LoungeKind>(["text", "j
 export function willNewest(messages: readonly LoungeMessage[]): LoungeMessage | null {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
+    if (isRetiredReflection(message)) continue;
     if (message.role !== "system" && WILL_LINE_KINDS.has(message.kind) && message.body.trim()) return message;
   }
   return null;
@@ -375,7 +377,7 @@ export function willNewest(messages: readonly LoungeMessage[]): LoungeMessage | 
  *  seen. Outside the Lounge's thread the row is as it was: no line. */
 function useWillRow(willOpen: boolean, back: boolean, place: LoungePlace | null = null): { preview: string; isNew: boolean } {
   const thread = useLoungeThreadMaybe();
-  // One of the three chats (N636 item 1): its own rows, seen on its own.
+  // One of the chats (N636 item 1): its own rows, seen on its own.
   const messages = thread?.messages ?? [];
   const newest = willNewest(place ? messages.filter((m) => inPlace(m, place)) : messages);
   const at = newest?.client_created_at ?? null;
@@ -435,7 +437,7 @@ export default function ChatList({
    *  nothing below the ring `chat_builder`. */
   setupRows?: ReactNode;
   /** Which of Will's chats is open over the list (its row's line is then
-   *  seen): "will", or for the ring the speaking chat or Principles. */
+   *  seen): "will", or for the ring the speaking chat. */
   willOpen?: LoungePlace | null | boolean;
   /** The row you just came back from, lit for a moment ("will" for Will's). */
   cameFrom?: string | null;
@@ -443,7 +445,7 @@ export default function ChatList({
    *  Will's, marked new until it is opened (backend N357, N360). */
   joined?: string | null;
   onOpenWill: () => void;
-  /** The ring's speaking chat and Principles (N636 item 1). */
+  /** The ring's speaking chat (N636 item 1). */
   onOpenPlace?: (place: LoungePlace) => void;
   /** Whether the chat builder's ring answers, for the door. */
   onRing?: (ring: boolean) => void;
@@ -463,20 +465,6 @@ export default function ChatList({
   const work = useHostWork(false);
   useEffect(() => onRing?.(work.ring), [onRing, work.ring]);
   const speaking = useWillRow(opened === "speaking", cameFrom === "speaking", work.ring ? "speaking" : null);
-  const principles = useWillRow(opened === "principles", cameFrom === "principles", work.ring ? "principles" : null);
-  const placeRow = (place: "speaking" | "principles", seen: { preview: string; isNew: boolean }) => (
-    <ChatListRow
-      id={place}
-      circle={<WillMark />}
-      title={PLACE_TITLES[place]}
-      // Principles' opening line until something else is written there (N640).
-      preview={seen.preview || (place === "principles" ? PRINCIPLES_OPENING : "")}
-      isNew={seen.isNew}
-      pinned
-      cameFrom={cameFrom === place}
-      onOpen={() => onOpenPlace?.(place)}
-    />
-  );
   const pinnedRow = usePinnedRow(work.ring, will.preview);
   const row = (chat: Chat, justJoined = false) => (
     <ChatListRow
@@ -513,9 +501,18 @@ export default function ChatList({
         cameFrom={cameFrom === WILL_CHAT}
         onOpen={onOpenWill}
       />
-      {/* The speaking chat and Principles, pinned under Will (N636 item 1). */}
-      {work.ring && onOpenPlace ? placeRow("speaking", speaking) : null}
-      {work.ring && onOpenPlace ? placeRow("principles", principles) : null}
+      {work.ring && onOpenPlace ? (
+        <ChatListRow
+          id="speaking"
+          circle={<WillMark />}
+          title={PLACE_TITLES.speaking}
+          preview={speaking.preview}
+          isNew={speaking.isNew}
+          pinned
+          cameFrom={cameFrom === "speaking"}
+          onOpen={() => onOpenPlace("speaking")}
+        />
+      ) : null}
       {work.ring ? null : coachRow}
       {setupRows}
       {chats.filter((chat) => chat.inquiry).map((chat) => row(chat))}

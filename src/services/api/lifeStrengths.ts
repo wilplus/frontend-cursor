@@ -27,18 +27,6 @@ async function call(path: string, init: Parameters<typeof bffFetch>[1]): Promise
   }
 }
 
-export async function getStrengths(): Promise<Strengths> {
-  const body = (await call("/api/v2/strengths", { method: "GET" })) as Partial<Strengths> | null;
-  if (!body) return { enabled: false, kept: [], archived: [] };
-  return { enabled: true, kept: body.kept ?? [], archived: body.archived ?? [] };
-}
-
-/** The Lounge opened: the strength before a talk; true when rows were written. */
-export async function strengthsToday(): Promise<boolean> {
-  const body = (await call("/api/v2/strengths/today", { method: "POST", json: {} })) as { messages?: unknown } | null;
-  return Array.isArray(body?.messages) && body.messages.length > 0;
-}
-
 export async function getSuggestion(id: string): Promise<Suggestion | null> {
   return (await call(`/api/v2/strengths/${encodeURIComponent(id)}`, { method: "GET" })) as Suggestion | null;
 }
@@ -49,9 +37,4 @@ export async function answerStrengthAsk(id: string, choice: "look" | "not_now"):
 
 export async function decideStrength(id: string, choice: "accept" | "edit" | "not_now", text?: string): Promise<boolean> {
   return (await call(`/api/v2/strengths/${encodeURIComponent(id)}/decide`, { method: "POST", json: { choice, text } })) !== null;
-}
-
-export async function archiveStrength(id: string): Promise<Strengths | null> {
-  const body = (await call(`/api/v2/strengths/${encodeURIComponent(id)}/archive`, { method: "POST", json: {} })) as Partial<Strengths> | null;
-  return body ? { enabled: true, kept: body.kept ?? [], archived: body.archived ?? [] } : null;
 }

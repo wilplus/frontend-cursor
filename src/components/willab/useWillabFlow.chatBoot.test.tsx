@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 /*
 STORY    As a speaker opening the chat, I want my conversation drawn before
-         the menu's side lookups (the wallet, the Life gate, the product
-         discoveries) go out, so that the chat appears fast (founder
+         the wallet lookup goes out, so that the chat appears fast (founder
          2026-10-16, chatBoot.ts).
 OUTCOME
   O1  The menu drawn with the chat while it opens waits for the thread to

@@ -4,25 +4,22 @@ STORY    As a speaker, I want Will to show me a strength my notes keep showing, 
 OUTCOME
   O1  Look opens the lens: the notes it came from with their days, "Will suggests a strength:", then Accept, Edit or Not now; Accept or my own words keep it ("Noted. Added to your strengths.") (backend N241 N2).
   O2  Not now on the ask keeps nothing and opens nothing (N2).
-  O3  "That's your 💪 … again." takes me to that strength on the Life Panel (N3).
 PROVES   O1 -> Look shows the notes, and I keep the strength in my words
          O2 -> Not now keeps nothing
-         O3 -> the strength again links to the Life Panel
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
-  strengthsToday: vi.fn(),
   getSuggestion: vi.fn(),
   answerStrengthAsk: vi.fn(),
   decideStrength: vi.fn(),
 }));
 vi.mock("@/services/api/lifeStrengths", () => api);
-vi.mock("@/services/api/lifeGoals", () => ({ transcribeAnswer: vi.fn() }));
+vi.mock("@/services/api/willQuestion", () => ({ transcribeChatAnswer: vi.fn() }));
 
-import { StrengthAgainBubble, strengthAskOf, useStrengths } from "./LoungeStrengths";
+import { strengthAskOf, useStrengths } from "./LoungeStrengths";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -30,14 +27,13 @@ let strengths: ReturnType<typeof useStrengths>;
 const reload = vi.fn(async () => undefined);
 
 function Harness() {
-  strengths = useStrengths({ signedIn: true, reload });
+  strengths = useStrengths({ reload });
   return strengths.lens;
 }
 
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  api.strengthsToday.mockResolvedValue(false);
   api.answerStrengthAsk.mockResolvedValue(true);
   api.decideStrength.mockResolvedValue(true);
   api.getSuggestion.mockResolvedValue({
@@ -107,14 +103,5 @@ describe("strengths lens", () => {
     expect(api.answerStrengthAsk).toHaveBeenCalledWith("s1", "not_now");
     expect(api.getSuggestion).not.toHaveBeenCalled();
     expect(api.decideStrength).not.toHaveBeenCalled();
-  });
-
-  it("the strength again links to the Life Panel", async () => {
-    await act(async () =>
-      root.render(createElement(StrengthAgainBubble, { body: "That's your 💪 Calm when it goes wrong again.", strengthId: "s1" })),
-    );
-    const link = document.querySelector("a[data-strength-again]");
-    expect(link?.getAttribute("href")).toBe("/panel/strengths?open=s1");
-    expect(link?.textContent).toContain("That's your 💪 Calm when it goes wrong again.");
   });
 });

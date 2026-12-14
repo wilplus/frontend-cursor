@@ -22,8 +22,8 @@ import { refreshProjectTrainings, subscribeToProjectTrainings } from "@/lib/will
 import { LOUNGE_THREAD_MERGED_EVENT, OWN_CHAT_TITLED_EVENT } from "@/lib/funnel/loungeLocalThread";
 import { COACH_PANEL_COPY } from "@/lib/willab/coachPanelCopy";
 import type { PendingProjectTake } from "../usePendingProjectTakes";
-import { archiveOwnChat, createOwnChat, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
-import { PLACE_TITLES, setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
+import { archiveOwnChat, createOwnChat, isRetiredSection, listOwnChats, renameOwnChat, type OwnChat } from "@/services/api/ownChats";
+import { setOpenOwnChat, setOpenOwnChatTitle, useOpenOwnChat, useOwnChatForProject, useRenameAsk } from "./loungePlace";
 import { LoadingBubble } from "../LoadingState";
 import { useWorkspaceSidebar } from "./ChatWorkspace";
 import { useIPhoneChatRows } from "./IPhoneChatRows";
@@ -206,7 +206,8 @@ function sidebarOwnChats(ownChats: OwnChat[] | null, projects: readonly Training
   const ownWithProject = ownChats?.map((chat) => selectedOwner === chat.id && selectedProject
     ? { ...chat, arcId: selectedProject } : chat) ?? [];
   const visibleOwnChats: SidebarChat[] = ownWithProject.filter((chat) =>
-    isActiveOwnChat(chat, projects, layout) || (!chat.archived && pendingProjects.some((take) => take.chatId === chat.id)));
+    !chat.archived && !isRetiredSection(chat) &&
+    (isActiveOwnChat(chat, projects, layout) || pendingProjects.some((take) => take.chatId === chat.id)));
   if (ownChats) {
     const linked = new Set(ownWithProject.map((chat) => chat.arcId));
     for (const project of projects) {
@@ -219,7 +220,6 @@ function sidebarOwnChats(ownChats: OwnChat[] | null, projects: readonly Training
 }
 
 function isActiveOwnChat(chat: OwnChat, projects: readonly TrainingArc[], layout: ChatStructure | null): boolean {
-  if (chat.archived) return false;
   if (chat.section === "speaking" && layout && layout.coach !== "active") return false;
   // The chats list retains the chat's identity when the active projects feed
   // drops an archived project. A linked chat still needs an active project.
@@ -245,7 +245,6 @@ function ChatListStatus({ status, locale, onRetry }: { status: Status; locale: U
 /** Its name in the person's language while it keeps the name it started with. */
 function ownChatTitle_(chat: OwnChat, locale: UiLocale): string {
   if (chat.section === "speaking" && ["Speaking coach", "New chat"].includes(chat.title)) return uiText(locale, "newChat");
-  if (chat.section && chat.title === PLACE_TITLES[chat.section]) return PLACE_TITLES[chat.section];
   return chat.title;
 }
 

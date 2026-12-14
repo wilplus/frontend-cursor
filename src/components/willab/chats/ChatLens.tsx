@@ -6,19 +6,9 @@ import WalkStage from "../walk/WalkStage";
 import { ConversationBubble } from "./TakeConversation";
 import OverlayCloseButton from "../OverlayCloseButton";
 import { TypingGlyph } from "../TypingDots";
-import type { Item } from "../LoungeLifeGoals";
+import type { Item } from "../LensControls";
 
-/* -------------------------------------------------------------------------- */
-/*  A lens, in the chat (backend N691 item 5).                                */
-/*                                                                            */
-/*  Strengths, life goals, "your why" and the Sunday note were each a script  */
-/*  in a screen of its own: Will says, the dock asks, the answer lands as the */
-/*  speaker's bubble. In the chat the same script runs in the thread: Will's  */
-/*  lines, answers and choices are bubbles at its end. An input step reuses  */
-/*  the composer slot. The conversation stays in the                          */
-/*  thread after it closes. Where there is no chat (the Life Panel's pages),  */
-/*  the lens keeps its own frame.                                             */
-/* -------------------------------------------------------------------------- */
+// Strengths and Your Why share the chat composer for input steps.
 
 /** The thread's end, where a lens's bubbles go (Lounge.tsx). */
 export const CHAT_LENS_THREAD = "data-chat-lens-thread";

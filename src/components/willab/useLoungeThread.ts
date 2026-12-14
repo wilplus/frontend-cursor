@@ -17,7 +17,6 @@ import {
   mergeLocalLoungeThreadToServer,
   loadLocalLoungeThread,
 } from "@/lib/funnel/loungeLocalThread";
-import { announceDiscoveriesFromPersistedMessages } from "@/lib/productDiscovery";
 import { takeLoungeHistory } from "@/services/api/bootPrefetch";
 import { markChatBootSettled } from "@/lib/chatBoot";
 import { clearPendingChatConversation, clearPendingChatTurns } from "@/lib/willab/chatTurnOutbox";
@@ -230,7 +229,7 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
       reading = false;
       if (cancelled || chatRef.current !== chat) return;
       // The first read has come back, answered or not: the reads that
-      // waited for it may start (the wallet chip, the menu's gates, the
+      // waited for it may start (the wallet chip and the
       // guest claim — chatBoot.ts), as they always did.
       if (misses === 0) markChatBootSettled();
       if (at < lastPage.current) {
@@ -250,7 +249,6 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
       }
       stop();
       lastPage.current = at;
-      announceDiscoveriesFromPersistedMessages(page.messages);
       setMessages(withKept(page.messages, at));
       setHasMore(page.has_more);
       oldestCursorRef.current = page.oldest_cursor;
@@ -293,8 +291,7 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
         const operation = (async () => {
           try {
             if (signedIn) {
-              const persisted = await appendLoungeMessages([msg]);
-              announceDiscoveriesFromPersistedMessages(persisted);
+              await appendLoungeMessages([msg]);
             } else {
               appendLocalLoungeMessage(msg, { requireStorage: true });
             }
@@ -369,7 +366,6 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
       const page = await fetchLoungeHistory({ before: cursor, ...(readingRoom ?? { chat: null }) });
       if (page.failed || chatRef.current !== readingRoom || olderRequest.current !== request || oldestCursorRef.current !== cursor) return;
       expanded.current = true;
-      announceDiscoveriesFromPersistedMessages(page.messages);
       if (page.messages.length > 0) beforePrepend?.();
       // Older page is ASC; prepend ahead of the current window.
       const ids = new Set(page.messages.map((m) => m.client_id));
@@ -405,7 +401,6 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
     // A failed read never wipes the chat: what is on screen stays.
     if (page.failed || chatRef.current !== readingChat || at < lastPage.current) return;
     lastPage.current = at;
-    announceDiscoveriesFromPersistedMessages(page.messages);
     const previous = messagesRef.current;
     const start = page.messages[0]?.client_id;
     const overlap = start ? previous.findIndex(message => message.client_id === start) : -1;
@@ -454,7 +449,6 @@ export function useLoungeThread(signedIn: boolean, hosted: string | null = null,
     const at = startRead();
     const page = await fetchLoungeHistory(room ?? undefined);
     if (page.failed || chatRef.current !== room) return;
-    announceDiscoveriesFromPersistedMessages(page.messages);
     setMessages(withKept(page.messages, at));
     setHasMore(page.has_more);
     oldestCursorRef.current = page.oldest_cursor;

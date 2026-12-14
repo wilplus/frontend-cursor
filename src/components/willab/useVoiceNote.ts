@@ -19,7 +19,7 @@ import { hushVoices } from "@/lib/willab/oneVoice";
 /*  nothing here touches a Take.                                              */
 /*                                                                            */
 /*  The notebook's notes (``notebook: true``) show the wave first, and the    */
-/*  words follow (backend N194, N199); the life goals lens records as before. */
+/*  words follow (backend N194, N199); the chat uses the final audio.        */
 /*                                                                            */
 /*  The wave: the mic's level, read on the phone every 140 ms, so the note    */
 /*  shows at once that it hears. The words: a second recorder on the same    */

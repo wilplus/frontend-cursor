@@ -35,8 +35,6 @@ export default function SiteHeader() {
           authState={menu.authState}
           userEmail={menu.userEmail}
           tokensLabel={menu.tokensLabel}
-          lifeMenu={menu.lifeMenu}
-          productMenu={menu.productMenu}
           onLogout={menu.logout}
           loggingOut={menu.loggingOut}
           labHref="/chat"

@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { dayLabel, LIFE_GOALS_COPY as LG } from "@/lib/willab/lifeGoals";
-import { afterChatBoot } from "@/lib/chatBoot";
-import { askWhenLoungeOpens } from "./loungeOpenAsks";
+import { dayLabel, LENS_COPY as COPY } from "@/lib/willab/lensCopy";
 import {
   answerYourWhyAsk,
   changeYourWhy,
@@ -12,11 +9,10 @@ import {
   getYourWhy,
   saveYourWhy,
   WHY_LINES,
-  yourWhyToday,
   type WhyLine,
   type YourWhyState,
 } from "@/services/api/yourWhy";
-import { Closed, DockColumn, EditorDock, LensFrame, script, WordsDock, type Item, type Script, type Ui } from "./LoungeLifeGoals";
+import { Closed, DockColumn, EditorDock, LensFrame, script, WordsDock, type Item, type Script, type Ui } from "./LensControls";
 import ChatLens from "./chats/ChatLens";
 import { WalkLink, WalkPill } from "./walk/WalkFooter";
 
@@ -69,7 +65,7 @@ function Draft({ line, text, quote }: { line: WhyLine; text: string; quote: stri
         {WHY_COPY.mark[line]} {text}
       </b>
       <span className="mt-1 block text-[13.5px] leading-[1.4] text-muted-foreground">
-        {LG.from} “{quote}”
+        {COPY.from} “{quote}”
       </span>
     </>
   );
@@ -79,12 +75,12 @@ async function acceptOrEdit(s: Script, text: string): Promise<string> {
   for (;;) {
     const choice = await s.ask<"accept" | "edit">((done) => (
       <DockColumn>
-        <WalkPill action={{ label: LG.accept, onClick: () => done("accept") }} />
-        <WalkPill outline action={{ label: LG.edit, onClick: () => done("edit") }} />
+        <WalkPill action={{ label: COPY.accept, onClick: () => done("accept") }} />
+        <WalkPill outline action={{ label: COPY.edit, onClick: () => done("edit") }} />
       </DockColumn>
     ));
     if (choice === "accept") {
-      await s.me(LG.accept);
+      await s.me(COPY.accept);
       return text;
     }
     const edited = await s.askWords<string | null>((done) => (
@@ -103,11 +99,11 @@ async function sit(s: Script, reload: () => Promise<unknown>): Promise<void> {
   for (const line of WHY_LINES) {
     await s.say(WHY_COPY.question[line]);
     const said = await s.askWords<string | null>((done) => <WordsDock onAnswer={done} />);
-    await s.me(said ?? LG.skip);
+    await s.me(said ?? COPY.skip);
     answers[line] = said;
   }
   if (!WHY_LINES.some((line) => answers[line])) {
-    await s.say(LG.nothing);
+    await s.say(COPY.nothing);
     return;
   }
   const drafts = await draftYourWhy(answers);
@@ -115,7 +111,7 @@ async function sit(s: Script, reload: () => Promise<unknown>): Promise<void> {
   for (const line of WHY_LINES) {
     const draft = drafts?.[line];
     if (!draft) continue;
-    await s.say(LG.draftLead, <Draft key={line} line={line} text={draft.line} quote={draft.quote} />);
+    await s.say(COPY.draftLead, <Draft key={line} line={line} text={draft.line} quote={draft.quote} />);
     kept[line] = await acceptOrEdit(s, draft.line);
   }
   if (!Object.keys(kept).length || !(await saveYourWhy(kept))) return;
@@ -129,18 +125,18 @@ async function changeLine(s: Script, state: YourWhyState, line: WhyLine, reload:
   const now = state.lines[line] ?? "";
   await s.say(
     <>
-      {LG.now} <b>{now}</b>
+      {COPY.now} <b>{now}</b>
     </>,
-    LG.shouldSay,
+    COPY.shouldSay,
   );
   const text = await s.askWords<string | null>((done) => (
-    <EditorDock value={now} label={LG.keepChange} onKeep={done} onBack={() => done(null)} />
+    <EditorDock value={now} label={COPY.keepChange} onKeep={done} onBack={() => done(null)} />
   ));
   if (!text) return;
   await s.me(text);
   const after = await changeYourWhy(line, text);
   if (!after) return;
-  await s.say(LG.changedOn(dayLabel(new Date().toISOString().slice(0, 10))), <WhyCard key="after" lines={after.lines} />);
+  await s.say(COPY.changedOn(dayLabel(new Date().toISOString().slice(0, 10))), <WhyCard key="after" lines={after.lines} />);
   await reload();
 }
 
@@ -160,7 +156,6 @@ function YourWhyLens({
   const [dock, setDock] = useState<ReactNode>(null);
   const run = useRef(0);
   const seq = useRef(0);
-  const fast = useRef(false);
   const nonce = open?.nonce;
 
   useEffect(() => {
@@ -174,10 +169,9 @@ function YourWhyLens({
       typing: (on) => run.current === id && setTyping(on),
       dock: (node) => run.current === id && setDock(node),
       alive: () => run.current === id,
-      fast,
     };
     const s = script(ui);
-    const close = <DockColumn><WalkPill action={{ label: LG.close, onClick: onClose }} /></DockColumn>;
+    const close = <DockColumn><WalkPill action={{ label: COPY.close, onClick: onClose }} /></DockColumn>;
     const flow = open.mode === "change" ? changeLine(s, state, open.line, reload) : sit(s, reload);
     void flow
       .then(() => ui.dock(close))
@@ -200,40 +194,12 @@ function YourWhyLens({
 
 /** Your why for the Lounge (and the Goals screen, with ``lounge: false``):
  *  whether it is on, the ask's answer, the first open of the day, the lens. */
-export function useYourWhy({
-  signedIn,
-  reload,
-  lounge = true,
-}: {
-  signedIn: boolean;
-  reload: () => Promise<unknown>;
-  lounge?: boolean;
-}) {
+export function useYourWhy({ reload }: { reload: () => Promise<unknown> }) {
   const [state, setState] = useState<YourWhyState | null>(null);
   const [open, setOpen] = useState<(WhyOpen & { nonce: number }) | null>(null);
   const refresh = useCallback(async () => {
     setState(await getYourWhy());
   }, []);
-  useEffect(() => {
-    if (!signedIn) return;
-    // In the Lounge nothing on screen needs it before the thread has painted
-    // (a lens reads again as it opens); the Goals screen reads at once.
-    if (!lounge) {
-      void refresh();
-      return;
-    }
-    return afterChatBoot(() => void refresh());
-  }, [signedIn, refresh, lounge]);
-
-  // The Lounge opened: the ask, or the day's why (Q3, Q4), once the thread
-  // has painted (loungeOpenAsks.ts).
-  useEffect(() => {
-    if (!signedIn || !lounge) return;
-    return askWhenLoungeOpens(yourWhyToday, reload);
-    // Once per opening of the Lounge.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
-
   const openLens = useCallback(
     (spec: WhyOpen) => {
       void refresh().then(() => setOpen({ ...spec, nonce: Date.now() }));
@@ -248,8 +214,6 @@ export function useYourWhy({
   }
 
   return {
-    enabled: state?.enabled === true,
-    state,
     openLens,
     answerAsk: (choice: "start" | "not_now") => void answerAsk(choice),
     lens: (
@@ -258,7 +222,6 @@ export function useYourWhy({
         state={state}
         onClose={() => {
           setOpen(null);
-          void refresh();
         }}
         reload={async () => {
           await refresh();
@@ -298,49 +261,5 @@ export function YourWhyBubble({ body, onOpen }: { body: string; onOpen: () => vo
         </span>
       </button>
     </div>
-  );
-}
-
-/** The Life Panel's Goals screen: the three lines above Life goals, each a
- *  row with › that opens the lens over the panel on that line (Q5). Nothing
- *  before they are set. */
-export function YourWhyLines() {
-  const why = useYourWhy({ signedIn: true, reload: async () => undefined, lounge: false });
-  const lines = why.state?.lines;
-  if (!why.enabled || !lines || !WHY_LINES.some((line) => lines[line])) return null;
-  return (
-    <section className="mb-8" aria-label={WHY_COPY.bar}>
-      <h2 className="mb-3 text-lg font-semibold tracking-tight text-foreground">{WHY_COPY.bar}</h2>
-      <ul className="divide-y divide-border rounded-2xl border border-border">
-        {WHY_LINES.filter((line) => lines[line]).map((line) => {
-          const change = why.state?.changes[line];
-          return (
-            <li key={line}>
-              <button
-                type="button"
-                onClick={() => why.openLens({ mode: "change", line })}
-                className={cn("relative block w-full px-4 py-3.5 pr-10 text-left hover:bg-muted/50")}
-              >
-                <span className="block text-xs font-semibold tracking-[0.02em] text-muted-foreground">
-                  {WHY_COPY.mark[line]} {WHY_COPY.label[line]}
-                  {change ? ` · ${LG.changed(dayLabel(change.on))}` : ""}
-                </span>
-                <span className="mt-0.5 block text-[15px] text-foreground">{lines[line]}</span>
-                {change?.earlier ? (
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {LG.earlier} {change.earlier}
-                  </span>
-                ) : null}
-                <span aria-hidden className="absolute right-4 top-1/2 -translate-y-1/2 text-[20px] text-muted-foreground">
-                  ›
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {why.state?.set_on ? <p className="mt-2 text-xs text-muted-foreground">{WHY_COPY.setOn(dayLabel(why.state.set_on))}</p> : null}
-      {why.lens}
-    </section>
   );
 }

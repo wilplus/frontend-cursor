@@ -1,5 +1,7 @@
 # The consent screens and the Data & consent page
 
+**14 December 2026 · N810.** The account name stays visible without a link to the removed profile page. Privacy opens /privacy. Terms keeps its own destination. Settings lists retired default Principles conversations among archived records for deletion and cancellation. A retired section cannot reopen. Consent language and permissions are unchanged.
+
 > **Label: In force** · one of the rules, read in N95's order. Every doc and its label: [the master doc](https://github.com/wilplus/backend-cursor/blob/main/README.md) (N106).
 
 One page for the consent screens (the one acceptance screen, the documents in a window, Nothing was recorded), the policy update prompt and the Data & consent page. Started 2026-10-21 (backend N107) from the founder lock it replaces, backend

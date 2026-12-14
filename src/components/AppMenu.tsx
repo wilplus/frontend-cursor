@@ -3,43 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChevronRight, Coins, Home, Info, LogOut, Menu, Settings, Shield, Sparkles } from "lucide-react";
+import { BookOpen, Coins, Home, Info, LogOut, Menu, Settings, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
-import type { LifeMenuEntry } from "@/lib/life/types";
-import type { ProductMenuEntry } from "@/lib/productDiscovery";
 
-/* -------------------------------------------------------------------------- */
-/*  AppMenu (FE-3) — ONE hamburger, mounted twice                              */
-/*                                                                            */
-/*  The lab's menu and the blog's menu were two different components with two  */
-/*  different sets of entries, two stylings and two open/close behaviours. The */
-/*  story asks for the same component on both, so this is it: one module, two  */
-/*  mounts, NOT a copy. A copy is how they drifted apart the first time, and   */
-/*  it is what would let them drift again the next time an entry is added.     */
-/*                                                                            */
-/*  Signed in (backend N367, 2026-11-03): you, Settings, Tokens, Sign out,    */
-/*  each with an iPhone-Settings icon; no Lab in the lab. Signed              */
-/*  out (the blog): Lab, then Log in — the way into the product is never      */
-/*  behind the sign-in.                                                        */
-/*                                                                            */
-/*  The host owns the DATA (auth state, email, token balance, panel entries,   */
-/*  log out); this owns the CHROME. That split is what keeps the blog mount     */
-/*  from having to know anything about pricing or the Life Panel gate.          */
-/* -------------------------------------------------------------------------- */
-
-/** Shared item styling, so every row reads identically on both mounts.
- *
- *  Founder 2026-07-27 — ONE font and ONE row height for every entry, with no
- *  rules between them. The menu used to be three bordered groups (Lab, the
- *  panel entries, then the account rows), which read as three menus stacked
- *  rather than one list. The only survivor is the email at the very top: it is
- *  not an entry, it is whose account this is, so it keeps its divider. Rows
- *  are py-3.5 — a taller target, and the extra air is what separates them now
- *  that no stroke does. */
+/** The blog and chat share the same account actions. */
 export const MENU_ITEM_CLASS =
   "block w-full px-4 py-3.5 text-left font-semibold text-foreground hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus:outline-none";
 
@@ -84,11 +55,6 @@ export interface AppMenuProps {
    *  number: the host owns the wallet read and the formatting, this owns the
    *  chrome — the split that keeps the blog mount ignorant of pricing. */
   tokensLabel?: string | null;
-  /** Life Panel entries, straight from the gate payload. Absent for everyone
-   *  the payload does not list them for, which is the normal case. */
-  lifeMenu?: LifeMenuEntry[];
-  /** Products introduced through a persisted, structured main-chat action. */
-  productMenu?: ProductMenuEntry[];
   onLogout?: () => void;
   loggingOut?: boolean;
   /** Where "Lab" goes. The blog links into the product; the lab itself is
@@ -106,8 +72,6 @@ export default function AppMenu({
   authState,
   userEmail = null,
   tokensLabel = null,
-  lifeMenu = [],
-  productMenu = [],
   onLogout,
   loggingOut = false,
   labHref = null,
@@ -206,13 +170,7 @@ export default function AppMenu({
         >
           {signedIn ? (
             <>
-              {/* You first (backend N367 item 1): your circle, name and email;
-                  it opens your profile (N366, /profile). */}
-              <Link
-                href="/profile"
-                onClick={() => setOpen(false)}
-                className="mb-1 flex items-center gap-3 rounded-xl border-b border-border px-2.5 pb-3 pt-2 hover:bg-accent"
-              >
+              <div className="mb-1 flex items-center gap-3 border-b border-border px-2.5 pb-3 pt-2">
                 <span
                   aria-hidden
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#9FC1AE] text-[16px] font-semibold text-white"
@@ -227,8 +185,7 @@ export default function AppMenu({
                     </span>
                   ) : null}
                 </span>
-                <ChevronRight aria-hidden className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
-              </Link>
+              </div>
               {labHref ? (
                 <Link ref={firstRef()} href={labHref} {...row(labHref)} onClick={() => setOpen(false)}>
                   <MenuIcon tone="dark">
@@ -260,42 +217,13 @@ export default function AppMenu({
                   </span>
                 </Link>
               ) : null}
-              {/* Kept from before, for the few who have them: discovered
-                  products and the Life Panel's server-sent entries. The
-                  training corpus left the coach's menu for the CEO panel
-                  (backend N416). */}
-              {productMenu.map((entry) => (
-                <Link key={entry.product} ref={firstRef()} href={entry.href} {...row(entry.href)} onClick={() => setOpen(false)}>
-                  <MenuIcon tone="grey">
-                    <Sparkles className="h-[18px] w-[18px]" />
-                  </MenuIcon>
-                  <span className="flex-1">{entry.label}</span>
-                </Link>
-              ))}
-              {lifeMenu.map((entry) =>
-                entry.external ? (
-                  <a key={entry.key} ref={firstRef()} href={entry.href} rel="noopener" className={ROW_CLASS} onClick={() => setOpen(false)}>
-                    <MenuIcon tone="grey">
-                      <Sparkles className="h-[18px] w-[18px]" />
-                    </MenuIcon>
-                    <span className="flex-1">{entry.label}</span>
-                  </a>
-                ) : (
-                  <Link key={entry.key} ref={firstRef()} href={entry.href} {...row(entry.href)} onClick={() => setOpen(false)}>
-                    <MenuIcon tone="grey">
-                      <Sparkles className="h-[18px] w-[18px]" />
-                    </MenuIcon>
-                    <span className="flex-1">{entry.label}</span>
-                  </Link>
-                ),
-              )}
               {inApp ? (
                 <>
                   <div className="mx-1.5 my-1 h-px bg-border" />
                   {([
                     ["/about", "footerAbout", Info],
                     ["/blog", "footerBlog", BookOpen],
-                    ["/terms", "footerPrivacy", Shield],
+                    ["/privacy", "footerPrivacy", Shield],
                   ] as const).map(([href, word, Icon]) => (
                     <Link key={href} ref={firstRef()} href={href} prefetch={false} {...row(href)} onClick={() => setOpen(false)}>
                       <MenuIcon tone="grey">
