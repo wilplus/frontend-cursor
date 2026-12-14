@@ -979,7 +979,7 @@ export default function Lounge({
     return threadItems.filter(
       (item) => !hidden.has(item.message.client_id) && chatShows(item.message, walkAt, closing) && shownIn(item.message, place, openChat),
     );
-  }, [threadItems, walkAt, place, openChat, ownChat]);
+  }, [threadItems, walkAt, place, openChat]);
   // Each Take's Ideal Text card right under its Feedback walk, one pair
   // (founder 2026-10-26, N202); a walk that still runs has no card yet.
   const pairs = useMemo(() => walkPairs(drawnOf(drawnItems), walks, reviewToContinue), [drawnItems, walks, reviewToContinue]);

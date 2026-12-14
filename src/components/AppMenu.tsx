@@ -103,6 +103,7 @@ export default function AppMenu({
 
   useEffect(() => {
     if (!open) return;
+    const trigger = buttonRef.current;
     const onPointerDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -116,9 +117,7 @@ export default function AppMenu({
     return () => {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown);
-      if (buttonRef.current && document.contains(buttonRef.current)) {
-        buttonRef.current.focus();
-      }
+      if (trigger?.isConnected) trigger.focus();
     };
   }, [open]);
 

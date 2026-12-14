@@ -426,7 +426,7 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
   }, [phone, open]);
   useEffect(() => { setOpen(false); }, [scope]);
   // A return to a previous chat must not revive an outstanding picker.
-  const owner = useMemo(() => ({}), [scope]);
+  const owner = useMemo(() => ({ scope }), [scope]);
   const current = useRef({ owner, files, disabled });
   current.current = { owner, files, disabled };
   const picking = useRef(false);
