@@ -113,18 +113,22 @@ export default function AiMomentReview(props: {
     ...where, id: crypto.randomUUID(), cause: "", comment: "", quote: quote(scan, where),
   });
 
-  const coachingButton = useRef<HTMLButtonElement>(null);
+  const review = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
-    if (view !== "comment" || current?.kind === "rephrase" || busy || request) return;
-    function acceptCoaching(event: KeyboardEvent) {
+    function confirmStep(event: KeyboardEvent) {
       if (event.key !== "Enter" || !event.metaKey || event.shiftKey || event.altKey || event.ctrlKey
           || event.isComposing || event.defaultPrevented) return;
+      const panel = review.current;
+      if (!panel || (event.target instanceof Element && event.target !== document.body
+          && !panel.contains(event.target))) return;
+      // Never let a focused secondary action (e.g. Skip) handle this chord.
       event.preventDefault();
-      if (!event.repeat) coachingButton.current?.click();
+      if (event.repeat || panel.disabled) return;
+      panel.querySelector<HTMLButtonElement>('button[aria-keyshortcuts="Meta+Enter"]')?.click();
     }
-    window.addEventListener("keydown", acceptCoaching);
-    return () => window.removeEventListener("keydown", acceptCoaching);
-  }, [view, current?.kind, busy, request]);
+    window.addEventListener("keydown", confirmStep);
+    return () => window.removeEventListener("keydown", confirmStep);
+  }, []);
 
   // Only the confirmed fragment can request wording. A restored checkpoint already
   // has that confirmation. Neither a reload nor a network retry writes it again.
@@ -451,8 +455,7 @@ export default function AiMomentReview(props: {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <button type="button" className="h-11" onClick={() => apply("skip")}>Skip</button>
           <button type="button" className={primary} disabled={!current.comment.trim()} onClick={() => apply("use")}
-            ref={current.kind === "rephrase" ? undefined : coachingButton}
-            aria-keyshortcuts={current.kind === "rephrase" ? undefined : "Meta+Enter"}>
+            aria-keyshortcuts="Meta+Enter">
             {current.kind === "rephrase" ? "Use rephrase" : "Use coaching"}
           </button>
         </div>
@@ -484,7 +487,7 @@ export default function AiMomentReview(props: {
       case "proposal": return <>
         {title("Tremble here?")}{excerpt(true)}
         <div className="mt-3 flex items-center gap-3">
-          <button type="button" className={pill} onClick={() => choose("accept")}>{candidate && same(candidate) ? "Accept" : "Save edit"}</button>
+          <button type="button" className={pill} aria-keyshortcuts="Meta+Enter" onClick={() => choose("accept")}>{candidate && same(candidate) ? "Accept" : "Save edit"}</button>
           <button type="button" className={pill} onClick={() => go("omit")}>Leave out</button>
         </div>
       </>;
@@ -504,7 +507,7 @@ export default function AiMomentReview(props: {
           {index >= 0 && <button type="button" className="h-11" onClick={remove}>
             {single && parts.length === 1 ? "Mark as No" : "Remove fragment"}
           </button>}
-          <button type="button" className={primary+" ml-auto"} data-confirm-fragment onClick={confirmFragment}>Confirm fragment</button>
+          <button type="button" className={primary+" ml-auto"} data-confirm-fragment aria-keyshortcuts="Meta+Enter" onClick={confirmFragment}>Confirm fragment</button>
         </div>
       </>;
       case "label": return causeScreen();
@@ -531,13 +534,13 @@ export default function AiMomentReview(props: {
         <div className="mt-4 flex items-center justify-between gap-3">
           <button type="button" className="h-11" onClick={() => current && apply("skip", assignCause(current, null))}>Can’t tell</button>
           {current && label && label !== "hard word" &&
-            <button type="button" className={primary} onClick={() => confirmCause(current)}>Confirm label</button>}
+            <button type="button" className={primary} aria-keyshortcuts="Meta+Enter" onClick={() => confirmCause(current)}>Confirm label</button>}
         </div>
       </>;
   }
   return (
     <main className="mx-auto w-full max-w-[640px] px-5 pb-16 pt-6 text-[#151515]">
-      <fieldset disabled={busy || !!request} className="min-w-0">
+      <fieldset ref={review} disabled={busy || !!request} className="min-w-0">
         <div className="mb-5 flex items-center justify-between gap-4">
           <button type="button" onClick={back} className="flex h-11 items-center gap-2 font-medium">
             <ArrowLeft size={17} /> Back
@@ -576,6 +579,7 @@ export default function AiMomentReview(props: {
               <button
                 type="button"
                 data-next
+                aria-keyshortcuts="Meta+Enter"
                 onClick={nextCard}
                 className="h-12 rounded-full px-6 text-[15px] font-medium text-white disabled:opacity-40"
                 style={{ background: INK }}
