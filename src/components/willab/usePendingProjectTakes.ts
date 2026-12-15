@@ -6,6 +6,7 @@ import { publishProjectTrainings } from "@/lib/willab/projectTrainings";
 import { fetchTrainings, type TrainingArc, type TrainingTake } from "@/services/api/trainings";
 import { openOwnChatNow } from "./chats/loungePlace";
 import { readyForReview } from "@/lib/willab/takeExchange";
+import { pollWhileProcessing } from "@/lib/willab/processingPoll";
 
 export interface PendingProjectTake {
   key: string;
@@ -84,9 +85,8 @@ function usePendingProjectTakes(ownerId: string | null, onAccepted: OnAccepted) 
       }
     };
     const poll = () => { void refresh().catch(() => undefined); };
-    poll();
-    const timer = window.setInterval(poll, 2_000);
-    return () => { active = false; window.clearInterval(timer); };
+    const stop = pollWhileProcessing(poll);
+    return () => { active = false; stop(); };
   }, [all, ownerId]);
 
   function remember(take: PendingProjectTake) {

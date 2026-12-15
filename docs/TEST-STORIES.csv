@@ -2035,6 +2035,9 @@ or an aborted recording leaves no processing bubble.
 U2  An accepted active Take shows it; completion, failure, project changes
 and reload reconciliation do not leak or resurrect it.","U1 -> client-only navigation state cannot create the bubble
 U2 -> the server-active/session/project gates are all required",
+src/lib/willab/processingPoll.test.ts,Story,"As a speaker, I want the chat to notice my finished Take however long it took, so that the next Take is never blocked.","O1  A Take that processes for minutes is still read until it settles, less often
+as time passes, so the hosted database is not read every 2 s for minutes.","O1 -> reads at least every 2 s at first, keeps reading after ten minutes
+but fewer times, and stops when asked",
 src/lib/willab/processingTake.test.ts,Story,"As a speaker, I want my ""still processing"" marker kept for my account only, and Take 1's ""Ideal Text not confirmed"" state kept as its own state, so that nobody else sees my pending Take and I get the right recovery screen.","O1  Another account sees no processing marker of mine.
 O2  Take 1 marked as unconfirmed reads back as that state.","O1 -> never exposes account A's pending analysis to account B
 O2 -> preserves the distinct Take 1 Ideal Text terminal state",

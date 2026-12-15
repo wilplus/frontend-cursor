@@ -12,11 +12,16 @@ export const dynamic = "force-dynamic";
 // a chain of ≤60s connections instead of one long one.
 export const maxDuration = 60;
 
-// One backend readout per second while a Take processes. It was 2s, so a
-// finished Take waited up to 2s (1s on average) on this loop before the
-// speaker saw it; 1s halves that. The cost is one small readout query per
-// second per processing Take, for the minute or two a Take processes.
-const POLL_MS = 1000;
+// One backend readout per second for the first 10 s of a connection, then
+// every 2 s up to 30 s, then every 3 s. Each readout is a database read the
+// hosted database logs and bills (Supabase quotas, December 2026); a flat 1 s
+// was 55 reads per connection, this is about 25. A finished Take is seen at
+// most 3 s after it settles.
+function pollDelayMs(elapsedMs: number): number {
+  if (elapsedMs < 10_000) return 1_000;
+  if (elapsedMs < 30_000) return 2_000;
+  return 3_000;
+}
 const HEARTBEAT_MS = 15_000;
 // Close a little before maxDuration so the stream ends as a clean EOF the
 // client treats as "reconnect", not a mid-frame kill.
@@ -47,8 +52,8 @@ const SSE_HEADERS = {
  * account token or canonical signed Guest ID. A session UUID alone is never
  * access.
  *
- * BRIDGE: poll the existing readout endpoint SERVER-side every POLL_MS (1s;
- * the browser's own poll was 2s) and push only CHANGES down the pipe. The browser holds one
+ * BRIDGE: poll the existing readout endpoint SERVER-side (1s at first, then
+ * slower; see pollDelayMs) and push only CHANGES down the pipe. The browser holds one
  * streaming connection instead of paying a lambda invocation per tick.
  *
  * There used to be a first attempt at a native backend stream
@@ -142,7 +147,7 @@ export async function GET(
             if (!send(": ping\n\n")) break;
             lastSent = Date.now();
           }
-          await new Promise((r) => setTimeout(r, POLL_MS));
+          await new Promise((r) => setTimeout(r, pollDelayMs(Date.now() - startedAt)));
         }
         try {
           controller.close();

@@ -83,6 +83,7 @@ import { scrollWithinProject } from "./walk/InlineWalkHost";
 import TakeConversationMessage, { hasTakeReplyContent } from "./chats/TakeConversationMessage";
 import CoachWordingCard, { linkedSavedWordings } from "./CoachWordingCard";
 import { isRetiredCoachScheduling, withoutCoachTranscriptFooter } from "./willabHelpers";
+import { pollWhileProcessing } from "@/lib/willab/processingPoll";
 
 type PendingTapTurn = {
   question: LoungeMessage;
@@ -302,11 +303,10 @@ function useProjectRecordingLifecycle({
       reading = true;
       void refresh().catch(() => undefined).finally(() => { reading = false; });
     }
-    poll();
-    const id = window.setInterval(poll, 2_000);
+    const stop = pollWhileProcessing(poll);
     return () => {
       active = false;
-      window.clearInterval(id);
+      stop();
     };
   }, [activeProject.arcId, handoffTake, processingMarker?.sessionId, recordingActive, userId]);
 

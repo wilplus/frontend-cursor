@@ -2652,6 +2652,7 @@ The design is the prototype; the newest wins where two disagree.
 
 ## 6. Changes
 
+- 2026-12-15 · N787 · While a Take processes, the chat reads the project list every 2 s for the first 45 s, every 4 s up to 3 minutes, then every 8 s (`lib/willab/processingPoll.ts`), and the live readout stream asks the backend every 1 s, then 2 s, then 3 s, not every second. A settled Take is seen a few seconds later at most; nothing on screen changes. This cuts the database reads the hosted database logs and bills.
 - 2026-12-11 · N790, N793 · The limited chat's part after a Take is built at `/chat/take/<id>/practice` (`components/practice/PracticeMoments.tsx`, backend pull request #2237). The moments come as rows, shakiest first, each with play, its words and "Practice". Practice makes the row the speaker's bubble, and Will answers with the writer's line. "Try this line again" records up to 30 seconds and gets Praise or the next line. There is no limit, count or score. The personal chat integration follows below.
 - 2026-12-11 · N792 · the walk's end sheet (`walk/WalkEndSheet.tsx`), which nothing opened any more, is deleted with the first pass of the internals
 - 2026-12-08 · N674, N681 and N768 · The original App Store build detects the iPhone bridge before drawing the site footer. Its chat can swipe back one screen, with the header and composer attached, while the newer build uses UIKit. Both respect the recording guard.
