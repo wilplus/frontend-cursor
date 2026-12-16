@@ -8,8 +8,11 @@ OUTCOME
       link that opens nothing says so in the signed words, under the field.
   O2  The app is members only: signed out it goes to the first page, a
       waiting account sees "You’re on the waitlist", a member gets the app.
+  O3  "See an example" opens the example's own page, /example-drill, and
+      its "Try it with your talk" comes back to the field, ready to paste.
 PROVES   O1 -> "a pasted link opens the join page; a wrong one says so"
          O2 -> "the app is for members: signed out goes home, waiting waits, a member gets in"
+         O3 -> "See an example opens its own page, and Try it with your talk comes back to the field"
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -29,8 +32,11 @@ vi.mock("@/lib/supabase/client", () => ({
 }));
 vi.mock("@/components/willab/LoadingState", () => ({ default: () => null }));
 
+import InviteLanding from "./InviteLanding";
 import LinkField from "./LinkField";
 import MembersOnly from "./MembersOnly";
+import { SEE_AN_EXAMPLE } from "@/components/willab/WelcomeConsent";
+import { TRY_HREF } from "@/app/example-drill/exampleDrillCopy";
 import { INVITE_COPY, inviteToken } from "./inviteCopy";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -104,5 +110,16 @@ describe("members only", () => {
     access = "member";
     await act(async () => root.render(createElement("div", { key: "m" }, app())));
     expect(container.textContent).toContain("the app");
+  });
+});
+
+describe("the example", () => {
+  it("See an example opens its own page, and Try it with your talk comes back to the field", async () => {
+    window.history.replaceState(null, "", TRY_HREF);
+    await act(async () => root.render(createElement(InviteLanding)));
+    const example = [...container.querySelectorAll("a")].find((a) => a.textContent?.includes(SEE_AN_EXAMPLE));
+    expect(example?.getAttribute("href")).toBe("/example-drill");
+    expect(document.activeElement).toBe(container.querySelector("input"));
+    window.history.replaceState(null, "", "/");
   });
 });

@@ -80,6 +80,7 @@ docs/flows/consent-screens.md
   src/components/legal/PublishedPolicyText.tsx
   src/components/invite/
   src/app/page.client.tsx
+  src/app/example-drill/
 
 docs/flows/ideal-text.md
   src/components/willab/PageHeader.tsx

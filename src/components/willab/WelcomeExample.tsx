@@ -36,8 +36,9 @@ export const WELCOME_EXAMPLE_COPY = {
   close: "Close",
 } as const;
 
-const SAID_SRC = "/examples/founder-take-said.mp3";
-const AI_SRC = "/examples/founder-take-ai.mp3";
+/** The two clips, also played by the example's own page (/example-drill). */
+export const SAID_SRC = "/examples/founder-take-said.mp3";
+export const AI_SRC = "/examples/founder-take-ai.mp3";
 
 /** [seconds, the meter's activity 0..1, or null for silence]: a slow start
  *  with long pauses, then an even pace in the green; it loops. */
@@ -56,13 +57,10 @@ export function setPaceAt(seconds: number): number | null {
   return null;
 }
 
-export default function WelcomeExample({
-  onTry,
-  onClose,
-}: {
-  onTry: () => void;
-  onClose: () => void;
-}) {
+/** Which button calls, and when the Sniper wakes (N279 item 3): the
+ *  founder's play button first, then the AI clip's; the Sniper rests until
+ *  the AI clip ends or is tapped. The overlay and /example-drill share it. */
+export function useExampleCalls() {
   const [call, setCall] = useState<Call>("said");
   const [awake, setAwake] = useState(false);
   const startedAt = useRef<number | null>(null);
@@ -77,6 +75,26 @@ export default function WelcomeExample({
     setCall(null);
     setAwake(true);
   };
+  return {
+    call,
+    awake,
+    activity,
+    wake,
+    /** Either clip started: no button calls any more. */
+    played: () => setCall(null),
+    /** The founder's clip ended: the AI clip's button calls next. */
+    saidEnded: () => setCall((c) => (c === null && !awake ? "ai" : c)),
+  };
+}
+
+export default function WelcomeExample({
+  onTry,
+  onClose,
+}: {
+  onTry: () => void;
+  onClose: () => void;
+}) {
+  const { call, awake, activity, wake, played, saidEnded } = useExampleCalls();
 
   return (
     <div
@@ -104,8 +122,8 @@ export default function WelcomeExample({
           </p>
           <div
             className={call === "said" ? "example-call example-ripple" : undefined}
-            onPlay={() => setCall(null)}
-            onEnded={() => setCall((c) => (c === null && !awake ? "ai" : c))}
+            onPlay={played}
+            onEnded={saidEnded}
           >
             <WalkPlayer
               look="me"
@@ -130,7 +148,7 @@ export default function WelcomeExample({
             </span>
             <div
               className={call === "ai" ? "example-call mt-2" : "mt-2"}
-              onPlay={() => setCall(null)}
+              onPlay={played}
               onEnded={wake}
             >
               <WalkPlayer look="bare" seed="welcome-example-ai" src={AI_SRC} label={WALK_COPY.aiVoiceLabel} />

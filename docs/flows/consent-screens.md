@@ -360,8 +360,9 @@ the only way in.
 - **The first page, design B, on the web and in the iPhone app** (`src/components/invite/InviteLanding.tsx`):
   **Sign in** in the top corner; the breathing mark; **WillpowerLab**; **See an example** right under the
   name (the two paragraphs of N277 are gone from this page: "you can remove it"); the link field; and
-  **No link yet? Join the waitlist** under it. **Enter the lab** is gone from this page. The example opens
-  as N277 has it; its **Try it with your talk** comes back to the field. The iPhone app opens on this page
+  **No link yet? Join the waitlist** under it. **Enter the lab** is gone from this page. **See an example**
+  opens the example's own page, `/example-drill` (N821, below); its **Try it with your talk** comes back to the
+  field. The iPhone app opens on this page
   (was: on sign-in), without the journal.
 - **The link field** (`LinkField.tsx`) is drawn as the message field of Will's chat: rounded, a thin border
   that turns orange while you type, 15px, the hint **Paste your link**, and the send arrow inside it only once
@@ -423,6 +424,29 @@ the only way in.
   invisible tap area of at least 44 points around the same words. Nothing on
   screen moves.
 
+### The example's own page, `/example-drill` (backend N821)
+
+Asked for by the founder in the Claude Code chat, 16 December 2026: the example "as a separate page only with
+this example", with what to tap and what you hear described on the sides, the intonation and pacing drills, and
+feedforward against public speaking anxiety and the shaky voice.
+
+- **`/example-drill`** (`src/app/example-drill/`), public, on the web and in the iPhone app. "See an example" on
+  the first page opens it. Its middle column is the example as N277 and N279 have it (the founder's clip and
+  words, the walk's line with **AI version of your voice**, the slow tempo lines, the Sniper on a set pace; the
+  founder's play button calls first, then the AI clip's, and the Sniper rests until the AI clip ends or is
+  tapped), shared with the in-app welcome's overlay through `useExampleCalls`.
+- **Above it:** **WillpowerLab** (back to the first page), **An example**, the title **Two drills for a steadier
+  voice** and one line saying what the page is.
+- **On the left, three steps** level with what they point at: **Tap play**, **Then play the AI version**,
+  **Watch the ball**, each saying what you hear or see. **On the right, two drills:** **The intonation drill**
+  beside the clips, **The pacing drill** beside the Sniper. On a phone each step comes just before its part and
+  each drill just after it.
+- **Under it, "Why these two":** feedforward (Dowrick's self-modelling), the shaky voice and what travels with
+  it, then in grey what is not known yet. Then **Try it with your talk**, which opens the first page with the
+  link field focused (`/#link`).
+- **The words** are in `src/app/example-drill/exampleDrillCopy.ts`. The notes on the clips describe the clips
+  as measured; a new clip needs new notes. The claims stay within the evidence (SPEC §9.3, N527 item 2).
+
 ## 2. In flight
 
 One line per piece of work: `item · what it is · the rules it touches · where it stands · PR`. The session
@@ -464,6 +488,7 @@ Frontend, guarded by `scripts/flow-pages.txt` (a change must change this page):
 - `src/components/willab/ConsentAsk.tsx` — a consent ask: the training yes and the share choices (guarded since N111).
 - `src/components/legal/PublishedPolicyText.tsx` — the published policy text in its window (guarded since N111).
 - `src/components/invite/` — by invitation (N471): the first page, the link field, the waiting screen, members only and their words.
+- `src/app/example-drill/` — the example's own page and its words (N821).
 - `src/app/page.client.tsx` — the first page's shell: signed-in visitors go to the app; the iPhone app shows the first page without the journal (N471).
 
 Backend (`wilplus/backend-cursor`): the lock file this page replaces, [`docs/FOUNDER-LOCK-consent-screens-2026-10-07.md`](https://github.com/wilplus/backend-cursor/blob/main/docs/FOUNDER-LOCK-consent-screens-2026-10-07.md) (history).
@@ -491,6 +516,7 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-16 · N821 · the example gets its own page, `/example-drill`, with the steps on the left (what to tap, what you hear), the intonation and pacing drills on the right, and "Why these two" under it; "See an example" on the first page opens it, and its "Try it with your talk" comes back to the focused link field. Was: the example opened over the first page (N277). The in-app welcome keeps its overlay · BE (N821 log), FE (this PR)
 - 2026-11-23 · N678 item 2, N680 · dark mode, colours only: each hard-coded colour on these screens gets its dark value beside it (white surfaces to the raised near-black, black ink to the dark ink, black buttons to the white main button, greys, washes and coloured words lifted to read on black). Light mode is byte-for-byte as before, and dark shows only in the iPhone app with dark_mode on (app 1.1). No layout, flow or word changes · FE (this PR)
 - 2026-11-23 · N674 items 1 and 2 · in the iPhone app the website footer is left out and the menu carries About us, Blog and Privacy; Sign in, the waitlist link and Sign up get 44-point tap areas, nothing on screen moving · FE (this PR)
 - 2026-11-18 · N664 · an `acceptance_required` status, including a newer policy after an earlier receipt, always opens the ordinary full consent screen and blocks normal app use until the current policy is accepted; a known mid-session refusal blocks synchronously before the policy read completes and remains blocked through a read failure, hiding and making the mounted app inert while the consent screen occupies the document's top layer · BE/FE (this PR)
