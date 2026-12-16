@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import WelcomeExample from "@/components/willab/WelcomeExample";
 import { SEE_AN_EXAMPLE } from "@/components/willab/WelcomeConsent";
 import LinkField from "./LinkField";
 import { INVITE_COPY, WAITLIST_HREF } from "./inviteCopy";
@@ -14,16 +13,20 @@ import { INVITE_COPY, WAITLIST_HREF } from "./inviteCopy";
 /*  breathing mark, the name, "See an example" under it (the two lines that   */
 /*  were there went: founder, "you can remove it"), the link field, and       */
 /*  "No link yet? Join the waitlist". "Enter the lab" went: nobody walks in   */
-/*  without a link. The example's "Try it with your talk" comes back here,    */
-/*  to the field.                                                             */
+/*  without a link. "See an example" opens the example's own page,            */
+/*  /example-drill (founder, 2026-12-16); its "Try it with your talk" comes   */
+/*  back here, to the field (/#link).                                         */
 /*                                                                            */
 /*  The first-run welcome inside the app (WelcomeConsent, the consent          */
 /*  screens' first step) is a different screen and stays as it is.           */
 /* -------------------------------------------------------------------------- */
 
 export default function InviteLanding() {
-  const [example, setExample] = useState(false);
   const [focusField, setFocusField] = useState(false);
+  // Back from the example's "Try it with your talk": the field, focused.
+  useEffect(() => {
+    if (window.location.hash === "#link") setFocusField(true);
+  }, []);
 
   return (
     <div data-invite-landing="" className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -47,10 +50,9 @@ export default function InviteLanding() {
         <h1 className="text-[40px] font-semibold leading-[1.05] tracking-tight text-foreground sm:text-[48px]">
           WillpowerLab
         </h1>
-        <button
-          type="button"
-          onClick={() => setExample(true)}
-          className="mt-2.5 inline-flex h-11 items-center gap-2 px-2 text-[14px] text-foreground transition-colors hover:text-foreground/80"
+        <Link
+          href="/example-drill"
+          className="mt-2.5 inline-flex h-11 items-center gap-2 px-2 text-[14px] text-foreground no-underline transition-colors hover:text-foreground/80"
         >
           <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
             <svg width="8" height="9" viewBox="0 0 12 13" aria-hidden="true">
@@ -58,7 +60,7 @@ export default function InviteLanding() {
             </svg>
           </span>
           {SEE_AN_EXAMPLE}
-        </button>
+        </Link>
         <div className="mt-6 flex w-full justify-center">
           <LinkField key={focusField ? "focus" : "rest"} autoFocus={focusField} />
         </div>
@@ -69,15 +71,6 @@ export default function InviteLanding() {
           {INVITE_COPY.joinWaitlist}
         </Link>
       </div>
-      {example ? (
-        <WelcomeExample
-          onTry={() => {
-            setExample(false);
-            setFocusField(true);
-          }}
-          onClose={() => setExample(false)}
-        />
-      ) : null}
     </div>
   );
 }
