@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SEE_AN_EXAMPLE } from "@/components/willab/WelcomeConsent";
 import LinkField from "./LinkField";
@@ -14,20 +13,14 @@ import { INVITE_COPY, WAITLIST_HREF } from "./inviteCopy";
 /*  were there went: founder, "you can remove it"), the link field, and       */
 /*  "No link yet? Join the waitlist". "Enter the lab" went: nobody walks in   */
 /*  without a link. "See an example" opens the example's own page,            */
-/*  /example-drill (founder, 2026-12-16); its "Try it with your talk" comes   */
-/*  back here, to the field (/#link).                                         */
+/*  /example-drill (backend N821), which has no way back but the name at its  */
+/*  top (N822).                                                               */
 /*                                                                            */
 /*  The first-run welcome inside the app (WelcomeConsent, the consent          */
 /*  screens' first step) is a different screen and stays as it is.           */
 /* -------------------------------------------------------------------------- */
 
 export default function InviteLanding() {
-  const [focusField, setFocusField] = useState(false);
-  // Back from the example's "Try it with your talk": the field, focused.
-  useEffect(() => {
-    if (window.location.hash === "#link") setFocusField(true);
-  }, []);
-
   return (
     <div data-invite-landing="" className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
       <Link
@@ -62,7 +55,7 @@ export default function InviteLanding() {
           {SEE_AN_EXAMPLE}
         </Link>
         <div className="mt-6 flex w-full justify-center">
-          <LinkField key={focusField ? "focus" : "rest"} autoFocus={focusField} />
+          <LinkField />
         </div>
         <Link
           href={WAITLIST_HREF}

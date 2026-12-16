@@ -321,10 +321,9 @@ src/components/invite/invite.test.tsx,Story,"As someone a member invited, I want
 link that opens nothing says so in the signed words, under the field.
 O2  The app is members only: signed out it goes to the first page, a
 waiting account sees ""You’re on the waitlist"", a member gets the app.
-O3  ""See an example"" opens the example's own page, /example-drill, and
-its ""Try it with your talk"" comes back to the field, ready to paste.","O1 -> ""a pasted link opens the join page; a wrong one says so""
+O3  ""See an example"" opens the example's own page, /example-drill.","O1 -> ""a pasted link opens the join page; a wrong one says so""
 O2 -> ""the app is for members: signed out goes home, waiting waits, a member gets in""
-O3 -> ""See an example opens its own page, and Try it with your talk comes back to the field""",
+O3 -> ""See an example opens its own page""",
 src/components/legal/PublishedPolicyText.test.tsx,Story,"As a reader of the Privacy page, I want the stored policy or a plain ""could not load"" line, never an endless spinner or an old stand-in, so that I always know what I agreed to.","O1  The stored policy text is shown with its version number.
 O2  When no stored copy can be had, the ""could not load"" line is shown.","O1 -> ""shows the stored copy once it is published""
 O2 -> ""shows the unavailable line once the record answers without a copy""","Founder 2026-09-25, F3 = A."

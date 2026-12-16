@@ -15,9 +15,6 @@
 /*  decisions log), so the page says what is not known yet.                   */
 /* -------------------------------------------------------------------------- */
 
-/** "Try it with your talk": the first page, with its link field focused. */
-export const TRY_HREF = "/#link";
-
 export const EXAMPLE_DRILL_COPY = {
   title: "Two drills for a steadier voice",
   description:
