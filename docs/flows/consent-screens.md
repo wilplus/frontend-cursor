@@ -444,7 +444,8 @@ feedforward against public speaking anxiety and the shaky voice.
 - **Under it, "Why these two":** feedforward (Dowrick's self-modelling), the shaky voice and what travels with
   it, then in grey what is not known yet. Then **Try it with your talk**, which opens the first page with the
   link field focused (`/#link`).
-- **The words** are in `src/app/example-drill/exampleDrillCopy.ts`. The notes on the clips describe the clips
+- **The words** are in `src/app/example-drill/exampleDrillCopy.ts`, approved by the founder on the page's
+  screenshots, 16 December 2026: "Approve words and ship". The notes on the clips describe the clips
   as measured; a new clip needs new notes. The claims stay within the evidence (SPEC §9.3, N527 item 2).
 
 ## 2. In flight
