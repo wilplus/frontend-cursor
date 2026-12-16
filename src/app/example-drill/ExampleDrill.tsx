@@ -12,7 +12,7 @@ import {
   WELCOME_EXAMPLE_COPY,
   useExampleCalls,
 } from "@/components/willab/WelcomeExample";
-import { EXAMPLE_DRILL_COPY as COPY, TRY_HREF } from "./exampleDrillCopy";
+import { EXAMPLE_DRILL_COPY as COPY } from "./exampleDrillCopy";
 
 /* -------------------------------------------------------------------------- */
 /*  The example on its own page. The middle column is the overlay's example   */
@@ -143,19 +143,6 @@ export default function ExampleDrill() {
         ))}
         <p className="mt-4 text-[14px] leading-relaxed text-muted-foreground">{COPY.why.unknown}</p>
       </section>
-
-      <div className="mt-10 flex justify-center px-5">
-        <Link
-          href={TRY_HREF}
-          className="group inline-flex h-12 items-center gap-2 rounded-full bg-foreground px-7 text-[14px] font-medium text-background no-underline transition hover:bg-foreground/90 active:scale-[0.98]"
-        >
-          {WELCOME_EXAMPLE_COPY.tryIt}
-          <span
-            aria-hidden="true"
-            className="inline-block h-1.5 w-1.5 rounded-full bg-primary transition-transform group-hover:translate-x-0.5"
-          />
-        </Link>
-      </div>
     </main>
   );
 }

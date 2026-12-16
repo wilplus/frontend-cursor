@@ -361,8 +361,7 @@ the only way in.
   **Sign in** in the top corner; the breathing mark; **WillpowerLab**; **See an example** right under the
   name (the two paragraphs of N277 are gone from this page: "you can remove it"); the link field; and
   **No link yet? Join the waitlist** under it. **Enter the lab** is gone from this page. **See an example**
-  opens the example's own page, `/example-drill` (N821, below); its **Try it with your talk** comes back to the
-  field. The iPhone app opens on this page
+  opens the example's own page, `/example-drill` (N821, N822, below). The iPhone app opens on this page
   (was: on sign-in), without the journal.
 - **The link field** (`LinkField.tsx`) is drawn as the message field of Will's chat: rounded, a thin border
   that turns orange while you type, 15px, the hint **Paste your link**, and the send arrow inside it only once
@@ -424,7 +423,7 @@ the only way in.
   invisible tap area of at least 44 points around the same words. Nothing on
   screen moves.
 
-### The example's own page, `/example-drill` (backend N821)
+### The example's own page, `/example-drill` (backend N821, N822)
 
 Asked for by the founder in the Claude Code chat, 16 December 2026: the example "as a separate page only with
 this example", with what to tap and what you hear described on the sides, the intonation and pacing drills, and
@@ -442,8 +441,8 @@ feedforward against public speaking anxiety and the shaky voice.
   beside the clips, **The pacing drill** beside the Sniper. On a phone each step comes just before its part and
   each drill just after it.
 - **Under it, "Why these two":** feedforward (Dowrick's self-modelling), the shaky voice and what travels with
-  it, then in grey what is not known yet. Then **Try it with your talk**, which opens the first page with the
-  link field focused (`/#link`).
+  it, then in grey what is not known yet. The page ends there: it has no **Try it with your talk** (N822), and
+  **WillpowerLab** at the top goes back to the first page.
 - **The words** are in `src/app/example-drill/exampleDrillCopy.ts`, approved by the founder on the page's
   screenshots, 16 December 2026: "Approve words and ship". The notes on the clips describe the clips
   as measured; a new clip needs new notes. The claims stay within the evidence (SPEC §9.3, N527 item 2).
@@ -517,6 +516,7 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-16 · N822 · `/example-drill` ends with "Why these two": its **Try it with your talk** is gone, and so is the first page's focus on `/#link`, which only that button used. The in-app welcome's overlay keeps its own · BE (N822 log), FE (this PR)
 - 2026-12-16 · N821 · the example gets its own page, `/example-drill`, with the steps on the left (what to tap, what you hear), the intonation and pacing drills on the right, and "Why these two" under it; "See an example" on the first page opens it, and its "Try it with your talk" comes back to the focused link field. Was: the example opened over the first page (N277). The in-app welcome keeps its overlay · BE (N821 log), FE (this PR)
 - 2026-11-23 · N678 item 2, N680 · dark mode, colours only: each hard-coded colour on these screens gets its dark value beside it (white surfaces to the raised near-black, black ink to the dark ink, black buttons to the white main button, greys, washes and coloured words lifted to read on black). Light mode is byte-for-byte as before, and dark shows only in the iPhone app with dark_mode on (app 1.1). No layout, flow or word changes · FE (this PR)
 - 2026-11-23 · N674 items 1 and 2 · in the iPhone app the website footer is left out and the menu carries About us, Blog and Privacy; Sign in, the waitlist link and Sign up get 44-point tap areas, nothing on screen moving · FE (this PR)
