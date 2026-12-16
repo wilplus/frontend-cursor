@@ -57,6 +57,12 @@ const nextConfig = {
       },
     ];
   },
+  // The willab-ai lesson (backend N812, N817): static files in public/learn,
+  // copied from wilplus/willab-ai. A public folder has no index page of its
+  // own, so /learn serves its index.html.
+  async rewrites() {
+    return [{ source: "/learn", destination: "/learn/index.html" }];
+  },
   async redirects() {
     return [
       // Browsers request /favicon.ico directly; redirect to the dynamic icon route.
