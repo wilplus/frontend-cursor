@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import WalkPlayer from "@/components/willab/walk/WalkPlayer";
 import WalkMessage from "@/components/willab/walk/WalkMessage";
 import PaceScale from "@/components/willab/pace/PaceScale";
@@ -23,7 +22,7 @@ import { EXAMPLE_DRILL_COPY as COPY, TRY_HREF } from "./exampleDrillCopy";
 /*  before its part and each drill just after.                                */
 /* -------------------------------------------------------------------------- */
 
-function Step({ n, className, children }: { n: number; className: string; children: ReactNode }) {
+function Step({ n, className }: { n: number; className: string }) {
   const step = COPY.steps[n - 1];
   return (
     <div className={`flex gap-3 lg:max-w-[17rem] lg:justify-self-end ${className}`}>
@@ -36,7 +35,6 @@ function Step({ n, className, children }: { n: number; className: string; childr
       <div className="text-[14px] leading-relaxed">
         <p className="font-semibold text-foreground">{step.head}</p>
         <p className="mt-0.5 text-muted-foreground">{step.body}</p>
-        {children}
       </div>
     </div>
   );
