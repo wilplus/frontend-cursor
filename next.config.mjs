@@ -61,7 +61,10 @@ const nextConfig = {
   // copied from wilplus/willab-ai. A public folder has no index page of its
   // own, so /learn serves its index.html.
   async rewrites() {
-    return [{ source: "/learn", destination: "/learn/index.html" }];
+    return [
+      { source: "/learn", destination: "/learn/index.html" },
+      { source: "/learn/leak", destination: "/learn/leak.html" },
+    ];
   },
   async redirects() {
     return [
