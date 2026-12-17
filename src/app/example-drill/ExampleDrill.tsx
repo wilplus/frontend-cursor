@@ -21,6 +21,10 @@ import { EXAMPLE_DRILL_COPY as COPY } from "./exampleDrillCopy";
 /*  everything else. The players' own timers are hidden here, since they      */
 /*  would be a fourth.                                                        */
 /*                                                                            */
+/*  It is also the web landing, "/", exactly as it is here, with no "Sign    */
+/*  in" and no call to action (founder, 2026-12-17: "just exactly the demo   */
+/*  page should be the landing page, no CTA there for now").                 */
+/*                                                                            */
 /*  The play buttons call in turn (useExampleCalls, shared with the in-app    */
 /*  welcome). The pace scale wakes when the AI clip ends, when it is tapped,  */
 /*  or when it scrolls into view, since it is only an animation here.         */

@@ -71,6 +71,13 @@ const nextConfig = {
         destination: "/icon",
         permanent: false,
       },
+      // A short address for the demo, which also stays at /example-drill
+      // and is the landing "/" (founder, 2026-12-17).
+      {
+        source: "/example",
+        destination: "/example-drill",
+        permanent: false,
+      },
       // The Journal moved to /blog. Permanent so anything already shared (and
       // anything already indexed) keeps working and passes its ranking on.
       {

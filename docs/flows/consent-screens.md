@@ -357,12 +357,13 @@ Approved on the clickable prototype "Invite-Only Entry"
 simplification audit of version 13 taken. WillpowerLab is for signed-in members; a person's link is
 the only way in.
 
-- **The first page, design B, on the web and in the iPhone app** (`src/components/invite/InviteLanding.tsx`):
+- **The first page, design B, in the iPhone app** (`src/components/invite/InviteLanding.tsx`; on the web, `/` is the
+  demo since N826, below):
   **Sign in** in the top corner; the breathing mark; **WillpowerLab**; **See an example** right under the
   name (the two paragraphs of N277 are gone from this page: "you can remove it"); the link field; and
   **No link yet? Join the waitlist** under it. **Enter the lab** is gone from this page. **See an example**
   opens the example's own page, `/example-drill` (N821 to N824, below). The iPhone app opens on this page
-  (was: on sign-in), without the journal.
+  (was: on sign-in); the server knows the app by its user agent, so the demo never shows there (N826).
 - **The link field** (`LinkField.tsx`) is drawn as the message field of Will's chat: rounded, a thin border
   that turns orange while you type, 15px, the hint **Paste your link**, and the send arrow inside it only once
   something is typed. A link that opens goes to the join page (`/c/<token>`); anything else shows **This link
@@ -423,13 +424,17 @@ the only way in.
   invisible tap area of at least 44 points around the same words. Nothing on
   screen moves.
 
-### The example's own page, `/example-drill` (backend N821, N822, N823, N824)
+### The example's own page, `/example-drill`, and the web landing (backend N821 to N824, N826)
 
 Asked for by the founder in the Claude Code chat, 16 December 2026, as the example "as a separate page only with
 this example" (N821). Rebuilt on 17 December 2026 as a demonstration (N823), then for tutors, big and simple
 (N824): "your students will see it in the app, in the simple chat ... make it like 1, 2, 3"; "make it as for a
 12 years old"; "max. 3 sizes of fonts".
 
+- **The web landing, `/`, is this page exactly** (N826: "just exactly the demo page should be the landing page, no
+  CTA there for now"): no **Sign in**, no link field, no **Join the waitlist**, no call to action. Signed-in visitors
+  still go to their chats, and a first visit is still counted (N271). `/example-drill` stays live, `/example` forwards
+  to it, and `/` is the canonical address.
 - **`/example-drill`** (`src/app/example-drill/`), public, on the web and in the iPhone app. "See an example" on
   the first page opens it. One column, no wordmark or logo; the site's footer stays.
 - **Three type sizes only:** 38 px for the title, 26 px for the steps and the questions, 20 px for everything
@@ -500,7 +505,7 @@ Frontend, guarded by `scripts/flow-pages.txt` (a change must change this page):
 - `src/components/legal/PublishedPolicyText.tsx` — the published policy text in its window (guarded since N111).
 - `src/components/invite/` — by invitation (N471): the first page, the link field, the waiting screen, members only and their words.
 - `src/app/example-drill/` — the example's own page and its words (N821, N823, N824); its mock coach video is `public/examples/coach-video-mock.mp4`.
-- `src/app/page.client.tsx` — the first page's shell: signed-in visitors go to the app; the iPhone app shows the first page without the journal (N471).
+- `src/app/page.client.tsx` — the landing's shell: signed-in visitors go to the app; on the web it shows the demo (N826), in the iPhone app the first page (N471).
 
 Backend (`wilplus/backend-cursor`): the lock file this page replaces, [`docs/FOUNDER-LOCK-consent-screens-2026-10-07.md`](https://github.com/wilplus/backend-cursor/blob/main/docs/FOUNDER-LOCK-consent-screens-2026-10-07.md) (history).
 
@@ -527,6 +532,7 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-17 · N826 · the web landing `/` is the demo page exactly, with no **Sign in** and no call to action; `/example-drill` stays live and `/example` forwards to it; the iPhone app keeps the first page by invitation. Was: the first page on the web too, with the three newest blog posts under it · BE (N826 log), FE (this PR)
 - 2026-12-17 · N824 · `/example-drill` shows tutors the chat their students see: **Your students see this in a simple chat app**, three numbered steps in a chat screen (the feedforward drill with a flat voice in grey and a charismatic voice in orange, each with three signs; the voice feedback drill, said to be an animation; a coach video with no words), three type sizes, and plain answers with a planned price. Was: a demonstration with section titles, notes in small type and "about 30 short videos" · BE (N824 log), FE (this PR)
 - 2026-12-17 · N823 · `/example-drill` becomes a plain demonstration: **Demonstration only** and **How the voice drills work** at the top, the feedforward drill (before, after), the voice feedback drill (the Sniper, animated), a coach's video (a mock for now) and three closed questions. Was: the notes beside the example, "Why these two", the walk's line and the slow tempo lines, and **WillpowerLab** at the top · BE (N823 log), FE (this PR)
 - 2026-12-16 · N822 · `/example-drill` ends with "Why these two": its **Try it with your talk** is gone, and so is the first page's focus on `/#link`, which only that button used. The in-app welcome's overlay keeps its own · BE (N822 log), FE (this PR)
