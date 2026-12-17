@@ -361,7 +361,7 @@ the only way in.
   **Sign in** in the top corner; the breathing mark; **WillpowerLab**; **See an example** right under the
   name (the two paragraphs of N277 are gone from this page: "you can remove it"); the link field; and
   **No link yet? Join the waitlist** under it. **Enter the lab** is gone from this page. **See an example**
-  opens the example's own page, `/example-drill` (N821, N822, below). The iPhone app opens on this page
+  opens the example's own page, `/example-drill` (N821, N822, N823, below). The iPhone app opens on this page
   (was: on sign-in), without the journal.
 - **The link field** (`LinkField.tsx`) is drawn as the message field of Will's chat: rounded, a thin border
   that turns orange while you type, 15px, the hint **Paste your link**, and the send arrow inside it only once
@@ -423,29 +423,35 @@ the only way in.
   invisible tap area of at least 44 points around the same words. Nothing on
   screen moves.
 
-### The example's own page, `/example-drill` (backend N821, N822)
+### The example's own page, `/example-drill` (backend N821, N822, N823)
 
-Asked for by the founder in the Claude Code chat, 16 December 2026: the example "as a separate page only with
-this example", with what to tap and what you hear described on the sides, the intonation and pacing drills, and
-feedforward against public speaking anxiety and the shaky voice.
+Asked for by the founder in the Claude Code chat, 16 December 2026, as the example "as a separate page only with
+this example" (N821). Rebuilt on 17 December 2026 as a plain demonstration (N823): "title at the top that it is a
+demonstration only; then limit the texts; … remove the side notes", then the feedforward drill, the voice
+feedback drill, a coach's video and three questions.
 
 - **`/example-drill`** (`src/app/example-drill/`), public, on the web and in the iPhone app. "See an example" on
-  the first page opens it. Its middle column is the example as N277 and N279 have it (the founder's clip and
-  words, the walk's line with **AI version of your voice**, the slow tempo lines, the Sniper on a set pace; the
-  founder's play button calls first, then the AI clip's, and the Sniper rests until the AI clip ends or is
-  tapped), shared with the in-app welcome's overlay through `useExampleCalls`.
-- **Above it:** **WillpowerLab** (back to the first page), **An example**, the title **Two drills for a steadier
-  voice** and one line saying what the page is.
-- **On the left, three steps** level with what they point at: **Tap play**, **Then play the AI version**,
-  **Watch the ball**, each saying what you hear or see. **On the right, two drills:** **The intonation drill**
-  beside the clips, **The pacing drill** beside the Sniper. On a phone each step comes just before its part and
-  each drill just after it.
-- **Under it, "Why these two":** feedforward (Dowrick's self-modelling), the shaky voice and what travels with
-  it, then in grey what is not known yet. The page ends there: it has no **Try it with your talk** (N822), and
-  **WillpowerLab** at the top goes back to the first page.
+  the first page opens it. One column, no wordmark or logo; the site's footer stays.
+- **The top:** the label **Demonstration only**, the title **How the voice drills work** and one line, "Nothing
+  here records you. Press play and listen."
+- **The feedforward drill,** two numbered steps. **Before:** the founder's clip, "A flat voice that doesn't pull
+  you in", "It could just as well be a shaky, trembling voice", with his words under it. **After:** the AI clip
+  in its grey box, labelled **AI version of your voice**, "The same voice, with charisma", "Made by AI from the
+  speaker's own voice". Then: you say the line again, the way you just heard it. The play buttons call in turn
+  (his first, then the AI clip's), shared with the in-app welcome's overlay through `useExampleCalls`.
+- **The voice feedback drill,** marked "Supplementary · animated example": the Sniper on a set pace with **too
+  slow**, **just right** and **too fast** under it. It rests until it comes into view, the AI clip ends or it is
+  tapped; a line says the ball moves on its own and the page has no microphone.
+- **Learn from a coach:** a coach's video, upright. Until a coach records one, a 6-second mock stands in
+  (`public/examples/coach-video-mock.mp4`), marked **MOCK** and reading "Coach video here".
+- **Three questions,** closed until tapped, under no heading: **The science behind it**, **Privacy** and **What do
+  I get as a tutor?**, following the founder's written answer to a tutor. The science answer keeps within the
+  evidence (SPEC §9.3, N527 item 2): most self-modelling studies were with children and teens, and the
+  biofeedback studies used breathing and heart rate. Privacy names the one exception today, ElevenLabs for the
+  AI version, which is optional. Not built (N823): a tutor offering the drills under their own brand; and the
+  speaker loop still uploads and transcribes Takes until N812 and N813 remove it.
 - **The words** are in `src/app/example-drill/exampleDrillCopy.ts`, approved by the founder on the page's
-  screenshots, 16 December 2026: "Approve words and ship". The notes on the clips describe the clips
-  as measured; a new clip needs new notes. The claims stay within the evidence (SPEC §9.3, N527 item 2).
+  screenshots, 17 December 2026: "Ship with the mock", then "remove the questions; title" and "and then ship it".
 
 ## 2. In flight
 
@@ -488,7 +494,7 @@ Frontend, guarded by `scripts/flow-pages.txt` (a change must change this page):
 - `src/components/willab/ConsentAsk.tsx` — a consent ask: the training yes and the share choices (guarded since N111).
 - `src/components/legal/PublishedPolicyText.tsx` — the published policy text in its window (guarded since N111).
 - `src/components/invite/` — by invitation (N471): the first page, the link field, the waiting screen, members only and their words.
-- `src/app/example-drill/` — the example's own page and its words (N821).
+- `src/app/example-drill/` — the example's own page and its words (N821, N823); its mock coach video is `public/examples/coach-video-mock.mp4`.
 - `src/app/page.client.tsx` — the first page's shell: signed-in visitors go to the app; the iPhone app shows the first page without the journal (N471).
 
 Backend (`wilplus/backend-cursor`): the lock file this page replaces, [`docs/FOUNDER-LOCK-consent-screens-2026-10-07.md`](https://github.com/wilplus/backend-cursor/blob/main/docs/FOUNDER-LOCK-consent-screens-2026-10-07.md) (history).
@@ -516,6 +522,7 @@ Every prototype link in §1, in the order it first appears:
 
 One line each, newest first: `date · N · what changed · PR`.
 
+- 2026-12-17 · N823 · `/example-drill` becomes a plain demonstration: **Demonstration only** and **How the voice drills work** at the top, the feedforward drill (before, after), the voice feedback drill (the Sniper, animated), a coach's video (a mock for now) and three closed questions. Was: the notes beside the example, "Why these two", the walk's line and the slow tempo lines, and **WillpowerLab** at the top · BE (N823 log), FE (this PR)
 - 2026-12-16 · N822 · `/example-drill` ends with "Why these two": its **Try it with your talk** is gone, and so is the first page's focus on `/#link`, which only that button used. The in-app welcome's overlay keeps its own · BE (N822 log), FE (this PR)
 - 2026-12-16 · N821 · the example gets its own page, `/example-drill`, with the steps on the left (what to tap, what you hear), the intonation and pacing drills on the right, and "Why these two" under it; "See an example" on the first page opens it, and its "Try it with your talk" comes back to the focused link field. Was: the example opened over the first page (N277). The in-app welcome keeps its overlay · BE (N821 log), FE (this PR)
 - 2026-11-23 · N678 item 2, N680 · dark mode, colours only: each hard-coded colour on these screens gets its dark value beside it (white surfaces to the raised near-black, black ink to the dark ink, black buttons to the white main button, greys, washes and coloured words lifted to read on black). Light mode is byte-for-byte as before, and dark shows only in the iPhone app with dark_mode on (app 1.1). No layout, flow or word changes · FE (this PR)

@@ -1,56 +1,74 @@
 /* -------------------------------------------------------------------------- */
-/*  The words of /example-drill (founder, the Claude Code chat, 2026-12-16:   */
-/*  "describe on the sides what you should click and what you will hear;     */
-/*  the intonation training and the pacing training; based on the            */
-/*  feedforward method of reducing the public speaking anxiety").            */
-/*                                                                            */
-/*  WHAT YOU HEAR IS MEASURED, NOT GUESSED. The two notes on the clips        */
-/*  describe public/examples/*.mp3 as Praat measured them: his Take is broken */
-/*  by five pauses and keeps a narrow pitch band; the AI clip is shorter,     */
-/*  starts high, lifts again in the middle and falls clearly at the end.      */
-/*  A new clip needs new notes.                                               */
-/*                                                                            */
-/*  THE CLAIMS STAY WITHIN THE EVIDENCE. The self-modelling studies are       */
-/*  mostly video, many with children (backend SPEC §9.3 and its note in the   */
-/*  decisions log), so the page says what is not known yet.                   */
+/*  The words of /example-drill (founder, the Claude Code chat, 2026-12-17:   */
+/*  "make the example clear; title at the top that it is a demonstration     */
+/*  only; limit the texts ... remove the side notes ... the feedforward      */
+/*  drill ... a supplementary voice feedback drill (animated example) ...    */
+/*  an exemplary video from the coach ... the 3 sections sort of like FAQ    */
+/*  below: science behind it, privacy, what you as a tutor get"). Science and */
+/*  privacy follow the founder's own answer to a tutor, kept within what the  */
+/*  cited studies found.                                                      */
 /* -------------------------------------------------------------------------- */
 
 export const EXAMPLE_DRILL_COPY = {
-  title: "Two drills for a steadier voice",
+  demo: "Demonstration only",
+  title: "How the voice drills work",
   description:
-    "An intonation drill and a pacing drill, shown on one real moment of a talk with the AI version of the speaker's own voice. Built on feedforward, to ease public speaking anxiety and the shaky voice that comes with it.",
-  lede: "One real moment from our founder's Take, shared with his consent, as the app shows it after a Take. Play it from the top. The notes beside it say what to tap and what you'll hear.",
-  steps: [
-    {
-      head: "Tap play",
-      body: "You hear him as he said it. The words come in pieces, with stops between them, and his voice barely rises or falls.",
+    "A demonstration of two voice drills: the feedforward drill, which plays your own voice at its best, and the voice feedback drill, which shows your pace live.",
+  lede: "Nothing here records you. Press play and listen.",
+  feedforward: {
+    title: "The feedforward drill",
+    lede: "Hear your own voice at its best. Then say it that way yourself.",
+    before: {
+      step: "1",
+      label: "Before",
+      head: "A flat voice that doesn't pull you in",
+      note: "It could just as well be a shaky, trembling voice.",
     },
-    {
-      head: "Then play the AI version",
-      body: "The same line in his own voice, made by AI. It's quicker, and the voice moves: it starts high, lifts again in the middle and comes down clearly at the end.",
+    after: {
+      step: "2",
+      label: "After",
+      head: "The same voice, with charisma",
+      note: "Made by AI from the speaker's own voice.",
     },
-    {
-      head: "Watch the ball",
-      body: "The pace scale wakes when the AI clip ends, or when you tap it. Nothing plays and the microphone stays off. The ball moves as a slow speaker's would: into the orange through the long pauses, then into the green once the pace evens out. In the app, it follows your voice.",
-    },
-  ],
-  drills: {
-    intonation: {
-      name: "The intonation drill",
-      body: "Nerves flatten the voice: it holds one pitch and each phrase stops short. Hearing your own line said with more movement, in your own voice, gives your ear a target. In the app you then say it again yourself.",
-    },
-    pacing: {
-      name: "The pacing drill",
-      body: "Nerves also push the pace around. Some speakers rush and run out of breath; others stall in long pauses. The game gives you one target while you talk about something you know: keep the ball in the green.",
-    },
+    then: "Then you say the line again, the way you just heard it.",
   },
-  why: {
-    head: "Why these two",
-    paragraphs: [
-      "Both drills use feedforward. Instead of grading what you did, they show you the next step and let you practise it. The idea comes from self-modelling research (Peter Dowrick): seeing or hearing yourself do something a little better than you can yet builds the belief that you can. That belief is what public speaking anxiety wears down.",
-      "A shaky voice is part of the body's alarm, and you can't order it to stop. But it rarely comes alone. It travels with shallow breath, a rushed or stalled pace and a pitch held flat and tight. These drills work on the parts you can practise: a pace that leaves time to breathe, and a pitch that moves instead of holding tight.",
+  feedback: {
+    tag: "Supplementary · animated example",
+    title: "The voice feedback drill",
+    lede: "Talk, and keep the ball in the green.",
+    note: "Here the ball moves on its own. This page has no microphone.",
+  },
+  coach: {
+    title: "Learn from a coach",
+    lede: "A coach shows you how it's done.",
+  },
+  faq: {
+    items: [
+      {
+        q: "The science behind it",
+        a: [
+          "**Feedforward (self-modelling).** Seeing or hearing yourself at your best builds the skill and eases public speaking and social anxiety (Dowrick, 1999, 2012; Rickards-Schlichting et al., 2004). Most of these studies were with children and teens, so we're still testing it with adults.",
+          "**Voice feedback (biofeedback).** Watching a signal from your own body, live, is a well-established way to calm stress and anxiety (Goessl et al., 2017; Lehrer et al., 2020). Those studies used breathing and heart rate; this drill applies the same idea to your voice.",
+          "**Reappraisal.** The coaching helps you read nerves as excitement, not as a threat (Gross, 2002; Brooks, 2014).",
+        ],
+      },
+      {
+        q: "Privacy",
+        a: [
+          "This page records nothing.",
+          "The drills run on your own device. Your audio isn't sent to a server or used to train AI. They learn how your voice usually sounds and keep your settings in a small file on your device.",
+          "Nothing you say is written down. If that's ever added, it will run on your device too.",
+          "One exception today: to make the AI version of your voice, your recordings go to ElevenLabs, a voice AI company. That part is optional. Anything else that ever needs a server will say so first, and will be optional too.",
+        ],
+      },
+      {
+        q: "What do I get as a tutor?",
+        a: [
+          "A practice tool you offer your students under your own brand.",
+          "You give them the drills. They practise between your lessons and pay you for this extra service.",
+          "You set it up once and it keeps earning: passive income.",
+        ],
+      },
     ],
-    unknown:
-      "What we don't know yet: most self-modelling studies used video, and many were with children. Whether hearing an AI version of your own voice eases nerves before a talk is something we are still testing.",
   },
 } as const;
