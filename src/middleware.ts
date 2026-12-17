@@ -445,7 +445,7 @@ async function readSession(
 ): Promise<{ user: unknown } | null> {
   // Both server pages verify getUser() and the founder email before rendering.
   // Keep the verified middleware redirect for deep links to preserve the query.
-  const verifiedInPage = !search && (pathname === "/admin/ai" || pathname === "/admin/rings");
+  const verifiedInPage = !search && (pathname === "/admin" || pathname === "/admin/rings");
   const fromCookie = appChat || verifiedInPage;
   try {
     if (fromCookie || !sessionDecidesRoute(pathname)) {

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  AudioLines, Home, Menu, PanelLeft, Target, Users, X,
+  Home, Menu, PanelLeft, Target, Users, X,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { probeAdmin, rememberedAdmin } from "@/components/admin/AdminGate";
@@ -21,12 +21,11 @@ import { cn } from "@/lib/utils";
 type Item = [href: string, label: string, Icon: typeof Home];
 
 // The training corpus row is gone (N778).
-// The left menu keeps CEO, Users, AI and Rings. Exercise library, Speaking
+// The left menu keeps Home, Users and Rings (N827). Exercise library, Speaking
 // errors and Project deletions stay as pages; they are not rows here.
 const GROUPS: [string, Item[]][] = [
   ["Overview", [
-    ["/admin/ceo", "CEO", Home],
-    ["/admin/ai", "AI", AudioLines],
+    ["/admin", "Home", Home],
   ]],
   ["People", [
     ["/admin/users", "Users", Users],
@@ -79,7 +78,9 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
             {title}
           </h4>
           {items.map(([href, label, Icon]) => {
-            const current = pathname === href || pathname.startsWith(`${href}/`);
+            const current = href === "/admin"
+              ? pathname === "/admin"
+              : pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link key={href} href={href} prefetch={false} title={label} aria-current={current ? "page" : undefined}
                 className={cn(

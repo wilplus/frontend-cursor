@@ -201,31 +201,6 @@ export async function reportChat(chatId: string, block: boolean): Promise<{ bloc
   return body?.reported === true ? { blocked: body.blocked === true } : null;
 }
 
-/** A report as the founder reads it in the CEO panel (backend N466): who
- *  reported whom, when, whether they blocked too, and the five messages. */
-export type ChatReportMessage = { author: string; kind: ChatMessageKind; body: string; words: string | null; created_at: string };
-export type ChatReport = {
-  id: string;
-  created_at: string;
-  reporter: string;
-  reported: string;
-  blocked: boolean;
-  handled_at: string | null;
-  messages: ChatReportMessage[];
-};
-
-/** The reports, for the founder only; null when refused. */
-export async function getChatReports(): Promise<ChatReport[] | null> {
-  const body = await call("/api/v2/admin/ceo/chat-reports", { method: "GET" });
-  return body && Array.isArray(body.reports) ? (body.reports as ChatReport[]) : null;
-}
-
-/** "Mark as read": when it was, or null when refused. */
-export async function markChatReportHandled(reportId: string): Promise<string | null> {
-  const body = await call(`/api/v2/admin/ceo/chat-reports/${encodeURIComponent(reportId)}/handled`, { method: "POST", json: {} });
-  return typeof body?.handled_at === "string" ? body.handled_at : null;
-}
-
 /** The caller's own join link (backend N308): its path, "/c/<token>". */
 export async function getMyChatLink(): Promise<string | null> {
   const body = await call("/api/v2/chats/link", { method: "GET" });
