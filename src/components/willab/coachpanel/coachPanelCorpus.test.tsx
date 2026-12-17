@@ -332,7 +332,7 @@ describe("where the corpus opens (N416, N511, N778)", () => {
       [...h.parentElement!.querySelectorAll("a")].map((a) => a.textContent),
     ]);
     expect(groups).toEqual([
-      ["Overview", ["CEO", "AI"]],
+      ["Overview", ["Home"]],
       ["People", ["Users"]],
       ["Product", ["Rings"]],
     ]);
