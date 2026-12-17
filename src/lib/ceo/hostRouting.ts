@@ -86,6 +86,12 @@ function isPathOrChild(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
+const REMOVED_PATHS = ["/admin/ceo", "/admin/ai", "/api/v2/admin/ceo", "/api/v2/admin/ai-page"];
+
+function isRemovedPath(pathname: string): boolean {
+  return REMOVED_PATHS.some((path) => isPathOrChild(pathname, path));
+}
+
 function isLocalHostname(hostname: string): boolean {
   return (
     hostname === "localhost" ||
@@ -131,6 +137,11 @@ export function decideCeoHostRoute({
   pathname: string;
 }): CeoHostRouteDecision {
   const hostname = hostnameFromHeaders(hostHeader, forwardedHostHeader);
+
+  // Deleted pages answer "not found" on every host, including local review.
+  if (isRemovedPath(pathname)) {
+    return { action: "not-found", isCeoHost: hostname === CEO_CANONICAL_HOST };
+  }
 
   // Local review must keep working with both `next dev` and `next start`.
   if (!hostname || isLocalHostname(hostname)) {
