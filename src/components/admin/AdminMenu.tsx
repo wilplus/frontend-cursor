@@ -52,8 +52,8 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
     void withSessionBearer({ cache: "no-store" })
       .then((init) => fetch("/api/v2/admin/whoami", init))
       .then((response) => (response.ok ? response.json() : null))
-      .then((body) => live && setFounder(Boolean(body && body.founder !== false && body.admin)))
-      .catch(() => live && setFounder(false));
+      .then((body) => live && setFounder(!(body && body.founder === false)))
+      .catch(() => live && setFounder(true));
     try {
       setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     } catch {
