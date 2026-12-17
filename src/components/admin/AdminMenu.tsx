@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { probeAdmin, rememberedAdmin } from "@/components/admin/AdminGate";
+import { withSessionBearer } from "@/lib/api/sessionBearer";
 import { cn } from "@/lib/utils";
 
 /* -------------------------------------------------------------------------- */
@@ -40,6 +41,7 @@ const COLLAPSED_KEY = "willab:admin-menu-collapsed";
 export default function AdminMenu({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "";
   const [admin, setAdmin] = useState(false);
+  const [founder, setFounder] = useState<boolean | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -47,6 +49,11 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
     if (rememberedAdmin()) setAdmin(true);
     let live = true;
     void probeAdmin("menu").then((ok) => live && setAdmin(ok));
+    void withSessionBearer({ cache: "no-store" })
+      .then((init) => fetch("/api/v2/admin/whoami", init))
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body) => live && setFounder(Boolean(body && body.founder !== false && body.admin)))
+      .catch(() => live && setFounder(false));
     try {
       setCollapsed(localStorage.getItem(COLLAPSED_KEY) === "1");
     } catch {
@@ -72,12 +79,15 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
 
   const nav = (
     <nav aria-label="Admin" className="flex h-full flex-col gap-4 overflow-y-auto px-2.5 py-3.5">
-      {GROUPS.map(([title, items]) => (
+      {GROUPS.map(([title, items]) => {
+        const shown = items.filter(([href]) => href !== "/admin/rings" || founder !== false);
+        if (!shown.length) return null;
+        return (
         <div key={title} className="grid gap-0.5">
           <h4 className={cn("px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-muted-foreground", collapsed && "md:hidden")}>
             {title}
           </h4>
-          {items.map(([href, label, Icon]) => {
+          {shown.map(([href, label, Icon]) => {
             const current = href === "/admin"
               ? pathname === "/admin"
               : pathname === href || pathname.startsWith(`${href}/`);
@@ -94,7 +104,8 @@ export default function AdminMenu({ children }: { children: React.ReactNode }) {
             );
           })}
         </div>
-      ))}
+        );
+      })}
       <button type="button" onClick={toggleCollapsed} title="Collapse menu"
         className={cn("mt-auto hidden items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground md:flex", collapsed && "justify-center")}>
         <PanelLeft className="h-[18px] w-[18px] shrink-0" aria-hidden />
