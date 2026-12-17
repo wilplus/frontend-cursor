@@ -1,41 +1,36 @@
 import type { Metadata } from "next";
-import { fetchJournalPosts } from "@/services/api/journalServer";
-import { sortJournalPosts } from "@/services/api/journal";
+import { headers } from "next/headers";
+import { isAppUserAgent } from "@/lib/nativeAppAgent";
+import { EXAMPLE_DRILL_COPY } from "./example-drill/exampleDrillCopy";
 import LandingClient from "./page.client";
 
 /* -------------------------------------------------------------------------- */
 /*  / — the landing                                                            */
 /*                                                                            */
-/*  Was a bare redirect to /chat for everyone. It is now a real public landing  */
-/*  for ANONYMOUS visitors (the WelcomeConsent hero + the most recent Journal   */
-/*  posts); signed-in visitors are still sent to /chat by the client half, so   */
-/*  marketing never sits in front of the app for an existing user.              */
-/*                                                                            */
-/*  Server-rendered with ISR so the posts strip is in the HTML crawlers see.    */
+/*  On the web it is the demo for tutors, exactly the page at /example-drill,  */
+/*  with no "Sign in" and no call to action (founder, the Claude Code chat,    */
+/*  2026-12-17: "can you make the demo actually the main landing page? and     */
+/*  still keep the old url still active"; "delete the sign in and everything   */
+/*  else, just exactly the demo page should be the landing page, no CTA there  */
+/*  for now").                                                                 */
+/*  The iPhone app keeps the first page by invitation (backend N471 item 4):   */
+/*  the server knows the app by its user agent, so the demo never flashes      */
+/*  there. Signed-in visitors are still sent to /chat (the middleware, with    */
+/*  the client half as the fallback).                                          */
 /* -------------------------------------------------------------------------- */
-
-export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "WillpowerLab",
-  description:
-    "Record your talk. You get the ideal text of your presentation and see which moments landed best.",
+  description: EXAMPLE_DRILL_COPY.description,
   alternates: { canonical: "/" },
   openGraph: {
     title: "WillpowerLab",
-    description:
-      "Record your talk. You get the ideal text of your presentation and see which moments landed best.",
+    description: EXAMPLE_DRILL_COPY.description,
     url: "https://www.willpowerlab.com/",
     type: "website",
   },
 };
 
-export default async function Home() {
-  // Newest three. Soft-fails to [] (see journalServer), so a backend that is
-  // down or unshipped costs the strip, never the landing.
-  const posts = sortJournalPosts(await fetchJournalPosts(), "newest").slice(
-    0,
-    3
-  );
-  return <LandingClient posts={posts} />;
+export default function Home() {
+  return <LandingClient app={isAppUserAgent(headers().get("user-agent"))} />;
 }

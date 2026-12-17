@@ -3,16 +3,16 @@ import ExampleDrill from "./ExampleDrill";
 import { EXAMPLE_DRILL_COPY } from "./exampleDrillCopy";
 
 /* -------------------------------------------------------------------------- */
-/*  /example-drill — the landing's example on a page of its own (founder,     */
-/*  the Claude Code chat, 2026-12-16): the same clips, walk lines and pace    */
-/*  scale as "See an example", with notes beside them on what to tap, what    */
-/*  you hear, and what the intonation and pacing drills are for.             */
+/*  /example-drill — the demo for tutors (backend N821 to N824). Since        */
+/*  2026-12-17 the same page is also the web landing, "/"; this address stays */
+/*  live (founder: "still keep the old url still active"), and "/" is the     */
+/*  canonical one, so search engines list the page once. /example comes here. */
 /* -------------------------------------------------------------------------- */
 
 export const metadata: Metadata = {
   title: `${EXAMPLE_DRILL_COPY.title} | WillpowerLab`,
   description: EXAMPLE_DRILL_COPY.description,
-  alternates: { canonical: "/example-drill" },
+  alternates: { canonical: "/" },
   openGraph: {
     title: `${EXAMPLE_DRILL_COPY.title} | WillpowerLab`,
     description: EXAMPLE_DRILL_COPY.description,
