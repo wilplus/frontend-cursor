@@ -61,10 +61,10 @@ const nextConfig = {
     return [
       // The lessons (Love Learning) moved to willonski.com (founder,
       // 17 December 2026). Not permanent, in case they come back.
-      { source: "/learn", destination: "https://www.willonski.com/learn", permanent: false },
-      { source: "/learn/leak", destination: "https://www.willonski.com/learn/leak", permanent: false },
-      { source: "/learn/leak.html", destination: "https://www.willonski.com/learn/leak", permanent: false },
-      { source: "/learn/:path*", destination: "https://www.willonski.com/learn", permanent: false },
+      { source: "/learn", destination: "https://www.willonski.com/love-learning", permanent: false },
+      { source: "/learn/leak", destination: "https://www.willonski.com/love-learning/leak", permanent: false },
+      { source: "/learn/leak.html", destination: "https://www.willonski.com/love-learning/leak", permanent: false },
+      { source: "/learn/:path*", destination: "https://www.willonski.com/love-learning", permanent: false },
       // Browsers request /favicon.ico directly; redirect to the dynamic icon route.
       {
         source: "/favicon.ico",
