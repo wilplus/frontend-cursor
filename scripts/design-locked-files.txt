@@ -1,4 +1,5 @@
 # The design-locked files (X5). One list, read by scripts/check-design-lock.mjs
+# The rules are the Locked screens section of docs/DEV.md.
 # and pinned by scripts/checkDesignLock.test.ts.
 #
 # These are the files behind the screens CLAUDE.md's "Design lock" sections

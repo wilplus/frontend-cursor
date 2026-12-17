@@ -129,10 +129,12 @@ export function linksIn(text) {
 
 const isDoc = (f) => f.endsWith(".md") && !f.startsWith(".");
 
+const keptAside = (f) => f.startsWith("docs/archive/") || f.startsWith("docs/legal/");
+
 export function checkListed(files, readme) {
   const listed = linksIn(readme);
   return files
-    .filter((f) => isDoc(f) && f !== MASTER && !listed.has(f))
+    .filter((f) => isDoc(f) && f !== MASTER && !listed.has(f) && !keptAside(f))
     .map((f) => `${f} is not listed in ${MASTER}. Every doc has a line there (backend N106).`);
 }
 
@@ -166,7 +168,7 @@ export function checkCitations(pages, log) {
 
 function rulesPages(files, cwd) {
   const pages = {};
-  for (const f of files.filter((f) => f.endsWith(".md") && !f.startsWith("."))) {
+  for (const f of files.filter((f) => f.endsWith(".md") && !f.startsWith(".") && !f.startsWith("docs/archive/"))) {
     const text = readFileSync(join(cwd, f), "utf8");
     if (f === "CLAUDE.md" || f === MASTER || text.slice(0, 2000).includes(IN_FORCE)) pages[f] = text;
   }
@@ -192,6 +194,12 @@ export function run({ cwd = ROOT, base = "origin/main", flows = FLOW_PAGES_PATH,
     git(cwd, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`]);
     const added = git(cwd, ["diff", "--name-only", "-M", "--diff-filter=A", base, "HEAD"]).split("\n").filter(Boolean);
     problems.push(...checkNew(added, readme));
+    for (const [name, limit] of [["CLAUDE.md", 50], ["AGENTS.md", 50], ["docs/DEV.md", 300]]) {
+      const full = join(cwd, name);
+      if (!existsSync(full)) continue;
+      const length = readFileSync(full, "utf8").split("\n").length - 1;
+      if (length > limit) problems.push(`${name} is ${length} lines. The limit is ${limit}.`);
+    }
   } catch {
     problems.push(`cannot see the base "${base}", so new docs were not checked. Fetch it (git fetch origin main).`);
     code = 2;

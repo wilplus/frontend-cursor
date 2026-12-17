@@ -1,16 +1,7 @@
-# The flow pages and the files that must not change without them. One list,
-# read by scripts/check-design-lock.mjs and pinned by scripts/checkDesignLock.test.ts.
-#
-# A flow page (docs/flows/*.md) is the one written record of a user flow:
-# the rules as they stand today, what is in flight, what is still open.
-# When a branch changes one of a page's files, the branch must change the
-# page too, or the design-lock guard (npm run check:design-lock) fails.
-#
-# Format: a page's path on its own line, then its files indented under it.
-# A path ending in "/" covers every file under it. Test files are never
-# counted: a test pins a flow, it is not one.
+# Locked screens. The rules are the short section in docs/DEV.md.
+# A change to a file below changes docs/DEV.md in the same commit.
 
-docs/flows/feedback-walk-and-chat.md
+docs/DEV.md
   src/components/willab/PageHeader.tsx
   src/components/willab/ProjectChat.tsx
   src/components/willab/chats/ChatComposer.tsx
@@ -39,8 +30,6 @@ docs/flows/feedback-walk-and-chat.md
   src/components/willab/OtherAccountLink.tsx
   src/lib/willab/enrichmentSettle.ts
   src/components/willab/TypingDots.tsx
-
-docs/flows/coach-panel.md
   src/components/willab/coachpanel/
   src/components/willab/coachwalk/
   src/lib/willab/coachPanelCopy.ts
@@ -49,7 +38,6 @@ docs/flows/coach-panel.md
   src/services/api/coachPlans.ts
   src/lib/willab/coachWalkCopy.ts
   src/lib/willab/coachPanel.ts
-docs/flows/recording-screens.md
   src/components/willab/LabOverlay.tsx
   src/components/willab/RecordingRoadmap.tsx
   src/components/willab/recordingCopy.ts
@@ -60,8 +48,6 @@ docs/flows/recording-screens.md
   src/components/willab/ProcessingWait.tsx
   src/components/willab/SlideStage.tsx
   src/components/willab/labFade.tsx
-
-docs/flows/consent-screens.md
   src/components/willab/Phase1AcceptanceFlow.tsx
   src/components/willab/WelcomeConsent.tsx
   src/components/willab/WelcomeExample.tsx
@@ -81,8 +67,6 @@ docs/flows/consent-screens.md
   src/components/invite/
   src/app/page.client.tsx
   src/app/example-drill/
-
-docs/flows/ideal-text.md
   src/components/willab/PageHeader.tsx
   src/components/willab/IdealTextOverlay.tsx
   src/components/willab/IdealTextPastVersion.tsx
@@ -104,12 +88,8 @@ docs/flows/ideal-text.md
   src/lib/willab/presentationPdf.ts
   src/lib/willab/helperWordsOverlay.ts
   src/lib/willab/paragraphOverlay.ts
-
-docs/flows/ai-voice-practice.md
   src/components/willab/LoungeAiVoiceBubble.tsx
   src/services/api/aiVoice.ts
-
-docs/flows/the-plan.md
   src/components/willab/plan/
   src/lib/willab/planCopy.ts
   src/services/api/plan.ts
