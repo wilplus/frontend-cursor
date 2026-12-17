@@ -1,9 +1,7 @@
 export const CEO_CANONICAL_HOST = "dev.willpowerlab.com";
-export const CEO_ROOT_PATH = "/admin/ceo";
+export const CEO_ROOT_PATH = "/admin";
 
 const CEO_SURFACE_PATHS = [
-  CEO_ROOT_PATH,
-  "/admin/ai",
   "/admin/users",
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.
@@ -18,7 +16,6 @@ const CEO_SURFACE_PATHS = [
   // on the main host.
 ];
 const CEO_API_PATHS = [
-  "/api/v2/admin/ceo",
   "/api/v2/admin/users",
   // The first-visit path at the top of Users, sign-up included (N271, N207 item 6).
   "/api/v2/admin/first-visit-counts",
@@ -28,7 +25,6 @@ const CEO_API_PATHS = [
   "/api/v2/admin/learning",
   "/api/v2/admin/booking",
   "/api/v2/admin/people",
-  "/api/v2/admin/ai-page",
   "/api/v2/user/speaking-patterns",
   "/api/v2/user/speaking-calibration",
 ];
@@ -90,6 +86,12 @@ function isPathOrChild(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
+const REMOVED_PATHS = ["/admin/ceo", "/admin/ai", "/api/v2/admin/ceo", "/api/v2/admin/ai-page"];
+
+function isRemovedPath(pathname: string): boolean {
+  return REMOVED_PATHS.some((path) => isPathOrChild(pathname, path));
+}
+
 function isLocalHostname(hostname: string): boolean {
   return (
     hostname === "localhost" ||
@@ -99,6 +101,7 @@ function isLocalHostname(hostname: string): boolean {
 }
 
 function isAllowedOnCeoHost(pathname: string): boolean {
+  if (pathname === CEO_ROOT_PATH) return true;
   if (CEO_SURFACE_PATHS.some((path) => isPathOrChild(pathname, path))) {
     return true;
   }
@@ -135,6 +138,11 @@ export function decideCeoHostRoute({
 }): CeoHostRouteDecision {
   const hostname = hostnameFromHeaders(hostHeader, forwardedHostHeader);
 
+  // Deleted pages answer "not found" on every host, including local review.
+  if (isRemovedPath(pathname)) {
+    return { action: "not-found", isCeoHost: hostname === CEO_CANONICAL_HOST };
+  }
+
   // Local review must keep working with both `next dev` and `next start`.
   if (!hostname || isLocalHostname(hostname)) {
     return { action: "allow", isCeoHost: false };
@@ -153,7 +161,7 @@ export function decideCeoHostRoute({
     return { action: "redirect-to-ceo", isCeoHost: true };
   }
 
-  if (CEO_SURFACE_PATHS.some((path) => isPathOrChild(pathname, path))) {
+  if (pathname === CEO_ROOT_PATH || CEO_SURFACE_PATHS.some((path) => isPathOrChild(pathname, path))) {
     return { action: "redirect-to-ceo-host", isCeoHost: false };
   }
   if (CEO_API_PATHS.some((path) => isPathOrChild(pathname, path))) {

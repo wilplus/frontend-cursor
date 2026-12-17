@@ -21,11 +21,18 @@ function decide(host: string, pathname: string, forwardedHost: string | null = n
 }
 
 describe("CEO hostname routing", () => {
-  it("serves the AI workbench and its founder data only on the developer host", () => {
+  it("serves the panel and its founder data only on the developer host", () => {
     const production = "www.willpowerlab.com";
-    expect(decide(production, "/admin/ai").action).toBe("redirect-to-ceo-host");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/ai").action).toBe("allow");
-    for (const path of ["/api/v2/admin/ai-page", "/api/v2/admin/ai-page/upload", "/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach",
+    expect(decide(production, "/admin").action).toBe("redirect-to-ceo-host");
+    expect(decide(CEO_CANONICAL_HOST, "/admin").action).toBe("allow");
+    expect(decide(production, "/admin/ai").action).toBe("not-found");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/ai").action).toBe("not-found");
+    expect(decide("localhost", "/admin/ceo").action).toBe("not-found");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/ceo").action).toBe("not-found");
+    expect(decide(production, "/api/v2/admin/ai-page").action).toBe("not-found");
+    expect(decide(CEO_CANONICAL_HOST, "/api/v2/admin/ai-page").action).toBe("not-found");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/project-deletions").action).toBe("allow");
+    for (const path of ["/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach",
       "/api/v2/user/speaking-patterns/founder-chat", "/api/v2/user/speaking-patterns/founder-chat/audio/id"]) {
       expect(decide(CEO_CANONICAL_HOST, path).action).toBe("allow");
       expect(decide(production, path).action).toBe("not-found");
@@ -42,7 +49,7 @@ describe("CEO hostname routing", () => {
     );
     expect(
       decide(CEO_CANONICAL_HOST, "/api/v2/admin/ceo/bootstrap").action
-    ).toBe("allow");
+    ).toBe("not-found");
     expect(decide(CEO_CANONICAL_HOST, "/admin/users").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/admin/rings").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/admin/pace").action).toBe("redirect-to-ceo");
