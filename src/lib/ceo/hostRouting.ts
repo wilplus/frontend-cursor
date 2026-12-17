@@ -3,7 +3,6 @@ export const CEO_ROOT_PATH = "/admin/ceo";
 
 const CEO_SURFACE_PATHS = [
   CEO_ROOT_PATH,
-  "/admin/ai",
   "/admin/users",
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.
@@ -28,7 +27,6 @@ const CEO_API_PATHS = [
   "/api/v2/admin/learning",
   "/api/v2/admin/booking",
   "/api/v2/admin/people",
-  "/api/v2/admin/ai-page",
   "/api/v2/user/speaking-patterns",
   "/api/v2/user/speaking-calibration",
 ];
