@@ -5,24 +5,32 @@ import WalkPlayer from "@/components/willab/walk/WalkPlayer";
 import PaceScale from "@/components/willab/pace/PaceScale";
 import { WALK_COPY } from "@/components/willab/idealEditCopy";
 import { TEMPO_COPY } from "@/lib/willab/tempoStep";
-import {
-  AI_SRC,
-  SAID_SRC,
-  WELCOME_EXAMPLE_COPY,
-  useExampleCalls,
-} from "@/components/willab/WelcomeExample";
+import { AI_SRC, SAID_SRC, useExampleCalls } from "@/components/willab/WelcomeExample";
 import { EXAMPLE_DRILL_COPY as COPY } from "./exampleDrillCopy";
 
 /* -------------------------------------------------------------------------- */
-/*  The example drill, one column, in the founder's order (2026-12-17): the   */
-/*  demonstration title; the feedforward drill (before, then after in the     */
-/*  AI version of the same voice); the voice feedback drill as an animated    */
-/*  example; a coach's video; then three questions.                           */
+/*  The example drill, for tutors: what their students see in a simple chat.  */
+/*  One chat screen holds three numbered steps: (1) the feedforward drill, a  */
+/*  flat voice (grey crosses, grey player) then the same voice made           */
+/*  charismatic (orange ticks, orange player); (2) the voice feedback drill,  */
+/*  here only an animation; (3) the tutor's coach video. Three questions      */
+/*  follow the chat.                                                          */
+/*                                                                            */
+/*  Three type sizes only (founder, 2026-12-17: "max. 3 sizes of fonts"):     */
+/*  TITLE for the page title, HEAD for the steps and the questions, BODY for  */
+/*  everything else. The players' own timers are hidden here, since they      */
+/*  would be a fourth.                                                        */
 /*                                                                            */
 /*  The play buttons call in turn (useExampleCalls, shared with the in-app    */
 /*  welcome). The pace scale wakes when the AI clip ends, when it is tapped,  */
-/*  or when it scrolls into view, since its section is the animated example.  */
+/*  or when it scrolls into view, since it is only an animation here.         */
 /* -------------------------------------------------------------------------- */
+
+const TITLE = "text-[38px] font-semibold leading-[1.1] tracking-tight [text-wrap:balance]";
+const HEAD = "text-[26px] font-semibold leading-snug [text-wrap:balance]";
+const BODY = "text-[20px] leading-relaxed";
+/** Hides the wave players' timers, which are drawn smaller than BODY. */
+const NO_TIMER = "[&_.tabular-nums]:hidden";
 
 /** "**Lead.** Rest" → the lead in bold. */
 function Rich({ text }: { text: string }) {
@@ -30,63 +38,62 @@ function Rich({ text }: { text: string }) {
   if (!m) return <>{text}</>;
   return (
     <>
-      <strong className="font-semibold text-foreground">{m[1]}</strong> {m[2]}
+      <strong className="font-semibold">{m[1]}</strong> {m[2]}
     </>
   );
 }
 
-function Section({
-  tag,
-  title,
-  lede,
-  children,
-}: {
-  tag?: string;
-  title: string;
-  lede: string;
-  children: ReactNode;
-}) {
+/** One step of the chat: a numbered message from the tutor. */
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
-    <section className="mt-14 border-t border-border pt-10">
-      {tag ? (
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{tag}</p>
-      ) : null}
-      <h2 className={`text-[24px] font-semibold leading-tight tracking-tight ${tag ? "mt-2" : ""}`}>{title}</h2>
-      <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">{lede}</p>
-      <div className="mt-6">{children}</div>
-    </section>
+    <li className="rounded-3xl rounded-tl-lg bg-background p-5 shadow-sm">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-foreground font-semibold text-background ${BODY}`}
+        >
+          {n}
+        </span>
+        <h2 className={HEAD}>{title}</h2>
+      </div>
+      <div className="mt-4">{children}</div>
+    </li>
   );
 }
 
-function Step({
-  step,
-  label,
+/** One voice: its name, its signs (grey crosses for flat, orange ticks for charismatic), then its clip. */
+function Voice({
   head,
-  note,
+  signs,
+  good,
   children,
 }: {
-  step: string;
-  label: string;
   head: string;
-  note: string;
+  signs: readonly string[];
+  good: boolean;
   children: ReactNode;
 }) {
   return (
     <div>
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
-        >
-          {step}
-        </span>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
-          <p className="mt-0.5 text-[17px] font-semibold leading-snug">{head}</p>
-          <p className="mt-0.5 text-[14px] leading-relaxed text-muted-foreground">{note}</p>
-        </div>
-      </div>
-      <div className="mt-3">{children}</div>
+      <h3 className={`font-semibold ${BODY}`}>{head}</h3>
+      <ul className="mt-2 flex flex-col gap-2">
+        {signs.map((sign) => (
+          <li key={sign} className={`flex items-start gap-3 ${BODY}`}>
+            <span
+              aria-hidden="true"
+              className={`mt-[2px] flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
+                good ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              }`}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                {good ? <path d="m5 12.5 4.5 4.5L19 7" /> : <path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5" />}
+              </svg>
+            </span>
+            {sign}
+          </li>
+        ))}
+      </ul>
+      <div className={`mt-4 ${NO_TIMER}`}>{children}</div>
     </div>
   );
 }
@@ -115,95 +122,95 @@ export default function ExampleDrill() {
 
   return (
     <main className="bg-background pb-16 pt-[env(safe-area-inset-top)] text-foreground">
-      <div className="mx-auto w-full max-w-[34rem] px-5">
-        <header className="pt-10 text-center sm:pt-14">
-          <span className="inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-primary">
-            {COPY.demo}
-          </span>
-          <h1 className="mt-4 text-[32px] font-semibold leading-[1.1] tracking-tight sm:text-[40px]">{COPY.title}</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{COPY.lede}</p>
+      <div className="mx-auto w-full max-w-[40rem] px-5">
+        <header className="pt-12 text-center sm:pt-16">
+          <h1 className={TITLE}>{COPY.title}</h1>
+          <p className={`mt-4 ${BODY}`}>{COPY.lede}</p>
         </header>
 
-        <Section title={ff.title} lede={ff.lede}>
-          <div className="flex flex-col gap-8">
-            <Step {...ff.before}>
-              {/* The speaker's own clip, full width here: in a chat it sits
-                  to the right as "me"; on this page it would look misaligned. */}
-              <div
-                className={`[&_[data-walk-me]]:ml-0 [&_[data-walk-me]]:w-full ${call === "said" ? "example-call example-ripple" : ""}`}
-                onPlay={played}
-                onEnded={saidEnded}
-              >
-                <WalkPlayer look="me" seed="welcome-example-said" src={SAID_SRC} label={ff.before.label} />
-              </div>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">{WELCOME_EXAMPLE_COPY.said}</p>
-            </Step>
-            <Step {...ff.after}>
-              <div className="rounded-2xl bg-muted px-4 py-3">
-                <span className="flex items-center gap-[7px] text-[14px] font-semibold">
-                  <span
-                    aria-hidden
-                    className="inline-flex h-[17px] w-[17px] items-center justify-center rounded-[5px] bg-foreground text-[9.5px] font-bold text-background"
+        {/* The chat the students see: a header with the tutor's name, then
+            the three steps as the tutor's messages. */}
+        <div className="mt-10 overflow-hidden rounded-[28px] border border-border bg-muted">
+          <div className="flex items-center gap-3 border-b border-border bg-background px-5 py-4">
+            <span aria-hidden="true" className="h-10 w-10 shrink-0 rounded-full bg-foreground/15" />
+            <p className={`font-semibold ${BODY}`}>{COPY.chatName}</p>
+          </div>
+
+          <ol className="flex flex-col gap-4 p-3 sm:p-5">
+            <Step n={1} title={ff.title}>
+              <p className={BODY}>{ff.lede}</p>
+              <div className="mt-6 flex flex-col gap-8">
+                <Voice head={ff.flat.head} signs={ff.flat.signs} good={false}>
+                  {/* The flat voice plays in grey, like its crosses. */}
+                  <div
+                    className={`rounded-2xl bg-muted px-4 py-3 ${call === "said" ? "example-call example-ripple" : ""}`}
+                    onPlay={played}
+                    onEnded={saidEnded}
                   >
-                    {WALK_COPY.aiVoiceBadge}
-                  </span>
-                  {WALK_COPY.aiVoiceLabel}
-                </span>
-                <div className={call === "ai" ? "example-call mt-2" : "mt-2"} onPlay={played} onEnded={wake}>
-                  <WalkPlayer look="bare" seed="welcome-example-ai" src={AI_SRC} label={WALK_COPY.aiVoiceLabel} />
-                </div>
+                    <WalkPlayer look="bare" seed="welcome-example-said" src={SAID_SRC} label={ff.flat.head} />
+                  </div>
+                </Voice>
+                <Voice head={ff.charismatic.head} signs={ff.charismatic.signs} good>
+                  {/* The charismatic voice plays in orange, like its ticks.
+                      Every AI clip is labelled (N277). */}
+                  <p className={`font-semibold ${BODY}`}>{WALK_COPY.aiVoiceLabel}</p>
+                  <div
+                    className={`mt-2 [&_[data-walk-me]]:ml-0 [&_[data-walk-me]]:w-full ${call === "ai" ? "example-call" : ""}`}
+                    onPlay={played}
+                    onEnded={wake}
+                  >
+                    <WalkPlayer look="me" seed="welcome-example-ai" src={AI_SRC} label={WALK_COPY.aiVoiceLabel} />
+                  </div>
+                </Voice>
               </div>
             </Step>
-            <p className="text-[15px] leading-relaxed">{ff.then}</p>
-          </div>
-        </Section>
 
-        <Section tag={COPY.feedback.tag} title={COPY.feedback.title} lede={COPY.feedback.lede}>
-          <div
-            ref={scaleRef}
-            onClick={wake}
-            className={`rounded-2xl bg-muted px-4 pb-3 pt-1 ${scaleOn ? "" : "cursor-pointer"}`}
-          >
-            <PaceScale
-              activity={activity}
-              asleep={!scaleOn}
-              label={TEMPO_COPY.scale}
-              className="h-[clamp(92px,24vw,120px)]"
-            />
-            <div className="flex justify-between px-[4%] text-[12px] text-muted-foreground">
-              {TEMPO_COPY.ends.map((end) => (
-                <span key={end}>{end}</span>
-              ))}
-            </div>
-          </div>
-          <p className="mt-3 text-[14px] leading-relaxed text-muted-foreground">{COPY.feedback.note}</p>
-        </Section>
+            <Step n={2} title={COPY.feedback.title}>
+              <p className={BODY}>{COPY.feedback.lede}</p>
+              <div
+                ref={scaleRef}
+                onClick={wake}
+                className={`mt-4 rounded-2xl bg-muted px-4 py-2 ${scaleOn ? "" : "cursor-pointer"}`}
+              >
+                <PaceScale
+                  activity={activity}
+                  asleep={!scaleOn}
+                  label={TEMPO_COPY.scale}
+                  className="h-[clamp(96px,26vw,130px)]"
+                />
+              </div>
+              <p className={`mt-3 font-semibold ${BODY}`}>{COPY.feedback.animation}</p>
+            </Step>
 
-        <Section title={COPY.coach.title} lede={COPY.coach.lede}>
-          {/* A MOCK until the coach's video exists (founder, 2026-12-17:
-              "make an example coach video like a mock"). It says "Coach video
-              here" and is marked MOCK in the frame; swap the file for the real
-              one. The repository's other video, founder-message.mp4, is a
-              thank-you for a recording, not a lesson. */}
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            poster="/examples/coach-video-mock.jpg"
-            src="/examples/coach-video-mock.mp4"
-            className="mx-auto block aspect-[9/16] w-full max-w-[15rem] rounded-2xl bg-black object-cover"
-          />
-        </Section>
+            <Step n={3} title={COPY.coach.title}>
+              {/* A MOCK until the coach's videos exist (founder, 2026-12-17:
+                  "make an example coach video like a mock"). It says "Your
+                  video here" and is marked MOCK in the frame; swap the file
+                  for a real one. The repository's other video,
+                  founder-message.mp4, is a thank-you, not a lesson. */}
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                poster="/examples/coach-video-mock.jpg"
+                src="/examples/coach-video-mock.mp4"
+                className="mx-auto block aspect-[9/16] w-full max-w-[17rem] rounded-3xl bg-black object-cover"
+              />
+            </Step>
+          </ol>
+        </div>
 
-        <section className="mt-14">
+        <section className="mt-16">
           <div className="divide-y divide-border border-y border-border">
             {COPY.faq.items.map((item) => (
-              <details key={item.q} className="group py-1">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-2 text-[16px] font-semibold [&::-webkit-details-marker]:hidden">
+              <details key={item.q} className="group py-2">
+                <summary
+                  className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 ${HEAD} [&::-webkit-details-marker]:hidden`}
+                >
                   {item.q}
                   <svg
-                    width="16"
-                    height="16"
+                    width="24"
+                    height="24"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
@@ -215,7 +222,7 @@ export default function ExampleDrill() {
                     <path d="m6 9 6 6 6-6" />
                   </svg>
                 </summary>
-                <div className="flex flex-col gap-3 pb-4 text-[15px] leading-relaxed text-muted-foreground">
+                <div className={`flex flex-col gap-4 pb-6 ${BODY}`}>
                   {item.a.map((p) => (
                     <p key={p}>
                       <Rich text={p} />
