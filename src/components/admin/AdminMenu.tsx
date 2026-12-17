@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  AudioLines, Home, Menu, PanelLeft, Target, Users, X,
+  Home, Menu, PanelLeft, Target, Users, X,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { probeAdmin, rememberedAdmin } from "@/components/admin/AdminGate";
@@ -20,13 +20,12 @@ import { cn } from "@/lib/utils";
 
 type Item = [href: string, label: string, Icon: typeof Home];
 
-// The training corpus row is gone (N778).
-// The left menu keeps CEO, Users, AI and Rings. Exercise library, Speaking
+// The training corpus row is gone (N778). The AI tab is gone.
+// The left menu keeps CEO, Users and Rings. Exercise library, Speaking
 // errors and Project deletions stay as pages; they are not rows here.
 const GROUPS: [string, Item[]][] = [
   ["Overview", [
     ["/admin/ceo", "CEO", Home],
-    ["/admin/ai", "AI", AudioLines],
   ]],
   ["People", [
     ["/admin/users", "Users", Users],

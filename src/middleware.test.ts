@@ -83,7 +83,7 @@ describe("the iPhone app opens on the chats (backend N561 item 1)", () => {
 });
 
 describe("the founder pages verify the account before rendering", () => {
-  it.each(["ai", "rings"])("gates /admin/%s even when a session cookie is present", async (name) => {
+  it.each(["rings"])("gates /admin/%s even when a session cookie is present", async (name) => {
     const path = `/admin/${name}`;
     const signedOut = await open(path, SAFARI);
     expect(new URL(signedOut.headers.get("location")!).searchParams.get("redirectTo")).toBe(path);
@@ -97,8 +97,7 @@ describe("the founder pages verify the account before rendering", () => {
       .mockResolvedValueOnce(Response.json({ message: "Invalid session" }, { status: 401 }));
     vi.stubGlobal("fetch", auth);
     try {
-      const page = name === "ai" ? (await import("./app/admin/ai/page")).default
-        : (await import("./app/admin/rings/page")).default;
+      const page = (await import("./app/admin/rings/page")).default;
       expect((await open(path, SAFARI, cookie)).status).toBe(200);
       await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
       expect(auth).toHaveBeenCalledTimes(1);
