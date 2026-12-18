@@ -2,19 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import WalkPlayer from "@/components/willab/walk/WalkPlayer";
-import { ACCENT_CLIP_SRC, ACCENT_COPY as COPY } from "./accentCopy";
+import { WALK_COPY } from "@/components/willab/idealEditCopy";
+import { ACCENT_CLIP_SRC, ACCENT_CORRECTED_SRC, ACCENT_COPY as COPY } from "./accentCopy";
 
 /* -------------------------------------------------------------------------- */
 /*  /accent — three steps for an accent coach and their student.              */
 /*                                                                            */
-/*  1 Listen: the Slavic-accent take, in the same player as the example       */
-/*     drill. 2 Notice the melody: three signs of this take. 3 Say it back:  */
-/*     the same line, with the voice moving. No second clip, no pace scale,  */
-/*     no filler count.                                                       */
+/*  1 Listen: the Slavic-accent take, in grey, with the signs of this take.   */
+/*  2 Corrected voice: the same line with the voice moving, the example       */
+/*     drill's AI clip, in orange, and labelled. 3 Say it back. No pace       */
+/*     scale and no filler count.                                             */
 /*                                                                            */
 /*  The same three type sizes as the example drill, and the same step cards. */
-/*  The player's timer is hidden, since it would be a fourth size. The play  */
-/*  button calls until the clip starts.                                      */
+/*  The players' timers are hidden, since they would be a fourth size. The    */
+/*  first play button calls, then the corrected one.                          */
 /* -------------------------------------------------------------------------- */
 
 const TITLE = "text-[38px] font-semibold leading-[1.1] tracking-tight [text-wrap:balance]";
@@ -66,8 +67,9 @@ function Line() {
 }
 
 export default function AccentDrill() {
-  const [calling, setCalling] = useState(true);
-  const call = calling ? "example-call example-ripple" : "";
+  const [call, setCall] = useState<"slavic" | "corrected" | null>("slavic");
+  const slavicCall = call === "slavic" ? "example-call example-ripple" : "";
+  const correctedCall = call === "corrected" ? "example-call" : "";
 
   return (
     <main className="bg-background pb-16 pt-[env(safe-area-inset-top)] text-foreground">
@@ -80,21 +82,32 @@ export default function AccentDrill() {
         <ol className="mt-10 flex flex-col gap-4 rounded-[28px] border border-border bg-muted p-3 sm:p-5">
           <Step n={1} title={COPY.listen.title}>
             <p className={BODY}>{COPY.listen.lede}</p>
-            <div className={`mt-4 rounded-2xl bg-muted px-4 py-3 ${NO_TIMER} ${call}`} onPlay={() => setCalling(false)}>
+            <div
+              className={`mt-4 rounded-2xl bg-muted px-4 py-3 ${NO_TIMER} ${slavicCall}`}
+              onPlay={() => setCall(null)}
+              onEnded={() => setCall((current) => (current === null ? "corrected" : current))}
+            >
               <WalkPlayer look="bare" seed="accent-slavic" src={ACCENT_CLIP_SRC} label={COPY.listen.clip} />
             </div>
+            <Signs signs={COPY.listen.signs} good={false} />
             <Line />
           </Step>
 
-          <Step n={2} title={COPY.notice.title}>
-            <p className={BODY}>{COPY.notice.lede}</p>
-            <Signs signs={COPY.notice.signs} good={false} />
+          <Step n={2} title={COPY.corrected.title}>
+            <p className={BODY}>{COPY.corrected.lede}</p>
+            <p className={`mt-4 font-semibold ${BODY}`}>{WALK_COPY.aiVoiceLabel}</p>
+            <div
+              className={`mt-2 [&_[data-walk-me]]:ml-0 [&_[data-walk-me]]:w-full ${NO_TIMER} ${correctedCall}`}
+              onPlay={() => setCall(null)}
+            >
+              <WalkPlayer look="me" seed="accent-corrected" src={ACCENT_CORRECTED_SRC} label={WALK_COPY.aiVoiceLabel} />
+            </div>
+            <Signs signs={COPY.corrected.signs} good />
           </Step>
 
           <Step n={3} title={COPY.try.title}>
             <p className={BODY}>{COPY.try.lede}</p>
             <Line />
-            <Signs signs={COPY.try.signs} good />
           </Step>
         </ol>
       </div>
