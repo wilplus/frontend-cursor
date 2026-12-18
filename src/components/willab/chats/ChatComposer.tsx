@@ -1,7 +1,6 @@
 "use client";
 
-import { OwnChatDraftInput } from "./OwnChatDraft";
-import { useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useContext, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { LoadingBubble } from "../LoadingState";
 import { ArrowUp, File, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Plus, Square, Trash2, X } from "lucide-react";
@@ -11,7 +10,22 @@ import { uiText } from "@/lib/uiLocale";
 import { useIPhoneComposer } from "./useIPhoneComposer";
 import { cn } from "@/lib/utils";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
-import { coerceTargetSeconds, formatRecordingClock } from "../willabHelpers";
+function coerceTargetSeconds(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+}
+
+function formatRecordingClock(elapsed: number, targetSec: unknown): { label: string; overrun: boolean } {
+  const e = Math.max(0, elapsed);
+  const target = coerceTargetSeconds(targetSec);
+  const overrun = target != null && e > target;
+  const magnitude = target == null ? Math.floor(e) : overrun ? Math.floor(e - target) : Math.ceil(target - e);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  const label = magnitude >= 3600
+    ? `${Math.floor(magnitude / 3600)}:${pad(Math.floor((magnitude % 3600) / 60))}:${pad(magnitude % 60)}`
+    : `${Math.floor(magnitude / 60)}:${pad(magnitude % 60)}`;
+  return { label: `${overrun ? "-" : ""}${label}`, overrun };
+}
 
 type KeepDraft = void | boolean | Promise<void | boolean>;
 
@@ -176,11 +190,8 @@ export default function ChatComposer({
   const latestText = useRef(text);
   latestText.current = text;
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const protectDraft = useContext(OwnChatDraftInput);
   const isRecording = Boolean(recording);
-  useEffect(() => { if (isRecording) protectDraft?.(); }, [isRecording, protectDraft]);
   function updateText(next: string) {
-    if (next.length) protectDraft?.();
     (onValue ?? setLocalDraft)(next);
   }
   const waiting = Boolean(submitting || transcribing);
@@ -261,7 +272,7 @@ export default function ChatComposer({
       <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
         onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot nativePicker={attachments.nativePicker} selection={attachments.selection} files={files} onPick={file => { protectDraft?.(); setStagedFile(file); }} disabled={submitting} />
+        <FilesSlot nativePicker={attachments.nativePicker} selection={attachments.selection} files={files} onPick={file => { setStagedFile(file); }} disabled={submitting} />
         <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
         <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
           value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}

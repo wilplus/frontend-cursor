@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { claimGuestProjects } from "@/services/api/projects";
 import { fetchWhatsAppPhone, saveWhatsAppPhone } from "@/services/api/whatsapp";
 import PhoneNumberField from "@/components/phone/PhoneNumberField";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
@@ -157,7 +156,6 @@ export default function WhatsAppAuth({
   /** Session on the server, the guest's Take claimed, then where they were
    *  going (as the email form and the login form do). */
   const land = async () => {
-    await claimGuestProjects().catch(() => false);
     try {
       await fetch("/api/auth/confirm-session", { method: "POST", credentials: "include" });
     } catch {
@@ -172,18 +170,6 @@ export default function WhatsAppAuth({
     if (back) {
       window.location.replace(back);
       return;
-    }
-    try {
-      const res = await fetch("/api/results/state", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { kind: string; session_id?: string };
-        if ((data.kind === "completed" || data.kind === "processing") && data.session_id) {
-          window.location.replace(`/chat?session=${encodeURIComponent(data.session_id)}`);
-          return;
-        }
-      }
-    } catch {
-      /* non-fatal: /chat resolves the rest */
     }
     window.location.replace("/chat");
   };

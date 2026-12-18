@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUserProfile } from "@/components/willab/useUserProfile";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { readSession } from "@/lib/supabase/session";
-import { useTokenWallet } from "@/hooks/useTokenWallet";
-import { TOKENS_COPY, formatTokens } from "@/components/tokens/copy";
-import { useAfterChatBoot } from "@/lib/chatBoot";
-import { forgetPushDevice } from "@/lib/nativePush";
 
 /** Share account, wallet and sign-out behavior between the blog and chat. */
 export type AuthState = "unknown" | "anonymous" | "signed_in";
@@ -33,15 +28,12 @@ export interface AppMenuData {
 
 export function useAppMenuData(): AppMenuData {
   const router = useRouter();
-  // Makes no request while signed out, so the blog mount pays nothing for it.
-  const { isCoach } = useUserProfile();
+  const isCoach = false;
   const supabase = createClient();
   const [authState, setAuthState] = useState<AuthState>("unknown");
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  // Let the thread load before requesting the wallet.
-  const afterBoot = useAfterChatBoot();
 
   /** Auth identity for the menu. No balance polling lives here any more: the
    *  token wallet owns its own read (useTokenWallet), and the legacy credits
@@ -81,9 +73,6 @@ export function useAppMenuData(): AppMenuData {
     setLoggingOut(true);
     void (async () => {
       try {
-        // The iPhone stops getting this account's pushes (backend N385),
-        // asked while the session can still say whose phone it is.
-        await forgetPushDevice().catch(() => undefined);
         await supabase.auth.signOut();
         router.push("/login");
       } catch (err) {
@@ -95,17 +84,7 @@ export function useAppMenuData(): AppMenuData {
     })();
   }, [supabase, router]);
 
-  // Signed-in only: a guest has no wallet, and the probe is skipped entirely
-  // rather than fired and thrown away. The chip appears a moment after the
-  // thread paints rather than racing it (founder 2026-10-16, Q1).
-  const wallet = useTokenWallet(authState === "signed_in" && afterBoot);
-  // Unreadable balance → NO row rather than a zero: a zero is indistinguishable
-  // from being out of tokens, and this row is the only place the balance now
-  // appears.
-  const tokensLabel =
-    wallet.enabled === true && wallet.balance.kind === "ready"
-      ? TOKENS_COPY.menuRowValue(formatTokens(wallet.balance.balance))
-      : null;
+  const tokensLabel = null;
   return {
     authState,
     isCoach,

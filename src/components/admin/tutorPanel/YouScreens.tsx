@@ -43,9 +43,6 @@ export function YouScreen({
 function FounderList() {
   return (
     <div className="mt-6">
-      <Link href="/admin/users" className="flex min-h-[56px] items-center border-b border-[#efefef] text-[18px]">
-        Users
-      </Link>
       <Link href="/admin/rings" className="flex min-h-[56px] items-center border-b border-[#efefef] text-[18px]">
         Rings
       </Link>

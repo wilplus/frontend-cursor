@@ -1,12 +1,43 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import WalkPlayer from "@/components/willab/walk/WalkPlayer";
 import PaceScale from "@/components/willab/pace/PaceScale";
-import { WALK_COPY } from "@/components/willab/idealEditCopy";
-import { TEMPO_COPY } from "@/lib/willab/tempoStep";
-import { AI_SRC, SAID_SRC, useExampleCalls } from "@/components/willab/WelcomeExample";
 import { EXAMPLE_DRILL_COPY as COPY } from "./exampleDrillCopy";
+
+const SAID_SRC = "/examples/founder-take-said.mp3";
+const AI_SRC = "/examples/founder-take-ai.mp3";
+const PACE: readonly (readonly [number, number | null])[] = [
+  [0, null], [0.6, 0.22], [1.6, 0.12], [2.4, 0.2], [3.2, 0.08], [4.0, 0.15],
+  [4.8, 0.48], [6.0, 0.58], [7.2, 0.5], [8.4, 0.6], [9.4, 0.52], [10.4, null], [11.4, null],
+];
+
+function setPaceAt(seconds: number): number | null {
+  const t = seconds % PACE[PACE.length - 1][0];
+  for (let i = PACE.length - 1; i >= 0; i--) if (t >= PACE[i][0]) return PACE[i][1];
+  return null;
+}
+
+function useExampleCalls() {
+  const [call, setCall] = useState<"said" | "ai" | null>("said");
+  const [awake, setAwake] = useState(false);
+  const startedAt = useRef<number | null>(null);
+  const activity = () => {
+    const now = typeof performance === "undefined" ? 0 : performance.now();
+    if (startedAt.current === null) startedAt.current = now;
+    return setPaceAt((now - startedAt.current) / 1000);
+  };
+  const wake = () => {
+    if (awake) return;
+    startedAt.current = null;
+    setCall(null);
+    setAwake(true);
+  };
+  return {
+    call, awake, activity, wake,
+    played: () => setCall(null),
+    saidEnded: () => setCall((c) => (c === null && !awake ? "ai" : c)),
+  };
+}
 
 /* -------------------------------------------------------------------------- */
 /*  The example drill, for tutors: what their students see in a simple chat.  */
@@ -152,19 +183,19 @@ export default function ExampleDrill({ flatSrc = SAID_SRC }: { flatSrc?: string 
                     onPlay={played}
                     onEnded={saidEnded}
                   >
-                    <WalkPlayer look="bare" seed="welcome-example-said" src={flatSrc} label={ff.flat.head} />
+                    <audio controls src={flatSrc} aria-label={ff.flat.head} className="w-full" />
                   </div>
                 </Voice>
                 <Voice head={ff.charismatic.head} signs={ff.charismatic.signs} good>
                   {/* The charismatic voice plays in orange, like its ticks.
                       Every AI clip is labelled (N277). */}
-                  <p className={`font-semibold ${BODY}`}>{WALK_COPY.aiVoiceLabel}</p>
+                  <p className={`font-semibold ${BODY}`}>AI version of your voice</p>
                   <div
                     className={`mt-2 [&_[data-walk-me]]:ml-0 [&_[data-walk-me]]:w-full ${call === "ai" ? "example-call" : ""}`}
                     onPlay={played}
                     onEnded={wake}
                   >
-                    <WalkPlayer look="me" seed="welcome-example-ai" src={AI_SRC} label={WALK_COPY.aiVoiceLabel} />
+                    <audio controls src={AI_SRC} aria-label="AI version of your voice" className="w-full" />
                   </div>
                 </Voice>
               </div>
@@ -180,7 +211,7 @@ export default function ExampleDrill({ flatSrc = SAID_SRC }: { flatSrc?: string 
                 <PaceScale
                   activity={activity}
                   asleep={!scaleOn}
-                  label={TEMPO_COPY.scale}
+                  label="The pace scale"
                   className="h-[clamp(96px,26vw,130px)]"
                 />
               </div>

@@ -150,32 +150,6 @@ export default function LoginForm({ onSuccess }: LoginFormProps = {}) {
         return;
       }
 
-      // Smart redirect via /api/results/state — every branch lands
-      // on /chat now (the standalone /results surface was retired):
-      //   - completed   → /chat?session=<id>  (review loop)
-      //   - processing  → /chat?session=<id>  (Q&A while waiting)
-      //   - no_session  → /chat               (cold-start onboarding)
-      // /chat's phase machine resolves the right sub-surface either
-      // way, so a failed state call just falls through to /chat.
-      try {
-        const stateRes = await fetch("/api/results/state", {
-          cache: "no-store",
-        });
-        if (stateRes.ok) {
-          const data = (await stateRes.json()) as
-            | { kind: "no_session" }
-            | { kind: "processing"; session_id: string }
-            | { kind: "completed"; session_id: string };
-          if (data.kind === "completed" || data.kind === "processing") {
-            router.replace(
-              `/chat?session=${encodeURIComponent(data.session_id)}`
-            );
-            return;
-          }
-        }
-      } catch {
-        /* non-fatal — fall through to /chat */
-      }
       router.replace("/chat");
     } catch (err) {
       console.error(err);

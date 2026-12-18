@@ -3,7 +3,7 @@ import {
   ensureGuestOwnerToken,
   forgetRefusedGuestOwnerToken,
   markGuestOwnerUsed,
-} from "./projects";
+} from "./guestOwner";
 import { mapPendingDeletion, type PendingDeletion } from "./accountDeletion";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { countFirstVisitIfGuest } from "@/lib/funnel/firstVisit";

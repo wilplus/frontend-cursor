@@ -238,24 +238,13 @@ describe("the list", () => {
   });
 
   it.each([
-    // CLAUDE.md, "Design lock — the speaker's Ideal Text"
-    "src/components/willab/DeckChunkModal.tsx",
-    "src/components/willab/ParagraphSheet.tsx",
-    "src/components/willab/idealEditCopy.ts",
-    // "— the coach panel"
-    "src/components/willab/coachpanel/",
-    "src/lib/willab/coachPanelCopy.ts",
-    // the Feedback walk, and its recording bar everywhere (backend N314)
-    "src/components/willab/walk/",
-    "src/components/willab/RecordingBar.tsx",
-    // "— the recording screens"
-    "src/components/willab/LabOverlay.tsx",
-    "src/components/willab/RecordingRoadmap.tsx",
-    // "— the consent screens"
+    "src/components/willab/chats/ChatComposer.tsx",
     "src/components/willab/Phase1AcceptanceFlow.tsx",
-    "src/components/willab/WelcomeConsent.tsx",
     "src/app/account/data-consent/page.tsx",
-  ])("locks %s, which CLAUDE.md names", (entry) => {
+    "src/components/AppMenu.tsx",
+    "src/components/invite/",
+    "src/app/example-drill/",
+  ])("locks %s, which the MVP still shows", (entry) => {
     expect(real).toContain(entry);
   });
 });

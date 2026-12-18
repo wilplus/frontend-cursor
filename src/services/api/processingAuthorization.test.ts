@@ -29,7 +29,7 @@ vi.mock("@/lib/api/auth-client", () => ({
   getAuthToken: () => Promise.resolve(authToken),
 }));
 
-import { __resetGuestOwnerMemoryForTests } from "./projects";
+import { __resetGuestOwnerMemoryForTests } from "./guestOwner";
 import {
   acceptAuthorization,
   fetchAuthorization,

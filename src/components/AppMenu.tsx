@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Coins, Home, Info, LogOut, Menu, Settings, Shield } from "lucide-react";
+import { Home, LogOut, Menu, Settings, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
@@ -202,26 +202,10 @@ export default function AppMenu({
                   <span className="flex-1">{uiText(locale, "accountSettings")}</span>
                 </Link>
               ) : null}
-              {tokensLabel ? (
-                // The Tokens page, on the web and in the iPhone app; in the
-                // app it shows no plans and no way to buy (backend N365
-                // item 1, N495).
-                <Link ref={firstRef()} href="/dashboard/pricing" {...row("/dashboard/pricing")} onClick={() => setOpen(false)}>
-                  <MenuIcon tone="gold">
-                    <Coins className="h-[18px] w-[18px]" />
-                  </MenuIcon>
-                  <span className="flex-1">
-                    <span className="block">{uiText(locale, "accountTokens")}</span>
-                    <span className="block text-[12.5px] font-normal text-muted-foreground">{tokensLabel}</span>
-                  </span>
-                </Link>
-              ) : null}
               {inApp ? (
                 <>
                   <div className="mx-1.5 my-1 h-px bg-border" />
                   {([
-                    ["/about", "footerAbout", Info],
-                    ["/blog", "footerBlog", BookOpen],
                     ["/privacy", "footerPrivacy", Shield],
                   ] as const).map(([href, word, Icon]) => (
                     <Link key={href} ref={firstRef()} href={href} prefetch={false} {...row(href)} onClick={() => setOpen(false)}>

@@ -1,5 +1,12 @@
 import { getAuthToken } from "@/lib/api/auth-client";
-import { guestOwnerHeaders } from "@/services/api/projects";
+function guestOwnerHeaders(): Record<string, string> {
+  try {
+    const token = window.localStorage.getItem("willab_guest_owner:v1");
+    return token ? { "X-Willab-Guest-Owner": token } : {};
+  } catch {
+    return {};
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /*  bffFetch — one call to our own /api BFF (audit D5, 2026-09-28)             */

@@ -31,7 +31,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Input } from "@/components/ui/input";
 import { WHATSAPP_AUTH_COPY, WHATSAPP_SIGNIN } from "@/components/auth/WhatsAppAuth";
 import PhoneNumberField from "@/components/phone/PhoneNumberField";
-import { WHATSAPP_COPY } from "@/components/willab/WillabWhatsAppPrompt";
 import { confirmNumberCode, sendNumberCode } from "@/services/api/whatsappNumber";
 import {
   changeEmail,
@@ -351,7 +350,7 @@ function WhatsAppRow({ phone, onAdded }: { phone: string | null; onAdded: (phone
   const sendCode = async (to: string): Promise<boolean> => {
     const sent = await sendNumberCode(to);
     if (sent === "failed" || sent === "taken") {
-      setError(sent === "taken" ? WHATSAPP_COPY.taken : COPY.failed);
+      setError(sent === "taken" ? "That number already has an account." : COPY.failed);
       return false;
     }
     if (sent === "same") {

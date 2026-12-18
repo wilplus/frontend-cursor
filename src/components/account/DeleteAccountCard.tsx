@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDelete } from "@/components/willab/ProjectRowMenu";
+import { ConfirmDelete } from "@/components/account/ConfirmDelete";
 import {
   cancelAccountDeletion,
   requestAccountDeletion,

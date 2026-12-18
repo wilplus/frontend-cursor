@@ -3,12 +3,8 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import Logo from "@/components/Logo";
-import { useIPhoneChat } from "@/lib/phone/chatSurface";
-import IPhoneChatWorkspace from "./IPhoneChatWorkspace";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
-import DumpPullBar from "../DumpPullBar";
-import { ChatArtifactScope } from "./ChatArtifact";
 
 export const WorkspaceSidebar = createContext<{ needsSpace: boolean; show: () => void; iphone?: boolean; threadVisible?: boolean; profile?: ReactNode; settings?: () => void; scope?: string } | null>(null);
 
@@ -38,8 +34,7 @@ type WorkspaceProps = {
 };
 
 export default function ChatWorkspace(props: WorkspaceProps) {
-  const native = useIPhoneChat();
-  return native ? <IPhoneChatWorkspace {...props} /> : <WebChatWorkspace {...props} />;
+  return <WebChatWorkspace {...props} />;
 }
 
 function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, children }: WorkspaceProps) {
@@ -91,15 +86,13 @@ function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, childre
           if (drawer && event.target instanceof Element && event.target.closest('button[aria-current="page"]')) closeDrawer();
         }}
         className={`${mobileOpen && !suspended ? "flex" : "hidden"} ${desktopOpen ? "md:flex" : "md:hidden"} absolute inset-y-0 left-0 z-[46] min-h-0 w-[min(17rem,calc(100%_-_2.75rem))] shrink-0 flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] md:relative md:z-auto md:w-[252px] md:bg-muted/35`}>
-        <DumpPullBar>
-          <div className="flex h-[60px] shrink-0 items-center pl-[57px] pr-3"><Logo /></div>
-        </DumpPullBar>
+        <div className="flex h-[60px] shrink-0 items-center pl-[57px] pr-3"><Logo /></div>
         {sidebar}
       </aside>
       <div data-chat-main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         aria-hidden={drawer || undefined} ref={(element) => { element?.toggleAttribute("inert", drawer); }}>
         <WorkspaceSidebar.Provider value={{ needsSpace: !open && !suspended, show: () => desktop ? setDesktopOpen(true) : setMobileOpen(true) }}>
-          <ChatArtifactScope.Provider value={viewKey}>{children}</ChatArtifactScope.Provider>
+          {children}
         </WorkspaceSidebar.Provider>
       </div>
     </div>
