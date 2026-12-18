@@ -1,19 +1,15 @@
-import { notFound, redirect } from "next/navigation";
-import { isFounderEmail } from "@/lib/founder";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+"use client";
 
-export const dynamic = "force-dynamic";
+import AdminGate from "@/components/admin/AdminGate";
 
-// The panel opens on an empty Home (N827). Step 5 fills it.
-export default async function AdminHomePage() {
-  const supabase = createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login?redirectTo=/admin");
-  if (!isFounderEmail(user.email)) notFound();
-
+// The panel opens on an empty Home (N827). A tutor and the founder both
+// land here. Step 5 fills it.
+export default function AdminHomePage() {
   return (
-    <main className="px-6 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
-    </main>
+    <AdminGate>
+      <main className="px-6 py-10">
+        <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
+      </main>
+    </AdminGate>
   );
 }
