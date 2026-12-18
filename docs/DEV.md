@@ -2,6 +2,16 @@
 
 The full page is the backend's [DEV.md](https://github.com/wilplus/backend-cursor/blob/main/docs/DEV.md). This file is the locked-screen section the design-lock check points at.
 
+## See the panel locally
+
+The tutor panel in N830, filled with the sketch's sample. No backend, no keys, no real students.
+
+1. Clone this repo and install: `npm install`
+2. Start it: `PANEL_PREVIEW=1 npm run dev`
+3. Open http://localhost:3000/admin
+
+The same command does nothing in production and nothing on Vercel. The words on these screens are a draft.
+
 ## Locked screens
 
 These stay as they are. A visible change needs the founder's OK, and the commit names that OK. The files are in `scripts/flow-pages.txt` and `scripts/design-locked-files.txt`.
