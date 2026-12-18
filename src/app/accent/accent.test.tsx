@@ -1,26 +1,24 @@
 // @vitest-environment jsdom
 /*
-STORY    As an accent coach, I want a page that plays a Slavic-accent take
-         and the corrected voice, so that my student knows what to press,
-         what to copy, and what to say back.
+STORY    As an accent coach, I want the demo with my Slavic take in the flat
+         player, so that the corrected voice and every other word stay as
+         they are.
 OUTCOME
-  O1  /accent shows Listen, Corrected voice, and Say it back, in that
-      order, with the spoken line.
-  O2  The Slavic-accent clip plays first and the corrected clip second.
-      The flat founder take is not on this page.
-  O3  The page does not claim a filler count.
-PROVES   O1 -> "shows the three steps and the line"
-         O2 -> "plays the Slavic accent, then the corrected voice"
-         O3 -> "does not claim a filler count"
-WHY      If removed: /accent could drop the corrected voice, add a filler
-         claim, or lose the step a coach tells a student to do.
+  O1  /accent shows the example drill's steps and words.
+  O2  The flat player is the uploaded Slavic take. The corrected player
+      stays the AI clip. /example-drill still plays the founder's flat take.
+PROVES   O1 -> "shows the same drill"
+         O2 -> "swaps only the flat clip"
+WHY      If removed: /accent could change the drill, or /example-drill could
+         lose the founder's flat take.
 */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import AccentDrill from "./AccentDrill";
-import { ACCENT_CLIP_SRC, ACCENT_CORRECTED_SRC, ACCENT_COPY } from "./accentCopy";
-import { WALK_COPY } from "@/components/willab/idealEditCopy";
+import ExampleDrill from "../example-drill/ExampleDrill";
+import { EXAMPLE_DRILL_COPY } from "../example-drill/exampleDrillCopy";
+import { AI_SRC, SAID_SRC } from "@/components/willab/WelcomeExample";
+import { ACCENT_FLAT_SRC } from "./accentCopy";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,40 +36,33 @@ afterEach(() => {
   container.remove();
 });
 
-function render() {
-  act(() => {
-    root.render(createElement(AccentDrill));
-  });
+function sources() {
+  return [...container.querySelectorAll("audio")].map((el) => el.getAttribute("src"));
 }
 
 describe("/accent", () => {
-  it("shows the three steps and the line", () => {
-    render();
-    const titles = [...container.querySelectorAll("h2")].map((el) => el.textContent);
-    expect(titles).toEqual([
-      ACCENT_COPY.listen.title,
-      ACCENT_COPY.corrected.title,
-      ACCENT_COPY.try.title,
-    ]);
-    expect(container.textContent).toContain(ACCENT_COPY.line);
-    expect(container.textContent).toContain("Press play");
-    expect(container.textContent).toContain("Say the same line out loud");
+  it("shows the same drill", () => {
+    act(() => {
+      root.render(createElement(ExampleDrill, { flatSrc: ACCENT_FLAT_SRC }));
+    });
+    expect(container.textContent).toContain(EXAMPLE_DRILL_COPY.title);
+    expect(container.textContent).toContain(EXAMPLE_DRILL_COPY.feedforward.flat.head);
+    expect(container.textContent).toContain(EXAMPLE_DRILL_COPY.feedforward.charismatic.head);
+    expect(container.textContent).toContain("AI version of your voice");
   });
 
-  it("plays the Slavic accent, then the corrected voice", () => {
-    render();
-    const sources = [...container.querySelectorAll("audio")].map((el) => el.getAttribute("src"));
-    expect(sources).toEqual([ACCENT_CLIP_SRC, ACCENT_CORRECTED_SRC]);
-    expect(ACCENT_CLIP_SRC).toBe("/examples/slavic-accent-sample.mp3");
-    expect(ACCENT_CORRECTED_SRC).toBe("/examples/founder-take-ai.mp3");
-    expect(container.innerHTML).not.toContain("founder-take-said");
-    const labels = [...container.querySelectorAll("button")].map((el) => el.getAttribute("aria-label"));
-    expect(labels).toEqual([`Play ${ACCENT_COPY.listen.clip}`, `Play ${WALK_COPY.aiVoiceLabel}`]);
-  });
+  it("swaps only the flat clip", () => {
+    act(() => {
+      root.render(createElement(ExampleDrill, { flatSrc: ACCENT_FLAT_SRC }));
+    });
+    expect(sources()).toEqual([ACCENT_FLAT_SRC, AI_SRC]);
+    expect(ACCENT_FLAT_SRC).toBe("/examples/slavic-accent-sample.mp3");
+    expect(AI_SRC).toBe("/examples/founder-take-ai.mp3");
 
-  it("does not claim a filler count", () => {
-    render();
-    expect(container.textContent?.toLowerCase()).not.toContain("filler");
-    expect(JSON.stringify(ACCENT_COPY).toLowerCase()).not.toContain("filler");
+    act(() => {
+      root.render(createElement(ExampleDrill));
+    });
+    expect(sources()).toEqual([SAID_SRC, AI_SRC]);
+    expect(SAID_SRC).toBe("/examples/founder-take-said.mp3");
   });
 });

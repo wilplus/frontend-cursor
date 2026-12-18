@@ -102,7 +102,8 @@ function Voice({
   );
 }
 
-export default function ExampleDrill() {
+/** flatSrc defaults to the founder's take. /accent passes the Slavic take. */
+export default function ExampleDrill({ flatSrc = SAID_SRC }: { flatSrc?: string }) {
   const { call, awake, activity, wake, played, saidEnded } = useExampleCalls();
   const scaleRef = useRef<HTMLDivElement | null>(null);
   const [inView, setInView] = useState(false);
@@ -151,7 +152,7 @@ export default function ExampleDrill() {
                     onPlay={played}
                     onEnded={saidEnded}
                   >
-                    <WalkPlayer look="bare" seed="welcome-example-said" src={SAID_SRC} label={ff.flat.head} />
+                    <WalkPlayer look="bare" seed="welcome-example-said" src={flatSrc} label={ff.flat.head} />
                   </div>
                 </Voice>
                 <Voice head={ff.charismatic.head} signs={ff.charismatic.signs} good>

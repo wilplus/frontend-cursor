@@ -81,7 +81,7 @@ No new words on these screens without the founder's OK.
 - `src/components/legal/PublishedPolicyText.tsx`
 - `src/components/invite/`
 - `src/app/page.client.tsx`
-- `src/app/example-drill/`
+- `src/app/example-drill/` — /accent is this same page, with the Slavic take in the flat player
 - `src/components/willab/PageHeader.tsx`
 - `src/components/willab/IdealTextOverlay.tsx`
 - `src/components/willab/IdealTextPastVersion.tsx`
