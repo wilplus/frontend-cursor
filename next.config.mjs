@@ -19,7 +19,16 @@ const BUILD_ID =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
+  env: {
+    NEXT_PUBLIC_BUILD_ID: BUILD_ID,
+    // The N830 draft. Inlined only for a local `PANEL_PREVIEW=1` dev server.
+    NEXT_PUBLIC_PANEL_PREVIEW:
+      process.env.PANEL_PREVIEW === "1" &&
+      process.env.NODE_ENV !== "production" &&
+      !process.env.VERCEL
+        ? "1"
+        : "",
+  },
   // Allow font optimization to fail gracefully
   optimizeFonts: true,
   webpack: (config, { isServer }) => {

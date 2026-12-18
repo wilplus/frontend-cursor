@@ -8,6 +8,7 @@ import {
 import { strayAuthCallbackUrl } from "@/lib/auth/strayCallback";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
 import { isAppUserAgent } from "@/lib/nativeAppAgent";
+import { panelPreviewOpen } from "@/lib/panelPreview";
 
 // "/panel" — the Life Panel is signed-in only. The SECOND gate (feature flag,
 // consent, allowlist) is server-side in `/v2/life/state`, which 404s: this
@@ -236,18 +237,12 @@ function isAuthRoute(pathname: string) {
   return AUTH_ROUTES.some((route) => pathname === route);
 }
 
-export async function middleware(req: NextRequest) {
-  const url = req.nextUrl.clone();
-  const pathname = url.pathname;
-  const ceoHostRoute = decideCeoHostRoute({
-    hostHeader: req.headers.get("host"),
-    forwardedHostHeader: req.headers.get("x-forwarded-host"),
-    pathname,
-  });
-
+function ceoHostResponse(
+  req: NextRequest,
+  ceoHostRoute: ReturnType<typeof decideCeoHostRoute>,
+): NextResponse | null {
   if (ceoHostRoute.action === "redirect-to-ceo") {
-    const destination = new URL(CEO_ROOT_PATH, req.url);
-    return NextResponse.redirect(destination);
+    return NextResponse.redirect(new URL(CEO_ROOT_PATH, req.url));
   }
   if (ceoHostRoute.action === "redirect-to-ceo-host") {
     return NextResponse.redirect(ceoCanonicalUrl(req.url));
@@ -261,8 +256,26 @@ export async function middleware(req: NextRequest) {
           "Cache-Control": "no-store",
           "X-Robots-Tag": "noindex, nofollow",
         },
-      }
+      },
     );
+  }
+  return null;
+}
+
+export async function middleware(req: NextRequest) {
+  const url = req.nextUrl.clone();
+  const pathname = url.pathname;
+  const ceoHostRoute = decideCeoHostRoute({
+    hostHeader: req.headers.get("host"),
+    forwardedHostHeader: req.headers.get("x-forwarded-host"),
+    pathname,
+  });
+  const ceoResponse = ceoHostResponse(req, ceoHostRoute);
+  if (ceoResponse) return ceoResponse;
+
+  // The N830 draft needs no sign-in and no keys. Production and Vercel never take this path.
+  if (pathname.startsWith("/admin") && panelPreviewOpen()) {
+    return NextResponse.next();
   }
 
   // Skip middleware for Next.js internal routes, API routes, Fast Refresh, and RSC requests
