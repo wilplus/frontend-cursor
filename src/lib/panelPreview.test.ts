@@ -9,25 +9,26 @@ WHY      N830. The founder sees the draft locally before any word ships.
 import { afterEach, describe, expect, it } from "vitest";
 import { panelPreviewOpen } from "./panelPreview";
 
-const KEYS = ["PANEL_PREVIEW", "NODE_ENV", "VERCEL"] as const;
+const env = process.env as Record<string, string | undefined>;
+const KEYS = ["PANEL_PREVIEW", "NODE_ENV", "VERCEL", "NEXT_PUBLIC_PANEL_PREVIEW"];
 
 afterEach(() => {
-  for (const key of KEYS) delete process.env[key];
+  for (const key of KEYS) delete env[key];
 });
 
 describe("the tutor panel preview", () => {
   it("stays shut outside a local preview", () => {
     expect(panelPreviewOpen()).toBe(false);
 
-    process.env.PANEL_PREVIEW = "1";
-    process.env.NODE_ENV = "development";
+    env.PANEL_PREVIEW = "1";
+    env.NODE_ENV = "development";
     expect(panelPreviewOpen()).toBe(true);
 
-    process.env.NODE_ENV = "production";
+    env.NODE_ENV = "production";
     expect(panelPreviewOpen()).toBe(false);
 
-    process.env.NODE_ENV = "development";
-    process.env.VERCEL = "1";
+    env.NODE_ENV = "development";
+    env.VERCEL = "1";
     expect(panelPreviewOpen()).toBe(false);
   });
 });
