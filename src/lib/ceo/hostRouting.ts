@@ -2,6 +2,10 @@ export const CEO_CANONICAL_HOST = "dev.willpowerlab.com";
 export const CEO_ROOT_PATH = "/admin";
 
 const CEO_SURFACE_PATHS = [
+  "/admin/setup",
+  "/admin/students",
+  "/admin/money",
+  "/admin/you",
   "/admin/users",
   "/admin/project-deletions",
   // The rings panel (founder 2026-09-29): launches, rings, kill switches.

@@ -1,7 +1,7 @@
 /*
-GUARD    No function under src/ above complexity 25 unless frozen in
+GUARD    No function under src/ above complexity 10 unless frozen in
          scripts/complexity-baseline.json, and a frozen one may only come down.
-CATCHES  A new function over 25; a frozen one that grew; a baseline entry
+CATCHES  A new function over 10; a frozen one that grew; a baseline entry
          that is stale (the function shrank or is gone) and must be re-frozen.
 IF REMOVED  The rule behind `npm run check:complexity` (the unit job's
          "Complexity ratchet" step) could loosen without anything going red.
@@ -23,7 +23,7 @@ describe("the complexity ratchet", () => {
       ["src/a.tsx:Function 'g'", 3],
     ]);
     expect(check(measures, {})).toEqual([
-      "src/a.tsx:Function 'f': CC 30 > 25 and not grandfathered. Split it.",
+      "src/a.tsx:Function 'f': CC 30 > 10 and not grandfathered. Split it.",
     ]);
     expect(check(measures, { "src/a.tsx:Function 'f'": 30 })).toEqual([]);
     expect(check(measures, { "src/a.tsx:Function 'f'": 40 })).toEqual([]);

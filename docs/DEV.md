@@ -2,6 +2,14 @@
 
 The full page is the backend's [DEV.md](https://github.com/wilplus/backend-cursor/blob/main/docs/DEV.md). This file is the locked-screen section the design-lock check points at.
 
+## See the panel locally
+
+1. `npm install`
+2. `PANEL_PREVIEW=1 npm run dev`
+3. Open http://localhost:3000/admin
+
+No sign-in. The flag does nothing when `NODE_ENV` or `VERCEL_ENV` is production.
+
 ## Locked screens
 
 These stay as they are. A visible change needs the founder's OK, and the commit names that OK. The files are in `scripts/flow-pages.txt` and `scripts/design-locked-files.txt`.
@@ -81,7 +89,7 @@ No new words on these screens without the founder's OK.
 - `src/components/legal/PublishedPolicyText.tsx`
 - `src/components/invite/`
 - `src/app/page.client.tsx`
-- `src/app/example-drill/`
+- `src/app/example-drill/` — /accent is this same page, with the Slavic take in the flat player
 - `src/components/willab/PageHeader.tsx`
 - `src/components/willab/IdealTextOverlay.tsx`
 - `src/components/willab/IdealTextPastVersion.tsx`

@@ -1,5 +1,5 @@
 file,type,story,outcomes,proves,why
-scripts/check-complexity-ratchet.test.ts,Guard,"No function under src/ above complexity 25 unless frozen in scripts/complexity-baseline.json, and a frozen one may only come down.","A new function over 25; a frozen one that grew; a baseline entry
+scripts/check-complexity-ratchet.test.ts,Guard,"No function under src/ above complexity 10 unless frozen in scripts/complexity-baseline.json, and a frozen one may only come down.","A new function over 10; a frozen one that grew; a baseline entry
 that is stale (the function shrank or is gone) and must be re-frozen.","new / grown -> ""fails a new offender and lets a frozen one only come down""
 stale       -> ""requires a stale baseline entry to be re-frozen""","If removed: The rule behind `npm run check:complexity` (the unit job's ""Complexity ratchet"" step) could loosen without anything going red."
 scripts/checkAppModel.test.ts,Guard,scripts/check-app-model.mjs: a change that removes frontend code or a frontend test an App Model story names fails (backend N574 item 4).,"A rename, a deleted line or a deleted test that leaves a story of the
@@ -64,6 +64,13 @@ Redeploy (same commit, new environment variables) skipped.","skip    -> ""skips 
 build   -> ""builds a code change, even after docs-only merges""
 redeploy -> ""builds a Redeploy of the same commit""
 unsure  -> ""builds when there is nothing known to compare with""",If removed: A wrong skip looks like a green deploy that changed nothing.
+src/app/accent/accent.test.tsx,Story,"As an accent coach, I want the demo with my Slavic take in the flat player, so that the corrected voice and every other word stay as they are.","O1  /accent shows the example drill's steps and words.
+O2  The flat player is the uploaded Slavic take. The corrected player
+stays the AI clip. /example-drill still plays the founder's flat take.","O1 -> ""shows the same drill""
+O2 -> ""swaps only the flat clip""","If removed: /accent could change the drill, or /example-drill could lose the founder's flat take."
+src/app/admin/panel.test.tsx,Story,"As a tutor, I want the panel to open on Students, and to start at the first setup screen until setup is done.","O1  The Students screen shows a student and the one button.
+O2  An unfinished setup sends the tutor to step 1.","O1 -> shows a student and Invite a student
+O2 -> sends an unfinished tutor to step 1",
 src/app/api/_lib/backend.test.ts,Story,"As a speaker, I want every app-to-server call to carry my sign-in and fail with a plain message, so that I never see a broken screen or someone else's data.","O1  Signed in: the backend gets my token and its answer reaches me as is.
 O2  Signed out: 401 with the shared words, and no backend call at all.
 O3  The backend unreachable: 502 with the generic words.
@@ -1790,6 +1797,7 @@ latest page opens.
 O3  With no Take at risk, it opens at once.","O1, O2 -> ""a tap while a Take is at risk waits, then opens once the server has the Take""
 O2 -> ""a waiting tap opens once the Take is discarded, or the screens close""
 O3 -> ""a tap with no Take at risk opens at once""","Founder 2026-11-09, backend N560 item 3 (""Wait, then go""): a tapped push or link reloaded the page at once and the Take was lost. Never 3."
+src/lib/panelPreview.test.ts,Guard,The tutor-panel preview opens only outside production.,PANEL_PREVIEW left on when NODE_ENV or VERCEL_ENV is production.,"production -> ""stays shut in production""",If removed: A production build could show the sample panel.
 src/lib/phone/appearance.test.ts,Story,"As the founder trying dark mode first, I want the app dark only when my iPhone is dark and dark mode is switched on for me, and everyone else's app exactly as it is (backend N678 item 2, N680).","O1  Dark only with the ring row on and the iPhone set to dark; any other
 case, or an iPhone that did not answer, stays light.
 O2  Showing a style marks the page and tells the app's own parts, and a

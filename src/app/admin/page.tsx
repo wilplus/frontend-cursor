@@ -1,15 +1,10 @@
-"use client";
+import { StudentsScreen } from "@/components/admin/tutorPanel/StudentsScreen";
+import { requirePanelViewer } from "@/lib/tutorPanel/founderGate";
+import { loadSample } from "@/lib/tutorPanel/loadSample";
 
-import AdminGate from "@/components/admin/AdminGate";
+export const dynamic = "force-dynamic";
 
-// The panel opens on an empty Home (N827). A tutor and the founder both
-// land here. Step 5 fills it.
-export default function AdminHomePage() {
-  return (
-    <AdminGate>
-      <main className="px-6 py-10">
-        <h1 className="text-2xl font-semibold tracking-tight">Home</h1>
-      </main>
-    </AdminGate>
-  );
+export default async function AdminHomePage() {
+  await requirePanelViewer();
+  return <StudentsScreen sample={await loadSample()} />;
 }

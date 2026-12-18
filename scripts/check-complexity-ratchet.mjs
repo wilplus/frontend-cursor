@@ -4,7 +4,7 @@
  * option a).
  *
  * Nothing flagged a new CC-121 function before this (`.eslintrc.json` is
- * `next/core-web-vitals` only). Now every function under src/ must have a
+ * `next/core-web-vitals` only). Every function under src/ must have a
  * cyclomatic complexity of at most THRESHOLD — or be listed, at its frozen
  * value, in scripts/complexity-baseline.json. Same pattern as the BFF
  * single-idiom ratchet: the baseline is the grandfathered set and it only
@@ -30,7 +30,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { relative } from "node:path";
 import { ESLint } from "eslint";
 
-export const THRESHOLD = 25;
+export const THRESHOLD = 10;
 export const BASELINE_PATH = "scripts/complexity-baseline.json";
 const TARGETS = ["src/**/*.{ts,tsx}"];
 const MESSAGE = /^(.*?) has a complexity of (\d+)\./;

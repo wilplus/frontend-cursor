@@ -1,6 +1,15 @@
-import AdminMenu from "@/components/admin/AdminMenu";
+import AdminGate from "@/components/admin/AdminGate";
+import { FounderBack } from "@/components/admin/tutorPanel/FounderBack";
+import { panelPreviewOpen } from "@/lib/panelPreview";
 
-/** Every admin page sits inside the admin menu (founder 2026-10-14). */
+/** The left menu is gone (N831). A tutor still has to be an admin (N827).
+ *  Founder pages keep their look and link back to You. */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <AdminMenu>{children}</AdminMenu>;
+  if (panelPreviewOpen()) return children;
+  return (
+    <AdminGate>
+      <FounderBack />
+      {children}
+    </AdminGate>
+  );
 }
