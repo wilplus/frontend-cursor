@@ -8,6 +8,7 @@ import {
 import { strayAuthCallbackUrl } from "@/lib/auth/strayCallback";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
 import { isAppUserAgent } from "@/lib/nativeAppAgent";
+import { panelPreviewOpen } from "@/lib/panelPreview";
 
 // "/panel" — the Life Panel is signed-in only. The SECOND gate (feature flag,
 // consent, allowlist) is server-side in `/v2/life/state`, which 404s: this
@@ -239,6 +240,8 @@ function isAuthRoute(pathname: string) {
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl.clone();
   const pathname = url.pathname;
+  // Preview has no keys. Production never takes this path.
+  if (pathname.startsWith("/admin") && panelPreviewOpen()) return NextResponse.next();
   const ceoHostRoute = decideCeoHostRoute({
     hostHeader: req.headers.get("host"),
     forwardedHostHeader: req.headers.get("x-forwarded-host"),
@@ -392,14 +395,8 @@ export async function middleware(req: NextRequest) {
   res.headers.set("Server-Timing", `auth;dur=${Date.now() - authStartedAt};desc="sign-in check"`);
 
   // Admin routes: require valid session (same as protected); backend will verify admin role
-  if (ADMIN_ROUTES.some((route) => pathname.startsWith(route))) {
-    if (!session) {
-      const loginUrl = new URL("/login", req.url);
-      loginUrl.searchParams.set("redirectTo", pathname + (url.search || ""));
-      return applyCsp(NextResponse.redirect(loginUrl), cspDirectives);
-    }
-    return res;
-  }
+  const admin = adminGate(pathname, session, req, url, res, cspDirectives);
+  if (admin) return admin;
 
   if (pathname.includes("/recordings/") && pathname.includes("/feedback")) {
     // If not logged in, redirect to login with full URL (including query params)
@@ -471,6 +468,23 @@ function sessionDecidesRoute(pathname: string): boolean {
     pathname === "/" ||
     isAuthRoute(pathname)
   );
+}
+
+/** Preview needs no sign-in. Otherwise /admin still needs a session. */
+function adminGate(
+  pathname: string,
+  session: unknown,
+  req: NextRequest,
+  url: URL,
+  res: NextResponse,
+  cspDirectives: string,
+): NextResponse | null {
+  if (!pathname.startsWith("/admin")) return null;
+  if (panelPreviewOpen()) return res;
+  if (session) return res;
+  const loginUrl = new URL("/login", req.url);
+  loginUrl.searchParams.set("redirectTo", pathname + (url.search || ""));
+  return applyCsp(NextResponse.redirect(loginUrl), cspDirectives);
 }
 
 /** Where a signed-in visitor goes instead of this page, or null to stay.

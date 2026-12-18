@@ -1,4 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { panelPreviewOpen } from "@/lib/panelPreview";
 import { createRetryingFetch } from "@/lib/supabase/retryingFetch";
 
 /* -------------------------------------------------------------------------- */
@@ -38,7 +39,7 @@ export function createClient() {
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
-    if (typeof window === "undefined") {
+    if (typeof window === "undefined" || panelPreviewOpen()) {
       return createBrowserClient(
         PRERENDER_PLACEHOLDER_URL,
         PRERENDER_PLACEHOLDER_KEY

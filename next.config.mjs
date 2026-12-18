@@ -19,7 +19,15 @@ const BUILD_ID =
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
+  env: {
+    NEXT_PUBLIC_BUILD_ID: BUILD_ID,
+    NEXT_PUBLIC_PANEL_PREVIEW:
+      process.env.PANEL_PREVIEW === "1" &&
+      process.env.NODE_ENV !== "production" &&
+      process.env.VERCEL_ENV !== "production"
+        ? "1"
+        : "",
+  },
   // Allow font optimization to fail gracefully
   optimizeFonts: true,
   webpack: (config, { isServer }) => {
