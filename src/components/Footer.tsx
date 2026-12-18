@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import LocaleSwitcher from "@/components/ui/LocaleSwitcher";
 import { useUiLocale } from "@/components/ui/UiLocaleProvider";
 import { uiText } from "@/lib/uiLocale";
@@ -27,6 +28,8 @@ import { uiText } from "@/lib/uiLocale";
  */
 export default function Footer() {
   const locale = useUiLocale();
+  const path = usePathname() || "";
+  if (path.startsWith("/admin")) return null;
   return (
     <footer className="flex flex-row justify-between items-center shrink-0 px-4 py-2 border-t border-border text-[11px] sm:text-xs text-muted-foreground gap-3 app:hidden sm:px-6 sm:py-3">
       <span>{uiText(locale, "footerBrand")}</span>

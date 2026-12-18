@@ -1,6 +1,11 @@
-import AdminMenu from "@/components/admin/AdminMenu";
+import { FounderBack } from "@/components/admin/tutorPanel/FounderBack";
 
-/** Every admin page sits inside the admin menu (founder 2026-10-14). */
+/** The left menu is gone (N831). Founder pages keep their look and link back to You. */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <AdminMenu>{children}</AdminMenu>;
+  return (
+    <>
+      <FounderBack />
+      {children}
+    </>
+  );
 }
