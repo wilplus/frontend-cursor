@@ -39,6 +39,32 @@ export function framedAnywhere(pathname: string): boolean {
   return /^\/w\/[^/]+\/?$/.test(pathname);
 }
 
+function addDevOrigins(connectSrc: string[], isDev: boolean) {
+  if (!isDev) return;
+  connectSrc.push("http://localhost:*", "ws://localhost:*", "ws://127.0.0.1:*");
+}
+
+function addSupabaseOrigins(connectSrc: string[], supabaseUrl: string) {
+  if (!supabaseUrl) return;
+  connectSrc.push(supabaseUrl);
+  // Supabase Realtime opens a WebSocket, and `https://host` does NOT
+  // authorise `wss://host`.
+  try {
+    connectSrc.push(`wss://${new URL(supabaseUrl).host}`);
+  } catch {
+    /* malformed env value → leave the policy as it was */
+  }
+}
+
+function addUploadProxyOrigin(connectSrc: string[], uploadProxyUrl: string) {
+  if (!uploadProxyUrl) return;
+  try {
+    connectSrc.push(new URL(uploadProxyUrl).origin);
+  } catch {
+    /* not an absolute URL → same-origin route mode, 'self' covers it */
+  }
+}
+
 export function getCspDirectives(nonce: string, pathname = ""): string {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -89,31 +115,9 @@ export function getCspDirectives(nonce: string, pathname = ""): string {
   ];
   
   // In development, allow localhost for Fast Refresh and HMR
-  if (isDev) {
-    connectSrc.push(
-      "http://localhost:*",
-      "ws://localhost:*",
-      "ws://127.0.0.1:*"
-    );
-  }
-  
+  addDevOrigins(connectSrc, isDev);
   if (apiUrl) connectSrc.push(apiUrl);
-  if (supabaseUrl) {
-    connectSrc.push(supabaseUrl);
-    // Supabase Realtime opens a WebSocket, and `https://host` does NOT
-    // authorise `wss://host`: CSP scheme-matching treats them as different
-    // schemes, so the wss:// origin has to be named in its own right.
-    //
-    // Chrome is lenient about this and Safari is not, which is how it went
-    // unnoticed — realtime worked on desktop while iOS logged "Refused to
-    // connect to wss://…" followed by "WebSocket not available: The operation
-    // is insecure".
-    try {
-      connectSrc.push(`wss://${new URL(supabaseUrl).host}`);
-    } catch {
-      /* malformed env value → leave the policy as it was */
-    }
-  }
+  addSupabaseOrigins(connectSrc, supabaseUrl);
 
   // Escape hatch for a storage origin the defaults above don't cover: an R2
   // CUSTOM domain, or a CDN in front of the bucket. The two default hosts
@@ -127,14 +131,7 @@ export function getCspDirectives(nonce: string, pathname = ""): string {
   // to the Worker, so its origin must be connectable. Route mode
   // (willpowerlab.com/cf-upload) is same-origin and already covered by
   // 'self'; a relative/malformed value is treated the same. Unset = inert.
-  const uploadProxyUrl = process.env.NEXT_PUBLIC_UPLOAD_PROXY_URL || "";
-  if (uploadProxyUrl) {
-    try {
-      connectSrc.push(new URL(uploadProxyUrl).origin);
-    } catch {
-      /* not an absolute URL → same-origin route mode, 'self' covers it */
-    }
-  }
+  addUploadProxyOrigin(connectSrc, process.env.NEXT_PUBLIC_UPLOAD_PROXY_URL || "");
 
   // Nonce-based script-src: inline scripts run only with this request's nonce
   // (Next stamps it on its own tags when the CSP rides the REQUEST headers —
@@ -237,50 +234,106 @@ function isAuthRoute(pathname: string) {
   return AUTH_ROUTES.some((route) => pathname === route);
 }
 
+function ceoHostResponse(action: string, req: NextRequest): NextResponse | null {
+  if (action === "redirect-to-ceo") return NextResponse.redirect(new URL(CEO_ROOT_PATH, req.url));
+  if (action === "redirect-to-ceo-host") return NextResponse.redirect(ceoCanonicalUrl(req.url));
+  if (action !== "not-found") return null;
+  return NextResponse.json(
+    { error: "not_found" },
+    { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } },
+  );
+}
+
+function feedbackGate(
+  pathname: string,
+  session: unknown,
+  req: NextRequest,
+  url: URL,
+  res: NextResponse,
+  cspDirectives: string,
+): NextResponse | null {
+  if (!pathname.includes("/recordings/") || !pathname.includes("/feedback")) return null;
+  if (session) return res;
+  const loginUrl = new URL("/login", req.url);
+  loginUrl.searchParams.set("redirectTo", pathname + (url.search ? url.search : ""));
+  return applyCsp(NextResponse.redirect(loginUrl), cspDirectives);
+}
+
+function signedInRedirect(
+  session: unknown,
+  pathname: string,
+  searchParams: URLSearchParams,
+  isCeoHost: boolean,
+  req: NextRequest,
+  res: NextResponse,
+  cspDirectives: string,
+): NextResponse | null {
+  const signedInTo = session ? signedInDestination(pathname, searchParams, isCeoHost) : null;
+  if (!signedInTo) return null;
+  const redirect = NextResponse.redirect(new URL(signedInTo, req.url));
+  res.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  return applyCsp(redirect, cspDirectives);
+}
+
+function signedOutRedirect(
+  session: unknown,
+  req: NextRequest,
+  pathname: string,
+  search: string,
+  appChat: boolean,
+  cspDirectives: string,
+) {
+  if (session) return null;
+  const signIn = signInFirst(req, pathname, search, appChat);
+  return signIn ? applyCsp(NextResponse.redirect(signIn), cspDirectives) : null;
+}
+
+function markCeoHost(res: NextResponse, isCeoHost: boolean) {
+  if (isCeoHost) res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+}
+
+function adminPreview(pathname: string) {
+  return pathname.startsWith("/admin") && panelPreviewOpen();
+}
+
+function earlyRedirect(req: NextRequest, pathname: string, searchParams: URLSearchParams, cspDirectives: string) {
+  const callbackUrl = strayAuthCallbackUrl(req.url);
+  if (callbackUrl) return applyCsp(NextResponse.redirect(callbackUrl), cspDirectives);
+  if (!AUTH_PARAMS.some((p) => searchParams.has(p))) return null;
+  const cleanUrl = new URL(pathname, req.url);
+  searchParams.forEach((value, key) => {
+    if (!AUTH_PARAMS.includes(key)) cleanUrl.searchParams.set(key, value);
+  });
+  return applyCsp(NextResponse.redirect(cleanUrl), cspDirectives);
+}
+
+function skipMiddleware(pathname: string, searchParams: URLSearchParams) {
+  return pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
+    pathname.includes("__nextjs") ||
+    pathname.includes("webpack") ||
+    pathname.includes(".hot-update") ||
+    searchParams.has("_rsc") ||
+    searchParams.has("__nextjs_original-stack-frames");
+}
+
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl.clone();
   const pathname = url.pathname;
   // Preview has no keys. Production never takes this path.
-  if (pathname.startsWith("/admin") && panelPreviewOpen()) return NextResponse.next();
+  if (adminPreview(pathname)) return NextResponse.next();
   const ceoHostRoute = decideCeoHostRoute({
     hostHeader: req.headers.get("host"),
     forwardedHostHeader: req.headers.get("x-forwarded-host"),
     pathname,
   });
 
-  if (ceoHostRoute.action === "redirect-to-ceo") {
-    const destination = new URL(CEO_ROOT_PATH, req.url);
-    return NextResponse.redirect(destination);
-  }
-  if (ceoHostRoute.action === "redirect-to-ceo-host") {
-    return NextResponse.redirect(ceoCanonicalUrl(req.url));
-  }
-  if (ceoHostRoute.action === "not-found") {
-    return NextResponse.json(
-      { error: "not_found" },
-      {
-        status: 404,
-        headers: {
-          "Cache-Control": "no-store",
-          "X-Robots-Tag": "noindex, nofollow",
-        },
-      }
-    );
-  }
+  const hostResponse = ceoHostResponse(ceoHostRoute.action, req);
+  if (hostResponse) return hostResponse;
 
   // Skip middleware for Next.js internal routes, API routes, Fast Refresh, and RSC requests
   const searchParams = url.searchParams;
-  if (
-    pathname.startsWith("/_next") ||
-    pathname.startsWith("/api") ||
-    pathname.includes("__nextjs") ||
-    pathname.includes("webpack") ||
-    pathname.includes(".hot-update") ||
-    searchParams.has("_rsc") || // React Server Component requests
-    searchParams.has("__nextjs_original-stack-frames") // Next.js error overlay
-  ) {
-    return NextResponse.next();
-  }
+  if (skipMiddleware(pathname, searchParams)) return NextResponse.next();
 
   const nonce = generateNonce();
   const cspDirectives = getCspDirectives(nonce, pathname);
@@ -288,20 +341,8 @@ export async function middleware(req: NextRequest) {
   // An OAuth / recovery answer that Supabase sent to its Site URL (or
   // /dashboard, /chat) instead of the redirectTo it was given — see
   // strayCallback.ts. Without this a LinkedIn sign-up lands signed out.
-  const callbackUrl = strayAuthCallbackUrl(req.url);
-  if (callbackUrl) {
-    return applyCsp(NextResponse.redirect(callbackUrl), cspDirectives);
-  }
-
-  // Strip auth tokens from URL so sharing a link never passes credentials to another person
-  const hasAuthParam = AUTH_PARAMS.some((p) => searchParams.has(p));
-  if (hasAuthParam) {
-    const cleanUrl = new URL(pathname, req.url);
-    searchParams.forEach((value, key) => {
-      if (!AUTH_PARAMS.includes(key)) cleanUrl.searchParams.set(key, value);
-    });
-    return applyCsp(NextResponse.redirect(cleanUrl), cspDirectives);
-  }
+  const early = earlyRedirect(req, pathname, searchParams, cspDirectives);
+  if (early) return early;
 
   // The CSP rides the REQUEST headers too: that's how Next's App Router learns
   // the nonce and stamps it on every framework <script> tag it renders.
@@ -318,18 +359,14 @@ export async function middleware(req: NextRequest) {
   });
 
   applyCsp(res, cspDirectives);
-  if (ceoHostRoute.isCeoHost) {
-    res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  }
+  markCeoHost(res, ceoHostRoute.isCeoHost);
 
   // A file from public/ (the pdf.js worker, sw.js, a deck PDF, a video) is
   // the same for everyone and never gated, so it skips the Supabase check
   // below. That check is a round trip to the auth server: on /chat it held
   // /pdf.worker.min.mjs for ~2.4 s before the slides could draw. The CSP
   // still rides the response (the pdf worker and sw.js run under it).
-  if (isPublicFile(pathname)) {
-    return res;
-  }
+  if (isPublicFile(pathname)) return res;
 
   const isProd = process.env.NODE_ENV === "production";
   const supabase = createServerClient(
@@ -398,34 +435,19 @@ export async function middleware(req: NextRequest) {
   const admin = adminGate(pathname, session, req, url, res, cspDirectives);
   if (admin) return admin;
 
-  if (pathname.includes("/recordings/") && pathname.includes("/feedback")) {
-    // If not logged in, redirect to login with full URL (including query params)
-    if (!session) {
-      const loginUrl = new URL("/login", req.url);
-      // Preserve full URL including query parameters
-      const fullPath = pathname + (url.search ? url.search : "");
-      loginUrl.searchParams.set("redirectTo", fullPath);
-
-      return applyCsp(NextResponse.redirect(loginUrl), cspDirectives);
-    }
-    // Allow access - AdminAuthGuard will verify admin role
-    return res;
-  }
+  const feedback = feedbackGate(pathname, session, req, url, res, cspDirectives);
+  if (feedback) return feedback;
 
   // Signed out on a signed-in-only page (sign-in first), or on the iPhone
   // app's /chat (N561 item 1; the first page, N568), before anything of the
   // page is drawn.
-  const signIn = session ? null : signInFirst(req, pathname, url.search, appChat);
-  if (signIn) return applyCsp(NextResponse.redirect(signIn), cspDirectives);
+  const signIn = signedOutRedirect(session, req, pathname, url.search, appChat, cspDirectives);
+  if (signIn) return signIn;
 
   // Signed in already: away from the landing and the auth pages. The
   // refreshed session cookies ride the redirect.
-  const signedInTo = session ? signedInDestination(pathname, searchParams, ceoHostRoute.isCeoHost) : null;
-  if (signedInTo) {
-    const redirect = NextResponse.redirect(new URL(signedInTo, req.url));
-    res.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return applyCsp(redirect, cspDirectives);
-  }
+  const signedIn = signedInRedirect(session, pathname, searchParams, ceoHostRoute.isCeoHost, req, res, cspDirectives);
+  if (signedIn) return signedIn;
 
   return res;
 }

@@ -37,7 +37,29 @@ export default function ChatWorkspace(props: WorkspaceProps) {
   return <WebChatWorkspace {...props} />;
 }
 
-function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, children }: WorkspaceProps) {
+function drawerOpen(desktop: boolean, mobileOpen: boolean, suspended: boolean) {
+  return !desktop && mobileOpen && !suspended;
+}
+
+function sidebarLabel(open: boolean) {
+  return open ? "closeChatSidebar" : "openChatSidebar";
+}
+
+function toggleSidebar(
+  desktop: boolean, drawer: boolean, desktopOpen: boolean,
+  setDesktopOpen: (open: boolean) => void, closeDrawer: () => void, setMobileOpen: (open: boolean) => void,
+) {
+  if (desktop) setDesktopOpen(!desktopOpen);
+  else if (drawer) closeDrawer();
+  else setMobileOpen(true);
+}
+
+function sidebarClass(mobileOpen: boolean, suspended: boolean, desktopOpen: boolean) {
+  return `${mobileOpen && !suspended ? "flex" : "hidden"} ${desktopOpen ? "md:flex" : "md:hidden"}`;
+}
+
+function WebChatWorkspace({ sidebar, viewKey, opened, suspended, children }: WorkspaceProps) {
+  suspended = suspended ?? false;
   const locale = useUiLocale();
   const [desktop, setDesktop] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
@@ -52,10 +74,10 @@ function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, childre
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const drawer = !desktop && mobileOpen && !suspended;
+  const drawer = drawerOpen(desktop, mobileOpen, suspended);
   const open = desktop ? desktopOpen : drawer;
   const Icon = open ? PanelLeftClose : PanelLeft;
-  const label = uiText(locale, open ? "closeChatSidebar" : "openChatSidebar");
+  const label = uiText(locale, sidebarLabel(open));
   const closeDrawer = () => {
     setMobileOpen(false);
     trigger.current?.focus({ preventScroll: true });
@@ -75,7 +97,7 @@ function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, childre
       {!suspended ? <button ref={trigger} type="button" aria-label={label} title={label}
         aria-expanded={open} aria-controls={id}
         className="absolute left-2 top-[calc(env(safe-area-inset-top)+8px)] z-[47] grid size-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
-        onClick={() => desktop ? setDesktopOpen(!desktopOpen) : drawer ? closeDrawer() : setMobileOpen(true)}>
+        onClick={() => toggleSidebar(desktop, drawer, desktopOpen, setDesktopOpen, closeDrawer, setMobileOpen)}>
         <Icon size={21} strokeWidth={1.7} aria-hidden />
       </button> : null}
       {drawer ? <div aria-hidden onClick={closeDrawer}
@@ -85,7 +107,7 @@ function WebChatWorkspace({ sidebar, viewKey, opened, suspended = false, childre
         onClick={(event) => {
           if (drawer && event.target instanceof Element && event.target.closest('button[aria-current="page"]')) closeDrawer();
         }}
-        className={`${mobileOpen && !suspended ? "flex" : "hidden"} ${desktopOpen ? "md:flex" : "md:hidden"} absolute inset-y-0 left-0 z-[46] min-h-0 w-[min(17rem,calc(100%_-_2.75rem))] shrink-0 flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] md:relative md:z-auto md:w-[252px] md:bg-muted/35`}>
+        className={`${sidebarClass(mobileOpen, suspended, desktopOpen)} absolute inset-y-0 left-0 z-[46] min-h-0 w-[min(17rem,calc(100%_-_2.75rem))] shrink-0 flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] md:relative md:z-auto md:w-[252px] md:bg-muted/35`}>
         <div className="flex h-[60px] shrink-0 items-center pl-[57px] pr-3"><Logo /></div>
         {sidebar}
       </aside>

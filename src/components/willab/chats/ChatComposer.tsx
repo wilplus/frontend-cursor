@@ -150,37 +150,52 @@ function stagedFileAction(staged: StagedFile | null, actions: readonly ComposerF
     "sendFile" in action && action.label === staged.choice.label && action.scope === staged.choice.scope);
 }
 
+async function sendComposerDraft(state: {
+  voiceDraft?: ComposerVoiceDraft;
+  voiceRequired?: boolean;
+  fileAction: PickAttachment | null | undefined;
+  stagedFile: StagedFile | null;
+  typed: string;
+  onSend?: (text: string) => KeepDraft;
+  text: string;
+}): Promise<"ok" | "failed" | "file" | "text" | "skip"> {
+  if (state.voiceDraft) return (await state.voiceDraft.send()) === false ? "failed" : "ok";
+  if (state.voiceRequired) return "skip";
+  if (state.fileAction && state.stagedFile) {
+    return (await state.fileAction.sendFile(state.stagedFile.file)) === false ? "failed" : "file";
+  }
+  if (!state.typed || !state.onSend) return "skip";
+  return (await state.onSend(state.text)) === false ? "failed" : "text";
+}
+
+function refocusAfterFailedSend(native: HTMLFormElement | null, field: HTMLTextAreaElement | null) {
+  if (!native?.hasAttribute("data-native-present")) field?.focus();
+}
+
+function composerReady(state: {
+  inputHeld: boolean; voiceRequired?: boolean; voiceDraft: unknown; fileAction: unknown; typed: string;
+}) {
+  if (state.inputHeld) return false;
+  if (state.voiceRequired) return Boolean(state.voiceDraft);
+  return Boolean(state.voiceDraft || state.fileAction || state.typed);
+}
+
+function composerCanSubmit(state: {
+  inputHeld: boolean; voiceRequired?: boolean; voiceDraft: unknown; fileAction: unknown; typed: string; busy?: boolean; submitting: boolean;
+}) {
+  if (state.busy || state.submitting) return false;
+  return composerReady(state);
+}
+
 /** The three slots stay mounted as a chat moves from writing to capturing. */
-export default function ChatComposer({
-  phoneChat = false,
-  hideMic = false,
-  placeholder,
-  inputLabel,
-  inputRef,
-  value,
-  initialValue = "",
-  onValue,
-  onSend,
-  sendLabel,
-  autoFocus,
-  maxLength,
-  newlines,
-  busy,
-  textDisabled,
-  voiceRequired,
-  mic,
-  recording,
-  transcribing,
-  voiceDraft,
-  files = NO_FILES,
-  above,
-  idleCenter,
-  status,
-  className,
-  formAttrs,
-}: ChatComposerProps) {
+export default function ChatComposer(props: ChatComposerProps) {
+  const {
+    phoneChat, hideMic, placeholder, inputLabel, inputRef, value, onValue, onSend, sendLabel,
+    autoFocus, maxLength, newlines, busy, textDisabled, voiceRequired, mic, recording,
+    transcribing, voiceDraft, files, above, idleCenter, status, className, formAttrs,
+  } = composerDefaults(props);
   const copy = COMPOSER_COPY[useUiLocale()];
-  const [localDraft, setLocalDraft] = useState(initialValue);
+  const [localDraft, setLocalDraft] = useState(props.initialValue ?? "");
   const [stagedFile, setStagedFile] = useState<StagedFile | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -194,14 +209,13 @@ export default function ChatComposer({
   function updateText(next: string) {
     (onValue ?? setLocalDraft)(next);
   }
-  const waiting = Boolean(submitting || transcribing);
   const inputHeld = Boolean(recording || transcribing);
   const canType = onSend !== undefined && !textDisabled && !voiceRequired && !inputHeld;
   const fileAction = stagedFileAction(stagedFile, files);
   const typed = canType ? text.trim() : "";
-  const sendable = voiceRequired ? voiceDraft : voiceDraft ?? fileAction ?? typed;
-  const ready = !inputHeld && Boolean(sendable);
-  const canSubmit = ready && !busy && !submitting;
+  const waiting = Boolean(submitting || transcribing);
+  const ready = composerReady({ inputHeld, voiceRequired, voiceDraft, fileAction, typed });
+  const canSubmit = composerCanSubmit({ inputHeld, voiceRequired, voiceDraft, fileAction, typed, busy, submitting });
 
   const nativeForm = useIPhoneComposer({ enabled: phoneChat, fallback: [hideMic, idleCenter, voiceDraft, attachments.needsWeb, voiceRequired, transcribing,
     mic?.attrs?.["data-take-mic"] !== undefined],
@@ -233,26 +247,16 @@ export default function ChatComposer({
     setSubmitting(true);
     setFailed(false);
     try {
-      if (voiceDraft) {
-        if (await voiceDraft.send() === false) setFailed(true);
-        return;
-      }
-      if (voiceRequired) return;
-      if (fileAction && stagedFile) {
-        if (await fileAction.sendFile(stagedFile.file) === false) {
-          setFailed(true);
-          return;
-        }
-        setStagedFile((current) => current === stagedFile ? null : current);
-        return;
-      }
-      if (!typed || !onSend) return;
-      if (await onSend(text) === false) {
-        if (!nativeForm.current?.hasAttribute("data-native-present")) field.current?.focus();
+      const sent = await sendComposerDraft({
+        voiceDraft, voiceRequired, fileAction, stagedFile, typed, onSend, text,
+      });
+      if (sent === "failed") {
+        refocusAfterFailedSend(nativeForm.current, field.current);
         setFailed(true);
         return;
       }
-      if (value === undefined && latestText.current === text) updateText("");
+      if (sent === "file") setStagedFile((current) => current === stagedFile ? null : current);
+      if (sent === "text" && value === undefined && latestText.current === text) updateText("");
     } catch {
       setFailed(true);
     } finally {
@@ -262,27 +266,103 @@ export default function ChatComposer({
   }
 
   return (
-    <div data-chat-bar="" data-chat-phone={phoneChat ? "" : undefined} className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", className)}>
-      {above}
-      <ComposerDrafts stagedFile={stagedFile} voiceDraft={recording ? undefined : voiceDraft}
-        queued={Boolean(voiceRequired || recording || !fileAction)} locked={submitting}
-        onRemoveFile={() => setStagedFile(null)} />
-      <SendStatus status={status} failed={failed && ready} label={copy.failed} />
-      <VoiceStatus recording={recording} transcribing={transcribing} copy={copy} />
-      <form ref={nativeForm} {...formAttrs} data-chat-composer="" data-chat-box="" aria-busy={Boolean(busy || waiting)}
+    <ComposerBar
+      phoneChat={phoneChat} className={className} above={above} stagedFile={stagedFile}
+      voiceDraft={voiceDraft} recording={recording} voiceRequired={voiceRequired} fileAction={fileAction}
+      submitting={submitting} onRemoveFile={() => setStagedFile(null)} status={status}
+      failed={failed && ready} copy={copy} transcribing={transcribing} nativeForm={nativeForm}
+      formAttrs={formAttrs} busy={busy} waiting={waiting} send={send} attachments={attachments}
+      files={files} onPick={file => { setStagedFile(file); }} idleCenter={idleCenter}
+      setField={setField} inputHeld={inputHeld} canType={canType} text={text} updateText={updateText}
+      inputLabel={inputLabel} placeholder={placeholder} maxLength={maxLength} newlines={newlines}
+      ready={ready} canSubmit={canSubmit} sendLabel={sendLabel} hideMic={hideMic} mic={mic}
+    />
+  );
+}
+
+function composerDefaults(props: ChatComposerProps) {
+  return {
+    ...props,
+    phoneChat: props.phoneChat ?? false,
+    hideMic: props.hideMic ?? false,
+    files: props.files ?? NO_FILES,
+  };
+}
+
+function ComposerBar(props: {
+  phoneChat: boolean;
+  className?: string;
+  above?: ReactNode;
+  stagedFile: StagedFile | null;
+  voiceDraft?: ComposerVoiceDraft;
+  recording?: ComposerRecording;
+  voiceRequired?: boolean;
+  fileAction: PickAttachment | null | undefined;
+  submitting: boolean;
+  onRemoveFile: () => void;
+  status?: ReactNode;
+  failed: boolean;
+  copy: typeof COMPOSER_COPY.en;
+  transcribing?: boolean;
+  nativeForm: Ref<HTMLFormElement>;
+  formAttrs?: ChatComposerProps["formAttrs"];
+  busy?: boolean;
+  waiting: boolean;
+  send: () => Promise<void>;
+  attachments: { nativePicker: boolean; selection: Ref<(id: string) => void> };
+  files: readonly ComposerFileAction[];
+  onPick: (file: StagedFile) => void;
+  idleCenter?: ReactNode;
+  setField: (node: HTMLTextAreaElement | null) => void;
+  inputHeld: boolean;
+  canType: boolean;
+  text: string;
+  updateText: (next: string) => void;
+  inputLabel?: string;
+  placeholder?: string;
+  maxLength?: number;
+  newlines?: boolean;
+  ready: boolean;
+  canSubmit: boolean;
+  sendLabel?: string;
+  hideMic: boolean;
+  mic?: ComposerMic;
+}) {
+  return (
+    <div data-chat-bar="" data-chat-phone={props.phoneChat ? "" : undefined} className={cn("min-w-0 shrink-0 px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]", props.className)}>
+      {props.above}
+      <ComposerDrafts stagedFile={props.stagedFile} voiceDraft={props.recording ? undefined : props.voiceDraft}
+        queued={draftsQueued(props.voiceRequired, props.recording, props.fileAction)} locked={props.submitting}
+        onRemoveFile={props.onRemoveFile} />
+      <SendStatus status={props.status} failed={props.failed} label={props.copy.failed} />
+      <VoiceStatus recording={props.recording} transcribing={props.transcribing} copy={props.copy} />
+      <form ref={props.nativeForm} {...props.formAttrs} data-chat-composer="" data-chat-box="" aria-busy={composerBusy(props.busy, props.waiting)}
         className="flex min-h-[54px] min-w-0 items-center gap-px rounded-[28px] border border-border bg-background p-1 focus-within:border-muted-foreground"
-        onSubmit={(event) => { event.preventDefault(); void send(); }}>
-        <FilesSlot nativePicker={attachments.nativePicker} selection={attachments.selection} files={files} onPick={file => { setStagedFile(file); }} disabled={submitting} />
-        <VoiceActivity recording={recording} transcribing={transcribing} label={copy.transcribing} />
-        <ComposerField center={idleCenter} inputRef={setField} hidden={inputHeld} disabled={!canType}
-          value={voiceRequired ? "" : text} onValue={updateText} label={inputLabel ?? placeholder ?? copy.message}
-          placeholder={composerPlaceholder(copy, voiceRequired, voiceDraft, placeholder)}
-          maxLength={maxLength} newlines={newlines} send={send} />
-        <SendSlot ready={ready} disabled={!canSubmit} label={sendLabel ?? copy.send} />
-        <MicSlot hidden={hideMic} mic={mic} recording={recording} required={voiceRequired} submitting={waiting} />
+        onSubmit={(event) => { event.preventDefault(); void props.send(); }}>
+        <FilesSlot nativePicker={props.attachments.nativePicker} selection={props.attachments.selection} files={props.files} onPick={props.onPick} disabled={props.submitting} />
+        <VoiceActivity recording={props.recording} transcribing={props.transcribing} label={props.copy.transcribing} />
+        <ComposerField center={props.idleCenter} inputRef={props.setField} hidden={props.inputHeld} disabled={!props.canType}
+          value={fieldValue(props.voiceRequired, props.text)} onValue={props.updateText}
+          label={composerFieldLabel(props.inputLabel, props.placeholder, props.copy.message)}
+          placeholder={composerPlaceholder(props.copy, props.voiceRequired, props.voiceDraft, props.placeholder)}
+          maxLength={props.maxLength} newlines={props.newlines} send={props.send} />
+        <SendSlot ready={props.ready} disabled={!props.canSubmit} label={props.sendLabel ?? props.copy.send} />
+        <MicSlot hidden={props.hideMic} mic={props.mic} recording={props.recording} required={props.voiceRequired} submitting={props.waiting} />
       </form>
     </div>
   );
+}
+
+function draftsQueued(voiceRequired: boolean | undefined, recording: ComposerRecording | undefined, fileAction: PickAttachment | null | undefined) {
+  return Boolean(voiceRequired || recording || !fileAction);
+}
+
+function composerBusy(busy: boolean | undefined, waiting: boolean) {
+  return Boolean(busy || waiting);
+}
+
+function fieldValue(voiceRequired: boolean | undefined, text: string) {
+  return voiceRequired ? "" : text;
 }
 
 function VoiceStatus({ recording, transcribing, copy }: {
@@ -322,6 +402,10 @@ function SendSlot({ ready, disabled, label }: { ready: boolean; disabled: boolea
 
 function SendStatus({ status, failed, label }: { status?: ReactNode; failed: boolean; label: string }) {
   return status ?? (failed ? <p role="alert" className="px-2 pb-1 text-sm text-destructive">{label}</p> : null);
+}
+
+function composerFieldLabel(inputLabel: string | undefined, placeholder: string | undefined, fallback: string) {
+  return inputLabel ?? placeholder ?? fallback;
 }
 
 function composerPlaceholder(copy: typeof COMPOSER_COPY.en, voiceRequired?: boolean, voiceDraft?: ComposerVoiceDraft, placeholder?: string) {
@@ -534,6 +618,28 @@ function FilesSlot({ files, onPick, disabled, selection, nativePicker }: {
   );
 }
 
+function micShowsLabel(showLabel: boolean | undefined, recording: ComposerRecording | undefined) {
+  if (!showLabel) return false;
+  return !recording || Boolean(recording.stop);
+}
+
+function micLabel(recording: ComposerRecording | undefined, mic: ComposerMic | undefined, copy: { stop: string; start: string }) {
+  if (recording) return recording.stopLabel ?? copy.stop;
+  return mic?.label ?? copy.start;
+}
+
+function micDisabled(recording: ComposerRecording | undefined, mic: ComposerMic | undefined, submitting: boolean) {
+  if (recording) return !recording.stop;
+  return !mic || Boolean(mic.disabled) || submitting;
+}
+
+function micClass(recording: ComposerRecording | undefined, mic: ComposerMic | undefined, required: boolean | undefined, ready: boolean, showLabel: boolean | undefined) {
+  return cn(CONTROL, showLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold",
+    recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
+      required && mic ? "bg-foreground text-background hover:bg-foreground/90 disabled:bg-muted" :
+        ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined);
+}
+
 function MicSlot({ hidden, mic, recording, required, submitting }: {
   hidden: boolean;
   mic?: ComposerMic;
@@ -543,21 +649,38 @@ function MicSlot({ hidden, mic, recording, required, submitting }: {
 }) {
   const copy = COMPOSER_COPY[useUiLocale()];
   if (hidden && !recording) return null;
-  const label = recording ? recording.stopLabel ?? copy.stop : mic?.label ?? copy.start;
-  const disabled = recording ? !recording.stop : !mic || mic.disabled || submitting;
-  const ready = !recording && mic?.ready && !disabled;
-  const showLabel = recording ? recording.showStopLabel : mic?.showLabel;
+  const label = micLabel(recording, mic, copy);
+  const disabled = micDisabled(recording, mic, submitting);
+  const ready = Boolean(!recording && mic?.ready && !disabled);
+  const showLabel = micShowStop(recording, mic);
   return (
-    <button {...(recording ? recording.attrs : mic?.attrs)} type="button" data-chat-mic="" aria-label={label} title={label}
+    <button {...micAttrs(recording, mic)} type="button" data-chat-mic="" aria-label={label} title={label}
       data-recording={recording ? "" : undefined} disabled={disabled}
       data-practice-ready={ready ? "" : undefined}
       onClick={recording ? recording.stop : mic?.start}
-      className={cn(CONTROL, showLabel && "w-auto gap-2 whitespace-nowrap px-3 text-sm font-semibold", recording ? "bg-destructive/10 text-destructive hover:bg-destructive/15" :
-        required && mic ? "bg-foreground text-background hover:bg-foreground/90 disabled:bg-muted" :
-          ready ? "bg-primary text-primary-foreground hover:bg-primary/90" : undefined)}>
+      className={micClass(recording, mic, required, ready, showLabel)}>
       {recording ? <Square className="size-4 fill-current" aria-hidden /> : <Mic className="size-5" aria-hidden />}
-      {showLabel && (!recording || recording.stop) ? label : null}
+      {micShowsLabel(showLabel, recording) ? label : null}
     </button>
+  );
+}
+
+function micAttrs(recording: ComposerRecording | undefined, mic: ComposerMic | undefined) {
+  return recording ? recording.attrs : mic?.attrs;
+}
+
+function micShowStop(recording: ComposerRecording | undefined, mic: ComposerMic | undefined) {
+  return recording ? recording.showStopLabel : mic?.showLabel;
+}
+
+function RecordingLevels({ recording }: { recording: ComposerRecording }) {
+  return (
+    <span className={cn("hidden flex-1 items-center justify-center gap-0.5 min-[340px]:flex",
+      recording.listening && "motion-safe:animate-pulse")} aria-hidden>
+      {recording.levels?.length ? recording.levels.map((level, index) => (
+        <span key={index} className="w-0.5 rounded-full bg-destructive" style={{ height: 2 + level * 18 }} />
+      )) : <span className="size-2 rounded-full bg-destructive" />}
+    </span>
   );
 }
 
@@ -578,12 +701,7 @@ function RecordingCenter({ recording }: { recording: ComposerRecording }) {
             <span className={cn("block h-full rounded-full", elapsed.overrun ? "bg-destructive" : "bg-primary")}
               style={{ width: `${Math.min(100, seconds / target * 100)}%` }} />
           </span>
-        ) : <span className={cn("hidden flex-1 items-center justify-center gap-0.5 min-[340px]:flex",
-          recording.listening && "motion-safe:animate-pulse")} aria-hidden>
-          {recording.levels?.length ? recording.levels.map((level, index) => (
-            <span key={index} className="w-0.5 rounded-full bg-destructive" style={{ height: 2 + level * 18 }} />
-          )) : <span className="size-2 rounded-full bg-destructive" />}
-        </span>}
+        ) : <RecordingLevels recording={recording} />}
       </>}
       {recording.discard ? (
         <button type="button" className={cn(REMOVE, "ml-auto")} aria-label={copy.trash} onClick={recording.discard}>

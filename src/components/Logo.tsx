@@ -25,6 +25,18 @@ import { cn } from "@/lib/utils";
  * and the in-app default reads too small. In-app surfaces (Lounge
  * header, completion screen) should leave `size` at default.
  */
+function logoPx(size: "sm" | "md" | "lg"): number {
+  if (size === "lg") return 30;
+  if (size === "sm") return 18;
+  return 22;
+}
+
+function logoWordmark(size: "sm" | "md" | "lg"): string {
+  if (size === "lg") return "text-2xl";
+  if (size === "sm") return "text-[13px]";
+  return "text-[15px]";
+}
+
 export default function Logo({
   className,
   size = "md",
@@ -42,13 +54,8 @@ export default function Logo({
   // text scales with size. The middle dot's radius (3.2) is set
   // larger than the outer dots (2.2) so the mark reads as a
   // weighted beat, not a uniform row.
-  const svgPx = size === "lg" ? 30 : size === "sm" ? 18 : 22;
-  const wordmarkClass =
-    size === "lg"
-      ? "text-2xl"
-      : size === "sm"
-      ? "text-[13px]"
-      : "text-[15px]";
+  const svgPx = logoPx(size);
+  const wordmarkClass = logoWordmark(size);
   return (
     <span
       className={cn(

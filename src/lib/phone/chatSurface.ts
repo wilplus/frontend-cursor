@@ -18,6 +18,28 @@ type ChatSurfacePlugin = {
   addListener(event: "action", handle: (event: ChatAction) => void): Promise<PluginListenerHandle>;
 };
 const plugin = registerPlugin<ChatSurfacePlugin>("ChatSurface");
+
+function stillCurrent(active: boolean, generation: number, requestGeneration: number, last: string, next: string) {
+  return active && generation === requestGeneration && last === next;
+}
+
+function applyPresented(
+  element: HTMLElement,
+  kind: string,
+  size: { labelWidth?: number; labelHeight?: number } | void,
+  current: boolean,
+  inline: boolean,
+) {
+  if (kind === "button" && size && current) {
+    if (size.labelWidth) element.style.setProperty("--iphone-label-width", size.labelWidth + "px");
+    if (size.labelHeight) element.style.setProperty("--iphone-label-height", size.labelHeight + "px");
+  }
+  // The first acknowledgement owns the slot even if a newer draft or frame is in flight.
+  if (current && !element.hasAttribute("data-native-present")) {
+    element.setAttribute("data-native-present", kind);
+    if (!inline) element.setAttribute("aria-hidden", "true");
+  }
+}
 const emptyCapabilities: ChatCapabilities = {};
 let capabilityRequest: Promise<ChatCapabilities> | undefined;
 function chatCapabilities() {
@@ -168,16 +190,8 @@ export function useChatSurface<T extends HTMLElement>(ref: RefObject<T | null>, 
       presented = true;
       const requestGeneration = generation;
       void plugin.present({ id, kind, box, model: data }).then(size => {
-        if (kind === "button" && size && active && generation === requestGeneration && last === next) {
-          if (size.labelWidth) element.style.setProperty("--iphone-label-width", size.labelWidth + "px");
-          if (size.labelHeight) element.style.setProperty("--iphone-label-height", size.labelHeight + "px");
-        }
-        // The first acknowledgement owns the slot even if a newer draft or frame is in flight.
-        if (active && generation === requestGeneration && !element.hasAttribute("data-native-present")) {
-          element.setAttribute("data-native-present", kind);
-          if (!inline) element.setAttribute("aria-hidden", "true");
-        }
-      }).catch(() => { if (active && generation === requestGeneration && last === next) { last = ""; remove(); } });
+        applyPresented(element, kind, size, stillCurrent(active, generation, requestGeneration, last, next), inline);
+      }).catch(() => { if (stillCurrent(active, generation, requestGeneration, last, next)) { last = ""; remove(); } });
     };
     const subscription = kind === "mark" || inline ? undefined : listenToChat(id, event => {
       if (presented && element.isConnected && !element.closest("[hidden]")) latest.current.onAction?.(event);

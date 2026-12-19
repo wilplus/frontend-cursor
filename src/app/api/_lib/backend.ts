@@ -294,9 +294,7 @@ export async function callBackend(
   const started = performance.now();
   const token =
     tokenOverride !== undefined ? tokenOverride : await getAccessToken();
-  const guestOwner = token
-    ? null
-    : guestOwnerFrom?.headers.get(GUEST_OWNER_HEADER) || null;
+  const guestOwner = guestOwnerToken(token, guestOwnerFrom);
 
   if (requireAuth && !token && !guestOwner) {
     return failure(failures.unauthenticated ?? DEFAULT_FAILURES.unauthenticated);
@@ -316,18 +314,7 @@ export async function callBackend(
       token,
     });
   } catch (err) {
-    if (err instanceof BackendNotConfiguredError) {
-      return failure(failures.notConfigured ?? DEFAULT_FAILURES.notConfigured);
-    }
-    if (failures.timeout && err instanceof Error && err.name === "AbortError") {
-      return failure(failures.timeout);
-    }
-    const unreachable = failures.unreachable ?? DEFAULT_FAILURES.unreachable;
-    if (unreachable === "rethrow") throw err;
-    console.error(`BFF ${path} — fetch failed:`, err);
-    return failure(
-      typeof unreachable === "function" ? unreachable(err) : unreachable
-    );
+    return backendFetchFailure(path, err, failures);
   }
 
   const upstreamMs = performance.now() - fetchStarted;
@@ -337,4 +324,22 @@ export async function callBackend(
   response.headers.set(REQUEST_ID_HEADER, requestId);
   stampTiming(response, upstream, upstreamMs, performance.now() - started);
   return response;
+}
+
+function guestOwnerToken(token: string | null, guestOwnerFrom?: { headers: Headers }): string | null {
+  if (token || !guestOwnerFrom) return null;
+  return guestOwnerFrom.headers.get(GUEST_OWNER_HEADER) || null;
+}
+
+function backendFetchFailure(path: string, err: unknown, failures: Failures): NextResponse {
+  if (err instanceof BackendNotConfiguredError) {
+    return failure(failures.notConfigured ?? DEFAULT_FAILURES.notConfigured);
+  }
+  if (failures.timeout && err instanceof Error && err.name === "AbortError") {
+    return failure(failures.timeout);
+  }
+  const unreachable = failures.unreachable ?? DEFAULT_FAILURES.unreachable;
+  if (unreachable === "rethrow") throw err;
+  console.error(`BFF ${path} — fetch failed:`, err);
+  return failure(typeof unreachable === "function" ? unreachable(err) : unreachable);
 }

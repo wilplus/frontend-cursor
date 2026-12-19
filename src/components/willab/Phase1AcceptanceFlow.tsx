@@ -225,14 +225,46 @@ function DocumentWindow({
   );
 }
 
+function applyAccept(
+  result: { kind: string; message?: string },
+  onAccepted: () => void,
+  onStale: () => void,
+  setFailure: (message: string | null) => void,
+) {
+  if (result.kind === "accepted") {
+    onAccepted();
+    return;
+  }
+  if (result.kind === "stale") {
+    onStale();
+    return;
+  }
+  setFailure(result.message ?? null);
+}
+
+function openDocumentWindow(open: DocumentKey | null, policy: ProcessingPolicy, onDone: () => void) {
+  if (!open) return null;
+  const document = open === "terms" ? policy.terms : open === "privacy" ? policy.privacy : policy.aiNotice;
+  return <DocumentWindow title={DOCUMENT_TITLES[open]} document={document} onDone={onDone} />;
+}
+
+function AcceptFailure({ failure }: { failure: string | null }) {
+  if (!failure) return null;
+  return (
+    <p role="alert" className="mt-5 max-w-[40ch] text-[13px] leading-relaxed text-destructive">
+      {failure}
+    </p>
+  );
+}
+
 /* ------------------------------------------------------------------ flow -- */
 
 export default function Phase1AcceptanceFlow({
   policy,
-  priorCountry = null,
+  priorCountry,
   onAccepted,
   onStale,
-  actions = DEFAULT_ACTIONS,
+  actions,
 }: {
   policy: ProcessingPolicy;
   /** The country this person gave last time (a re-acceptance), shown already
@@ -246,10 +278,11 @@ export default function Phase1AcceptanceFlow({
   /** The isolated local preview uses the same policy and receipt contract. */
   actions?: typeof DEFAULT_ACTIONS;
 }) {
+  actions = actions ?? DEFAULT_ACTIONS;
   // Asked once, prefilled after (Q21 A): the person's own earlier answer,
   // never a guess. It still shows and can still be changed.
   const [country, setCountry] = useState<string | null>(() =>
-    prefilledCountry(policy, priorCountry),
+    prefilledCountry(policy, priorCountry ?? null),
   );
   const [sensitiveAttested, setSensitive] = useState(false);
   const [seen, setSeen] = useState<ReadonlySet<DocumentKey>>(new Set<DocumentKey>());
@@ -316,17 +349,7 @@ export default function Phase1AcceptanceFlow({
       optionalPurposes: [],
       idempotencyKey: attemptKey,
     })
-      .then((result) => {
-        if (result.kind === "accepted") {
-          onAccepted();
-          return;
-        }
-        if (result.kind === "stale") {
-          onStale();
-          return;
-        }
-        setFailure(result.message);
-      })
+      .then((result) => applyAccept(result, onAccepted, onStale, setFailure))
       .finally(() => setSaving(false));
   }, [policy, country, locale, attemptKey, onAccepted, onStale, actions]);
 
@@ -343,15 +366,7 @@ export default function Phase1AcceptanceFlow({
     }
   }, [screenKey]);
 
-  const window_ = open ? (
-    <DocumentWindow
-      title={DOCUMENT_TITLES[open]}
-      document={
-        open === "terms" ? policy.terms : open === "privacy" ? policy.privacy : policy.aiNotice
-      }
-      onDone={() => setOpen(null)}
-    />
-  ) : null;
+  const window_ = openDocumentWindow(open, policy, () => setOpen(null));
 
   /* ---------------------------------------------------------- declined -- */
 
@@ -464,14 +479,7 @@ export default function Phase1AcceptanceFlow({
             </Tick>
           </div>
 
-          {failure ? (
-            <p
-              role="alert"
-              className="mt-5 max-w-[40ch] text-[13px] leading-relaxed text-destructive"
-            >
-              {failure}
-            </p>
-          ) : null}
+          <AcceptFailure failure={failure} />
 
           {/* Consent stays a deliberate second action: nothing on this screen
               advances on its own, and a receipt that names bytes the user

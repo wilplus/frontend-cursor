@@ -224,11 +224,6 @@ src/lib/auth/strayCallback.test.ts,Story,"As a speaker signing in with LinkedIn,
 src/lib/ceo/hostRouting.test.ts,Story,"As the founder, I want the CEO address to serve only the CEO tools and sign-in, and to trust only the address our proxy reports, so that admin tools are not exposed and the address cannot be faked.","O1  CEO tools and sign-in are allowed; other pages are sent to the CEO home; other server routes answer ""not found"".
 O2  The address reported by our proxy wins over the one inside the request.","O1 -> allows only the CEO tools and the authentication paths they need
 O2 -> uses the proxy's forwarded host and ignores a spoofed inner host",
-src/lib/chatBoot.test.ts,Story,"As a speaker opening the chat, I want my conversation shown before the side lookups (wallet, menu) run, but never waiting forever, so that the chat appears fast.","O1  Side lookups wait until the conversation is shown, then run once.
-O2  Off a chat start they run at once, and a cancelled one never runs.
-O3  If the conversation never loads, they still run after 8 seconds.","O1 -> holds a read until the thread has painted, then runs it once
-O2 -> runs promptly off a chat boot, and never after a cancel
-O3 -> does not wait forever on a thread that never loads",
 src/lib/founder.test.ts,Story,"As the founder, I want founder-only tools to recognise only my account, so that nobody else gets them and I am never locked out.","O1  The founder email matches, also with other letter case and spaces.
 O2  Any other email, an empty one and a missing one do not match.","O1 -> ""recognises the founder's own email""
 O2 -> ""matches nobody else, and no email at all""",

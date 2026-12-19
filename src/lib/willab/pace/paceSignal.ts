@@ -79,31 +79,42 @@ export function periodicity(x: Float32Array, sampleRate: number, onPitch?: (hz: 
   const maxLag = Math.ceil(sampleRate / 80);
   const n = x.length - maxLag;
   if (n <= minLag) { onPitch?.(null); return 0; }
-  let best = 0;
   const matches = onPitch ? new Float32Array(maxLag + 1) : null;
+  const best = bestLagScore(x, n, minLag, maxLag, matches);
+  if (matches && onPitch) onPitch(pitchHz(matches, minLag, maxLag, best, sampleRate));
+  return best;
+}
+
+function lagScore(x: Float32Array, n: number, lag: number): number {
+  let xy = 0;
+  let xx = 0;
+  let yy = 0;
+  for (let i = 0; i < n; i++) {
+    const a = x[i];
+    const b = x[i + lag];
+    xy += a * b;
+    xx += a * a;
+    yy += b * b;
+  }
+  return xx > 0 && yy > 0 ? xy / Math.sqrt(xx * yy) : 0;
+}
+
+function bestLagScore(x: Float32Array, n: number, minLag: number, maxLag: number, matches: Float32Array | null): number {
+  let best = 0;
   for (let lag = minLag; lag <= maxLag; lag++) {
-    let xy = 0;
-    let xx = 0;
-    let yy = 0;
-    for (let i = 0; i < n; i++) {
-      const a = x[i];
-      const b = x[i + lag];
-      xy += a * b;
-      xx += a * a;
-      yy += b * b;
-    }
-    const r = xx > 0 && yy > 0 ? xy / Math.sqrt(xx * yy) : 0;
+    const r = lagScore(x, n, lag);
     if (r > best) best = r;
     if (matches) matches[lag] = r;
   }
-  if (matches && onPitch) {
-    // Select the earliest strong local peak. The strongest can be a
-    // multiple of the fundamental and would drop the display an octave.
-    const lag = matches.findIndex((r, i) => i >= minLag && i <= maxLag
-      && r >= Math.max(0.7, best * 0.92) && r >= (matches[i - 1] ?? 0) && r >= (matches[i + 1] ?? 0));
-    onPitch(lag > 0 ? sampleRate / lag : null);
-  }
   return best;
+}
+
+function pitchHz(matches: Float32Array, minLag: number, maxLag: number, best: number, sampleRate: number): number | null {
+  // Select the earliest strong local peak. The strongest can be a
+  // multiple of the fundamental and would drop the display an octave.
+  const lag = matches.findIndex((r, i) => i >= minLag && i <= maxLag
+    && r >= Math.max(0.7, best * 0.92) && r >= (matches[i - 1] ?? 0) && r >= (matches[i + 1] ?? 0));
+  return lag > 0 ? sampleRate / lag : null;
 }
 
 export class InstantMeter {
@@ -125,7 +136,28 @@ export class InstantMeter {
     this.cfg = { ...INSTANT_CONFIG, ...cfg };
   }
 
-  push(db: number, voiceLike = 1): InstantRead {
+  private rememberFloor(db: number): number {
+    this.recent[this.at] = db;
+    this.at = (this.at + 1) % this.recent.length;
+    let quietest = Infinity;
+    for (let i = 0; i < this.recent.length; i++) if (this.recent[i] < quietest) quietest = this.recent[i];
+    if (this.floor === null) this.floor = db;
+    else if (quietest < this.floor) this.floor += (quietest - this.floor) * 0.3;
+    else this.floor = Math.min(quietest, this.floor + 0.1); // rises up to 10 dB a second
+    return this.floor;
+  }
+
+  private markVoice(db: number, floor: number, voiceLike: number) {
+    const c = this.cfg;
+    const pitched = voiceLike >= c.minPeriodicity;
+    this.loudRun = db > floor + c.voiceMarginDb && pitched ? this.loudRun + 1 : 0;
+    this.voiced = this.voiced
+      ? db > floor + c.silenceMarginDb && voiceLike >= c.minPeriodicity - 0.2
+      : this.loudRun * FRAME_MS >= c.voiceOnMs;
+  }
+
+  push(db: number, voiceLike?: number): InstantRead {
+    voiceLike = voiceLike ?? 1;
     const c = this.cfg;
     this.frames += 1;
     // A microphone's first moments are often pure digital zeros, far quieter
@@ -139,24 +171,13 @@ export class InstantMeter {
     // seconds it becomes the room and reads as silence. Before, the room was
     // learned only while nobody spoke, so a louder room could read as a
     // voice that never stopped and push the dot to 1 (founder 2026-10-24).
-    this.recent[this.at] = db;
-    this.at = (this.at + 1) % this.recent.length;
-    let quietest = Infinity;
-    for (let i = 0; i < this.recent.length; i++) if (this.recent[i] < quietest) quietest = this.recent[i];
-    if (this.floor === null) this.floor = db;
-    else if (quietest < this.floor) this.floor += (quietest - this.floor) * 0.3;
-    else this.floor = Math.min(quietest, this.floor + 0.1); // rises up to 10 dB a second
-    const floor = this.floor;
+    const floor = this.rememberFloor(db);
 
     // The first 0.3 s after Start never counts as voice (the microphone's click).
     if (this.frames <= 30) return this.silent(db);
     // Voice is loud enough AND has pitch; it stays on while it is still
     // somewhat loud and somewhat pitched (a breath is neither for long).
-    const pitched = voiceLike >= c.minPeriodicity;
-    this.loudRun = db > floor + c.voiceMarginDb && pitched ? this.loudRun + 1 : 0;
-    this.voiced = this.voiced
-      ? db > floor + c.silenceMarginDb && voiceLike >= c.minPeriodicity - 0.2
-      : this.loudRun * FRAME_MS >= c.voiceOnMs;
+    this.markVoice(db, floor, voiceLike);
 
     if (this.voiced) this.gapRun = 0;
     else this.gapRun = Math.min(this.gapRun + 1, 100000);
@@ -167,45 +188,39 @@ export class InstantMeter {
     return this.out(this.voiced, pause, floor, db);
   }
 
-  private out(voiced: boolean, pause: boolean, floor: number, db: number): InstantRead {
+  private riseSpeed(): number {
     const c = this.cfg;
+    const gentle = 0.15 / Math.max(FRAME_MS, c.riseBaseMs);
+    if (this.activity < 0.5) return 0.5 / Math.max(FRAME_MS, c.riseJumpMs);
+    if (this.activity < 0.65) return gentle;
+    if (this.activity < 0.75) return gentle * c.riseMidBoost;
+    return gentle * c.riseTopBoost;
+  }
+
+  private riseBrake(): number {
+    if (this.runMs >= 22000) return 1;
+    const zone = this.activity >= 0.75 ? 0.56 : this.activity >= 0.6 ? 0.63 : 1;
+    if (this.activity >= 0.5) return zone * 0.25;
+    if (this.activity >= 0.3) return 0.5;
+    return 1;
+  }
+
+  private fallActivity() {
+    const c = this.cfg;
+    const span = this.activity > 0.5 ? c.fallUpperMs : c.fallLowerMs;
+    const sink = this.activity < 0.37 ? 0.4 : this.activity >= 0.4 && this.activity <= 0.6 ? 0.5 : 1;
+    this.activity = Math.max(0, this.activity - (sink * 0.5 * FRAME_MS) / Math.max(FRAME_MS, span));
+  }
+
+  private out(voiced: boolean, pause: boolean, floor: number, db: number): InstantRead {
     if (voiced) {
-      // Speaking: jump to the middle, climb gently to 0.65, then faster,
-      // then faster still (speeds per ms).
-      const gentle = 0.15 / Math.max(FRAME_MS, c.riseBaseMs);
-      const speed =
-        this.activity < 0.5
-          ? 0.5 / Math.max(FRAME_MS, c.riseJumpMs)
-          : this.activity < 0.65
-            ? gentle
-            : this.activity < 0.75
-              ? gentle * c.riseMidBoost
-              : gentle * c.riseTopBoost;
-      // Founder 2026-10-24: from 0.6 to 0.75 the climb is 37% slower, from
-      // 0.75 on 44% slower, unless the speaker has gone 22 s without even a
-      // small pause: then nothing holds it back and it runs into the red.
-      const unbroken = this.runMs >= 22000;
-      const zone = this.activity >= 0.75 ? 0.56 : this.activity >= 0.6 ? 0.63 : 1;
-      // 0.3 to 0.5 at half the base speed; the middle up at a quarter of it
-      // (75% slower), on top of the 0.6 and 0.75 brakes (founder 2026-10-24).
-      const brake = unbroken ? 1 : this.activity >= 0.5 ? zone * 0.25 : this.activity >= 0.3 ? 0.5 : 1;
-      this.activity = Math.min(1, this.activity + speed * brake * FRAME_MS);
+      this.activity = Math.min(1, this.activity + this.riseSpeed() * this.riseBrake() * FRAME_MS);
     } else if (!pause && this.activity <= 0.75) {
-      // A gap between words (under minGapMs) is still speech: hold. Above
-      // 0.75 even a small gap counts (below), so it comes back sooner.
+      // A gap between words is still speech: hold.
     } else if (this.activity > 0.75) {
-      // Founder 2026-10-25: above 0.75 any gap, even a small one, brings it
-      // back towards 0.5 fast: 0.75 to 0.5 in about 0.5 s of quiet.
       this.activity = Math.max(0.5, this.activity - (0.5 * FRAME_MS) / 1000);
     } else {
-      // Silence: fall slowly and steadily, slower still below 0.5, so a
-      // breath or a gap between words only nudges it and only a real pause
-      // brings it to 0 (founder 2026-10-24).
-      const span = this.activity > 0.5 ? c.fallUpperMs : c.fallLowerMs;
-      // Below 0.37 it sinks to 0 another 60% slower (founder 2026-10-25).
-      // And between 0.4 and 0.6 it falls 50% slower (founder 2026-10-25).
-      const sink = this.activity < 0.37 ? 0.4 : this.activity >= 0.4 && this.activity <= 0.6 ? 0.5 : 1;
-      this.activity = Math.max(0, this.activity - (sink * 0.5 * FRAME_MS) / Math.max(FRAME_MS, span));
+      this.fallActivity();
     }
     return {
       voiced,

@@ -94,6 +94,19 @@ function isAllowedOnCeoHost(pathname: string): boolean {
  * into an authorization boundary. AdminGate and the backend's admin decorator
  * remain the security checks; this policy only controls which UI a host serves.
  */
+function ceoHostDecision(pathname: string): CeoHostRouteDecision {
+  if (pathname === "/") {
+    return { action: "redirect-to-ceo", isCeoHost: true };
+  }
+  if (isAllowedOnCeoHost(pathname)) {
+    return { action: "allow", isCeoHost: true };
+  }
+  if (isPathOrChild(pathname, "/api")) {
+    return { action: "not-found", isCeoHost: true };
+  }
+  return { action: "redirect-to-ceo", isCeoHost: true };
+}
+
 export function decideCeoHostRoute({
   hostHeader,
   forwardedHostHeader,
@@ -116,16 +129,7 @@ export function decideCeoHostRoute({
   }
 
   if (hostname === CEO_CANONICAL_HOST) {
-    if (pathname === "/") {
-      return { action: "redirect-to-ceo", isCeoHost: true };
-    }
-    if (isAllowedOnCeoHost(pathname)) {
-      return { action: "allow", isCeoHost: true };
-    }
-    if (isPathOrChild(pathname, "/api")) {
-      return { action: "not-found", isCeoHost: true };
-    }
-    return { action: "redirect-to-ceo", isCeoHost: true };
+    return ceoHostDecision(pathname);
   }
 
   if (pathname === CEO_ROOT_PATH || CEO_SURFACE_PATHS.some((path) => isPathOrChild(pathname, path))) {

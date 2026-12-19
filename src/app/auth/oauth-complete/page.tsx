@@ -32,6 +32,49 @@ import { consumeOAuthFromPwa, isStandalonePwa } from "@/lib/pwa";
 // "useSearchParams() should be wrapped in a suspense boundary".
 export const dynamic = "force-dynamic";
 
+async function sessionAfterInit(supabase: ReturnType<typeof createClient>) {
+  const { error: initError } = await supabase.auth.initialize();
+  let session: Session | null = null;
+  try {
+    const { data: probe } = await supabase.auth.getSession();
+    session = probe?.session ?? null;
+  } catch {
+    /* non-fatal — fall through to error path below */
+  }
+  return { initError, session };
+}
+
+async function finishOAuth(code: string): Promise<{ session: Session | null; detail: string }> {
+  const supabase = createClient();
+  // ONE exchange, not two (2026-09-26). The browser client exchanges the
+  // `?code=` by itself while it starts up. Wait for that, and exchange here
+  // only when start-up did not try.
+  const started = await sessionAfterInit(supabase);
+  let error = started.initError;
+  let session = started.session;
+  if (!session && !started.initError) {
+    const exchanged = await supabase.auth.exchangeCodeForSession(code);
+    session = exchanged.data?.session ?? null;
+    error = exchanged.error;
+  }
+  // eslint-disable-next-line no-console
+  console.log("[oauth-complete] exchange:", {
+    hasError: !!error,
+    errorMessage: error?.message,
+    proceeding: !!session,
+  });
+  return { session, detail: error?.message ?? "no_session_returned" };
+}
+
+async function confirmServerSession() {
+  try {
+    await fetch("/api/auth/confirm-session", { method: "POST", credentials: "include" });
+  } catch {
+    /* non-fatal — client-side session is established either way */
+  }
+  await new Promise((r) => setTimeout(r, 200));
+}
+
 function OAuthCompleteInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -61,88 +104,21 @@ function OAuthCompleteInner() {
     const run = async () => {
       const code = searchParams?.get("code");
       const next = searchParams?.get("next") || takeAfterSignIn() || "/chat";
-
       if (!code) {
         setErrorMessage("Missing OAuth authorization code.");
-        setTimeout(
-          () => router.replace("/login?error=oauth_failed&detail=missing_code"),
-          1500
-        );
+        setTimeout(() => router.replace("/login?error=oauth_failed&detail=missing_code"), 1500);
         return;
       }
-
-      const supabase = createClient();
-
-      // ONE exchange, not two (2026-09-26). The browser client exchanges the
-      // `?code=` by itself while it starts up — @supabase/ssr forces
-      // `detectSessionInUrl` on — so calling exchangeCodeForSession here as
-      // well made a second exchange racing the first. Whichever lost reported
-      // "PKCE code verifier not found in storage", because supabase-js deletes
-      // the verifier after its first attempt even when that attempt only lost
-      // the network. So wait for the client's own exchange and read its result.
-      const { error: initError } = await supabase.auth.initialize();
-      let error = initError;
-      let effectiveSession: Session | null = null;
-      try {
-        const { data: probe } = await supabase.auth.getSession();
-        effectiveSession = probe?.session ?? null;
-      } catch {
-        /* non-fatal — fall through to error path below */
-      }
-
-      // Start-up only exchanges when it found the verifier. When it did not
-      // try at all, exchange here so the person gets the real reason.
-      if (!effectiveSession && !initError) {
-        const { data, error: exchangeError } =
-          await supabase.auth.exchangeCodeForSession(code);
-        effectiveSession = data?.session ?? null;
-        error = exchangeError;
-      }
-
-      // eslint-disable-next-line no-console
-      console.log("[oauth-complete] exchange:", {
-        hasError: !!error,
-        errorMessage: error?.message,
-        proceeding: !!effectiveSession,
-      });
-
-      if (!effectiveSession) {
-        const detail = error?.message ?? "no_session_returned";
-        router.replace(
-          `/login?error=oauth_failed&detail=${encodeURIComponent(
-            detail
-          ).slice(0, 200)}`
-        );
+      const outcome = await finishOAuth(code);
+      if (!outcome.session) {
+        router.replace(`/login?error=oauth_failed&detail=${encodeURIComponent(outcome.detail).slice(0, 200)}`);
         return;
       }
-
-      // Mirror the password-login flow: hit /api/auth/confirm-session
-      // so server-side cookies are also written. This is what makes
-      // BFF routes (e.g. /api/results/state) recognise the session
-      // immediately on the next page load.
-      try {
-        await fetch("/api/auth/confirm-session", {
-          method: "POST",
-          credentials: "include",
-        });
-      } catch {
-        /* non-fatal — client-side session is established either way */
-      }
-
-      // Brief pause so the cookie writes commit before the next-page
-      // fetch fires. 200ms matches what LoginForm uses.
-      await new Promise((r) => setTimeout(r, 200));
-
-      // Bug 3: if this OAuth was launched from the installed PWA (marker cookie)
-      // AND we're now in a browser TAB (not standalone), the user was bounced out
-      // of the app for sign-in — tell them they can head back instead of
-      // redirecting to /chat in the wrong context. Every other case (plain web,
-      // or OAuth that returned inside the PWA) auto-redirects as before.
+      await confirmServerSession();
       if (consumeOAuthFromPwa() && !isStandalonePwa()) {
         setReturnToApp(true);
         return;
       }
-
       router.replace(next);
     };
 

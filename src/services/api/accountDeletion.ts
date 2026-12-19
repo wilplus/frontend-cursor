@@ -39,6 +39,11 @@ const CLOSED_STATES = new Set(["cancelled", "done", "completed"]);
 
 /** An open deletion as the backend states it, or null. `kind` defaults to
  *  `defaultKind` for an answer that names none (the terminate receipt). */
+function deletionKind(raw: unknown, fallback: DeletionKind | null): DeletionKind | null {
+  if (raw === "account" || raw === "project") return raw;
+  return fallback;
+}
+
 export function mapPendingDeletion(
   raw: unknown,
   defaultKind: DeletionKind | null = null,
@@ -47,7 +52,7 @@ export function mapPendingDeletion(
   const r = raw as Record<string, unknown>;
   // The contract's name first; the pre-Q14 receipt's name second.
   const purgeId = text(r.purge_id) ?? text(r.purge_request_id);
-  const kind = r.kind === "account" || r.kind === "project" ? r.kind : defaultKind;
+  const kind = deletionKind(r.kind, defaultKind);
   if (!purgeId || !kind) return null;
   if (typeof r.state === "string" && CLOSED_STATES.has(r.state)) return null;
   return {
