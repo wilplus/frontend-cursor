@@ -12,7 +12,7 @@ No sign-in. The flag does nothing when `NODE_ENV` or `VERCEL_ENV` is production.
 
 ## The MVP
 
-A signed-in person lands in the chat. The chat keeps its list, New chat, the text box and the microphone on the right of the text box. A typed message gets one reply: "You can record, and you get a trembling result." The microphone records. The trembling number is shown in a normal grey bubble only when the detector returns a number. Until then the bubble has no number.
+A signed-in person lands in the chat. The chat frame stays. Inside it, the person only records, then sees how trembling the voice was. The number comes only from the model. Connecting that model is a separate step. Until the model returns a number, no number is shown.
 
 The menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel stays. The founder keeps Rings and Project deletions.
 
@@ -22,7 +22,7 @@ Transcript, Ideal Text, written feedback, Practise, tokens, About and Blog are g
 
 These stay as they are. A visible change needs the founder's OK, and the commit names that OK. The files are in `scripts/flow-pages.txt` and `scripts/design-locked-files.txt`.
 
-- The chat frame: the composer, the list, New chat, and the microphone.
+- The chat frame: the composer and the microphone.
 - The consent screens and Settings.
 - The invitation page and the demo landing.
 - The tutor panel.

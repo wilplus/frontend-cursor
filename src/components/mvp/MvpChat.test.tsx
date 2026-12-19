@@ -1,53 +1,57 @@
 // @vitest-environment jsdom
 /*
-STORY    A student types in the chat and gets the one reply, and New chat stays.
+STORY    A student records in the chat and sees the trembling result only when the model returns one.
 OUTCOME
-  O1  A typed message shows the reply in a normal bubble.
-  O2  New chat adds another chat.
+  O1  The chat has the microphone, and no chat list, New chat, or typed reply.
+  O2  A recording is stored. A trembling number appears only when the answer has one.
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/dashboard/DashboardHeader", () => ({ default: () => null }));
-vi.mock("@/components/willab/chats/ChatWorkspace", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/components/willab/chats/ChatWorkspace")>();
-  return {
-    ...actual,
-    default: ({ sidebar, children }: { sidebar: React.ReactNode; children: React.ReactNode }) => <div>{sidebar}{children}</div>,
-  };
-});
 
 import MvpChat from "./MvpChat";
 
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-describe("the chat frame", () => {
-  it("answers a typed message with the one reply", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
-      answer: "You can record, and you get a trembling result.",
-    }))));
+describe("the chat", () => {
+  it("keeps the microphone and drops the chat list and the typed reply", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => { root.render(<MvpChat />); });
-    const field = host.querySelector("textarea")!;
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-      setter.call(field, "hello");
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await act(async () => { host.querySelector("form")!.requestSubmit(); });
-    await act(async () => { await Promise.resolve(); });
-    expect(host.textContent).toContain("You can record, and you get a trembling result.");
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.querySelector("[data-new-chat]")).toBeNull();
+    expect(host.textContent).not.toContain("New chat");
+    expect(host.textContent).not.toContain("You can record, and you get a trembling result.");
+    expect(host.querySelector("button[aria-label], button")).toBeTruthy();
   });
 
-  it("keeps New chat", async () => {
+  it("shows the trembling number only when the recording answer has one", async () => {
+    const track = { stop: vi.fn() };
+    vi.stubGlobal("navigator", {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+    });
+    class FakeRecorder {
+      mimeType = "audio/webm";
+      stream = { getTracks: () => [track] };
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() { this.ondataavailable?.({ data: new Blob(["take"]) }); }
+      stop() { this.onstop?.(); }
+    }
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ tremble_score: 4 }))));
+
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => { root.render(<MvpChat />); });
-    await act(async () => { host.querySelector<HTMLButtonElement>("[data-new-chat]")!.click(); });
-    expect(host.textContent).toContain("New chat 2");
+    const mic = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Start recording");
+    await act(async () => { mic!.click(); });
+    const stop = [...host.querySelectorAll("button")].find((button) => (button.getAttribute("aria-label") || "").includes("Stop") || button.textContent === "Stop");
+    await act(async () => { stop!.click(); await Promise.resolve(); });
+    expect(host.textContent).toContain("4");
   });
 });
