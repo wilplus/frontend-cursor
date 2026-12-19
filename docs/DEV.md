@@ -1,6 +1,6 @@
 # What is in the app today
 
-The full page is the backend's [DEV.md](https://github.com/wilplus/backend-cursor/blob/main/docs/DEV.md). This file is the locked-screen section the design-lock check points at.
+This page describes this branch. The backend page is `docs/DEV.md` in `wilplus/backend-cursor`.
 
 ## See the panel locally
 
@@ -10,7 +10,7 @@ The full page is the backend's [DEV.md](https://github.com/wilplus/backend-curso
 
 No sign-in. The flag does nothing when `NODE_ENV` or `VERCEL_ENV` is production.
 
-## The MVP (founder, 2026-12-18)
+## The MVP
 
 A signed-in person lands in the chat. The chat keeps its list, New chat, the text box and the microphone on the right of the text box. A typed message gets one reply: "You can record, and you get a trembling result." The microphone records. The trembling number is shown in a normal grey bubble only when the detector returns a number. Until then the bubble has no number.
 
