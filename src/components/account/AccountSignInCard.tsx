@@ -31,7 +31,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Input } from "@/components/ui/input";
 import { WHATSAPP_AUTH_COPY, WHATSAPP_SIGNIN } from "@/components/auth/WhatsAppAuth";
 import PhoneNumberField from "@/components/phone/PhoneNumberField";
-import { WHATSAPP_COPY } from "@/components/willab/WillabWhatsAppPrompt";
 import { confirmNumberCode, sendNumberCode } from "@/services/api/whatsappNumber";
 import {
   changeEmail,
@@ -106,12 +105,14 @@ async function refreshSession(): Promise<void> {
 }
 
 export default function AccountSignInCard({
-  load = fetchSignIn,
-  loadPhone = signInPhone,
+  load,
+  loadPhone,
 }: {
   load?: () => Promise<SignIn | null>;
   loadPhone?: () => Promise<string | null>;
 }) {
+  load = load ?? fetchSignIn;
+  loadPhone = loadPhone ?? signInPhone;
   const [account, setAccount] = useState<SignIn | null>(null);
   const [emailOpen, setEmailOpen] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -136,16 +137,7 @@ export default function AccountSignInCard({
     void load().then((found) => {
       if (!alive || !found) return;
       setAccount(found);
-      if (arrived === "changed") {
-        setEmailLine({ kind: "done", to: found.email });
-        void refreshSession();
-      }
-      if (arrived === "failed") setEmailLine({ kind: "failed" });
-      if (arrived) {
-        forgetLanding();
-        window.requestAnimationFrame(() =>
-          document.getElementById(ACCOUNT_CARD_ID)?.scrollIntoView({ block: "start" }));
-      }
+      applyLanding(arrived, found.email, setEmailLine);
     });
     return () => {
       alive = false;
@@ -223,98 +215,129 @@ export default function AccountSignInCard({
     >
       <h2 className="text-base font-semibold">{COPY.accountTitle}</h2>
       <ul className="mt-2">
-        {account.email ? (
-          <>
-            <li className="flex flex-col gap-3 pb-3.5 pt-1">
-              <Row
-                label={COPY.accountEmail}
-                value={<span className="break-all text-[15px]">{account.email}</span>}
-                action={emailOpen ? null : (
-                  <button type="button" className={SMALL} onClick={openEmail}>{COPY.accountChange}</button>
-                )}
-              />
-              {emailOpen ? (
-                <form className="flex flex-col gap-3.5 rounded-xl bg-muted p-4" onSubmit={submitEmail} noValidate>
-                  <Field id="account-new-email" name="new_email" label={COPY.accountNewEmail} type="email"
-                    autoComplete="email" placeholder={COPY.accountEmailPlaceholder} autoFocus />
-                  {account.hasPassword ? (
-                    <Field id="account-email-password" name="current_password" label={COPY.accountCurrentPassword}
-                      type="password" autoComplete="current-password" />
-                  ) : null}
-                  <Problem text={emailError} />
-                  <div className="flex flex-wrap gap-3">
-                    <button type="submit" className={PRIMARY} disabled={busy}>{COPY.accountSendLink}</button>
-                    <button type="button" className={BUTTON} onClick={() => { setEmailOpen(false); setEmailError(null); }}>
-                      {COPY.cancel}
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <EmailStatus line={emailLine} />
-              )}
-            </li>
-            <li className="flex flex-col gap-3 border-t border-border pt-3.5">
-              {account.hasPassword ? (
-                <Row
-                  label={COPY.accountPassword}
-                  value={<span className="text-[15px] tracking-[0.12em]" aria-hidden>••••••••</span>}
-                  action={passwordOpen ? null : (
-                    <button type="button" className={SMALL} onClick={openPassword}>{COPY.accountChange}</button>
-                  )}
-                />
-              ) : (
-                <Row
-                  label={COPY.accountPassword}
-                  value={<span className="text-sm leading-relaxed text-muted-foreground">
-                    {COPY.accountProvider(account.provider ?? "Google")}
-                  </span>}
-                  action={<button type="button" className={SMALL} disabled={busy} onClick={() => void sendLink()}>
-                    {COPY.accountSetPassword}
-                  </button>}
-                />
-              )}
-              {passwordOpen ? (
-                <form className="flex flex-col gap-3.5 rounded-xl bg-muted p-4" onSubmit={submitPassword} noValidate>
-                  <Field id="account-current-password" name="current_password" label={COPY.accountCurrentPassword}
-                    type="password" autoComplete="current-password" autoFocus />
-                  <Field id="account-new-password" name="new_password" label={COPY.accountNewPassword}
-                    type="password" autoComplete="new-password" placeholder={COPY.accountAtLeast6} />
-                  <Field id="account-confirm-password" name="confirm_password" label={COPY.accountConfirmPassword}
-                    type="password" autoComplete="new-password" placeholder={COPY.accountConfirmPassword} />
-                  <Problem text={passwordError} />
-                  <div className="flex flex-wrap gap-3">
-                    <button type="submit" className={PRIMARY} disabled={busy}>{COPY.accountUpdatePassword}</button>
-                    <button type="button" className={BUTTON} onClick={() => { setPasswordOpen(false); setPasswordError(null); }}>
-                      {COPY.cancel}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                    disabled={busy}
-                    onClick={() => void sendLink()}
-                  >
-                    {COPY.accountForgot}
-                  </button>
-                </form>
-              ) : (
-                <>
-                  <Problem text={account.hasPassword ? null : passwordError} />
-                  <PasswordStatus line={passwordLine} />
-                </>
-              )}
-            </li>
-          </>
-        ) : null}
-        {phone || WHATSAPP_SIGNIN ? (
-          <li className={`flex flex-col gap-3 ${account.email ? "border-t border-border pt-3.5" : "pt-1"}`}>
-            <WhatsAppRow phone={phone} onAdded={setPhone} />
-          </li>
-        ) : null}
+        <EmailAndPassword
+          account={account}
+          emailOpen={emailOpen} emailError={emailError} emailLine={emailLine}
+          passwordOpen={passwordOpen} passwordError={passwordError} passwordLine={passwordLine}
+          busy={busy}
+          openEmail={openEmail} openPassword={openPassword}
+          submitEmail={submitEmail} submitPassword={submitPassword} sendLink={sendLink}
+          closeEmail={() => { setEmailOpen(false); setEmailError(null); }}
+          closePassword={() => { setPasswordOpen(false); setPasswordError(null); }}
+        />
+        <WhatsAppLine email={account.email} phone={phone} onAdded={setPhone} />
       </ul>
       {/* A link that failed, for an account with no email row yet. */}
       {account.email ? null : <EmailStatus line={emailLine} />}
     </section>
+  );
+}
+
+function applyLanding(
+  arrived: "changed" | "failed" | null,
+  email: string,
+  setEmailLine: (line: EmailLine) => void,
+) {
+  if (arrived === "changed") {
+    setEmailLine({ kind: "done", to: email });
+    void refreshSession();
+  }
+  if (arrived === "failed") setEmailLine({ kind: "failed" });
+  if (!arrived) return;
+  forgetLanding();
+  window.requestAnimationFrame(() =>
+    document.getElementById(ACCOUNT_CARD_ID)?.scrollIntoView({ block: "start" }));
+}
+
+function EmailAndPassword({
+  account, emailOpen, emailError, emailLine, passwordOpen, passwordError, passwordLine, busy,
+  openEmail, openPassword, submitEmail, submitPassword, sendLink, closeEmail, closePassword,
+}: {
+  account: SignIn;
+  emailOpen: boolean; emailError: string | null; emailLine: EmailLine;
+  passwordOpen: boolean; passwordError: string | null; passwordLine: PasswordLine;
+  busy: boolean;
+  openEmail: () => void; openPassword: () => void;
+  submitEmail: (event: FormEvent<HTMLFormElement>) => void;
+  submitPassword: (event: FormEvent<HTMLFormElement>) => void;
+  sendLink: () => Promise<void>;
+  closeEmail: () => void; closePassword: () => void;
+}) {
+  if (!account.email) return null;
+  return (
+    <>
+      <li className="flex flex-col gap-3 pb-3.5 pt-1">
+        <Row label={COPY.accountEmail} value={<span className="break-all text-[15px]">{account.email}</span>}
+          action={emailOpen ? null : <button type="button" className={SMALL} onClick={openEmail}>{COPY.accountChange}</button>} />
+        {emailOpen ? (
+          <form className="flex flex-col gap-3.5 rounded-xl bg-muted p-4" onSubmit={submitEmail} noValidate>
+            <Field id="account-new-email" name="new_email" label={COPY.accountNewEmail} type="email"
+              autoComplete="email" placeholder={COPY.accountEmailPlaceholder} autoFocus />
+            {account.hasPassword ? (
+              <Field id="account-email-password" name="current_password" label={COPY.accountCurrentPassword}
+                type="password" autoComplete="current-password" />
+            ) : null}
+            <Problem text={emailError} />
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className={PRIMARY} disabled={busy}>{COPY.accountSendLink}</button>
+              <button type="button" className={BUTTON} onClick={closeEmail}>{COPY.cancel}</button>
+            </div>
+          </form>
+        ) : <EmailStatus line={emailLine} />}
+      </li>
+      <li className="flex flex-col gap-3 border-t border-border pt-3.5">
+        <PasswordRow account={account} passwordOpen={passwordOpen} busy={busy} openPassword={openPassword} sendLink={sendLink} />
+        {passwordOpen ? (
+          <form className="flex flex-col gap-3.5 rounded-xl bg-muted p-4" onSubmit={submitPassword} noValidate>
+            <Field id="account-current-password" name="current_password" label={COPY.accountCurrentPassword}
+              type="password" autoComplete="current-password" autoFocus />
+            <Field id="account-new-password" name="new_password" label={COPY.accountNewPassword}
+              type="password" autoComplete="new-password" placeholder={COPY.accountAtLeast6} />
+            <Field id="account-confirm-password" name="confirm_password" label={COPY.accountConfirmPassword}
+              type="password" autoComplete="new-password" placeholder={COPY.accountConfirmPassword} />
+            <Problem text={passwordError} />
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" className={PRIMARY} disabled={busy}>{COPY.accountUpdatePassword}</button>
+              <button type="button" className={BUTTON} onClick={closePassword}>{COPY.cancel}</button>
+            </div>
+            <button type="button" className="self-start text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+              disabled={busy} onClick={() => void sendLink()}>{COPY.accountForgot}</button>
+          </form>
+        ) : (
+          <>
+            <Problem text={account.hasPassword ? null : passwordError} />
+            <PasswordStatus line={passwordLine} />
+          </>
+        )}
+      </li>
+    </>
+  );
+}
+
+function PasswordRow({
+  account, passwordOpen, busy, openPassword, sendLink,
+}: {
+  account: SignIn; passwordOpen: boolean; busy: boolean; openPassword: () => void; sendLink: () => Promise<void>;
+}) {
+  if (account.hasPassword) {
+    return (
+      <Row label={COPY.accountPassword} value={<span className="text-[15px] tracking-[0.12em]" aria-hidden>••••••••</span>}
+        action={passwordOpen ? null : <button type="button" className={SMALL} onClick={openPassword}>{COPY.accountChange}</button>} />
+    );
+  }
+  return (
+    <Row label={COPY.accountPassword}
+      value={<span className="text-sm leading-relaxed text-muted-foreground">{COPY.accountProvider(account.provider ?? "Google")}</span>}
+      action={<button type="button" className={SMALL} disabled={busy} onClick={() => void sendLink()}>{COPY.accountSetPassword}</button>} />
+  );
+}
+
+function WhatsAppLine({ email, phone, onAdded }: { email: string; phone: string | null; onAdded: (phone: string) => void }) {
+  if (!phone && !WHATSAPP_SIGNIN) return null;
+  return (
+    <li className={`flex flex-col gap-3 ${email ? "border-t border-border pt-3.5" : "pt-1"}`}>
+      <WhatsAppRow phone={phone} onAdded={onAdded} />
+    </li>
   );
 }
 
@@ -351,7 +374,7 @@ function WhatsAppRow({ phone, onAdded }: { phone: string | null; onAdded: (phone
   const sendCode = async (to: string): Promise<boolean> => {
     const sent = await sendNumberCode(to);
     if (sent === "failed" || sent === "taken") {
-      setError(sent === "taken" ? WHATSAPP_COPY.taken : COPY.failed);
+      setError(sent === "taken" ? "That number already has an account." : COPY.failed);
       return false;
     }
     if (sent === "same") {

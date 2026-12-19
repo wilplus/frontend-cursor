@@ -139,34 +139,4 @@ describe("the join page", () => {
     expect(push).toHaveBeenCalledWith("/chat?with=c-1");
   });
 
-  it("WID-29: from the website chat's Sign up, Join signs me up on that chat, after signing in", async () => {
-    token = null;
-    window.history.replaceState(null, "", `/c/${LINK}?from=widget#g=g1.secret`);
-    fetchMock.mockImplementation(async (_url: string, init: RequestInit = {}) => {
-      const headers = (init.headers ?? {}) as Record<string, string>;
-      return headers.Authorization
-        ? new Response(JSON.stringify({ chat: { id: "c-w" } }), { status: 200 })
-        : new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 });
-    });
-    await render();
-    // The secret leaves the address at once and waits in this browser.
-    expect(window.location.hash).toBe("");
-    await act(async () => container.querySelector<HTMLButtonElement>("[data-join-button]")!.click());
-    await flush();
-    expect(push).toHaveBeenCalledWith(`/login?redirectTo=${encodeURIComponent(`/c/${LINK}?join=1`)}`);
-
-    push.mockReset();
-    fetchMock.mockClear();
-    token = "t";
-    act(() => root.unmount());
-    root = createRoot(container);
-    await render(true);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`/api/v2/chats/widget/${LINK}/sign-up`);
-    expect(init.method).toBe("POST");
-    expect(init.headers).toMatchObject({ "X-Willab-Widget-Guest": "g1.secret", Authorization: "Bearer t" });
-    expect(joinPosts()).toHaveLength(0);
-    expect(push).toHaveBeenCalledWith("/chat?with=c-w");
-    expect(window.localStorage.getItem(`wpl-sign-up:${LINK}`)).toBeNull();
-  });
 });

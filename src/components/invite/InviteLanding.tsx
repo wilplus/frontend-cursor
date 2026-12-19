@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { SEE_AN_EXAMPLE } from "@/components/willab/WelcomeConsent";
+const SEE_AN_EXAMPLE = "See an example";
 import LinkField from "./LinkField";
 import { INVITE_COPY, WAITLIST_HREF } from "./inviteCopy";
 

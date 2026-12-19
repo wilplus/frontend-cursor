@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { joinChatLink } from "@/services/api/chats";
-import { signUpWidgetChat } from "@/services/api/chatWidget";
-import { getAuthToken } from "@/lib/api/auth-client";
+import { joinChatLink } from "@/services/api/joinLink";
 import {
   ADMISSION_LINE,
   ADMISSION_TITLE,
@@ -33,24 +31,6 @@ import {
 /*  list with the assistant's name and Will's line, and a line under Join.   */
 /* -------------------------------------------------------------------------- */
 
-const SIGNING_UP = (token: string) => `wpl-sign-up:${token}`;
-
-/** The widget visitor's secret this page was opened with, kept while they
- *  sign in; or the one kept before. */
-function visitorSecret(token: string): string | null {
-  try {
-    const hash = new URLSearchParams(window.location.hash.slice(1)).get("g");
-    if (hash) {
-      window.localStorage.setItem(SIGNING_UP(token), hash);
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-      return hash;
-    }
-    return window.localStorage.getItem(SIGNING_UP(token));
-  } catch {
-    return null;
-  }
-}
-
 export default function JoinPage({
   token,
   name,
@@ -70,39 +50,10 @@ export default function JoinPage({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
-  const visitor = useRef<string | null>(null);
-  useEffect(() => {
-    visitor.current = visitorSecret(token);
-  }, [token]);
-
-  const signUpVisitor = async (secret: string): Promise<boolean> => {
-    const kept = await signUpWidgetChat(token, secret, await getAuthToken());
-    if (kept === "signin") {
-      const back = `/c/${encodeURIComponent(token)}?join=1`;
-      router.push(`/login?redirectTo=${encodeURIComponent(back)}`);
-      return true;
-    }
-    try {
-      window.localStorage.removeItem(SIGNING_UP(token));
-    } catch {
-      // Nothing kept, nothing to clear.
-    }
-    if (kept && kept !== "waitlist") {
-      router.push(`/chat?with=${encodeURIComponent(kept.chatId)}`);
-      return true;
-    }
-    if (kept === "waitlist") {
-      router.push("/chat");
-      return true;
-    }
-    return false;
-  };
 
   const join = async () => {
     if (busy) return;
     setBusy(true);
-    const secret = visitor.current ?? visitorSecret(token);
-    if (secret && (await signUpVisitor(secret))) return;
     const result = await joinChatLink(token);
     if (result.kind === "signin") {
       const back = `/c/${encodeURIComponent(token)}?join=1`;

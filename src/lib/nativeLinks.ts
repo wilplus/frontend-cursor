@@ -1,6 +1,5 @@
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
-import { whenNoTakeAtRisk } from "@/components/willab/labLeaveGuard";
 
 /* -------------------------------------------------------------------------- */
 /*  A willpowerlab.com link tapped elsewhere on the phone (Messages, WhatsApp, */
@@ -34,11 +33,8 @@ export async function startNativeLinks(): Promise<() => void> {
   const handle = await App.addListener("appUrlOpen", ({ url }) => {
     const path = appPathOf(url);
     if (!path) return;
-    // While a Take is not yet on the server, the page opens once it is (N560 item 3).
-    whenNoTakeAtRisk(() => {
-      const here = window.location.pathname + window.location.search + window.location.hash;
-      if (path !== here) window.location.assign(path);
-    });
+    const here = window.location.pathname + window.location.search + window.location.hash;
+    if (path !== here) window.location.assign(path);
   });
   return () => void handle.remove();
 }

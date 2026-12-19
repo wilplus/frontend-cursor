@@ -160,80 +160,73 @@ export function relayLenient(opts?: {
  * wrapped its whole body). Kept verbatim for those routes only; nothing new
  * should adopt it.
  */
+function looksLikeHtml(text: string) {
+  return text.includes("<!doctype html>") || text.includes("<html") || text.includes("<title>");
+}
+
+function emptyLegacy(upstream: Response) {
+  if (!upstream.ok) {
+    return NextResponse.json(
+      { code: `HTTP_${upstream.status}`, error: upstream.statusText || "Request failed" },
+      { status: upstream.status },
+    );
+  }
+  return NextResponse.json(null, { status: upstream.status });
+}
+
+function htmlLegacy(path: string, upstream: Response) {
+  const status = upstream.status === 404 ? 404 : upstream.status || 500;
+  const body = status === 404
+    ? { code: "NOT_FOUND", error: `Backend route not found: ${path}. The endpoint may not be implemented yet.` }
+    : { code: "HTML_ERROR_RESPONSE", error: `Backend returned HTML (status ${upstream.status}).` };
+  return NextResponse.json(body, { status });
+}
+
+function parsedLegacy(upstream: Response, text: string) {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    console.error("Failed to parse JSON response. Raw text:", text.substring(0, 200));
+    return NextResponse.json(
+      { code: "INVALID_RESPONSE", error: "Backend returned an invalid response." },
+      { status: 500 },
+    );
+  }
+  if (upstream.status === 502) {
+    console.error("[BFF] Backend returned 502 - Application failed to respond");
+    return NextResponse.json(
+      {
+        code: "BACKEND_UNAVAILABLE",
+        error: `Backend server is not responding. Please check:
+1. Is your Flask backend running?
+2. Is NEXT_PUBLIC_API_URL set correctly? (Current: ${process.env.NEXT_PUBLIC_API_URL || "NOT SET"})
+3. Can you reach the backend URL directly?`,
+      },
+      { status: 502 },
+    );
+  }
+  if (!upstream.ok && json) console.error("Backend error response:", json);
+  return NextResponse.json(json, { status: upstream.status });
+}
+
+function legacyFailure(err: unknown) {
+  console.error("BFF fetch error:", err);
+  return NextResponse.json(
+    { code: "FETCH_ERROR", error: err instanceof Error ? err.message : "Failed to reach backend" },
+    { status: 500 },
+  );
+}
+
 export function relayLegacy(path: string): Relay {
   return async (upstream) => {
     try {
       const text = await upstream.text();
-      if (!text) {
-        if (!upstream.ok) {
-          return NextResponse.json(
-            {
-              code: `HTTP_${upstream.status}`,
-              error: upstream.statusText || "Request failed",
-            },
-            { status: upstream.status }
-          );
-        }
-        return NextResponse.json(null, { status: upstream.status });
-      }
-      if (
-        text.includes("<!doctype html>") ||
-        text.includes("<html") ||
-        text.includes("<title>")
-      ) {
-        const status = upstream.status === 404 ? 404 : upstream.status || 500;
-        return NextResponse.json(
-          status === 404
-            ? {
-                code: "NOT_FOUND",
-                error: `Backend route not found: ${path}. The endpoint may not be implemented yet.`,
-              }
-            : {
-                code: "HTML_ERROR_RESPONSE",
-                error: `Backend returned HTML (status ${upstream.status}).`,
-              },
-          { status }
-        );
-      }
-      let json: unknown;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        console.error(
-          "Failed to parse JSON response. Raw text:",
-          text.substring(0, 200)
-        );
-        return NextResponse.json(
-          { code: "INVALID_RESPONSE", error: "Backend returned an invalid response." },
-          { status: 500 }
-        );
-      }
-      if (upstream.status === 502) {
-        console.error("[BFF] Backend returned 502 - Application failed to respond");
-        return NextResponse.json(
-          {
-            code: "BACKEND_UNAVAILABLE",
-            error: `Backend server is not responding. Please check:
-1. Is your Flask backend running?
-2. Is NEXT_PUBLIC_API_URL set correctly? (Current: ${process.env.NEXT_PUBLIC_API_URL || "NOT SET"})
-3. Can you reach the backend URL directly?`,
-          },
-          { status: 502 }
-        );
-      }
-      if (!upstream.ok && json) {
-        console.error("Backend error response:", json);
-      }
-      return NextResponse.json(json, { status: upstream.status });
+      if (!text) return emptyLegacy(upstream);
+      if (looksLikeHtml(text)) return htmlLegacy(path, upstream);
+      return parsedLegacy(upstream, text);
     } catch (err) {
-      console.error("BFF fetch error:", err);
-      return NextResponse.json(
-        {
-          code: "FETCH_ERROR",
-          error: err instanceof Error ? err.message : "Failed to reach backend",
-        },
-        { status: 500 }
-      );
+      return legacyFailure(err);
     }
   };
 }

@@ -6,9 +6,6 @@ import { useRouter } from "next/navigation";
 import InviteLanding from "@/components/invite/InviteLanding";
 import ExampleDrill from "./example-drill/ExampleDrill";
 import LoadingState from "@/components/willab/LoadingState";
-import {
-  hasAcceptedConsentLocally,
-} from "@/components/willab/useWillabFlow";
 import { useSignedIn } from "@/components/willab/useSignedIn";
 import { countFirstVisit } from "@/lib/funnel/firstVisit";
 
@@ -34,7 +31,6 @@ import { countFirstVisit } from "@/lib/funnel/firstVisit";
 function readReturningHint(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    if (hasAcceptedConsentLocally()) return true;
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
       if (key && key.startsWith("sb-") && key.includes("auth-token")) {

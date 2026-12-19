@@ -12,7 +12,7 @@
 /*  that decides. Nothing here decides anything; it reads and sends.          */
 /* -------------------------------------------------------------------------- */
 import { getAuthToken } from "@/lib/api/auth-client";
-import { GUEST_OWNER_HEADER, readGuestOwnerToken } from "./projects";
+import { GUEST_OWNER_HEADER, readGuestOwnerToken } from "./guestOwner";
 
 export type ConsentChoice = "personalised_practice" | "sensitive_information";
 

@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { claimGuestProjects } from "@/services/api/projects";
 import { fetchWhatsAppPhone, saveWhatsAppPhone } from "@/services/api/whatsapp";
 import PhoneNumberField from "@/components/phone/PhoneNumberField";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
@@ -83,12 +82,64 @@ export function WhatsAppGlyph({ className }: { className?: string }) {
   );
 }
 
+async function verifyWhatsAppCode(
+  supabase: ReturnType<typeof createClient>,
+  phone: string,
+  token: string,
+) {
+  const { data, error: verifyError } = await supabase.auth.verifyOtp({ phone, token, type: "sms" });
+  if (verifyError || !data.session) return null;
+  return data.user;
+}
+
+function needsName(mode: "signup" | "login", user: { user_metadata?: unknown } | null) {
+  const meta = (user?.user_metadata ?? {}) as { name?: unknown; full_name?: unknown };
+  return mode === "signup" && !meta.name && !meta.full_name;
+}
+
+function WrongCode({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <p role="alert" className="text-sm text-destructive">{WHATSAPP_AUTH_COPY.wrongCode}</p>;
+}
+
+function BackLink({ first, onBack }: { first: boolean; onBack?: () => void }) {
+  if (first) return null;
+  return (
+    <button type="button" onClick={onBack} className="min-h-[44px] text-sm text-muted-foreground hover:underline">
+      ← Back
+    </button>
+  );
+}
+
+function NoAccount({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p role="alert" className="mt-2 text-sm text-destructive">
+      {WHATSAPP_AUTH_COPY.noAccount}
+      <Link href="/signup?way=whatsapp" className="font-medium text-primary hover:underline">
+        {WHATSAPP_AUTH_COPY.noAccountLink}
+      </Link>
+      .
+    </p>
+  );
+}
+
+function NumberButton({ first, mode }: { first: boolean; mode: "signup" | "login" }) {
+  if (!first) return WHATSAPP_AUTH_COPY.sendCode;
+  return (
+    <>
+      <WhatsAppGlyph className="h-5 w-5 shrink-0 text-white" />
+      <span>{mode === "signup" ? WHATSAPP_AUTH_COPY.signUp : WHATSAPP_AUTH_COPY.signIn}</span>
+    </>
+  );
+}
+
 export default function WhatsAppAuth({
   mode,
   onBack,
   onSuccess,
   legal,
-  first = false,
+  first,
   after,
 }: {
   mode: "signup" | "login";
@@ -102,6 +153,7 @@ export default function WhatsAppAuth({
   /** Under the number step only: the other ways in and the page's links. */
   after?: React.ReactNode;
 }) {
+  const opensOnNumber = first === true;
   const supabase = createClient();
   const [step, setStep] = useState<Step>("number");
   const [number, setNumber] = useState<string | null>(null);
@@ -157,7 +209,6 @@ export default function WhatsAppAuth({
   /** Session on the server, the guest's Take claimed, then where they were
    *  going (as the email form and the login form do). */
   const land = async () => {
-    await claimGuestProjects().catch(() => false);
     try {
       await fetch("/api/auth/confirm-session", { method: "POST", credentials: "include" });
     } catch {
@@ -172,18 +223,6 @@ export default function WhatsAppAuth({
     if (back) {
       window.location.replace(back);
       return;
-    }
-    try {
-      const res = await fetch("/api/results/state", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { kind: string; session_id?: string };
-        if ((data.kind === "completed" || data.kind === "processing") && data.session_id) {
-          window.location.replace(`/chat?session=${encodeURIComponent(data.session_id)}`);
-          return;
-        }
-      }
-    } catch {
-      /* non-fatal: /chat resolves the rest */
     }
     window.location.replace("/chat");
   };
@@ -203,14 +242,13 @@ export default function WhatsAppAuth({
     setBusy(true);
     setError(null);
     try {
-      const { data, error: verifyError } = await supabase.auth.verifyOtp({ phone, token, type: "sms" });
-      if (verifyError || !data.session) {
+      const verified = await verifyWhatsAppCode(supabase, phone, token);
+      if (!verified) {
         setError("wrong");
         return;
       }
       await keepNumber();
-      const meta = (data.user?.user_metadata ?? {}) as { name?: unknown; full_name?: unknown };
-      if (mode === "signup" && !meta.name && !meta.full_name) {
+      if (needsName(mode, verified)) {
         setStep("name");
         return;
       }
@@ -289,9 +327,7 @@ export default function WhatsAppAuth({
             if (error) setError(null);
           }}
           className="h-14 text-center text-2xl tracking-[0.4em]" />
-        {error === "wrong" ? (
-          <p role="alert" className="text-sm text-destructive">{WHATSAPP_AUTH_COPY.wrongCode}</p>
-        ) : null}
+        <WrongCode show={error === "wrong"} />
         <Button type="submit" className="w-full" disabled={busy || !code.trim()}>
           {WHATSAPP_AUTH_COPY.continue}
         </Button>
@@ -311,15 +347,10 @@ export default function WhatsAppAuth({
 
   return (
     <form onSubmit={submitNumber} className="space-y-4">
-      {first ? null : (
-        <button type="button" onClick={onBack}
-          className="min-h-[44px] text-sm text-muted-foreground hover:underline">
-          ← Back
-        </button>
-      )}
+      <BackLink first={opensOnNumber} onBack={onBack} />
       <div>
         <label id="wa-phone-label" htmlFor="wa-phone"
-          className={first ? "sr-only" : "mb-2 block text-sm font-medium"}>
+          className={opensOnNumber ? "sr-only" : "mb-2 block text-sm font-medium"}>
           {WHATSAPP_AUTH_COPY.numberLabel}
         </label>
         {/* The country by its flag, Poland first (backend N230). */}
@@ -328,24 +359,11 @@ export default function WhatsAppAuth({
             setNumber(next);
             if (error) setError(null);
           }} />
-        {error === "noAccount" ? (
-          <p role="alert" className="mt-2 text-sm text-destructive">
-            {WHATSAPP_AUTH_COPY.noAccount}
-            <Link href="/signup?way=whatsapp" className="font-medium text-primary hover:underline">
-              {WHATSAPP_AUTH_COPY.noAccountLink}
-            </Link>
-            .
-          </p>
-        ) : null}
+        <NoAccount show={error === "noAccount"} />
       </div>
-      <Button type="submit" className={first ? "h-12 w-full gap-2 rounded-xl text-[15px] font-semibold" : "w-full"}
+      <Button type="submit" className={opensOnNumber ? "h-12 w-full gap-2 rounded-xl text-[15px] font-semibold" : "w-full"}
         disabled={busy || !number}>
-        {first ? (
-          <>
-            <WhatsAppGlyph className="h-5 w-5 shrink-0 text-white" />
-            <span>{mode === "signup" ? WHATSAPP_AUTH_COPY.signUp : WHATSAPP_AUTH_COPY.signIn}</span>
-          </>
-        ) : WHATSAPP_AUTH_COPY.sendCode}
+        <NumberButton first={opensOnNumber} mode={mode} />
       </Button>
       {after}
       {legal}
