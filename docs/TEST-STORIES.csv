@@ -181,8 +181,8 @@ and a refused replay restarts it once. Off, it is not there.","O1 -> ""Microsoft
 src/components/legal/PublishedPolicyText.test.tsx,Story,"As a reader of the Privacy page, I want the stored policy or a plain ""could not load"" line, never an endless spinner or an old stand-in, so that I always know what I agreed to.","O1  The stored policy text is shown with its version number.
 O2  When no stored copy can be had, the ""could not load"" line is shown.","O1 -> ""shows the stored copy once it is published""
 O2 -> ""shows the unavailable line once the record answers without a copy""","Founder 2026-09-25, F3 = A."
-src/components/mvp/MvpChat.test.tsx,Story,A student records in the chat and sees the trembling result only when the model returns one.,"O1  The chat has the microphone, and no chat list, New chat, or typed reply.
-O2  A recording is stored. A trembling number appears only when the answer has one.",,
+src/components/mvp/MvpChat.test.tsx,Story,A student records in the chat and sees the bubble and the generated clip only when the AI app returns them.,"O1  The chat has the microphone, and no chat list, New chat, or typed reply.
+O2  A recording is stored. The bubble and the clip appear only when the answer has them.",,
 src/components/phone/PhoneNumberField.test.tsx,Story,"As someone giving my WhatsApp number, I want to find my country by its flag, name or code, so that I don't have to remember the code.","O1  Poland is chosen at the start; the list opens with Poland, then the
 United States, then every country A to Z.
 O2  Searching ""uk"" finds the United Kingdom; picking it gives the number

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /*
-STORY    A student records in the chat and sees the trembling result only when the model returns one.
+STORY    A student records in the chat and sees the bubble and the generated clip only when the AI app returns them.
 OUTCOME
   O1  The chat has the microphone, and no chat list, New chat, or typed reply.
-  O2  A recording is stored. A trembling number appears only when the answer has one.
+  O2  A recording is stored. The bubble and the clip appear only when the answer has them.
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,11 +24,10 @@ describe("the chat", () => {
     expect(host.querySelector("textarea")).toBeNull();
     expect(host.querySelector("[data-new-chat]")).toBeNull();
     expect(host.textContent).not.toContain("New chat");
-    expect(host.textContent).not.toContain("You can record, and you get a trembling result.");
     expect(host.querySelector("button[aria-label], button")).toBeTruthy();
   });
 
-  it("shows the trembling number only when the recording answer has one", async () => {
+  it("shows the bubble and the clip only when the recording answer has them", async () => {
     const track = { stop: vi.fn() };
     vi.stubGlobal("navigator", {
       mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
@@ -42,7 +41,12 @@ describe("the chat", () => {
       stop() { this.onstop?.(); }
     }
     vi.stubGlobal("MediaRecorder", FakeRecorder);
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ tremble_score: 4 }))));
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:clip", revokeObjectURL: () => undefined });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+      bubble: "Listen.",
+      clip_base64: btoa("clip"),
+      clip_type: "audio/mpeg",
+    }))));
 
     const host = document.createElement("div");
     document.body.append(host);
@@ -52,6 +56,7 @@ describe("the chat", () => {
     await act(async () => { mic!.click(); });
     const stop = [...host.querySelectorAll("button")].find((button) => (button.getAttribute("aria-label") || "").includes("Stop") || button.textContent === "Stop");
     await act(async () => { stop!.click(); await Promise.resolve(); });
-    expect(host.textContent).toContain("4");
+    expect(host.textContent).toContain("Listen.");
+    expect(host.querySelector("audio")?.getAttribute("src")).toBe("blob:clip");
   });
 });

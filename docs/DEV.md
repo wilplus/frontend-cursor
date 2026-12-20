@@ -12,7 +12,7 @@ No sign-in. The flag does nothing when `NODE_ENV` or `VERCEL_ENV` is production.
 
 ## The MVP
 
-A signed-in person lands in the chat. The chat frame stays. Inside it, the person only records, then sees how trembling the voice was. The number comes only from the model. Connecting that model is a separate step. Until the model returns a number, no number is shown.
+A signed-in person lands in the chat. The chat frame stays. Inside it, the person records. The chat shows the bubble and plays the generated clip only when the answer has them. Until the AI app returns them, neither is shown.
 
 The menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel stays. The founder keeps Rings and Project deletions.
 

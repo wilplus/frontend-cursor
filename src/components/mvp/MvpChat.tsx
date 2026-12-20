@@ -6,16 +6,32 @@ import ChatComposer from "@/components/willab/chats/ChatComposer";
 import { ChatScroll } from "@/components/willab/chats/ChatWorkspace";
 import { ConversationBubble } from "@/components/willab/chats/TakeConversation";
 
-async function storeRecording(audio: Blob): Promise<number | null> {
+type Drill = { bubble: string | null; clipUrl: string | null };
+
+function clipUrl(body: { clip_base64?: unknown; clip_type?: unknown }): string | null {
+  if (typeof body.clip_base64 !== "string" || !body.clip_base64) return null;
+  const type = typeof body.clip_type === "string" && body.clip_type ? body.clip_type : "audio/mpeg";
+  try {
+    const bytes = Uint8Array.from(atob(body.clip_base64), (char) => char.charCodeAt(0));
+    return URL.createObjectURL(new Blob([bytes], { type }));
+  } catch {
+    return null;
+  }
+}
+
+async function storeRecording(audio: Blob): Promise<Drill> {
   const form = new FormData();
   form.append("audio", audio, "recording.webm");
   const response = await fetch("/api/v2/mvp/recordings", { method: "POST", body: form });
   const body = await response.json().catch(() => null);
-  return typeof body?.tremble_score === "number" ? body.tremble_score : null;
+  return {
+    bubble: typeof body?.bubble === "string" && body.bubble ? body.bubble : null,
+    clipUrl: body ? clipUrl(body) : null,
+  };
 }
 
 export default function MvpChat() {
-  const [results, setResults] = useState<string[]>([]);
+  const [drills, setDrills] = useState<Drill[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -58,16 +74,19 @@ export default function MvpChat() {
     });
     recorder.current = null;
     stopClock();
-    const score = await storeRecording(audio);
-    if (score !== null) setResults((list) => [...list, String(score)]);
+    const drill = await storeRecording(audio);
+    if (drill.bubble || drill.clipUrl) setDrills((list) => [...list, drill]);
   }
 
   return (
     <div className="flex h-[100dvh] flex-col bg-background">
       <DashboardHeader />
       <ChatScroll className="gap-2 px-3 py-4">
-        {results.map((score, index) => (
-          <ConversationBubble key={`${score}-${index}`}>{score}</ConversationBubble>
+        {drills.map((drill, index) => (
+          <div key={`${drill.clipUrl ?? drill.bubble}-${index}`} className="flex flex-col gap-2">
+            {drill.bubble ? <ConversationBubble>{drill.bubble}</ConversationBubble> : null}
+            {drill.clipUrl ? <audio controls src={drill.clipUrl} /> : null}
+          </div>
         ))}
       </ChatScroll>
       <ChatComposer
