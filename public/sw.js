@@ -56,12 +56,8 @@
  * last navigation the worker answered instead (see `navigateNetworkFirst`).
  * An unversioned worker that may have cached chunks drops them.
  *
- * v10 (2026-11-05): the pdf.js worker, `/pdf.worker.min.mjs?v=<pdfjs
- * version>`, stands aside too. Its URL changes with pdfjs and next.config.mjs
- * serves it immutable, so the browser's HTTP cache already keeps it; stale-
- * while-revalidate here wrote its 1.38 MB into Cache Storage again on every
- * load that drew a slide, and into a fresh, empty cache after every deploy.
- * An unversioned worker that may have cached it drops it. */
+ * v10 (2026-11-05): build assets stand aside. An unversioned worker that
+ * may have cached them drops them. */
 const BUILD_ID = new URL(self.location.href).searchParams.get("v");
 const CACHE_NAME = BUILD_ID ? `willab-shell-${BUILD_ID}` : "willab-shell-v10";
 const SHELL_ASSETS = ["/manifest.webmanifest", "/icon"];
@@ -194,10 +190,9 @@ function isMediaRequest(request) {
 }
 
 /** Content-addressed build output: the hash in the filename IS the version,
- *  and the browser's HTTP cache keeps it. Never ours (v9). The pdf.js worker
- *  is versioned by its ?v= and served immutable the same way (v10). */
+ *  and the browser's HTTP cache keeps it. Never ours (v9). */
 function isBuildAsset(url) {
-  return url.pathname.startsWith("/_next/static/") || url.pathname === "/pdf.worker.min.mjs";
+  return url.pathname.startsWith("/_next/static/");
 }
 
 /** Store a response, if it is one we are allowed to replay.

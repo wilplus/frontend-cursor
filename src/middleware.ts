@@ -361,11 +361,9 @@ export async function middleware(req: NextRequest) {
   applyCsp(res, cspDirectives);
   markCeoHost(res, ceoHostRoute.isCeoHost);
 
-  // A file from public/ (the pdf.js worker, sw.js, a deck PDF, a video) is
-  // the same for everyone and never gated, so it skips the Supabase check
-  // below. That check is a round trip to the auth server: on /chat it held
-  // /pdf.worker.min.mjs for ~2.4 s before the slides could draw. The CSP
-  // still rides the response (the pdf worker and sw.js run under it).
+  // A file from public/ (sw.js, a video) is the same for everyone and never
+  // gated, so it skips the Supabase check below. That check is a round trip
+  // to the auth server. The CSP still rides the response.
   if (isPublicFile(pathname)) return res;
 
   const isProd = process.env.NODE_ENV === "production";
