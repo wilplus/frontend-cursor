@@ -34,10 +34,22 @@ function label(copy: Copy, key: string, fallback: string): string {
   return copy[key] || fallback;
 }
 
+function recorderMime(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
+  return types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+}
+
+function fileName(type: string): string {
+  if (type.includes("mp4") || type.includes("aac") || type.includes("m4a")) return "recording.mp4";
+  if (type.includes("ogg")) return "recording.ogg";
+  return "recording.webm";
+}
+
 function lineTone(index: number, current: number): string {
-  if (index === current) return "text-[#f2f2f2]";
-  if (index < current) return "text-[#6f6f6f]";
-  return "text-[#9a9a9a]";
+  if (index === current) return "text-white";
+  if (index < current) return "text-white/30";
+  return "text-white/50";
 }
 
 function EnrollmentList({
@@ -48,10 +60,9 @@ function EnrollmentList({
   current: number;
 }) {
   return (
-    <ol className="flex flex-col gap-2">
+    <ol className="flex flex-col gap-3">
       {lines.map((line, index) => (
-        <li key={line.id} className={`text-[15px] leading-snug sm:text-[16px] ${lineTone(index, current)}`}>
-          <span className="mr-2 inline-block w-3 text-[#6f6f6f]">{index === current ? "›" : ""}</span>
+        <li key={line.id} className={`text-[17px] leading-7 ${lineTone(index, current)}`}>
           {line.text}
         </li>
       ))}
@@ -78,18 +89,18 @@ function VoiceStream({
 }) {
   const showList = lines.length > 0 && current < lines.length;
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden py-4">
-      {note ? <p className="text-[13px] text-[#9a9a9a]">{note}</p> : null}
+    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-6 overflow-y-auto px-6 py-4">
+      {note ? <p className="text-[15px] leading-6 text-white/55">{note}</p> : null}
       {showList ? <EnrollmentList lines={lines} current={current} /> : null}
-      {!showList && sentence ? <p className="text-[16px] leading-snug text-[#f2f2f2]">{sentence.text}</p> : null}
+      {!showList && sentence ? <p className="text-[22px] leading-8 text-white">{sentence.text}</p> : null}
       {steps.length ? (
-        <ol className="text-[13px] text-[#9a9a9a]" aria-live="polite">
+        <ol className="text-[14px] leading-6 text-white/45" aria-live="polite">
           {steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       ) : null}
-      {clipUrl ? <audio controls autoPlay src={clipUrl} /> : null}
+      {clipUrl ? <audio controls autoPlay src={clipUrl} className="w-full" /> : null}
       {segments.length ? (
-        <p className="text-[13px] text-[#9a9a9a]">{segments.map((segment) => segment.id).join(" · ")}</p>
+        <p className="text-[14px] text-white/45">{segments.map((segment) => segment.id).join(" · ")}</p>
       ) : null}
     </main>
   );
@@ -98,20 +109,26 @@ function VoiceStream({
 function MicButton({
   recording,
   busy,
+  level,
   onPress,
 }: {
   recording: boolean;
   busy: boolean;
+  level: number;
   onPress: () => void;
 }) {
+  const glow = recording ? 18 + Math.round(level * 28) : 0;
   return (
     <button
       type="button"
-      className={`h-12 w-12 rounded-full border ${recording ? "border-[#f2f2f2] bg-[#f2f2f2]" : "border-[#6f6f6f] bg-transparent"}`}
+      className={`relative h-[72px] w-[72px] rounded-full border transition ${recording ? "border-white bg-white" : "border-white/35 bg-white/10"}`}
+      style={recording ? { boxShadow: `0 0 0 ${glow}px rgba(255,255,255,0.08)` } : undefined}
       aria-label={recording ? "Stop recording" : "Start recording"}
       disabled={busy}
       onClick={onPress}
-    />
+    >
+      <span className={`mx-auto block h-6 w-3 rounded-full ${recording ? "bg-black" : "bg-white"}`} />
+    </button>
   );
 }
 
@@ -123,10 +140,10 @@ function ConsentCard({
   onAccept: () => void;
 }) {
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-4 py-4">
-      <p className="text-[15px] text-[#f2f2f2]">{consent.placeholder}</p>
-      <p className="text-[14px] text-[#9a9a9a]">{consent.recording}</p>
-      <button type="button" className="self-start text-[14px] text-[#f2f2f2] underline" onClick={onAccept}>
+    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6">
+      <p className="text-[22px] leading-8 text-white">{consent.placeholder}</p>
+      <p className="text-[16px] leading-7 text-white/55">{consent.recording}</p>
+      <button type="button" className="self-start rounded-full bg-white px-5 py-2 text-[15px] text-black" onClick={onAccept}>
         {consent.recording}
       </button>
     </main>
@@ -146,11 +163,14 @@ export default function VoiceChat() {
   const [steps, setSteps] = useState<string[]>([]);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [level, setLevel] = useState(0);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   const [segments, setSegments] = useState<Segment[]>([]);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const events = useRef<EventSource | null>(null);
+  const meter = useRef<number | null>(null);
+  const audioContext = useRef<AudioContext | null>(null);
 
   function showSession(body: SessionBody) {
     setCopy(body.copy || {});
@@ -184,6 +204,35 @@ export default function VoiceChat() {
     if (response.ok) setHasConsent(true);
   }
 
+  function stopMeter() {
+    if (meter.current) cancelAnimationFrame(meter.current);
+    meter.current = null;
+    void audioContext.current?.close();
+    audioContext.current = null;
+    setLevel(0);
+  }
+
+  function watchLevel(stream: MediaStream) {
+    const context = new AudioContext();
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    audioContext.current = context;
+    const samples = new Uint8Array(analyser.fftSize);
+    const tick = () => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) {
+        const centered = (sample - 128) / 128;
+        sum += centered * centered;
+      }
+      setLevel(Math.min(1, Math.sqrt(sum / samples.length) * 4));
+      meter.current = requestAnimationFrame(tick);
+    };
+    meter.current = requestAnimationFrame(tick);
+  }
+
   async function startRecording() {
     if (recording || busy || !hasConsent) return;
     let stream: MediaStream;
@@ -195,11 +244,13 @@ export default function VoiceChat() {
       setNote(copy.mic_blocked || null);
       return;
     }
-    const media = new MediaRecorder(stream);
+    const mime = recorderMime();
+    const media = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     chunks.current = [];
     media.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
-    media.start();
+    media.start(250);
     recorder.current = media;
+    watchLevel(stream);
     setRecording(true);
   }
 
@@ -212,10 +263,12 @@ export default function VoiceChat() {
       media.stream.getTracks().forEach((track) => track.stop());
     });
     recorder.current = null;
+    stopMeter();
     setRecording(false);
+    if (!audio.size) return;
     setBusy(true);
     const form = new FormData();
-    form.append("audio", audio, "recording.webm");
+    form.append("audio", audio, fileName(audio.type));
     form.append("kind", kind);
     if (sessionId) form.append("session_id", sessionId);
     if (sentence) form.append("sentence_id", sentence.id);
@@ -223,7 +276,6 @@ export default function VoiceChat() {
     const body = await response.json().catch(() => null);
     if (!response.ok || !body?.job_id) {
       setBusy(false);
-      setNote(copy.alignment_failed || null);
       return;
     }
     listen(body.job_id);
@@ -244,6 +296,7 @@ export default function VoiceChat() {
       source.close();
       events.current = null;
       setBusy(false);
+      setSteps([]);
       if (!body.clip_url) void startSession();
     });
     source.addEventListener("failed", (event) => {
@@ -256,8 +309,8 @@ export default function VoiceChat() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#0d0d0d] px-4 font-mono text-[#f2f2f2]">
-      <header className="flex h-10 shrink-0 items-center justify-between text-[13px] text-[#9a9a9a]">
+    <div className="fixed inset-0 z-40 flex flex-col bg-[#050505] text-white">
+      <header className="flex h-14 shrink-0 items-center justify-between px-6 text-[14px] text-white/45">
         <span>{label(copy, "app_name", "WillpowerLab")}</span>
         <a href="/privacy">{label(copy, "privacy", "Privacy")}</a>
       </header>
@@ -275,11 +328,12 @@ export default function VoiceChat() {
         <ConsentCard consent={consent || {}} onAccept={() => { void acceptConsent(); }} />
       )}
       {hasConsent ? (
-        <div className="flex shrink-0 flex-col items-center gap-2 pb-4">
-          {busy ? <p className="text-[13px] text-[#9a9a9a]">{label(copy, "making_clip", "")}</p> : null}
+        <div className="flex shrink-0 flex-col items-center gap-3 pb-10 pt-2">
+          {busy ? <p className="text-[14px] text-white/45">{label(copy, "making_clip", "")}</p> : null}
           <MicButton
             recording={recording}
             busy={busy}
+            level={level}
             onPress={() => { void (recording ? stopRecording() : startRecording()); }}
           />
         </div>

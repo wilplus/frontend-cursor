@@ -4,7 +4,7 @@ This page describes this branch. The backend page is `docs/DEV.md` in `wilplus/b
 
 ## The MVP
 
-A signed-in person lands in the voice chat. During enrollment the screen shows all 6 sentences at once, and the person records them one at a time. After that they read a sentence and record it. The chat shows the clip only when the worker returns one. Draft sentences stay hidden except on the pilot path. `src/components/voice/VoiceChat.tsx`.
+A signed-in person lands in the voice chat. The screen is a plain speaking screen. During enrollment it shows all 6 sentences at once, and the person records them one at a time. The microphone follows the voice while they speak. After that they read a sentence and record it. The chat shows the clip only when the worker returns one. Draft sentences stay hidden except on the pilot path. `src/components/voice/VoiceChat.tsx`.
 
 The landing stays as it is on main. After login, the menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel, Rings and Project deletions are gone.
 
