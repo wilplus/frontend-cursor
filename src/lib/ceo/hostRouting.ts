@@ -53,7 +53,7 @@ function isPathOrChild(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
-const REMOVED_PATHS = ["/admin/ceo", "/admin/ai", "/api/v2/admin/ceo", "/api/v2/admin/ai-page"];
+const REMOVED_PATHS = ["/admin", "/api/v2/admin", "/admin/ceo", "/admin/ai", "/api/v2/admin/ceo", "/api/v2/admin/ai-page"];
 
 function isRemovedPath(pathname: string): boolean {
   return REMOVED_PATHS.some((path) => isPathOrChild(pathname, path));
