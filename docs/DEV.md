@@ -4,7 +4,7 @@ This page describes this branch. The backend page is `docs/DEV.md` in `wilplus/b
 
 ## The MVP
 
-A signed-in person lands in the voice chat. The screen is a plain speaking screen. During enrollment it shows all 6 sentences at once, and the person records them one at a time. The microphone follows the voice while they speak. After that they read a sentence and record it. The chat keeps reading the job until it finishes. When the worker returns a clip, the chat plays the person's own recording and the generated line side by side. Draft sentences stay hidden except on the pilot path. `src/components/voice/VoiceChat.tsx`.
+A signed-in person lands in the voice chat. The screen is a plain speaking screen, with a round microphone. During enrollment it shows all 6 sentences at once, and the person records them one at a time. The microphone follows the voice while they speak. After that they read a sentence and record it. The chat keeps reading the job until it finishes, then opens the next sentence. When the worker returns a clip, the chat plays the person's own recording and the generated line side by side. Draft sentences stay hidden except on the pilot path. `src/components/voice/VoiceChat.tsx`.
 
 The landing stays as it is on main. `/accent` is the coach demo: the demo words without "What do I get as a tutor?", the Slavic take in the flat wave player, and the orange AI wave player. `/example-drill` stays as it is. After login, the menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel, Rings and Project deletions are gone.
 
