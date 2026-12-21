@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /*
 STORY    As an accent coach, I want the demo with my Slavic take in the flat
-         player, so that the corrected voice and every other word stay as
-         they are.
+         player, without the tutor section, so that the corrected voice and
+         the other words stay as they are.
 OUTCOME
-  O1  /accent shows the example drill's steps and words.
+  O1  /accent shows the example drill's steps and words, and it does not
+      show "What do I get as a tutor?". /example-drill still shows that
+      section.
   O2  The flat player is the uploaded Slavic take. The corrected player
       stays the AI clip. /example-drill still plays the founder's flat take.
 PROVES   O1 -> "shows the same drill"
@@ -52,8 +54,14 @@ describe("/accent", () => {
     expect(container.textContent).toContain(EXAMPLE_DRILL_COPY.feedforward.flat.head);
     expect(container.textContent).toContain(EXAMPLE_DRILL_COPY.feedforward.charismatic.head);
     expect(container.textContent).toContain("AI version of your voice");
+    expect(container.textContent).not.toContain("What do I get as a tutor?");
     expect(container.querySelector("[data-walk-player]")).not.toBeNull();
     expect(container.querySelector("[data-walk-me]")).not.toBeNull();
+
+    act(() => {
+      root.render(createElement(ExampleDrill));
+    });
+    expect(container.textContent).toContain("What do I get as a tutor?");
   });
 
   it("swaps only the flat clip", () => {

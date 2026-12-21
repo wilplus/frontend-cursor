@@ -208,7 +208,9 @@ export default function AccentDrill() {
 
         <section className="mt-16">
           <div className="divide-y divide-border border-y border-border">
-            {COPY.faq.items.map((item) => (
+            {COPY.faq.items
+              .filter((item) => item.q !== "What do I get as a tutor?")
+              .map((item) => (
               <details key={item.q} className="group py-2">
                 <summary
                   className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 ${HEAD} [&::-webkit-details-marker]:hidden`}
