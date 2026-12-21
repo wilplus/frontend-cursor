@@ -168,7 +168,7 @@ export default function VoiceChat() {
   const [segments, setSegments] = useState<Segment[]>([]);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
-  const events = useRef<EventSource | null>(null);
+  const following = useRef<string | null>(null);
   const meter = useRef<number | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
 
@@ -193,6 +193,9 @@ export default function VoiceChat() {
 
   useEffect(() => {
     void startSession();
+    return () => {
+      following.current = null;
+    };
   }, []);
 
   async function acceptConsent() {
@@ -274,38 +277,47 @@ export default function VoiceChat() {
     if (sentence) form.append("sentence_id", sentence.id);
     const response = await fetch("/api/v2/voice/recordings", { method: "POST", body: form });
     const body = await response.json().catch(() => null);
-    if (!response.ok || !body?.job_id) {
-      setBusy(false);
+    if (body?.job_id) {
+      void follow(body.job_id);
       return;
     }
-    listen(body.job_id);
+    setBusy(false);
   }
 
-  function listen(jobId: string) {
-    if (events.current) return;
-    const source = new EventSource(`/api/v2/voice/jobs/${jobId}/events`);
-    events.current = source;
-    source.addEventListener("progress", (event) => {
-      const body = JSON.parse((event as MessageEvent).data);
-      setSteps(body.progress || []);
-    });
-    source.addEventListener("done", (event) => {
-      const body = JSON.parse((event as MessageEvent).data);
-      setClipUrl(body.clip_url || null);
-      setSegments(body.segments || []);
-      source.close();
-      events.current = null;
-      setBusy(false);
-      setSteps([]);
-      if (!body.clip_url) void startSession();
-    });
-    source.addEventListener("failed", (event) => {
-      const body = JSON.parse((event as MessageEvent).data);
-      setNote(body.code === "alignment_failed" ? copy.alignment_failed : copy.no_sentence);
-      source.close();
-      events.current = null;
-      setBusy(false);
-    });
+  function finishClip(jobId: string, result: { clip_path?: string; segments?: Segment[] }) {
+    const clip = result.clip_path ? `/api/v2/voice/jobs/${jobId}/clip` : null;
+    following.current = null;
+    setClipUrl(clip);
+    setSegments(result.segments || []);
+    setBusy(false);
+    setSteps([]);
+    if (!clip) void startSession();
+  }
+
+  function finishFailed() {
+    following.current = null;
+    setNote(copy.alignment_failed || null);
+    setBusy(false);
+  }
+
+  async function follow(jobId: string) {
+    if (following.current) return;
+    following.current = jobId;
+    setBusy(true);
+    while (following.current === jobId) {
+      const response = await fetch(`/api/v2/voice/jobs/${jobId}`);
+      const body = await response.json().catch(() => null);
+      if (Array.isArray(body?.progress_json)) setSteps(body.progress_json);
+      if (body?.status === "done") {
+        finishClip(jobId, body.result_json || {});
+        return;
+      }
+      if (body?.status === "failed") {
+        finishFailed();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
   }
 
   return (
