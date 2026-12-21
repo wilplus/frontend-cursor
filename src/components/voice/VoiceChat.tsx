@@ -45,6 +45,17 @@ function fileName(type: string): string {
   return "recording.webm";
 }
 
+function lineTone(index: number, current: number): string {
+  if (index === current) return "text-white";
+  if (index < current) return "text-white/30";
+  return "text-white/50";
+}
+
+function progressText(copy: Copy, current: number, total: number): string | null {
+  if (!copy.progress || total < 1) return null;
+  return copy.progress.replace("{n}", String(current)).replace("{total}", String(total));
+}
+
 function EnrollmentList({
   lines,
   current,
@@ -53,9 +64,11 @@ function EnrollmentList({
   current: number;
 }) {
   return (
-    <ol>
+    <ol className="flex flex-col gap-3">
       {lines.map((line, index) => (
-        <li key={line.id}>{index === current ? <strong>{line.text}</strong> : line.text}</li>
+        <li key={line.id} className={`text-[17px] leading-7 ${lineTone(index, current)}`}>
+          {line.text}
+        </li>
       ))}
     </ol>
   );
@@ -71,6 +84,7 @@ function VoiceStream({
   takeUrl,
   youLabel,
   lineLabel,
+  progress,
 }: {
   lines: Sentence[];
   current: number;
@@ -81,29 +95,31 @@ function VoiceStream({
   takeUrl: string | null;
   youLabel: string;
   lineLabel: string;
+  progress: string | null;
 }) {
   const showList = lines.length > 0 && current < lines.length;
   return (
-    <main>
-      {note ? <p>{note}</p> : null}
+    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-6 overflow-y-auto px-6 py-4">
+      {progress ? <p className="text-[14px] text-white/45">{progress}</p> : null}
+      {note ? <p className="text-[15px] leading-6 text-white/55">{note}</p> : null}
       {showList ? <EnrollmentList lines={lines} current={current} /> : null}
-      {!showList && sentence ? <p>{sentence.text}</p> : null}
+      {!showList && sentence ? <p className="text-[22px] leading-8 text-white">{sentence.text}</p> : null}
       {steps.length ? (
-        <ol aria-live="polite">
+        <ol className="text-[14px] leading-6 text-white/45" aria-live="polite">
           {steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       ) : null}
       {takeUrl ? (
-        <p>
-          {youLabel}
-          <audio controls src={takeUrl} />
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="text-[14px] text-white/55">{youLabel}</p>
+          <audio controls src={takeUrl} className="w-full" />
+        </div>
       ) : null}
       {clipUrl ? (
-        <p>
-          {lineLabel}
-          <audio controls autoPlay src={clipUrl} />
-        </p>
+        <div className="flex flex-col gap-2">
+          <p className="text-[14px] text-white/55">{lineLabel}</p>
+          <audio controls autoPlay src={clipUrl} className="w-full" />
+        </div>
       ) : null}
     </main>
   );
@@ -112,20 +128,27 @@ function VoiceStream({
 function MicButton({
   recording,
   busy,
+  level,
   onPress,
 }: {
   recording: boolean;
   busy: boolean;
+  level: number;
   onPress: () => void;
 }) {
+  const glow = recording ? 18 + Math.round(level * 28) : 0;
   return (
     <button
       type="button"
+      className={`relative h-[72px] w-[72px] rounded-full border transition ${recording ? "border-white bg-white" : "border-white/35 bg-white/10"}`}
+      style={recording ? { boxShadow: `0 0 0 ${glow}px rgba(255,255,255,0.08)` } : undefined}
       aria-label={recording ? "Stop recording" : "Start recording"}
       aria-pressed={recording}
       disabled={busy}
       onClick={onPress}
-    />
+    >
+      <span className={`mx-auto block h-6 w-3 rounded-full ${recording ? "bg-black" : "bg-white"}`} />
+    </button>
   );
 }
 
@@ -137,10 +160,10 @@ function ConsentCard({
   onAccept: () => void;
 }) {
   return (
-    <main>
-      <p>{consent.placeholder}</p>
-      <p>{consent.recording}</p>
-      <button type="button" onClick={onAccept}>
+    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6">
+      <p className="text-[22px] leading-8 text-white">{consent.placeholder}</p>
+      <p className="text-[16px] leading-7 text-white/55">{consent.recording}</p>
+      <button type="button" className="self-start rounded-full bg-white px-5 py-2 text-[15px] text-black" onClick={onAccept}>
         {consent.recording}
       </button>
     </main>
@@ -251,6 +274,8 @@ export default function VoiceChat() {
     media.start(250);
     recorder.current = media;
     watchLevel(stream);
+    setClipUrl(null);
+    setTakeUrl(null);
     setRecording(true);
   }
 
@@ -278,6 +303,7 @@ export default function VoiceChat() {
       void follow(body.job_id);
       return;
     }
+    setNote(copy.alignment_failed || null);
     setBusy(false);
   }
 
@@ -288,7 +314,7 @@ export default function VoiceChat() {
     setTakeUrl(clip ? `/api/v2/voice/jobs/${jobId}/take` : null);
     setBusy(false);
     setSteps([]);
-    if (!clip) void startSession();
+    void startSession();
   }
 
   function finishFailed() {
@@ -318,8 +344,8 @@ export default function VoiceChat() {
   }
 
   return (
-    <div>
-      <header>
+    <div className="fixed inset-0 z-40 flex flex-col bg-[#050505] text-white">
+      <header className="flex h-14 shrink-0 items-center justify-between px-6 text-[14px] text-white/45">
         <span>{label(copy, "app_name", "WillpowerLab")}</span>
         <a href="/privacy">{label(copy, "privacy", "Privacy")}</a>
       </header>
@@ -334,16 +360,18 @@ export default function VoiceChat() {
           takeUrl={takeUrl}
           youLabel={label(copy, "segment_you", "You")}
           lineLabel={label(copy, "segment_sentence", "Your sentence, fixed")}
+          progress={lines.length ? progressText(copy, doneCount + 1, lines.length) : null}
         />
       ) : (
         <ConsentCard consent={consent || {}} onAccept={() => { void acceptConsent(); }} />
       )}
       {hasConsent ? (
-        <div>
-          {busy ? <p>{label(copy, "making_clip", "")}</p> : null}
+        <div className="flex shrink-0 flex-col items-center gap-3 pb-10 pt-2">
+          {busy ? <p className="text-[14px] text-white/45">{label(copy, "making_clip", "")}</p> : null}
           <MicButton
             recording={recording}
             busy={busy}
+            level={level}
             onPress={() => { void (recording ? stopRecording() : startRecording()); }}
           />
         </div>

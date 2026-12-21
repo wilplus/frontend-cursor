@@ -3,7 +3,7 @@
 STORY    An allowlisted person opens the voice chat and reads the enrollment sentences.
 OUTCOME
   O1  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
-  O2  After a take, the person can play their own recording and the generated line.
+  O2  After a take, the person can play their own recording and the generated line, and the next sentence is on the screen.
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -66,6 +66,7 @@ describe("the voice chat", () => {
       start() { this.ondataavailable?.({ data: new Blob(["take"]) }); }
       stop() { this.onstop?.(); }
     });
+    let sessions = 0;
     vi.stubGlobal("fetch", async (url: string) => {
       if (String(url).includes("/recordings")) {
         return { ok: true, json: async () => ({ job_id: "job-1" }) };
@@ -78,11 +79,17 @@ describe("the voice chat", () => {
           }),
         };
       }
+      sessions += 1;
       return {
         json: async () => ({
           has_consent: true,
           has_voice: true,
-          sentence: { id: "ws_01", text: "Our customer analysis shows a different strategy." },
+          sentence: {
+            id: sessions > 1 ? "ws_02" : "ws_01",
+            text: sessions > 1
+              ? "Please send the updated figures before Friday."
+              : "Our customer analysis shows a different strategy.",
+          },
           copy: { segment_you: "You", segment_sentence: "Your sentence, fixed" },
           session_id: "session-1",
         }),
@@ -103,5 +110,6 @@ describe("the voice chat", () => {
     ]);
     expect(host.textContent).toContain("You");
     expect(host.textContent).toContain("Your sentence, fixed");
+    expect(host.textContent).toContain("Please send the updated figures before Friday.");
   });
 });
