@@ -4,7 +4,7 @@ This page describes this branch. The backend page is `docs/DEV.md` in `wilplus/b
 
 ## The MVP
 
-A signed-in person lands in the chat. The chat frame stays. Inside it, the person records. The chat shows the bubble and plays the generated clip only when the answer has them. Until the AI app returns them, neither is shown.
+A signed-in person lands in the voice chat. They read an approved sentence and record it. The chat shows the clip only when the worker returns one. Draft sentences stay hidden. `src/components/voice/VoiceChat.tsx`.
 
 The landing stays as it is on main. After login, the menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel, Rings and Project deletions are gone.
 
