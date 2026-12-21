@@ -9,6 +9,11 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
+  usePathname: () => "/chat",
+}));
+
 import VoiceChat from "./VoiceChat";
 
 const LINES = [
@@ -99,9 +104,11 @@ describe("the voice chat", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => { root.render(<VoiceChat />); });
-    const button = host.querySelector("button");
-    await act(async () => { button?.click(); });
-    await act(async () => { button?.click(); });
+    const button = host.querySelector('button[aria-label="Start recording"]');
+    await act(async () => { (button as HTMLButtonElement | null)?.click(); });
+    await act(async () => {
+      (host.querySelector('button[aria-label="Stop recording"]') as HTMLButtonElement | null)?.click();
+    });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
     const players = [...host.querySelectorAll("audio")].map((node) => node.getAttribute("src"));
     expect(players).toEqual([
