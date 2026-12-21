@@ -172,9 +172,6 @@ O3 -> ""signing in from the first screen: the code, then in""","Founder 2026-10-
 src/components/auth/microsoftSignIn.test.tsx,Story,"As a person signing up or in at work, I want a ""Microsoft"" button beside Google, so that I can use my work account (backend N401 item 6).","O1  Once switched on, ""Microsoft"" sits beside Google under ""or""; tapping
 it starts Supabase's Microsoft (Azure) sign-in, asking for the email,
 and a refused replay restarts it once. Off, it is not there.","O1 -> ""Microsoft sits beside Google once switched on and starts its sign-in; off, it is not there""","Backend N401 items 6 and 7 (founder, 3 November 2026): ""a Microsoft sign-in button beside Google"", the word signed. Hidden until the founder turns the Azure provider on in Supabase (NEXT_PUBLIC_MICROSOFT_SIGNIN=on)."
-src/components/legal/PublishedPolicyText.test.tsx,Story,"As a reader of the Privacy page, I want the stored policy or a plain ""could not load"" line, never an endless spinner or an old stand-in, so that I always know what I agreed to.","O1  The stored policy text is shown with its version number.
-O2  When no stored copy can be had, the ""could not load"" line is shown.","O1 -> ""shows the stored copy once it is published""
-O2 -> ""shows the unavailable line once the record answers without a copy""","Founder 2026-09-25, F3 = A."
 src/components/mvp/MvpChat.test.tsx,Story,A student records in the chat and sees the bubble and the generated clip only when the AI app returns them.,"O1  The chat has the microphone, and no chat list, New chat, or typed reply.
 O2  A recording is stored. The bubble and the clip appear only when the answer has them.",,
 src/components/phone/PhoneNumberField.test.tsx,Story,"As someone giving my WhatsApp number, I want to find my country by its flag, name or code, so that I don't have to remember the code.","O1  Poland is chosen at the start; the list opens with Poland, then the
@@ -186,7 +183,6 @@ O3  A full number pasted with + picks its own country, and a leading 0 is
 dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the UK""
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
 src/components/voice/VoiceChat.test.tsx,Story,An allowlisted person opens the voice chat and reads the enrollment sentences.,"All 6 enrollment sentences are on the screen, and the intro stays the existing line.",,
-src/components/willab/PageHeader.test.tsx,Story,"As a speaker, I want the shared app header divider to reach both viewport edges while its controls stay on the safe content rail.",O1  The divider is viewport-wide and the header content remains rail-bound.,"O1 -> ""shared authenticated page header""","Founder screenshot correction, 2026-11-18."
 src/components/willab/Phase1AcceptanceFlow.test.tsx,Story,"As a new speaker, I want the agree button to open only after I choose my country and tick the recordings consent, with the documents readable but never in the way, and ""Do not agree"" recording nothing, so that my consent is deliberate.","O1  The screen shows the agreement, the documents and the one tick, with
 the button closed; it opens only with country and tick, never by
 itself, and then saves my country.
@@ -206,54 +202,17 @@ O4  The attachment menu offers only the available actions and keeps the draft.",
 O2 -> ""keeps a refused message available and coalesces clicks while a send is pending""
 O3 -> ""will only send an attachment in its original question scope""
 O4 -> ""offers only the supplied attachment actions and keeps the draft""",
-src/components/willab/noStarsOnUserSurfaces.test.ts,Guard,No component in src/components or src/app draws a star icon.,"Never 1 (no verdicts shown to speakers): a `<Star` element or a lucide
-`Star` import in any .tsx, user lane or coach lane. A source scan on
-purpose: the star rating once lived in six separate renderers, and a
-render test only covers the surface it mounts.","star drawn -> ""NO component draws a star icon""",If removed: A star rating (a verdict) can quietly come back on any screen.
 src/lib/admission.test.ts,Story,"As an invited early tester, I want the one admission URL to be stable, so that every valid invitation opens the speaking-coach welcome.",O1  Only the founder-approved token is admitted.,"O1 -> ""accepts only the founder-approved admission link""",Founder 2026-11-15: this is the app's only admission link.
 src/lib/api/bffFetch.test.ts,Story,"As a developer, I want every call to our own server routes to carry the sign-in token and to report ""no connection"" separately from a server answer, so that screens handle being offline correctly.","O1  The call carries the sign-in token and only the options it was given.
 O2  A dropped connection comes back as ""network"", never as a server answer.","O1 -> sends the Bearer header and only the options it was given
 O2 -> reports a thrown fetch as network, never as a response",
 src/lib/auth/oauthRetry.test.ts,Story,"As a speaker signing in, I want a failed sign-in to retry the provider I picked only once, so that I am not stuck in a loop.","O1  The provider I picked is retried once, then never again.","O1 -> restarts the provider the person picked, exactly once",
 src/lib/auth/strayCallback.test.ts,Story,"As a speaker signing in with LinkedIn, I want a sign-in code that lands on the home page to be sent on to finish sign-in, so that sign-in completes.","O1  A code arriving on the home page is forwarded, unchanged, to the sign-in callback on the same site.",O1 -> sends a LinkedIn code that fell back to the Site URL to the callback,
-src/lib/ceo/hostRouting.test.ts,Story,"As the founder, I want the CEO address to serve only the CEO tools and sign-in, and to trust only the address our proxy reports, so that admin tools are not exposed and the address cannot be faked.","O1  CEO tools and sign-in are allowed; other pages are sent to the CEO home; other server routes answer ""not found"".
-O2  The address reported by our proxy wins over the one inside the request.","O1 -> allows only the CEO tools and the authentication paths they need
-O2 -> uses the proxy's forwarded host and ignores a spoofed inner host",
-src/lib/founder.test.ts,Story,"As the founder, I want founder-only tools to recognise only my account, so that nobody else gets them and I am never locked out.","O1  The founder email matches, also with other letter case and spaces.
-O2  Any other email, an empty one and a missing one do not match.","O1 -> ""recognises the founder's own email""
-O2 -> ""matches nobody else, and no email at all""",
 src/lib/legal/acceptanceSteps.test.ts,Story,"As a speaker accepting the terms, I want Continue to work only once I pick an allowed country and agree to the recordings consent, so that processing my recordings is properly authorised.","O1  Continue needs both a country and the recordings consent.
 O2  A country the policy does not allow is refused.
 O3  The country list shows Poland first, the United States next, then the rest by name.","O1 -> needs the country and the recordings consent together
 O2 -> refuses a country the policy does not allow
 O3 -> lists Poland first and the United States right below it, the rest by name",
-src/lib/legal/policyText.test.ts,Story,"As a speaker, I want the Terms page to show exactly the stored text I accept, so that my receipt matches what I read.","O1  With a policy in force, the page shows its stored text and version.
-O2  With no policy in force, the page shows the fallback.","O1 -> shows the stored terms when a policy is active
-O2 -> falls back when no policy is active",
-src/lib/nativeLinks.test.ts,Story,"As a speaker with the iPhone app, I want a coach's link or an invite link tapped in Messages, WhatsApp or Mail to open in the app, on that page, so that I never land in Safari signed out.","O1  The association file Apple reads names the app (team id and bundle id) and the paths that open in it: the chat with the coach's feedback, invite links and the account pages; without the team id there is no file, and every link opens in Safari as before.
-O2  A tapped willpowerlab.com link opens its own page in the app, with its query; a link to another site, or not over https, opens nothing.","O1 -> the association file names the app and its paths, and is absent without the team id
-O2 -> a willpowerlab.com link opens its page in the app; another site's does not",
-src/lib/panelPreview.test.ts,Guard,The tutor-panel preview opens only outside production.,PANEL_PREVIEW left on when NODE_ENV or VERCEL_ENV is production.,"production -> ""stays shut in production""",If removed: A production build could show the sample panel.
-src/lib/phone/appearance.test.ts,Story,"As the founder trying dark mode first, I want the app dark only when my iPhone is dark and dark mode is switched on for me, and everyone else's app exactly as it is (backend N678 item 2, N680).","O1  Dark only with the ring row on and the iPhone set to dark; any other
-case, or an iPhone that did not answer, stays light.
-O2  Showing a style marks the page and tells the app's own parts, and a
-refusal from the app still leaves the page right.","O1 -> ""is dark only with the switch on and the iPhone dark""
-O2 -> ""marks the page and tells the app""",
-src/lib/phone/launchScreen.test.ts,Story,"As a speaker opening the iPhone app, I want the mark to stay until the page is there, so that I never look at a blank white screen.","O1  In the app, the launch screen leaves once the page has drawn, and
-stays while a full-screen wait is still on screen.
-O2  In a browser there is no launch screen: nothing is called.","O1 -> ""the launch screen stays through a full-screen wait and leaves when the page has drawn""
-O2 -> ""a browser has no launch screen to hide""",Founder 2026-11-17 (backend N661 item 2).
-src/lib/pwa/serviceWorkerPolicy.test.ts,Story,"As the founder, I want the offline helper in the browser never to stand between the app and our server, media or new builds, so that a bad saved copy can never break the app for anyone.","O1  Server calls and audio or video are never intercepted.
-O2  Installing never depends on the home page, so a fix always reaches every browser.
-O3  Build files are always fetched fresh, never served from an old copy.
-O4  Pages load from the network first and the last one is kept for offline; notifications still work.","O1 -> never intercepts the API AT ALL, never intercepts media: audio, video, or any Range read
-O2 -> installs without precaching `/`
-O3 -> stands aside for /_next/static/*
-O4 -> still answers a navigation network-first and keeps the last one as the offline fallback, the push handlers are still registered",2026-08-04 outage: a cached mix of old build files kept browsers broken through every reload.
-src/lib/security/csp.test.ts,Story,"As an operator, I want the CSP to allow what pages need while scripts stay nonce-only, so that the site neither breaks nor opens to XSS.","O1  script-src is nonce + self, never 'unsafe-inline'.
-O2  style-src still allows runtime-injected <style> blocks, and no
-stricter style-src-elem overrides it.","O1 -> ""keeps scripts on the nonce and never opens them to 'unsafe-inline'""
-O2 -> ""still allows the styles a dependency injects at runtime""",2026-08-04 outage: #242's `style-src-elem 'self'` took every route down on Safari.
 src/lib/supabase/client.test.ts,Guard,Building the site without secrets still works: the sign-in client can be created with no settings.,A change that makes the client throw when its environment settings are missing.,does not throw,If removed: A build with no secrets (preview or sandbox) could fail while prerendering pages.
 src/lib/supabase/retryingFetch.test.ts,Story,"As a speaker signing in on a shaky phone connection, I want the sign-in step retried after a dropped connection, so that sign-in does not fail at random.",O1  After one dropped connection the sign-in step is sent again and its answer is used.,O1 -> resends the code exchange after a dropped connection,
 src/lib/supabase/session.test.ts,Story,"As a speaker opening the app, I want my screens to read my sign-in once between them, not once each in a queue, so that the chat is not held up waiting its turn; and a sign-in or sign-out is still seen at once.","O1  Asks made while a read of the session is out share that one read.
@@ -262,12 +221,6 @@ changed in between (signed out, a new token) is what it gets.
 O3  A session read that never answers releases the app as signed out.","O1 -> ""asks made while a read is out share it""
 O2 -> ""an ask after the answer reads again, so a change is seen""
 O3 -> ""an unanswered auth read releases the app instead of loading forever""",
-src/lib/uiLocale.test.ts,Story,"As a visitor, I want the interface to start in Polish in Poland and English elsewhere, while my explicit EN/PL choice remains in control.","O1  PL edge country defaults to Polish; every other or missing country defaults to English.
-O2  A persisted EN or PL UI choice wins over the country default.
-O3  Incomplete Polish copy falls back to the approved English source.
-O4  Founder-approved project/setup UI is served in Polish.","O1/O2 -> request locale resolution; O3 -> safe translation fallback;
-O4 -> approved copy and interpolation",
-src/lib/willab/pace/paceSignal.test.ts,Story,The generic cadence guide follows the current microphone.,Voice moves the guide and a sustained gap is recognized by the meter.,"""follows speech and qualifying gaps in the generic guide""",
 src/middleware.test.ts,Story,"As a person opening the iPhone app, I want it to open on my chats, or on the first page when I am signed out, so that I never stop at sign-in when I am in, and never see the chats flash when I am out; the website's /chat stays as it is.","O1  The app starts on /chat, a path Capacitor can start on (its folder is in webDir).
 O2  Signed out, an app open of /chat is sent to the first page by the server (N568); a link into a chat goes to sign-in and comes back after it.
 O3  Signed in, an app open of /chat stays there, with no redirect.

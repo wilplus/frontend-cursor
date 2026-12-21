@@ -31,10 +31,7 @@ const nextConfig = {
   // Allow font optimization to fail gracefully
   optimizeFonts: true,
   webpack: (config, { isServer }) => {
-    // pdfjs-dist (slide-deck rendering) optionally requires Node's `canvas`;
-    // the browser build never uses it, so stub it so webpack doesn't try to
-    // bundle a native module. Standard pdfjs-in-Next guard.
-    config.resolve.alias = { ...config.resolve.alias, canvas: false };
+    config.resolve.alias = { ...config.resolve.alias };
     // Supabase Storage, which supabase-js builds in its constructor, is never
     // called from the browser: the browser bundles get a stand-in and every
     // page's first load about 13 kB less (src/lib/supabase/noBrowserStorage.ts).
@@ -50,20 +47,6 @@ const nextConfig = {
       type: "asset/source",
     });
     return config;
-  },
-  async headers() {
-    return [
-      // The pdf.js worker is always requested as /pdf.worker.min.mjs?v=<pdfjs
-      // version> (pdfSlides.tsx, presentationVisuals.ts), so a pdfjs upgrade
-      // is a new URL. Without this Vercel serves it max-age=0 and every /chat
-      // load asks the server again before the slides can draw.
-      {
-        source: "/pdf.worker.min.mjs",
-        headers: [
-          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
-        ],
-      },
-    ];
   },
   async redirects() {
     return [
