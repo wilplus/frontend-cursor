@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /*
 STORY    An allowlisted person opens the voice chat and reads the enrollment sentences.
-OUTCOME  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
-STORY    A take is stored and the worker finishes the clip.
-OUTCOME  The chat keeps reading the job and shows the clip when the job is done.
+OUTCOME
+  O1  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
+  O2  After a take, the person can play their own recording and the generated line.
 */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -46,57 +46,47 @@ describe("the voice chat", () => {
     expect(host.textContent).toContain("Read these 6 sentences so we can learn your voice.");
   });
 
-  it("shows the clip when the job finishes", async () => {
-    let reads = 0;
-    vi.stubGlobal("fetch", async (input: RequestInfo) => {
-      const url = String(input);
-      if (url.endsWith("/session")) {
-        return {
-          json: async () => ({
-            has_consent: true,
-            has_voice: true,
-            sentence: { id: "ws_01", text: "Our customer analysis shows a different strategy." },
-            copy: { alignment_failed: "We couldn't follow that take. Try a little more slowly." },
-            session_id: "session-1",
-          }),
-        };
-      }
-      if (url.endsWith("/recordings")) {
-        return { ok: true, status: 201, json: async () => ({ job_id: "job-1" }) };
-      }
-      reads += 1;
-      if (reads < 2) {
-        return { json: async () => ({ status: "running", progress_json: ["Matching the sentence"] }) };
-      }
-      return {
-        json: async () => ({
-          status: "done",
-          result_json: { clip_path: "voice/clip.mp3", segments: [] },
-        }),
-      };
-    });
-    const track = { stop() {} };
+  it("plays the take and the generated line side by side", async () => {
     vi.stubGlobal("navigator", {
-      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) },
+      mediaDevices: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
+      },
     });
-    class FakeRecorder {
-      static isTypeSupported() { return true; }
-      mimeType = "audio/webm";
-      stream = { getTracks: () => [track] };
-      ondataavailable: ((event: { data: Blob }) => void) | null = null;
-      onstop: (() => void) | null = null;
-      start() {
-        this.ondataavailable?.({ data: new Blob(["take"]) });
-      }
-      stop() {
-        this.onstop?.();
-      }
-    }
-    vi.stubGlobal("MediaRecorder", FakeRecorder);
     vi.stubGlobal("AudioContext", class {
       createMediaStreamSource() { return { connect() {} }; }
       createAnalyser() { return { fftSize: 512, getByteTimeDomainData() {} }; }
       close() { return Promise.resolve(); }
+    });
+    vi.stubGlobal("MediaRecorder", class {
+      static isTypeSupported() { return true; }
+      mimeType = "audio/webm";
+      stream = { getTracks: () => [{ stop() {} }] };
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() { this.ondataavailable?.({ data: new Blob(["take"]) }); }
+      stop() { this.onstop?.(); }
+    });
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (String(url).includes("/recordings")) {
+        return { ok: true, json: async () => ({ job_id: "job-1" }) };
+      }
+      if (String(url).includes("/jobs/")) {
+        return {
+          json: async () => ({
+            status: "done",
+            result_json: { clip_path: "voice/clip.mp3" },
+          }),
+        };
+      }
+      return {
+        json: async () => ({
+          has_consent: true,
+          has_voice: true,
+          sentence: { id: "ws_01", text: "Our customer analysis shows a different strategy." },
+          copy: { segment_you: "You", segment_sentence: "Your sentence, fixed" },
+          session_id: "session-1",
+        }),
+      };
     });
     const host = document.createElement("div");
     document.body.append(host);
@@ -105,8 +95,13 @@ describe("the voice chat", () => {
     const button = host.querySelector("button");
     await act(async () => { button?.click(); });
     await act(async () => { button?.click(); });
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1200)); });
-    const audio = host.querySelector("audio");
-    expect(audio?.getAttribute("src")).toBe("/api/v2/voice/jobs/job-1/clip");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const players = [...host.querySelectorAll("audio")].map((node) => node.getAttribute("src"));
+    expect(players).toEqual([
+      "/api/v2/voice/jobs/job-1/take",
+      "/api/v2/voice/jobs/job-1/clip",
+    ]);
+    expect(host.textContent).toContain("You");
+    expect(host.textContent).toContain("Your sentence, fixed");
   });
 });
