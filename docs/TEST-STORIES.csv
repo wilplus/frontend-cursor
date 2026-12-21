@@ -64,7 +64,9 @@ Redeploy (same commit, new environment variables) skipped.","skip    -> ""skips 
 build   -> ""builds a code change, even after docs-only merges""
 redeploy -> ""builds a Redeploy of the same commit""
 unsure  -> ""builds when there is nothing known to compare with""",If removed: A wrong skip looks like a green deploy that changed nothing.
-src/app/accent/accent.test.tsx,Story,"As an accent coach, I want the demo with my Slavic take in the flat player, so that the corrected voice and every other word stay as they are.","O1  /accent shows the example drill's steps and words.
+src/app/accent/accent.test.tsx,Story,"As an accent coach, I want the demo with my Slavic take in the flat player, without the tutor section, so that the corrected voice and the other words stay as they are.","O1  /accent shows the example drill's steps and words, and it does not
+show ""What do I get as a tutor?"". /example-drill still shows that
+section.
 O2  The flat player is the uploaded Slavic take. The corrected player
 stays the AI clip. /example-drill still plays the founder's flat take.","O1 -> ""shows the same drill""
 O2 -> ""swaps only the flat clip""","If removed: /accent could change the drill, or /example-drill could lose the founder's flat take."
