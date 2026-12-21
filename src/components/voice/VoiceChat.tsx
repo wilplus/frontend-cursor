@@ -34,31 +34,62 @@ function label(copy: Copy, key: string, fallback: string): string {
   return copy[key] || fallback;
 }
 
+function lineTone(index: number, current: number): string {
+  if (index === current) return "text-[#f2f2f2]";
+  if (index < current) return "text-[#6f6f6f]";
+  return "text-[#9a9a9a]";
+}
+
+function EnrollmentList({
+  lines,
+  current,
+}: {
+  lines: Sentence[];
+  current: number;
+}) {
+  return (
+    <ol className="flex flex-col gap-2">
+      {lines.map((line, index) => (
+        <li key={line.id} className={`text-[15px] leading-snug sm:text-[16px] ${lineTone(index, current)}`}>
+          <span className="mr-2 inline-block w-3 text-[#6f6f6f]">{index === current ? "›" : ""}</span>
+          {line.text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function VoiceStream({
+  lines,
+  current,
   sentence,
   note,
   steps,
   clipUrl,
   segments,
 }: {
+  lines: Sentence[];
+  current: number;
   sentence: Sentence | null;
   note: string | null;
   steps: string[];
   clipUrl: string | null;
   segments: Segment[];
 }) {
+  const showList = lines.length > 0 && current < lines.length;
   return (
-    <main className="flex flex-1 flex-col gap-4 py-6">
-      {sentence ? <p className="text-[20px]">{sentence.text}</p> : null}
-      {note ? <p className="text-center text-sm text-muted-foreground">{note}</p> : null}
+    <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden py-4">
+      {note ? <p className="text-[13px] text-[#9a9a9a]">{note}</p> : null}
+      {showList ? <EnrollmentList lines={lines} current={current} /> : null}
+      {!showList && sentence ? <p className="text-[16px] leading-snug text-[#f2f2f2]">{sentence.text}</p> : null}
       {steps.length ? (
-        <ol className="font-mono text-sm" aria-live="polite">
+        <ol className="text-[13px] text-[#9a9a9a]" aria-live="polite">
           {steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
       ) : null}
       {clipUrl ? <audio controls autoPlay src={clipUrl} /> : null}
       {segments.length ? (
-        <p className="text-sm">{segments.map((segment) => segment.id).join(" · ")}</p>
+        <p className="text-[13px] text-[#9a9a9a]">{segments.map((segment) => segment.id).join(" · ")}</p>
       ) : null}
     </main>
   );
@@ -67,24 +98,20 @@ function VoiceStream({
 function MicButton({
   recording,
   busy,
-  making,
   onPress,
 }: {
   recording: boolean;
   busy: boolean;
-  making: string;
   onPress: () => void;
 }) {
   return (
     <button
       type="button"
-      className="h-16 w-16 rounded-full bg-[#F58220] text-white"
+      className={`h-12 w-12 rounded-full border ${recording ? "border-[#f2f2f2] bg-[#f2f2f2]" : "border-[#6f6f6f] bg-transparent"}`}
       aria-label={recording ? "Stop recording" : "Start recording"}
       disabled={busy}
       onClick={onPress}
-    >
-      {busy ? making : ""}
-    </button>
+    />
   );
 }
 
@@ -96,10 +123,10 @@ function ConsentCard({
   onAccept: () => void;
 }) {
   return (
-    <main className="flex flex-1 flex-col gap-4 py-6">
-      <p className="text-sm font-semibold">{consent.placeholder}</p>
-      <p>{consent.recording}</p>
-      <button type="button" className="self-start underline" onClick={onAccept}>
+    <main className="flex min-h-0 flex-1 flex-col gap-4 py-4">
+      <p className="text-[15px] text-[#f2f2f2]">{consent.placeholder}</p>
+      <p className="text-[14px] text-[#9a9a9a]">{consent.recording}</p>
+      <button type="button" className="self-start text-[14px] text-[#f2f2f2] underline" onClick={onAccept}>
         {consent.recording}
       </button>
     </main>
@@ -111,6 +138,8 @@ export default function VoiceChat() {
   const [consent, setConsent] = useState<Consent | null>(null);
   const [hasConsent, setHasConsent] = useState(false);
   const [sentence, setSentence] = useState<Sentence | null>(null);
+  const [lines, setLines] = useState<Sentence[]>([]);
+  const [doneCount, setDoneCount] = useState(0);
   const [kind, setKind] = useState("first");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -128,6 +157,8 @@ export default function VoiceChat() {
     setConsent(body.consent || null);
     setHasConsent(Boolean(body.has_consent));
     setSessionId(body.session_id || null);
+    setLines(body.has_voice ? [] : body.enrollment || []);
+    setDoneCount(body.enrollment_count || 0);
     const next = nextLine(body);
     setKind(next.kind);
     setSentence(next.sentence);
@@ -225,22 +256,30 @@ export default function VoiceChat() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[100dvh] max-w-[760px] flex-col bg-background px-4">
-      <header className="flex h-12 items-center justify-between text-sm">
+    <div className="flex h-full flex-col bg-[#0d0d0d] px-4 font-mono text-[#f2f2f2]">
+      <header className="flex h-10 shrink-0 items-center justify-between text-[13px] text-[#9a9a9a]">
         <span>{label(copy, "app_name", "WillpowerLab")}</span>
         <a href="/privacy">{label(copy, "privacy", "Privacy")}</a>
       </header>
       {hasConsent ? (
-        <VoiceStream sentence={sentence} note={note} steps={steps} clipUrl={clipUrl} segments={segments} />
+        <VoiceStream
+          lines={lines}
+          current={doneCount}
+          sentence={sentence}
+          note={note}
+          steps={steps}
+          clipUrl={clipUrl}
+          segments={segments}
+        />
       ) : (
         <ConsentCard consent={consent || {}} onAccept={() => { void acceptConsent(); }} />
       )}
       {hasConsent ? (
-        <div className="flex flex-col items-center gap-2 pb-8">
+        <div className="flex shrink-0 flex-col items-center gap-2 pb-4">
+          {busy ? <p className="text-[13px] text-[#9a9a9a]">{label(copy, "making_clip", "")}</p> : null}
           <MicButton
             recording={recording}
             busy={busy}
-            making={label(copy, "making_clip", "")}
             onPress={() => { void (recording ? stopRecording() : startRecording()); }}
           />
         </div>
