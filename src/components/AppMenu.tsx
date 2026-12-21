@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Coins, Home, Info, LogOut, Menu, Settings, Shield } from "lucide-react";
+import { Home, LogOut, Menu, Settings, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { isNativeApp } from "@/lib/auth/nativeSignIn";
@@ -70,16 +70,25 @@ export interface AppMenuProps {
 
 export default function AppMenu({
   authState,
-  userEmail = null,
-  tokensLabel = null,
+  userEmail,
+  tokensLabel,
   onLogout,
-  loggingOut = false,
-  labHref = null,
-  dataConsentHref = null,
-  userName = null,
-  above = false,
-  inline = false,
+  loggingOut,
+  labHref,
+  dataConsentHref,
+  userName,
+  above,
+  inline,
 }: AppMenuProps) {
+  const filled = menuDefaults({ userEmail, tokensLabel, loggingOut, labHref, dataConsentHref, userName, above, inline });
+  userEmail = filled.userEmail;
+  tokensLabel = filled.tokensLabel;
+  loggingOut = filled.loggingOut;
+  labHref = filled.labHref;
+  dataConsentHref = filled.dataConsentHref;
+  userName = filled.userName;
+  above = filled.above;
+  inline = filled.inline;
   const [open, setOpen] = useState(false);
   // In the iPhone app there is no website footer (backend N674 item 1): its
   // About us, Blog and Privacy rows are here instead, with the same names.
@@ -88,14 +97,8 @@ export default function AppMenu({
   const locale = useUiLocale();
   const pathname = usePathname();
   // An in-app row for the current page: marked, and announced as the page.
-  const current = (href: string) =>
-    pathname === href
-      ? { className: cn(MENU_ITEM_CLASS, MENU_ITEM_CURRENT_CLASS), "aria-current": "page" as const }
-      : { className: MENU_ITEM_CLASS };
-  const row = (href: string) =>
-    pathname === href
-      ? { className: cn(ROW_CLASS, MENU_ITEM_CURRENT_CLASS), "aria-current": "page" as const }
-      : { className: ROW_CLASS };
+  const current = (href: string) => currentMark(pathname, href, MENU_ITEM_CLASS);
+  const row = (href: string) => currentMark(pathname, href, ROW_CLASS);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
@@ -141,127 +144,162 @@ export default function AppMenu({
     claimedFirst = true;
     return firstLinkRef;
   };
+  const close = () => setOpen(false);
 
   return (
-    <div className={inline ? "w-full" : "relative flex shrink-0"} ref={menuRef}>
-      {!inline && <Button
-        ref={buttonRef}
-        variant="outline"
-        size="icon"
-        onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ")
-            openByKeyboardRef.current = true;
-        }}
-        aria-label={uiText(locale, open ? "closeMenu" : "openMenu")}
-        aria-expanded={open}
-        aria-haspopup="true"
-        aria-controls={open ? MENU_ID : undefined}
-        className="h-10 w-10"
-      >
-        <Menu className="h-5 w-5" />
-      </Button>}
-      {(inline || open) && (
-        <div
-          id={inline ? undefined : MENU_ID}
-          className={inline ? "w-full" : cn("absolute z-50 w-[280px] max-w-[calc(100vw-24px)] rounded-2xl border bg-card p-2 shadow-lg",
-            above ? "bottom-full left-0 mb-2 max-h-[70dvh] overflow-y-auto" : "right-0 top-full mt-2")}
-        >
-          {signedIn ? (
-            <>
-              <div className="mb-1 flex items-center gap-3 border-b border-border px-2.5 pb-3 pt-2">
-                <span
-                  aria-hidden
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#9FC1AE] text-[16px] font-semibold text-white"
-                >
-                  {(Array.from((userName || userEmail || "").trim())[0] ?? "").toUpperCase()}
-                </span>
-                <span className="min-w-0">
-                  {userName ? <span className="block truncate text-[15px] font-semibold text-foreground">{userName}</span> : null}
-                  {userEmail ? (
-                    <span className="block truncate text-[12.5px] text-muted-foreground" title={userEmail}>
-                      {userEmail}
-                    </span>
-                  ) : null}
-                </span>
-              </div>
-              {labHref ? (
-                <Link ref={firstRef()} href={labHref} {...row(labHref)} onClick={() => setOpen(false)}>
-                  <MenuIcon tone="dark">
-                    <Home className="h-[18px] w-[18px]" />
-                  </MenuIcon>
-                  <span className="flex-1">Lab</span>
-                </Link>
-              ) : null}
-              {dataConsentHref ? (
-                <Link ref={firstRef()} href={dataConsentHref} {...row(dataConsentHref)} onClick={() => setOpen(false)}>
-                  <MenuIcon tone="grey">
-                    <Settings className="h-[18px] w-[18px]" />
-                  </MenuIcon>
-                  {/* The Data & consent page, called Settings (backend N196). */}
-                  <span className="flex-1">{uiText(locale, "accountSettings")}</span>
-                </Link>
-              ) : null}
-              {tokensLabel ? (
-                // The Tokens page, on the web and in the iPhone app; in the
-                // app it shows no plans and no way to buy (backend N365
-                // item 1, N495).
-                <Link ref={firstRef()} href="/dashboard/pricing" {...row("/dashboard/pricing")} onClick={() => setOpen(false)}>
-                  <MenuIcon tone="gold">
-                    <Coins className="h-[18px] w-[18px]" />
-                  </MenuIcon>
-                  <span className="flex-1">
-                    <span className="block">{uiText(locale, "accountTokens")}</span>
-                    <span className="block text-[12.5px] font-normal text-muted-foreground">{tokensLabel}</span>
-                  </span>
-                </Link>
-              ) : null}
-              {inApp ? (
-                <>
-                  <div className="mx-1.5 my-1 h-px bg-border" />
-                  {([
-                    ["/about", "footerAbout", Info],
-                    ["/blog", "footerBlog", BookOpen],
-                    ["/privacy", "footerPrivacy", Shield],
-                  ] as const).map(([href, word, Icon]) => (
-                    <Link key={href} ref={firstRef()} href={href} prefetch={false} {...row(href)} onClick={() => setOpen(false)}>
-                      <MenuIcon tone="grey">
-                        <Icon className="h-[18px] w-[18px]" />
-                      </MenuIcon>
-                      <span className="flex-1">{uiText(locale, word)}</span>
-                    </Link>
-                  ))}
-                </>
-              ) : null}
-              <div className="mx-1.5 my-1 h-px bg-border" />
-              <button
-                type="button"
-                onClick={onLogout}
-                disabled={loggingOut}
-                className={cn(ROW_CLASS, "text-[#B42318] dark:text-[#ff6b5f] disabled:opacity-50")}
-              >
-                <MenuIcon tone="red">
-                  <LogOut className="h-[18px] w-[18px]" />
-                </MenuIcon>
-                <span className="flex-1">{uiText(locale, loggingOut ? "signingOut" : "signOut")}</span>
-              </button>
-            </>
-          ) : (
-            <>
-              {/* Signed out (the blog): Lab first, the way into the product
-                  never gated; then Log in. */}
-              {labHref ? (
-                <Link ref={firstRef()} href={labHref} {...current(labHref)} onClick={() => setOpen(false)}>
-                  Lab
-                </Link>
-              ) : null}
-              <Link href="/login" className={MENU_ITEM_CLASS} onClick={() => setOpen(false)}>
-                {uiText(locale, "logIn")}
-              </Link>
-            </>
-          )}
-        </div>
-      )}
+    <div className={menuShell(inline)} ref={menuRef}>
+      <MenuTrigger inline={inline} open={open} locale={locale} buttonRef={buttonRef}
+        onToggle={() => setOpen((o) => !o)}
+        onKey={() => { openByKeyboardRef.current = true; }} />
+      <MenuPanel show={inline || open} inline={inline} above={above}>
+        {signedIn ? (
+          <SignedInRows
+            userName={userName} userEmail={userEmail} labHref={labHref} dataConsentHref={dataConsentHref}
+            inApp={inApp} locale={locale} loggingOut={loggingOut} onLogout={onLogout}
+            row={row} firstRef={firstRef} close={close} />
+        ) : (
+          <GuestRows labHref={labHref} locale={locale} current={current} firstRef={firstRef} close={close} />
+        )}
+      </MenuPanel>
     </div>
+  );
+}
+
+function menuDefaults(props: {
+  userEmail?: string | null; tokensLabel?: string | null; loggingOut?: boolean;
+  labHref?: string | null; dataConsentHref?: string | null; userName?: string | null;
+  above?: boolean; inline?: boolean;
+}) {
+  return {
+    userEmail: props.userEmail ?? null,
+    tokensLabel: props.tokensLabel ?? null,
+    loggingOut: props.loggingOut ?? false,
+    labHref: props.labHref ?? null,
+    dataConsentHref: props.dataConsentHref ?? null,
+    userName: props.userName ?? null,
+    above: props.above ?? false,
+    inline: props.inline ?? false,
+  };
+}
+
+function currentMark(pathname: string, href: string, base: string) {
+  if (pathname !== href) return { className: base };
+  return { className: cn(base, MENU_ITEM_CURRENT_CLASS), "aria-current": "page" as const };
+}
+
+function menuShell(inline: boolean) {
+  return inline ? "w-full" : "relative flex shrink-0";
+}
+
+function MenuTrigger({
+  inline, open, locale, buttonRef, onToggle, onKey,
+}: {
+  inline: boolean; open: boolean; locale: ReturnType<typeof useUiLocale>;
+  buttonRef: RefObject<HTMLButtonElement | null>; onToggle: () => void; onKey: () => void;
+}) {
+  if (inline) return null;
+  return (
+    <Button
+      ref={buttonRef}
+      variant="outline"
+      size="icon"
+      onClick={onToggle}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onKey(); }}
+      aria-label={uiText(locale, open ? "closeMenu" : "openMenu")}
+      aria-expanded={open}
+      aria-haspopup="true"
+      aria-controls={open ? MENU_ID : undefined}
+      className="h-10 w-10"
+    >
+      <Menu className="h-5 w-5" />
+    </Button>
+  );
+}
+
+function MenuPanel({ show, inline, above, children }: { show: boolean; inline: boolean; above: boolean; children: ReactNode }) {
+  if (!show) return null;
+  return (
+    <div
+      id={inline ? undefined : MENU_ID}
+      className={inline ? "w-full" : cn("absolute z-50 w-[280px] max-w-[calc(100vw-24px)] rounded-2xl border bg-card p-2 shadow-lg",
+        above ? "bottom-full left-0 mb-2 max-h-[70dvh] overflow-y-auto" : "right-0 top-full mt-2")}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SignedInRows({
+  userName, userEmail, labHref, dataConsentHref, inApp, locale, loggingOut, onLogout, row, firstRef, close,
+}: {
+  userName: string | null; userEmail: string | null; labHref: string | null; dataConsentHref: string | null;
+  inApp: boolean; locale: ReturnType<typeof useUiLocale>; loggingOut: boolean; onLogout?: () => void;
+  row: (href: string) => { className: string; "aria-current"?: "page" };
+  firstRef: () => RefObject<HTMLAnchorElement | null> | undefined; close: () => void;
+}) {
+  return (
+    <>
+      <div className="mb-1 flex items-center gap-3 border-b border-border px-2.5 pb-3 pt-2">
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#9FC1AE] text-[16px] font-semibold text-white">
+          {(Array.from((userName || userEmail || "").trim())[0] ?? "").toUpperCase()}
+        </span>
+        <span className="min-w-0">
+          {userName ? <span className="block truncate text-[15px] font-semibold text-foreground">{userName}</span> : null}
+          {userEmail ? <span className="block truncate text-[12.5px] text-muted-foreground" title={userEmail}>{userEmail}</span> : null}
+        </span>
+      </div>
+      {labHref ? (
+        <Link ref={firstRef()} href={labHref} {...row(labHref)} onClick={close}>
+          <MenuIcon tone="dark"><Home className="h-[18px] w-[18px]" /></MenuIcon>
+          <span className="flex-1">Lab</span>
+        </Link>
+      ) : null}
+      {dataConsentHref ? (
+        <Link ref={firstRef()} href={dataConsentHref} {...row(dataConsentHref)} onClick={close}>
+          <MenuIcon tone="grey"><Settings className="h-[18px] w-[18px]" /></MenuIcon>
+          <span className="flex-1">{uiText(locale, "accountSettings")}</span>
+        </Link>
+      ) : null}
+      {inApp ? <PrivacyRow locale={locale} row={row} firstRef={firstRef} close={close} /> : null}
+      <div className="mx-1.5 my-1 h-px bg-border" />
+      <button type="button" onClick={onLogout} disabled={loggingOut}
+        className={cn(ROW_CLASS, "text-[#B42318] dark:text-[#ff6b5f] disabled:opacity-50")}>
+        <MenuIcon tone="red"><LogOut className="h-[18px] w-[18px]" /></MenuIcon>
+        <span className="flex-1">{uiText(locale, loggingOut ? "signingOut" : "signOut")}</span>
+      </button>
+    </>
+  );
+}
+
+function PrivacyRow({
+  locale, row, firstRef, close,
+}: {
+  locale: ReturnType<typeof useUiLocale>;
+  row: (href: string) => { className: string; "aria-current"?: "page" };
+  firstRef: () => RefObject<HTMLAnchorElement | null> | undefined; close: () => void;
+}) {
+  return (
+    <>
+      <div className="mx-1.5 my-1 h-px bg-border" />
+      <Link ref={firstRef()} href="/privacy" prefetch={false} {...row("/privacy")} onClick={close}>
+        <MenuIcon tone="grey"><Shield className="h-[18px] w-[18px]" /></MenuIcon>
+        <span className="flex-1">{uiText(locale, "footerPrivacy")}</span>
+      </Link>
+    </>
+  );
+}
+
+function GuestRows({
+  labHref, locale, current, firstRef, close,
+}: {
+  labHref: string | null; locale: ReturnType<typeof useUiLocale>;
+  current: (href: string) => { className: string; "aria-current"?: "page" };
+  firstRef: () => RefObject<HTMLAnchorElement | null> | undefined; close: () => void;
+}) {
+  return (
+    <>
+      {labHref ? <Link ref={firstRef()} href={labHref} {...current(labHref)} onClick={close}>Lab</Link> : null}
+      <Link href="/login" className={MENU_ITEM_CLASS} onClick={close}>{uiText(locale, "logIn")}</Link>
+    </>
   );
 }

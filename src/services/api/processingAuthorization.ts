@@ -3,7 +3,7 @@ import {
   ensureGuestOwnerToken,
   forgetRefusedGuestOwnerToken,
   markGuestOwnerUsed,
-} from "./projects";
+} from "./guestOwner";
 import { mapPendingDeletion, type PendingDeletion } from "./accountDeletion";
 import { bffFetch } from "@/lib/api/bffFetch";
 import { countFirstVisitIfGuest } from "@/lib/funnel/firstVisit";
@@ -133,6 +133,16 @@ function document(
   return doc.version && doc.sha256 && (doc.copy || !copyRequired) ? doc : null;
 }
 
+function policyComplete(
+  terms: unknown, privacy: unknown, aiNotice: unknown,
+  agreementCopy: string, agreementCopySha256: string, copyRequired: boolean,
+  countries: string[], minimumAge: number,
+): boolean {
+  if (!terms || !privacy || !aiNotice || !agreementCopySha256) return false;
+  if (!agreementCopy && copyRequired) return false;
+  return countries.length > 0 && minimumAge > 0;
+}
+
 function policyOf(row: Record<string, unknown>): ProcessingPolicy | null {
   if (row.policy_available !== true) return null;
   const copyRequired = row.authorized !== true;
@@ -145,11 +155,8 @@ function policyOf(row: Record<string, unknown>): ProcessingPolicy | null {
     ? row.allowed_countries.filter((c): c is string => typeof c === "string")
     : [];
   const minimumAge = typeof row.minimum_age === "number" ? row.minimum_age : 0;
-  if (
-    !terms || !privacy || !aiNotice ||
-    (!agreementCopy && copyRequired) || !agreementCopySha256 ||
-    countries.length === 0 || minimumAge <= 0
-  ) {
+  if (!terms || !privacy || !aiNotice) return null;
+  if (!policyComplete(terms, privacy, aiNotice, agreementCopy, agreementCopySha256, copyRequired, countries, minimumAge)) {
     return null;
   }
   return {
@@ -229,27 +236,34 @@ async function readAuthorization(): Promise<AuthorizationStatus> {
   // A block is not a missing receipt: re-accepting leaves the person exactly
   // as blocked as before (PLF-T1). Checked before the policy, so a block is
   // never mistaken for "nothing to accept" either.
-  if (row.authorized !== true && code === "PROCESSING_SERVICE_BLOCKED") {
-    return {
-      kind: "blocked",
-      code,
-      policy,
-      pendingDeletion: mapPendingDeletion(row.pending_deletion),
-    };
-  }
+  const blocked = blockedStatus(row, code, policy);
+  if (blocked) return blocked;
   if (!policy) return { kind: "unavailable", code };
   // The guest's acceptance is on record even when its own response was lost:
   // the identity now holds something and must be claimed, never dropped.
   if (row.authorized === true) await markGuestOwnerUsed();
-  return row.authorized === true
-    ? { kind: "authorized", policy }
-    : {
-        kind: "acceptance_required",
-        policy,
-        code,
-        acceptedEarlierVersion: row.reacceptance_required === true,
-        priorCountry: str(row.country_of_residence).trim().toLowerCase() || null,
-      };
+  return authorizationOutcome(row, policy, code);
+}
+
+function blockedStatus(row: Record<string, unknown>, code: string, policy: ProcessingPolicy | null): AuthorizationStatus | null {
+  if (row.authorized === true || code !== "PROCESSING_SERVICE_BLOCKED") return null;
+  return {
+    kind: "blocked",
+    code,
+    policy,
+    pendingDeletion: mapPendingDeletion(row.pending_deletion),
+  };
+}
+
+function authorizationOutcome(row: Record<string, unknown>, policy: ProcessingPolicy, code: string): AuthorizationStatus {
+  if (row.authorized === true) return { kind: "authorized", policy };
+  return {
+    kind: "acceptance_required",
+    policy,
+    code,
+    acceptedEarlierVersion: row.reacceptance_required === true,
+    priorCountry: str(row.country_of_residence).trim().toLowerCase() || null,
+  };
 }
 
 /** The account deletion a blocked status names, or null. */

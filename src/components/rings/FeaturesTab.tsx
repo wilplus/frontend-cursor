@@ -31,6 +31,31 @@ function RuleEditor({ row, onSave }: { row: FeatureRing; onSave: (rule: Record<s
   );
 }
 
+function FeatureCounts({ counts }: { counts: FeatureRing["counts"] }) {
+  if (!counts) return "—"
+  return (
+    <>
+      {counts.on}
+      {counts.reaches > counts.on ? (
+        <span className="text-xs text-foreground/50"> (+{counts.reaches - counts.on} waiting for consent)</span>
+      ) : null}
+      {counts.default_ring_reaches ? <div className="text-[11px] text-foreground/50">+ everyone on the default ring</div> : null}
+    </>
+  );
+}
+
+function ConsentCell({ row }: { row: FeatureRing }) {
+  const counts = row.counts ?? null;
+  return (
+    <td className="px-2 py-2">
+      {row.consent_purpose ? <Chip tone="hold">{row.consent_purpose}</Chip> : <span className="text-xs text-foreground/50">none</span>}
+      {row.consent_purpose && counts && counts.consent_policy_available === false ? (
+        <div className="text-[11px] text-foreground/50">policy not registered yet</div>
+      ) : null}
+    </td>
+  );
+}
+
 function FeatureRow({
   row,
   onChange,
@@ -41,14 +66,11 @@ function FeatureRow({
   onKill: (killed: boolean) => void;
 }) {
   const locked = row.one_way && row.killed;
-  const counts = row.counts ?? null;
   return (
     <tr className={row.killed ? "opacity-60" : ""}>
       <td className="px-2 py-2 font-mono text-xs">
         {row.feature} {row.one_way ? <Chip tone="one">one-way</Chip> : null}
-        {locked ? (
-          <div className="text-[11px] text-rose-700">killed, cannot reopen</div>
-        ) : null}
+        {locked ? <div className="text-[11px] text-rose-700">killed, cannot reopen</div> : null}
       </td>
       <td className="px-2 py-2">
         <RingSelect
@@ -61,24 +83,9 @@ function FeatureRow({
       <td className="px-2 py-2">
         <RuleEditor row={row} onSave={(rule) => onChange({ attribute_rule: rule })} />
       </td>
-      <td className="px-2 py-2">
-        {row.consent_purpose ? <Chip tone="hold">{row.consent_purpose}</Chip> : <span className="text-xs text-foreground/50">none</span>}
-        {row.consent_purpose && counts && counts.consent_policy_available === false ? (
-          <div className="text-[11px] text-foreground/50">policy not registered yet</div>
-        ) : null}
-      </td>
+      <ConsentCell row={row} />
       <td className="px-2 py-2 text-right tabular-nums text-sm">
-        {counts ? (
-          <>
-            {counts.on}
-            {counts.reaches > counts.on ? (
-              <span className="text-xs text-foreground/50"> (+{counts.reaches - counts.on} waiting for consent)</span>
-            ) : null}
-            {counts.default_ring_reaches ? <div className="text-[11px] text-foreground/50">+ everyone on the default ring</div> : null}
-          </>
-        ) : (
-          "—"
-        )}
+        <FeatureCounts counts={row.counts ?? null} />
       </td>
       <td className="px-2 py-2">
         <label className="inline-flex items-center gap-2 text-xs">

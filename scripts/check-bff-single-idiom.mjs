@@ -13,8 +13,6 @@
  *   - both calls `fetch(` and names the backend base (getBackendUrl,
  *     BACKEND_URL*, NEXT_PUBLIC_API_URL), or
  *   - mentions getBackendUrl at all — a route never needs the base URL.
- * The one exception is getAuth.ts, which re-exports getBackendUrl for the
- * server-side ISR readers under src/services/api (not BFF routes).
  */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -23,7 +21,7 @@ const API_ROOT = "src/app/api";
 /** The one file allowed to construct backend URLs + Authorization headers. */
 const ALLOWED = new Set([`${API_ROOT}/_lib/backend.ts`]);
 /** May mention getBackendUrl (a re-export), but must not fetch. */
-const MAY_NAME_BASE = new Set([`${API_ROOT}/getAuth.ts`]);
+const MAY_NAME_BASE = new Set([]);
 
 /** Grandfathered direct-fetch files (pre-rule). Emptied in Q-A8; never grow me. */
 const BASELINE = new Set([]);

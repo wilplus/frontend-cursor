@@ -5,8 +5,6 @@ import "./globals.css";
 import { Toaster } from "sonner";
 import Footer from "@/components/Footer";
 import { isAppUserAgent } from "@/lib/nativeAppAgent";
-import PendingCoachSend from "@/components/willab/PendingCoachSend";
-import GuestProjectClaim from "@/components/willab/GuestProjectClaim";
 import ServiceWorkerRegistrar from "@/components/pwa/ServiceWorkerRegistrar";
 import HomeScreenReporter from "@/components/pwa/HomeScreenReporter";
 import NativeAppMarker, { NativeAppProvider } from "@/components/pwa/NativeAppMarker";
@@ -134,8 +132,8 @@ export default function RootLayout({
             <div className="h-full overflow-y-auto">{children}</div>
           </div>
           {/* No website footer inside the iPhone app (backend N674 item 1): the
-              language follows the iPhone's, About us, Blog and Privacy are in
-              the menu. Read from the user agent, so it never flashes. */}
+              language follows the iPhone's, and Privacy is in the menu.
+              Read from the user agent, so it never flashes. */}
           {nativeApp ? null : <Footer />}
           <Toaster position="top-center" />
           <ServiceWorkerRegistrar />
@@ -147,10 +145,6 @@ export default function RootLayout({
           <NativeLaunchScreen />
           <NativeKeyboard />
           <NativeAppearance />
-          {/* Side-effect-only: claim the guest graph, then send the exact parked
-              Project Take after OAuth. Renders nothing. */}
-          <PendingCoachSend />
-          <GuestProjectClaim />
         </UiLocaleProvider></NativeAppProvider>
       </body>
     </html>

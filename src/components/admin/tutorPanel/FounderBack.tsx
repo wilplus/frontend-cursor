@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const FOUNDER = ["/admin/users", "/admin/rings", "/admin/project-deletions"];
+const FOUNDER = ["/admin/rings", "/admin/project-deletions"];
 
 /** Founder pages keep their look. The left menu is gone, so You is the way back. */
 export function FounderBack() {

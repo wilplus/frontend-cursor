@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Send } from "lucide-react";
-import { joinLinkOpens } from "@/services/api/chats";
+import { joinLinkOpens } from "@/services/api/joinLink";
 import { INVITE_COPY, inviteToken } from "./inviteCopy";
 
 /* -------------------------------------------------------------------------- */

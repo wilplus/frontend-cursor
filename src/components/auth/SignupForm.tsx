@@ -10,7 +10,6 @@ import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import LinkedInAuthButton from "@/components/auth/LinkedInAuthButton";
 import GoogleAuthButton from "@/components/auth/GoogleAuthButton";
-import { claimGuestProjects } from "@/services/api/projects";
 import { sameSitePath } from "@/lib/auth/sameSitePath";
 import WhatsAppAuth, { WHATSAPP_AUTH_COPY, WHATSAPP_SIGNIN, WhatsAppIcon } from "@/components/auth/WhatsAppAuth";
 import OtherWays, { OTHER_WAYS_COPY } from "@/components/auth/OtherWays";
@@ -26,7 +25,8 @@ interface SignupFormProps {
   waitlist?: boolean;
 }
 
-export default function SignupForm({ onSuccess, skipProviderPicker, waitlist = false }: SignupFormProps = {}) {
+export default function SignupForm({ onSuccess, skipProviderPicker, waitlist }: SignupFormProps = {}) {
+  waitlist = waitlist ?? false;
   const router = useRouter();
   const supabase = createClient();
   const [showEmailForm, setShowEmailForm] = useState(!!skipProviderPicker);
@@ -48,150 +48,21 @@ export default function SignupForm({ onSuccess, skipProviderPicker, waitlist = f
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // ── Client-side validation ─────────────────────────────────────────
-    if (!name.trim()) {
-      toast.error("Name is required.");
-      return;
-    }
-
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
-      return;
-    }
-
-    // Consent is also validated server-side, but we give immediate feedback
-    // here so the user doesn't have to wait for a network round-trip.
-    if (!termsAccepted) {
-      toast.error(
-        "You must accept the Terms of Service and Privacy Policy to create an account."
-      );
-      return;
-    }
-
+    if (!signupReady(name, password, confirmPassword, termsAccepted)) return;
     setLoading(true);
-
     try {
-      // ── 1. Call backend via BFF — validates consent, creates user, ────
-      //       records terms_accepted_at, returns session tokens.
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          password,
-          name: name.trim(),
-          terms_accepted: true, // validated above; always true at this point
-        }),
-      });
-
-      const resData = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        const code = resData?.code as string | undefined;
-        const message = resData?.error as string | undefined;
-
-        if (code === "TERMS_NOT_ACCEPTED") {
-          toast.error(
-            "You must accept the Terms of Service and Privacy Policy to register."
-          );
-          return;
-        }
-        if (code === "EMAIL_IN_USE" || res.status === 409) {
-          toast.error("This email is already registered. Please sign in instead.");
-          router.push(loginHref);
-          return;
-        }
-        toast.error(message ?? "Registration failed. Please try again.");
+      const created = await createAccount(email, password, name.trim());
+      if (!created.ok) {
+        refuseSignup(created, loginHref, router.push);
         return;
       }
-
-      // ── 2. Establish the browser session using the tokens returned ────
-      //       by the backend so the Supabase client is immediately authed.
-      const accessToken: string | undefined = resData.access_token;
-      const refreshToken: string | undefined = resData.refresh_token;
-
-      if (accessToken && refreshToken) {
-        await supabase.auth.setSession({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-        });
-        // THE TAKE MOVES BEFORE THE PAGE DOES (founder 2026-10-20: "it shows
-        // me a button like my take was not registered"). The new session
-        // starts the guest claim on this page; the reloads below used to cut
-        // it off mid-flight, after the server had moved the Take but before
-        // this browser dropped its guest token. Wait for it here (the same
-        // in-flight claim, never a second one).
-        await claimGuestProjects().catch(() => false);
-      }
-
+      await openSignupSession(supabase, created.accessToken, created.refreshToken);
       toast.success("Account created! Redirecting…");
-
-      // ── 3. Sync httpOnly cookies server-side ─────────────────────────
-      try {
-        await fetch("/api/auth/confirm-session", {
-          method: "POST",
-          credentials: "include",
-        });
-      } catch {
-        /* non-fatal */
-      }
-
-      if (onSuccess) {
-        onSuccess();
-        return;
-      }
-
-      // ── 4. Back to where they came from (e.g. the booking page) ──────
-      // Only same-site paths, so a crafted link cannot send them elsewhere.
-      const back = sameSitePath(new URLSearchParams(window.location.search).get("redirectTo"));
-      if (back) {
-        window.location.replace(back);
-        return;
-      }
-
-      // ── 5. Smart redirect ─────────────────────────────────────────────
-      // Hit /api/results/state to learn whether this user has any session.
-      // Every branch lands on /chat now — the standalone /results
-      // surface was retired and /chat's phase machine handles the rest:
-      //   - completed   → /chat?session=<id>  (review loop)
-      //   - processing  → /chat?session=<id>  (Q&A fallback for pending)
-      //   - no_session  → /chat               (cold-start onboarding)
-      try {
-        const stateRes = await fetch("/api/results/state", {
-          cache: "no-store",
-        });
-        if (stateRes.ok) {
-          const data = (await stateRes.json()) as
-            | { kind: "no_session" }
-            | { kind: "processing"; session_id: string }
-            | { kind: "completed"; session_id: string };
-          if (data.kind === "completed" || data.kind === "processing") {
-            // replace, not assign — keep the signup page out of the back stack.
-            window.location.replace(
-              `/chat?session=${encodeURIComponent(data.session_id)}`
-            );
-            return;
-          }
-        }
-      } catch {
-        /* non-fatal — fall through to /chat */
-      }
-
-      setTimeout(() => {
-        window.location.replace("/chat");
-      }, 100);
-
+      await confirmSignupSession();
+      leaveAfterSignup(onSuccess);
     } catch (err) {
       console.error("Signup exception:", err);
-      toast.error(
-        err instanceof Error ? err.message : "An unexpected error occurred."
-      );
+      toast.error(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setLoading(false);
     }
@@ -200,111 +71,13 @@ export default function SignupForm({ onSuccess, skipProviderPicker, waitlist = f
   // The waitlist (backend N471 item 3, signed words): "Join the waitlist
   // with:", then one button per way, named by its brand. Apple's own button
   // in the iPhone app keeps Apple's words, as Apple's rules ask.
-  if (waitlist && !showEmailForm && !showWhatsApp) {
-    const row = "h-12 w-full rounded-xl text-[15px] font-medium";
-    return (
-      <Card className="p-5 sm:p-6">
-        <p className="mb-4 text-center text-[15px] text-foreground">{INVITE_COPY.waitlistWith}</p>
-        <div className="flex flex-col gap-3">
-          <AppleAuthButton />
-          <GoogleAuthButton mode="signup" compact className={row} />
-          <LinkedInAuthButton mode="signup" compact className={row} />
-          {WHATSAPP_SIGNIN ? (
-            <Button type="button" variant="outline" className={`gap-2 ${row}`} onClick={() => setShowWhatsApp(true)}>
-              <WhatsAppIcon className="h-5 w-5 shrink-0" />
-              <span>WhatsApp</span>
-            </Button>
-          ) : null}
-          <Button type="button" variant="outline" className={row} onClick={() => setShowEmailForm(true)}>
-            {OTHER_WAYS_COPY.email}
-          </Button>
-        </div>
-        <LegalConsent />
-      </Card>
-    );
-  }
-
-  // The page opens on the WhatsApp number (founder 2026-10-28, backend
-  // N232): the number and "Sign up with WhatsApp", then the other ways.
-  if (WHATSAPP_SIGNIN && !showEmailForm) {
-    return (
-      <Card className="p-6 sm:p-7">
-        <WhatsAppAuth mode="signup" first onSuccess={onSuccess} legal={<LegalConsent />}
-          after={(
-            <>
-              <OtherWays mode="signup" onEmail={() => setShowEmailForm(true)} />
-              <p className="text-center text-sm">
-                Already have an account?{" "}
-                <Link href={loginHref} className="font-medium text-primary hover:underline">
-                  Sign in
-                </Link>
-              </p>
-            </>
-          )} />
-      </Card>
-    );
-  }
-
-  if (showWhatsApp && !showEmailForm) {
-    return (
-      <Card className="p-5 sm:p-6">
-        <WhatsAppAuth mode="signup" onBack={() => setShowWhatsApp(false)} onSuccess={onSuccess}
-          legal={<LegalConsent />} />
-      </Card>
-    );
-  }
-
-  // Provider picker: LinkedIn vs email
-  if (!showEmailForm) {
-    return (
-      <Card className="p-5 sm:p-6">
-        {/* Auth provider buttons + OR separator share equal vertical padding
-            (my-5 above and below the rule) so the column reads as a single
-            visual rhythm. */}
-        <div className="flex flex-col">
-          {WHATSAPP_SIGNIN ? (
-            <Button
-              type="button"
-              className="mb-3 w-full gap-2 bg-foreground font-medium text-background hover:bg-foreground/90"
-              onClick={() => setShowWhatsApp(true)}
-            >
-              <WhatsAppIcon className="h-5 w-5 shrink-0" />
-              <span>{WHATSAPP_AUTH_COPY.signUp}</span>
-            </Button>
-          ) : null}
-          <LinkedInAuthButton mode="signup" />
-          <GoogleAuthButton mode="signup" className="mt-3" />
-
-          <div className="relative my-5">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-border" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">or</span>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant="default"
-            className="w-full font-medium"
-            onClick={() => setShowEmailForm(true)}
-          >
-            Sign up with email
-          </Button>
-        </div>
-
-        <LegalConsent />
-
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          Already have an account?{" "}
-          <Link href={loginHref} className="font-medium text-primary hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </Card>
-    );
-  }
+  const early = signupEarlyView({
+    waitlist, showEmailForm, showWhatsApp, onSuccess, loginHref,
+    openEmail: () => setShowEmailForm(true),
+    openWhatsApp: () => setShowWhatsApp(true),
+    closeWhatsApp: () => setShowWhatsApp(false),
+  });
+  if (early) return early;
 
   return (
     <Card className="p-5 sm:p-6">
@@ -428,6 +201,179 @@ export default function SignupForm({ onSuccess, skipProviderPicker, waitlist = f
       </p>
     </Card>
   );
+}
+
+function signupEarlyView({
+  waitlist, showEmailForm, showWhatsApp, onSuccess, loginHref, openEmail, openWhatsApp, closeWhatsApp,
+}: {
+  waitlist: boolean; showEmailForm: boolean; showWhatsApp: boolean;
+  onSuccess?: () => void; loginHref: string;
+  openEmail: () => void; openWhatsApp: () => void; closeWhatsApp: () => void;
+}) {
+  if (showEmailForm) return null;
+  if (waitlist && !showWhatsApp) return <WaitlistPicker onEmail={openEmail} onWhatsApp={openWhatsApp} />;
+  if (WHATSAPP_SIGNIN) return <WhatsAppFirst onSuccess={onSuccess} loginHref={loginHref} onEmail={openEmail} />;
+  if (showWhatsApp) {
+    return (
+      <Card className="p-5 sm:p-6">
+        <WhatsAppAuth mode="signup" onBack={closeWhatsApp} onSuccess={onSuccess} legal={<LegalConsent />} />
+      </Card>
+    );
+  }
+  return <ProviderPicker loginHref={loginHref} onEmail={openEmail} onWhatsApp={openWhatsApp} />;
+}
+
+function WaitlistPicker({ onEmail, onWhatsApp }: { onEmail: () => void; onWhatsApp: () => void }) {
+  const row = "h-12 w-full rounded-xl text-[15px] font-medium";
+  return (
+    <Card className="p-5 sm:p-6">
+      <p className="mb-4 text-center text-[15px] text-foreground">{INVITE_COPY.waitlistWith}</p>
+      <div className="flex flex-col gap-3">
+        <AppleAuthButton />
+        <GoogleAuthButton mode="signup" compact className={row} />
+        <LinkedInAuthButton mode="signup" compact className={row} />
+        {WHATSAPP_SIGNIN ? (
+          <Button type="button" variant="outline" className={`gap-2 ${row}`} onClick={onWhatsApp}>
+            <WhatsAppIcon className="h-5 w-5 shrink-0" />
+            <span>WhatsApp</span>
+          </Button>
+        ) : null}
+        <Button type="button" variant="outline" className={row} onClick={onEmail}>{OTHER_WAYS_COPY.email}</Button>
+      </div>
+      <LegalConsent />
+    </Card>
+  );
+}
+
+function WhatsAppFirst({ onSuccess, loginHref, onEmail }: { onSuccess?: () => void; loginHref: string; onEmail: () => void }) {
+  return (
+    <Card className="p-6 sm:p-7">
+      <WhatsAppAuth mode="signup" first onSuccess={onSuccess} legal={<LegalConsent />}
+        after={(
+          <>
+            <OtherWays mode="signup" onEmail={onEmail} />
+            <p className="text-center text-sm">
+              Already have an account?{" "}
+              <Link href={loginHref} className="font-medium text-primary hover:underline">Sign in</Link>
+            </p>
+          </>
+        )} />
+    </Card>
+  );
+}
+
+function ProviderPicker({ loginHref, onEmail, onWhatsApp }: { loginHref: string; onEmail: () => void; onWhatsApp: () => void }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-col">
+        {WHATSAPP_SIGNIN ? (
+          <Button type="button" className="mb-3 w-full gap-2 bg-foreground font-medium text-background hover:bg-foreground/90" onClick={onWhatsApp}>
+            <WhatsAppIcon className="h-5 w-5 shrink-0" />
+            <span>{WHATSAPP_AUTH_COPY.signUp}</span>
+          </Button>
+        ) : null}
+        <LinkedInAuthButton mode="signup" />
+        <GoogleAuthButton mode="signup" className="mt-3" />
+        <div className="relative my-5">
+          <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-card px-2 text-muted-foreground">or</span>
+          </div>
+        </div>
+        <Button type="button" variant="default" className="w-full font-medium" onClick={onEmail}>Sign up with email</Button>
+      </div>
+      <LegalConsent />
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        Already have an account?{" "}
+        <Link href={loginHref} className="font-medium text-primary hover:underline">Sign in</Link>
+      </p>
+    </Card>
+  );
+}
+
+function signupReady(name: string, password: string, confirmPassword: string, termsAccepted: boolean) {
+  if (!name.trim()) {
+    toast.error("Name is required.");
+    return false;
+  }
+  if (password.length < 6) {
+    toast.error("Password must be at least 6 characters.");
+    return false;
+  }
+  if (password !== confirmPassword) {
+    toast.error("Passwords do not match.");
+    return false;
+  }
+  if (!termsAccepted) {
+    toast.error("You must accept the Terms of Service and Privacy Policy to create an account.");
+    return false;
+  }
+  return true;
+}
+
+async function createAccount(email: string, password: string, name: string) {
+  const res = await fetch("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password, name, terms_accepted: true }),
+  });
+  const resData = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false as const,
+      status: res.status,
+      code: resData?.code as string | undefined,
+      message: resData?.error as string | undefined,
+    };
+  }
+  return {
+    ok: true as const,
+    accessToken: resData.access_token as string | undefined,
+    refreshToken: resData.refresh_token as string | undefined,
+  };
+}
+
+function refuseSignup(
+  created: { status: number; code?: string; message?: string },
+  loginHref: string,
+  push: (href: string) => void,
+) {
+  if (created.code === "TERMS_NOT_ACCEPTED") {
+    toast.error("You must accept the Terms of Service and Privacy Policy to register.");
+    return;
+  }
+  if (created.code === "EMAIL_IN_USE" || created.status === 409) {
+    toast.error("This email is already registered. Please sign in instead.");
+    push(loginHref);
+    return;
+  }
+  toast.error(created.message ?? "Registration failed. Please try again.");
+}
+
+async function openSignupSession(
+  supabase: ReturnType<typeof createClient>,
+  accessToken: string | undefined,
+  refreshToken: string | undefined,
+) {
+  if (!accessToken || !refreshToken) return;
+  await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+}
+
+async function confirmSignupSession() {
+  try {
+    await fetch("/api/auth/confirm-session", { method: "POST", credentials: "include" });
+  } catch {
+    /* non-fatal */
+  }
+}
+
+function leaveAfterSignup(onSuccess?: () => void) {
+  if (onSuccess) {
+    onSuccess();
+    return;
+  }
+  const back = sameSitePath(new URLSearchParams(window.location.search).get("redirectTo"));
+  window.location.replace(back || "/chat");
 }
 
 /**

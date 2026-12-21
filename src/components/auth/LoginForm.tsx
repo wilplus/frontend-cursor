@@ -20,6 +20,12 @@ interface LoginFormProps {
   onSuccess?: () => void;
 }
 
+function loginErrorText(message: string): string {
+  if (message.includes("Invalid login credentials")) return "Invalid email or password";
+  if (message.includes("Email not confirmed")) return "Please check your email and confirm your account first";
+  return message || "Login failed";
+}
+
 /** One more decode, for links that encoded the target twice; a malformed
  *  one reads as no target. */
 function decodedOnce(value: string | null): string | null {
@@ -90,19 +96,7 @@ export default function LoginForm({ onSuccess }: LoginFormProps = {}) {
 
       if (error) {
         console.error("Login error:", error);
-        
-        // Handle specific errors
-        if (error.message.includes("Invalid login credentials")) {
-          toast.error("Invalid email or password");
-          return;
-        }
-        
-        if (error.message.includes("Email not confirmed")) {
-          toast.error("Please check your email and confirm your account first");
-          return;
-        }
-        
-        toast.error(error.message || "Login failed");
+        toast.error(loginErrorText(error.message));
         return;
       }
 
@@ -150,32 +144,6 @@ export default function LoginForm({ onSuccess }: LoginFormProps = {}) {
         return;
       }
 
-      // Smart redirect via /api/results/state — every branch lands
-      // on /chat now (the standalone /results surface was retired):
-      //   - completed   → /chat?session=<id>  (review loop)
-      //   - processing  → /chat?session=<id>  (Q&A while waiting)
-      //   - no_session  → /chat               (cold-start onboarding)
-      // /chat's phase machine resolves the right sub-surface either
-      // way, so a failed state call just falls through to /chat.
-      try {
-        const stateRes = await fetch("/api/results/state", {
-          cache: "no-store",
-        });
-        if (stateRes.ok) {
-          const data = (await stateRes.json()) as
-            | { kind: "no_session" }
-            | { kind: "processing"; session_id: string }
-            | { kind: "completed"; session_id: string };
-          if (data.kind === "completed" || data.kind === "processing") {
-            router.replace(
-              `/chat?session=${encodeURIComponent(data.session_id)}`
-            );
-            return;
-          }
-        }
-      } catch {
-        /* non-fatal — fall through to /chat */
-      }
       router.replace("/chat");
     } catch (err) {
       console.error(err);

@@ -48,29 +48,42 @@ function fill(template: string, params: Record<string, string>): string {
 export function proxyRoute(method: Method, template: string, options: ProxyOptions = {}) {
   return async function handler(req: NextRequest, context: Context): Promise<NextResponse> {
     const text = options.body ? await req.text() : null;
-    const range = options.range ? req.headers.get("Range") : null;
-    const visitor = options.widgetGuest ? req.headers.get(WIDGET_GUEST_HEADER) : null;
-    const headers: Record<string, string> = {
-      ...(range ? { Range: range } : {}),
-      ...(text === null ? {} : { "Content-Type": "application/json" }),
-      ...(visitor ? { [WIDGET_GUEST_HEADER]: visitor } : {}),
-    };
-    const query = new URLSearchParams();
-    for (const name of options.query ?? []) {
-      const value = req.nextUrl.searchParams.get(name);
-      if (value) query.set(name, value);
-    }
     const path = fill(template, context?.params ?? {});
-    const response = await callBackend(query.size ? path + "?" + query : path, {
-      method,
-      ...(Object.keys(headers).length ? { headers } : {}),
-      ...(text === null ? {} : { body: options.body === "json" ? text || "{}" : text }),
-      ...(options.widgetGuest === "public" ? { requireAuth: false } : {}),
-      ...(options.relay ? { relay: options.relay } : {}),
-      ...(options.failures ? { failures: options.failures } : {}),
-      ...(options.guest ? { guestOwnerFrom: req } : {}),
-    });
+    const query = proxyQuery(req, options.query);
+    const response = await callBackend(query ? path + "?" + query : path, proxyInit(method, req, options, text));
     if (options.noStore) response.headers.set("Cache-Control", "no-store");
     return response;
+  };
+}
+
+function proxyQuery(req: NextRequest, names: readonly string[] | undefined): string {
+  const query = new URLSearchParams();
+  for (const name of names ?? []) {
+    const value = req.nextUrl.searchParams.get(name);
+    if (value) query.set(name, value);
+  }
+  return query.size ? query.toString() : "";
+}
+
+function proxyInit(method: Method, req: NextRequest, options: ProxyOptions, text: string | null) {
+  const headers = proxyHeaders(req, options, text);
+  return {
+    method,
+    ...(Object.keys(headers).length ? { headers } : {}),
+    ...(text === null ? {} : { body: options.body === "json" ? text || "{}" : text }),
+    ...(options.widgetGuest === "public" ? { requireAuth: false } : {}),
+    ...(options.relay ? { relay: options.relay } : {}),
+    ...(options.failures ? { failures: options.failures } : {}),
+    ...(options.guest ? { guestOwnerFrom: req } : {}),
+  };
+}
+
+function proxyHeaders(req: NextRequest, options: ProxyOptions, text: string | null): Record<string, string> {
+  const range = options.range ? req.headers.get("Range") : null;
+  const visitor = options.widgetGuest ? req.headers.get(WIDGET_GUEST_HEADER) : null;
+  return {
+    ...(range ? { Range: range } : {}),
+    ...(text === null ? {} : { "Content-Type": "application/json" }),
+    ...(visitor ? { [WIDGET_GUEST_HEADER]: visitor } : {}),
   };
 }

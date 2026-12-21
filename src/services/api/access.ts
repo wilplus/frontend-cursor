@@ -56,6 +56,12 @@ function rememberHere(userId: string, member: boolean): void {
   }
 }
 
+function rememberMembership(userId: string | null, body: { member?: unknown } | null): void {
+  if (!userId || !body || typeof body.member !== "boolean") return;
+  if (body.member) memberThisPage = userId;
+  rememberHere(userId, body.member);
+}
+
 async function readAccess(): Promise<Access> {
   const userId = await signedInUserId();
   if (userId && userId === memberThisPage) return "member";
@@ -63,10 +69,7 @@ async function readAccess(): Promise<Access> {
     const result = await bffFetch("/api/v2/me/access", { method: "GET", cache: "no-store" });
     if (result.kind !== "response" || !result.ok) return "member";
     const body = result.body as { member?: unknown } | null;
-    if (userId && body && typeof body.member === "boolean") {
-      if (body.member) memberThisPage = userId;
-      rememberHere(userId, body.member);
-    }
+    rememberMembership(userId, body);
     return body && body.member === false ? "waiting" : "member";
   } catch {
     return "member";

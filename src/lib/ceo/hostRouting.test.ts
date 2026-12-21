@@ -32,12 +32,7 @@ describe("CEO hostname routing", () => {
     expect(decide(production, "/api/v2/admin/ai-page").action).toBe("not-found");
     expect(decide(CEO_CANONICAL_HOST, "/api/v2/admin/ai-page").action).toBe("not-found");
     expect(decide(CEO_CANONICAL_HOST, "/admin/project-deletions").action).toBe("allow");
-    for (const path of ["/api/v2/user/speaking-patterns/real-takes", "/api/v2/user/speaking-calibration/take/clip/coach",
-      "/api/v2/user/speaking-patterns/founder-chat", "/api/v2/user/speaking-patterns/founder-chat/audio/id"]) {
-      expect(decide(CEO_CANONICAL_HOST, path).action).toBe("allow");
-      expect(decide(production, path).action).toBe("not-found");
-    }
-    expect(decide(CEO_CANONICAL_HOST, "/api/v2/user/sessions/take/readout").action).toBe("allow");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/students").action).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/api/v2/user/sessions/take").action).toBe("not-found");
     expect(decide(production, "/c/published").action).toBe("allow");
   });
@@ -50,29 +45,18 @@ describe("CEO hostname routing", () => {
     expect(
       decide(CEO_CANONICAL_HOST, "/api/v2/admin/ceo/bootstrap").action
     ).toBe("not-found");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/users").action).toBe("allow");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/users").action).toBe("redirect-to-ceo");
     expect(decide(CEO_CANONICAL_HOST, "/admin/rings").action).toBe("allow");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/pace").action).toBe("redirect-to-ceo");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/research").action).toBe("redirect-to-ceo");
-    expect(decide(CEO_CANONICAL_HOST, "/admin/training-corpus").action).toBe("redirect-to-ceo");
-    expect(decide(CEO_CANONICAL_HOST, "/api/v2/coach/training-imports").action).toBe("allow");
-    expect(
-      decide(CEO_CANONICAL_HOST, "/api/v2/admin/learning/ledger").action
-    ).toBe("allow");
-    expect(
-      decide(CEO_CANONICAL_HOST, "/api/v2/research/golden/confidence/next").action
-    ).toBe("not-found");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/money").action).toBe("allow");
+    expect(decide(CEO_CANONICAL_HOST, "/admin/you").action).toBe("allow");
     expect(
       decide(CEO_CANONICAL_HOST, "/api/v2/admin/rings/features").action
     ).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/api/v2/admin/users").action).toBe(
-      "allow"
+      "not-found"
     );
     expect(
-      decide(CEO_CANONICAL_HOST, "/api/v2/admin/first-visit-counts").action
-    ).toBe("allow");
-    expect(
-      decide(CEO_CANONICAL_HOST, "/api/v2/admin/tokens/grant").action
+      decide(CEO_CANONICAL_HOST, "/api/v2/admin/project-deletions").action
     ).toBe("allow");
     expect(decide(CEO_CANONICAL_HOST, "/dashboard").action).toBe(
       "redirect-to-ceo"

@@ -44,6 +44,187 @@ function extractTokensFromUrl(): {
   };
 }
 
+function bounceToReset(push: (href: string) => void, delayMs: number) {
+  setTimeout(() => push("/reset-password"), delayMs);
+}
+
+function sessionErrorText(message: string | undefined) {
+  if (message?.includes("expired") || message?.includes("invalid")) {
+    return "This reset link has expired or is invalid. Please request a new one.";
+  }
+  return `Invalid reset link: ${message}. Please request a new one.`;
+}
+
+async function openHashSession(
+  supabase: ReturnType<typeof createClient>,
+  accessToken: string,
+  refreshToken: string,
+  push: (href: string) => void,
+) {
+  try {
+    const { data, error } = await supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) {
+      console.error("[UpdatePassword] Error setting session:", error);
+      toast.error(sessionErrorText(error.message));
+      bounceToReset(push, 2000);
+      return false;
+    }
+    if (data.session) {
+      window.history.replaceState({}, "", "/update-password");
+      return true;
+    }
+    toast.error("Session was not created. Please try requesting a new reset link.");
+    bounceToReset(push, 2000);
+    return false;
+  } catch (setSessionError: unknown) {
+    const errorMsg = setSessionError instanceof Error ? setSessionError.message : "Unknown error";
+    toast.error(`Failed to set session: ${errorMsg}. Please try requesting a new reset link.`);
+    bounceToReset(push, 2000);
+    return false;
+  }
+}
+
+async function openCodeSession(
+  supabase: ReturnType<typeof createClient>,
+  code: string,
+  type: string | null,
+  searchType: string | null,
+  push: (href: string) => void,
+) {
+  if (type === "recovery" || searchType === "recovery") {
+    console.log("[UpdatePassword] Password recovery code detected");
+  }
+  console.log("[UpdatePassword] Exchanging code for session");
+  try {
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      console.error("[UpdatePassword] Error exchanging code:", error);
+      toast.error(`Invalid or expired reset link: ${error.message}. Please request a new one.`);
+      bounceToReset(push, 2000);
+      return false;
+    }
+    if (!data.session) return false;
+    console.log("[UpdatePassword] Session obtained from code, user:", data.session.user.email);
+    window.history.replaceState({}, "", "/update-password");
+    return true;
+  } catch (exchangeError) {
+    console.error("[UpdatePassword] Exception exchanging code:", exchangeError);
+    toast.error("Failed to exchange code. Please try requesting a new reset link.");
+    bounceToReset(push, 2000);
+    return false;
+  }
+}
+
+async function pollResetSession(
+  supabase: ReturnType<typeof createClient>,
+  cancelled: () => boolean,
+  push: (href: string) => void,
+) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (cancelled()) return false;
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 400));
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (cancelled()) return false;
+      if (session) {
+        if (window.location.hash || window.location.search) {
+          window.history.replaceState({}, "", "/update-password");
+        }
+        return true;
+      }
+    } catch {
+      // Auth session missing / not ready yet; retry
+    }
+  }
+  if (cancelled()) return false;
+  toast.error("Verification is taking longer than usual. Please wait a moment or request a new reset link.");
+  bounceToReset(push, 4000);
+  return false;
+}
+
+async function openResetSession(
+  supabase: ReturnType<typeof createClient>,
+  searchParams: ReturnType<typeof useSearchParams>,
+  cancelled: () => boolean,
+  push: (href: string) => void,
+) {
+  const { accessToken, refreshToken, code, type } = extractTokensFromUrl();
+  if (code && !accessToken) {
+    const typeQuery = type ? `&type=${encodeURIComponent(type)}` : "";
+    window.location.replace(`/auth/callback?code=${encodeURIComponent(code)}${typeQuery}`);
+    return false;
+  }
+  if (accessToken && refreshToken) return openHashSession(supabase, accessToken, refreshToken, push);
+  if (code && await openCodeSession(supabase, code, type, searchParams.get("type"), push)) return true;
+  if (code) return false;
+  return pollResetSession(supabase, cancelled, push);
+}
+
+function failResetCheck(error: unknown, push: (href: string) => void, stopChecking: () => void) {
+  console.error("Error handling password reset:", error);
+  const msg = error instanceof Error ? error.message : String(error);
+  const isNetwork = msg === "Load failed" || msg === "Failed to fetch" || msg.includes("network");
+  toast.error(isNetwork
+    ? "Network error. Check your connection and refresh the page."
+    : "Error verifying reset link. Please try requesting a new one.");
+  stopChecking();
+  bounceToReset(push, 2000);
+}
+
+function passwordsMatch(password: string, confirmPassword: string) {
+  if (password.length < 6) {
+    toast.error("Password must be at least 6 characters");
+    return false;
+  }
+  if (password !== confirmPassword) {
+    toast.error("Passwords do not match");
+    return false;
+  }
+  return true;
+}
+
+function isSessionProblem(message: string | undefined) {
+  return Boolean(message?.includes("session") || message?.includes("Auth session missing") || message?.toLowerCase().includes("jwt"));
+}
+
+async function saveNewPassword(
+  supabase: ReturnType<typeof createClient>,
+  password: string,
+  push: (href: string) => void,
+) {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error && isSessionProblem(error.message)) {
+    toast.error("Your reset link session expired. Please request a new link and try again.");
+    bounceToReset(push, 2000);
+    return;
+  }
+  if (error) {
+    toast.error(error.message || "Failed to update password");
+    return;
+  }
+  toast.success("Password updated. Redirecting you to sign in with your new password.");
+  await passwordLinkUsed();
+  await supabase.auth.signOut();
+  setTimeout(() => push("/login"), 1500);
+}
+
+function reportUpdateFailure(err: unknown, push: (href: string) => void) {
+  console.error("[UpdatePassword] Error updating password:", err);
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.includes("Auth session missing") || message.toLowerCase().includes("session")) {
+    toast.error("Your reset link session expired. Please request a new link and try again.");
+    bounceToReset(push, 2000);
+    return;
+  }
+  const network = message === "Load failed" || message === "Failed to fetch" || message.includes("NetworkError") || message.includes("network");
+  toast.error(network
+    ? "Network error. Check your connection and try again. If the problem continues, try again in a few minutes."
+    : message || "An unexpected error occurred");
+}
+
 export default function UpdatePasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -74,124 +255,10 @@ export default function UpdatePasswordForm() {
       try {
         await supabase.auth.initialize();
         if (cancelled) return;
-
-        const tokens = extractTokensFromUrl();
-        const { accessToken, refreshToken, code, type } = tokens;
-
-        // Code in URL → server must exchange (PKCE in cookies). Redirect once.
-        if (code && !accessToken) {
-          const callbackUrl = `/auth/callback?code=${encodeURIComponent(code)}${type ? `&type=${encodeURIComponent(type)}` : ''}`;
-          window.location.replace(callbackUrl);
-          return;
-        }
-
-        // Hash tokens → set session so we can call updateUser()
-        if (accessToken && refreshToken) {
-          try {
-            const { data, error } = await supabase.auth.setSession({
-              access_token: accessToken,
-              refresh_token: refreshToken,
-            });
-            
-            if (error) {
-              console.error("[UpdatePassword] Error setting session:", error);
-              
-              // Provide more specific error messages
-              if (error.message?.includes('expired') || error.message?.includes('invalid')) {
-                toast.error("This reset link has expired or is invalid. Please request a new one.");
-              } else {
-                toast.error(`Invalid reset link: ${error.message}. Please request a new one.`);
-              }
-              
-              setTimeout(() => router.push("/reset-password"), 2000);
-              return;
-            }
-            
-            if (data.session) {
-              setCheckingSession(false);
-              window.history.replaceState({}, '', '/update-password');
-              return;
-            }
-            toast.error("Session was not created. Please try requesting a new reset link.");
-            setTimeout(() => router.push("/reset-password"), 2000);
-            return;
-          } catch (setSessionError: unknown) {
-            const errorMsg = setSessionError instanceof Error ? setSessionError.message : "Unknown error";
-            toast.error(`Failed to set session: ${errorMsg}. Please try requesting a new reset link.`);
-            setTimeout(() => router.push("/reset-password"), 2000);
-            return;
-          }
-        }
-        
-        // If we have a code in query params, exchange it (for password reset or other flows)
-        if (code) {
-          // Don't require type=recovery - code might be valid for password reset
-          const isRecovery = type === 'recovery' || searchParams.get('type') === 'recovery';
-          if (isRecovery) {
-            console.log("[UpdatePassword] Password recovery code detected");
-          }
-          console.log("[UpdatePassword] Exchanging code for session");
-          try {
-            const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-            
-            if (error) {
-              console.error("[UpdatePassword] Error exchanging code:", error);
-              toast.error(`Invalid or expired reset link: ${error.message}. Please request a new one.`);
-              setTimeout(() => router.push("/reset-password"), 2000);
-              return;
-            }
-            
-            if (data.session) {
-              console.log("[UpdatePassword] Session obtained from code, user:", data.session.user.email);
-              setCheckingSession(false);
-              // Clean up the URL
-              window.history.replaceState({}, '', '/update-password');
-              return;
-            }
-          } catch (exchangeError) {
-            console.error("[UpdatePassword] Exception exchanging code:", exchangeError);
-            toast.error("Failed to exchange code. Please try requesting a new reset link.");
-            setTimeout(() => router.push("/reset-password"), 2000);
-            return;
-          }
-        }
-        
-        // Fallback: session was set by callback (cookies). Poll getSession so form appears automatically.
-        const maxAttempts = 6;
-        const delayMs = 400;
-        for (let attempt = 0; attempt < maxAttempts; attempt++) {
-          if (cancelled) return;
-          if (attempt > 0) await new Promise((r) => setTimeout(r, delayMs));
-          try {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (cancelled) return;
-            if (session) {
-              setCheckingSession(false);
-              if (window.location.hash || window.location.search) {
-                window.history.replaceState({}, '', '/update-password');
-              }
-              return;
-            }
-          } catch (_) {
-            // Auth session missing / not ready yet; retry
-          }
-        }
-        if (cancelled) return;
-        toast.error("Verification is taking longer than usual. Please wait a moment or request a new reset link.");
-        setTimeout(() => router.push("/reset-password"), 4000);
+        const ready = await openResetSession(supabase, searchParams, () => cancelled, router.push);
+        if (ready) setCheckingSession(false);
       } catch (error: unknown) {
-        console.error("Error handling password reset:", error);
-        const msg = error instanceof Error ? error.message : String(error);
-        const isNetwork = msg === "Load failed" || msg === "Failed to fetch" || msg.includes("network");
-        if (isNetwork) {
-          toast.error("Network error. Check your connection and refresh the page.");
-        } else {
-          toast.error("Error verifying reset link. Please try requesting a new one.");
-        }
-        setCheckingSession(false);
-        setTimeout(() => {
-          router.push("/reset-password");
-        }, 2000);
+        failResetCheck(error, router.push, () => setCheckingSession(false));
       }
     };
 
@@ -206,69 +273,12 @@ export default function UpdatePasswordForm() {
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      toast.error("Passwords do not match");
-      return;
-    }
-
+    if (!passwordsMatch(password, confirmPassword)) return;
     setLoading(true);
-
     try {
-      const { error } = await supabase.auth.updateUser({
-        password: password,
-      });
-
-      if (error) {
-        const isSessionError =
-          error.message?.includes("session") ||
-          error.message?.includes("Auth session missing") ||
-          error.message?.toLowerCase().includes("jwt");
-        if (isSessionError) {
-          toast.error("Your reset link session expired. Please request a new link and try again.");
-          setTimeout(() => router.push("/reset-password"), 2000);
-          return;
-        }
-        toast.error(error.message || "Failed to update password");
-        return;
-      }
-
-      toast.success("Password updated. Redirecting you to sign in with your new password.");
-
-      // The security log and the notice (backend N190), while the link's
-      // session can still say who it was. Best effort: the password is set.
-      await passwordLinkUsed();
-
-      // Reset flow only: sign out so they are not logged in; they must sign in with the new password.
-      await supabase.auth.signOut();
-      setTimeout(() => {
-        router.push("/login");
-      }, 1500);
+      await saveNewPassword(supabase, password, router.push);
     } catch (err: unknown) {
-      console.error("[UpdatePassword] Error updating password:", err);
-      const message = err instanceof Error ? err.message : String(err);
-      const isSessionMissing =
-        message.includes("Auth session missing") || message.toLowerCase().includes("session");
-      const isNetworkError =
-        message === "Load failed" ||
-        message === "Failed to fetch" ||
-        message.includes("NetworkError") ||
-        message.includes("network");
-      if (isSessionMissing) {
-        toast.error("Your reset link session expired. Please request a new link and try again.");
-        setTimeout(() => router.push("/reset-password"), 2000);
-      } else if (isNetworkError) {
-        toast.error(
-          "Network error. Check your connection and try again. If the problem continues, try again in a few minutes."
-        );
-      } else {
-        toast.error(message || "An unexpected error occurred");
-      }
+      reportUpdateFailure(err, router.push);
     } finally {
       setLoading(false);
     }

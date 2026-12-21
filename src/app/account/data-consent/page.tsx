@@ -16,17 +16,8 @@ import Link from "next/link";
 import DashboardHeader from "@/components/dashboard/DashboardHeader";
 import DataConsentChoices from "@/components/account/DataConsentChoices";
 import PolicyUpdateCard from "@/components/account/PolicyUpdateCard";
-import TrainingConsentCard from "@/components/account/TrainingConsentCard";
-import AiVoiceCard from "@/components/account/AiVoiceCard";
-import PlanConsentCard from "@/components/account/PlanConsentCard";
-import SpeakingMatchCard from "@/components/account/SpeakingMatchCard";
-import WhatsAppCard from "@/components/account/WhatsAppCard";
-import DumpScreenCard from "@/components/account/DumpScreenCard";
-import SharedTakes from "@/components/account/SharedTakes";
-import { ArchivedChatsCard } from "@/components/account/ProjectsCard";
 import AccountSignInCard from "@/components/account/AccountSignInCard";
 import DeleteAccountCard from "@/components/account/DeleteAccountCard";
-import SupportCard from "@/components/account/SupportCard";
 import { DATA_CONSENT_COPY } from "@/lib/legal/dataConsentCopy";
 import {
   rememberDataConsentLeave,
@@ -34,7 +25,6 @@ import {
 } from "@/components/legal/legalReturn";
 
 export default function DataConsentPage() {
-  const [trainingOffered, setTrainingOffered] = useState(false);
   // Bumped when the policy update is accepted: the choices belong to the
   // new receipt, so they are read again.
   const [receiptNonce, setReceiptNonce] = useState(0);
@@ -52,22 +42,9 @@ export default function DataConsentPage() {
         <PolicyUpdateCard onAccepted={() => setReceiptNonce((n) => n + 1)} />
         <DataConsentChoices
           key={receiptNonce}
-          intro={trainingOffered ? DATA_CONSENT_COPY.introWithTraining : DATA_CONSENT_COPY.intro}
+          intro={DATA_CONSENT_COPY.intro}
         />
-        <div className="mt-6">
-          <TrainingConsentCard onOffered={setTrainingOffered} />
-        </div>
-        <AiVoiceCard />
-        <PlanConsentCard />
-        {/* Matching by how you speak, the signed card (backend N465, N559 item 6). */}
-        <SpeakingMatchCard />
-        <WhatsAppCard />
-        {/* The dump screen's one switch (backend N507 item 2). */}
-        <DumpScreenCard />
-        <SharedTakes quietHover="hover:bg-muted hover:text-foreground" />
-        <ArchivedChatsCard />
         <AccountSignInCard />
-        <SupportCard />
         <DeleteAccountCard />
         <p className="mt-8 text-sm text-muted-foreground">
           <Link

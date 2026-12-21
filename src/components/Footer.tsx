@@ -36,20 +36,6 @@ export default function Footer() {
       <div className="flex gap-3 items-center sm:gap-4">
         <LocaleSwitcher />
         <Link
-          href="/about"
-          prefetch={false}
-          className="no-underline hover:text-foreground transition-colors"
-        >
-          {uiText(locale, "footerAbout")}
-        </Link>
-        <Link
-          href="/blog"
-          prefetch={false}
-          className="no-underline hover:text-foreground transition-colors"
-        >
-          {uiText(locale, "footerBlog")}
-        </Link>
-        <Link
           href="/privacy"
           prefetch={false}
           className="no-underline hover:text-foreground transition-colors"

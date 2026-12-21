@@ -4,8 +4,7 @@ import { useCallback, useContext, useEffect, useId, useRef, useState, type React
 import { ChevronRight, MessagesSquare } from "lucide-react";
 import { WILLAB_CONTENT_RAIL } from "@/lib/willab/layout";
 import { cn } from "@/lib/utils";
-import { PROJECT_SPEAKER_BUBBLE } from "../walk/InlineWalkHost";
-import { ChatArtifactScope } from "./ChatArtifact";
+const PROJECT_SPEAKER_BUBBLE = "bg-[#f8f1ea] text-foreground dark:bg-[#3c3028]";
 
 /** The preview occupies the Take's position in the same scroll as its messages. */
 export function TakeConversation({ title, preview, expanded, showPreview = true, onExpandedChange, children }: {
@@ -16,7 +15,7 @@ export function TakeConversation({ title, preview, expanded, showPreview = true,
   onExpandedChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
-  const scope = useContext(ChatArtifactScope);
+  const scope = null;
   const [openedIn, setOpenedIn] = useState<string | null>(null);
   useEffect(() => { setOpenedIn(null); }, [scope]);
   const open = expanded ?? openedIn === scope;
