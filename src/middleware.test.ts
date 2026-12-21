@@ -82,29 +82,9 @@ describe("the iPhone app opens on the chats (backend N561 item 1)", () => {
   });
 });
 
-describe("the founder pages verify the account before rendering", () => {
-  it.each(["rings"])("gates /admin/%s even when a session cookie is present", async (name) => {
-    const path = `/admin/${name}`;
-    const signedOut = await open(path, SAFARI);
-    expect(new URL(signedOut.headers.get("location")!).searchParams.get("redirectTo")).toBe(path);
-
-    const cookie = sessionCookie();
-    const [key, value] = cookie.split("=");
-    vi.doMock("next/headers", () => ({
-      cookies: () => ({ getAll: () => [{ name: key, value }], set: () => {} }),
-    }));
-    const auth = vi.fn().mockResolvedValueOnce(Response.json({ id: "u1", email: "member@example.test" }))
-      .mockResolvedValueOnce(Response.json({ message: "Invalid session" }, { status: 401 }));
-    vi.stubGlobal("fetch", auth);
-    try {
-      const page = (await import("./app/admin/rings/page")).default;
-      expect((await open(path, SAFARI, cookie)).status).toBe(200);
-      await expect(page()).rejects.toThrow("NEXT_NOT_FOUND");
-      expect(auth).toHaveBeenCalledTimes(1);
-      await expect(page()).rejects.toThrow("NEXT_REDIRECT");
-    } finally {
-      vi.unstubAllGlobals();
-      vi.doUnmock("next/headers");
-    }
+describe("the founder pages are gone", () => {
+  it("answers not found for the old panel", async () => {
+    const res = await open("/admin/rings", SAFARI);
+    expect(res.status).toBe(404);
   });
 });

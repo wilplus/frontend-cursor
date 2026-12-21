@@ -64,9 +64,10 @@ Redeploy (same commit, new environment variables) skipped.","skip    -> ""skips 
 build   -> ""builds a code change, even after docs-only merges""
 redeploy -> ""builds a Redeploy of the same commit""
 unsure  -> ""builds when there is nothing known to compare with""",If removed: A wrong skip looks like a green deploy that changed nothing.
-src/app/admin/panel.test.tsx,Story,"As a tutor, I want the panel to open on Students, and to start at the first setup screen until setup is done.","O1  The Students screen shows a student and the one button.
-O2  An unfinished setup sends the tutor to step 1.","O1 -> shows a student and Invite a student
-O2 -> sends an unfinished tutor to step 1",
+src/app/accent/accent.test.tsx,Story,"As an accent coach, I want the demo with my Slavic take in the flat player, so that the corrected voice and every other word stay as they are.","O1  /accent shows the example drill's steps and words.
+O2  The flat player is the uploaded Slavic take. The corrected player
+stays the AI clip. /example-drill still plays the founder's flat take.","O1 -> ""shows the same drill""
+O2 -> ""swaps only the flat clip""","If removed: /accent could change the drill, or /example-drill could lose the founder's flat take."
 src/app/api/_lib/backend.test.ts,Story,"As a speaker, I want every app-to-server call to carry my sign-in and fail with a plain message, so that I never see a broken screen or someone else's data.","O1  Signed in: the backend gets my token and its answer reaches me as is.
 O2  Signed out: 401 with the shared words, and no backend call at all.
 O3  The backend unreachable: 502 with the generic words.
@@ -159,9 +160,6 @@ src/components/account/PolicyUpdateCard.test.tsx,Story,"As a speaker, I want a "
 ordinary acceptance screen; accepting there hides the card.
 O2  No card when my receipt is current or I never agreed before.","O1 -> ""offers the update and opens the ordinary acceptance screen""
 O2 -> ""shows nothing when %s""","Founder 2026-09-28, decision 21."
-src/components/admin/ProjectDeletionQueue.test.tsx,Story,"As an operator, I want confirming a project deletion to ask me first and send once, so that no project is erased by a slip.","O1  Backing out of the ""are you sure"" sends nothing.
-O2  Confirming sends one confirm and shows ""Confirmed"" with the purge id.","O1 -> ""sends nothing when the operator backs out""
-O2 -> ""confirms once and shows the purge request id""",
 src/components/auth/LoginForm.test.tsx,Story,"As a person signing in from a link, I want to land on a page of our own site and never on another website, so that a crafted link cannot take me somewhere else right after I type my password.","O1  A redirectTo that leaves the site (another website, ""//"", one hidden
 behind an extra encoding or a backslash) is ignored: I land on /chat.
 O2  A redirectTo on our own site is still honoured, query and all.","O1 -> ""an off-site redirectTo (%s) lands on /chat""
@@ -308,13 +306,6 @@ O3 -> ""a blocked principal is blocked, NOT acceptance_required (PLF-T1)""
 O4 -> ""sends back the four hashes EXACTLY as received"",
 ""never sends any policy COPY back to the server""
 O5 -> ""a refused guest identity is forgotten and minted again once; refused again, the read fails closed""",Consent is on the critical path: a receipt must prove the person agreed to exactly the stored copy.
-src/services/api/rings.bearer.test.ts,Story,"As a speaker opening the app, I want each read it makes as it opens to say who I am, so that our server does not first ask the sign-in service who is calling, once per read.",O1  The signed-in ring read sends a Bearer token. The signed-out read uses the cookie.,"O1 -> ""the ring read carries the session token only while signed in""","Loading time (2026-11-05): without the header, the BFF asked Supabase getUser() before every one of these reads (src/app/api/_lib/backend.ts getAccessToken)."
-src/services/api/rings.test.ts,Story,"As a speaker, I want feature rollout read from the server and treated as ""off"" when it can't be read, so that a hiccup never switches on unfinished features.","O1  A readable answer maps the features the server turned on.
-O2  A 401, a 5xx or a thrown fetch is the empty state (nothing on), never
-an error.
-O3  The rings are read once per page load: every later caller shares it.","O1 -> ""maps the features the server turned on""
-O2 -> ""a 401, a 5xx or a thrown fetch is the empty state, never an error""
-O3 -> ""reads once per page load""",
 src/services/api/trainingConsent.refusals.test.ts,Story,"As a speaker, I want a training-consent change that fails to say why, so that my screen never shows a choice that did not save (consent).","O1  Offline: the save is refused with NETWORK.
 O2  A server refusal comes back with the server's own code (e.g. a stale
 copy of the sentence), never as a saved state.
