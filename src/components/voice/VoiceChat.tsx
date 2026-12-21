@@ -1,10 +1,34 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Copy = Record<string, string>;
-type Sentence = { id: string; text: string; focus_words?: string[] };
+type Sentence = { id: string; text: string };
+type Consent = { placeholder?: string; recording?: string; voice_clone?: string };
 type Segment = { id: string; start_ms: number; end_ms: number };
+type SessionBody = {
+  copy?: Copy;
+  consent?: Consent;
+  has_consent?: boolean;
+  has_voice?: boolean;
+  enrollment?: Sentence[];
+  enrollment_count?: number;
+  sentence?: Sentence | null;
+  session_id?: string;
+};
+
+function enrollmentLine(body: SessionBody): Sentence | null {
+  const lines = body.enrollment || [];
+  if (body.has_voice || !lines.length) return null;
+  return lines[body.enrollment_count || 0] || null;
+}
+
+function nextLine(body: SessionBody): { kind: string; sentence: Sentence | null; note: string | null } {
+  const enrolled = enrollmentLine(body);
+  if (enrolled) return { kind: "enroll", sentence: enrolled, note: body.copy?.enrollment_intro || null };
+  const sentence = body.sentence || null;
+  return { kind: "first", sentence, note: sentence ? null : body.copy?.no_sentence || null };
+}
 
 function label(copy: Copy, key: string, fallback: string): string {
   return copy[key] || fallback;
@@ -64,9 +88,30 @@ function MicButton({
   );
 }
 
+function ConsentCard({
+  consent,
+  onAccept,
+}: {
+  consent: Consent;
+  onAccept: () => void;
+}) {
+  return (
+    <main className="flex flex-1 flex-col gap-4 py-6">
+      <p className="text-sm font-semibold">{consent.placeholder}</p>
+      <p>{consent.recording}</p>
+      <button type="button" className="self-start underline" onClick={onAccept}>
+        {consent.recording}
+      </button>
+    </main>
+  );
+}
+
 export default function VoiceChat() {
   const [copy, setCopy] = useState<Copy>({});
+  const [consent, setConsent] = useState<Consent | null>(null);
+  const [hasConsent, setHasConsent] = useState(false);
   const [sentence, setSentence] = useState<Sentence | null>(null);
+  const [kind, setKind] = useState("first");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [steps, setSteps] = useState<string[]>([]);
@@ -78,18 +123,38 @@ export default function VoiceChat() {
   const chunks = useRef<Blob[]>([]);
   const events = useRef<EventSource | null>(null);
 
+  function showSession(body: SessionBody) {
+    setCopy(body.copy || {});
+    setConsent(body.consent || null);
+    setHasConsent(Boolean(body.has_consent));
+    setSessionId(body.session_id || null);
+    const next = nextLine(body);
+    setKind(next.kind);
+    setSentence(next.sentence);
+    setNote(next.note);
+  }
+
   async function startSession() {
     const response = await fetch("/api/v2/voice/session", { method: "POST" });
     const body = await response.json();
-    setCopy(body.copy || {});
-    setSentence(body.sentence || null);
-    setSessionId(body.session_id || null);
-    if (!body.sentence) setNote(body.copy?.no_sentence || null);
+    showSession(body);
+  }
+
+  useEffect(() => {
+    void startSession();
+  }, []);
+
+  async function acceptConsent() {
+    const response = await fetch("/api/v2/voice/consent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ recording: true, voice_clone: true }),
+    });
+    if (response.ok) setHasConsent(true);
   }
 
   async function startRecording() {
-    if (recording || busy) return;
-    if (!sessionId) await startSession();
+    if (recording || busy || !hasConsent) return;
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -120,7 +185,7 @@ export default function VoiceChat() {
     setBusy(true);
     const form = new FormData();
     form.append("audio", audio, "recording.webm");
-    form.append("kind", "first");
+    form.append("kind", kind);
     if (sessionId) form.append("session_id", sessionId);
     if (sentence) form.append("sentence_id", sentence.id);
     const response = await fetch("/api/v2/voice/recordings", { method: "POST", body: form });
@@ -148,6 +213,7 @@ export default function VoiceChat() {
       source.close();
       events.current = null;
       setBusy(false);
+      if (!body.clip_url) void startSession();
     });
     source.addEventListener("failed", (event) => {
       const body = JSON.parse((event as MessageEvent).data);
@@ -164,21 +230,21 @@ export default function VoiceChat() {
         <span>{label(copy, "app_name", "WillpowerLab")}</span>
         <a href="/privacy">{label(copy, "privacy", "Privacy")}</a>
       </header>
-      <VoiceStream
-        sentence={sentence}
-        note={note}
-        steps={steps}
-        clipUrl={clipUrl}
-        segments={segments}
-      />
-      <div className="flex flex-col items-center gap-2 pb-8">
-        <MicButton
-          recording={recording}
-          busy={busy}
-          making={label(copy, "making_clip", "")}
-          onPress={() => { void (recording ? stopRecording() : startRecording()); }}
-        />
-      </div>
+      {hasConsent ? (
+        <VoiceStream sentence={sentence} note={note} steps={steps} clipUrl={clipUrl} segments={segments} />
+      ) : (
+        <ConsentCard consent={consent || {}} onAccept={() => { void acceptConsent(); }} />
+      )}
+      {hasConsent ? (
+        <div className="flex flex-col items-center gap-2 pb-8">
+          <MicButton
+            recording={recording}
+            busy={busy}
+            making={label(copy, "making_clip", "")}
+            onPress={() => { void (recording ? stopRecording() : startRecording()); }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
