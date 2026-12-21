@@ -6,6 +6,64 @@ type Copy = Record<string, string>;
 type Sentence = { id: string; text: string; focus_words?: string[] };
 type Segment = { id: string; start_ms: number; end_ms: number };
 
+function label(copy: Copy, key: string, fallback: string): string {
+  return copy[key] || fallback;
+}
+
+function VoiceStream({
+  sentence,
+  note,
+  steps,
+  clipUrl,
+  segments,
+}: {
+  sentence: Sentence | null;
+  note: string | null;
+  steps: string[];
+  clipUrl: string | null;
+  segments: Segment[];
+}) {
+  return (
+    <main className="flex flex-1 flex-col gap-4 py-6">
+      {sentence ? <p className="text-[20px]">{sentence.text}</p> : null}
+      {note ? <p className="text-center text-sm text-muted-foreground">{note}</p> : null}
+      {steps.length ? (
+        <ol className="font-mono text-sm" aria-live="polite">
+          {steps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+      ) : null}
+      {clipUrl ? <audio controls autoPlay src={clipUrl} /> : null}
+      {segments.length ? (
+        <p className="text-sm">{segments.map((segment) => segment.id).join(" · ")}</p>
+      ) : null}
+    </main>
+  );
+}
+
+function MicButton({
+  recording,
+  busy,
+  making,
+  onPress,
+}: {
+  recording: boolean;
+  busy: boolean;
+  making: string;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="h-16 w-16 rounded-full bg-[#F58220] text-white"
+      aria-label={recording ? "Stop recording" : "Start recording"}
+      disabled={busy}
+      onClick={onPress}
+    >
+      {busy ? making : ""}
+    </button>
+  );
+}
+
 export default function VoiceChat() {
   const [copy, setCopy] = useState<Copy>({});
   const [sentence, setSentence] = useState<Sentence | null>(null);
@@ -103,32 +161,23 @@ export default function VoiceChat() {
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[760px] flex-col bg-background px-4">
       <header className="flex h-12 items-center justify-between text-sm">
-        <span>{copy.app_name || "WillpowerLab"}</span>
-        <a href="/privacy">{copy.privacy || "Privacy"}</a>
+        <span>{label(copy, "app_name", "WillpowerLab")}</span>
+        <a href="/privacy">{label(copy, "privacy", "Privacy")}</a>
       </header>
-      <main className="flex flex-1 flex-col gap-4 py-6">
-        {sentence ? <p className="text-[20px]">{sentence.text}</p> : null}
-        {note ? <p className="text-center text-sm text-muted-foreground">{note}</p> : null}
-        {steps.length ? (
-          <ol className="font-mono text-sm" aria-live="polite">
-            {steps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-        ) : null}
-        {clipUrl ? <audio controls autoPlay src={clipUrl} /> : null}
-        {segments.length ? (
-          <p className="text-sm">{segments.map((segment) => segment.id).join(" · ")}</p>
-        ) : null}
-      </main>
+      <VoiceStream
+        sentence={sentence}
+        note={note}
+        steps={steps}
+        clipUrl={clipUrl}
+        segments={segments}
+      />
       <div className="flex flex-col items-center gap-2 pb-8">
-        <button
-          type="button"
-          className="h-16 w-16 rounded-full bg-[#F58220] text-white"
-          aria-label={recording ? "Stop recording" : "Start recording"}
-          disabled={busy}
-          onClick={() => { void (recording ? stopRecording() : startRecording()); }}
-        >
-          {busy ? (copy.making_clip || "") : ""}
-        </button>
+        <MicButton
+          recording={recording}
+          busy={busy}
+          making={label(copy, "making_clip", "")}
+          onPress={() => { void (recording ? stopRecording() : startRecording()); }}
+        />
       </div>
     </div>
   );
