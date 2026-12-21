@@ -63,17 +63,22 @@ function EnrollmentList({
   lines: Sentence[];
   current: number;
 }) {
+  const now = lines[current];
   return (
-    <ol className="flex flex-col gap-3">
-      {lines.map((line, index) => (
-        <li
-          key={line.id}
-          className={`leading-7 ${index === current ? "text-[22px] font-medium text-foreground" : `text-[17px] ${lineTone(index, current)}`}`}
-        >
-          {line.text}
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-8">
+      {now ? (
+        <p className="font-heading text-[32px] leading-[1.15] tracking-tight text-foreground">{now.text}</p>
+      ) : null}
+      <ol className="flex flex-col gap-2">
+        {lines.map((line, index) => (
+          index === current ? null : (
+            <li key={line.id} className={`text-[14px] leading-5 ${lineTone(index, current)}`}>
+              {line.text}
+            </li>
+          )
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -92,13 +97,13 @@ function TakePlayers({
   return (
     <div className="flex flex-col gap-3">
       {takeUrl ? (
-        <div className="rounded-3xl border border-border bg-background px-4 py-3">
+        <div className="rounded-[28px] bg-muted px-5 py-4">
           <p className="mb-2 text-[13px] text-muted-foreground">{youLabel}</p>
           <audio controls src={takeUrl} className="w-full" />
         </div>
       ) : null}
       {clipUrl ? (
-        <div className="rounded-3xl border border-border bg-muted px-4 py-3">
+        <div className="rounded-[28px] bg-muted px-5 py-4">
           <p className="mb-2 text-[13px] text-muted-foreground">{lineLabel}</p>
           <audio controls autoPlay src={clipUrl} className="w-full" />
         </div>
@@ -132,12 +137,12 @@ function VoiceStream({
 }) {
   const showList = lines.length > 0 && current < lines.length;
   return (
-    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-8 overflow-y-auto px-6 py-6">
+    <main className={`mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-8 overflow-y-auto px-6 py-8 ${showList ? "" : "justify-center"}`}>
       {progress ? <p className="text-[13px] tracking-wide text-muted-foreground">{progress}</p> : null}
       {note ? <p className="text-[16px] leading-7 text-muted-foreground">{note}</p> : null}
       {showList ? <EnrollmentList lines={lines} current={current} /> : null}
       {!showList && sentence ? (
-        <p className="font-heading text-[32px] leading-[1.15] tracking-tight text-foreground">{sentence.text}</p>
+        <p className="font-heading text-[34px] leading-[1.12] tracking-tight text-foreground">{sentence.text}</p>
       ) : null}
       {steps.length ? (
         <ol className="text-[14px] leading-6 text-muted-foreground" aria-live="polite">
