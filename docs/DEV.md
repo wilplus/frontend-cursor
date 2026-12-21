@@ -6,7 +6,7 @@ This page describes this branch. The backend page is `docs/DEV.md` in `wilplus/b
 
 A signed-in person lands in the chat. The chat frame stays. Inside it, the person records. The chat shows the bubble and plays the generated clip only when the answer has them. Until the AI app returns them, neither is shown.
 
-The menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel, Rings and Project deletions are gone. `/accent` is the accent landing, the same demo as `/` with the Slavic take in the flat player.
+The landing stays as it is on main. After login, the menu keeps the name, the email, Settings, Privacy in the iPhone app, and Sign out. Settings keeps sign-in, delete account, and recording consent. Privacy and terms are unchanged. The tutor panel, Rings and Project deletions are gone.
 
 Transcript, Ideal Text, written feedback, Practise, tokens, About and Blog are gone.
 
@@ -17,7 +17,6 @@ These stay as they are. A visible change needs the founder's OK, and the commit 
 - The chat frame: the composer and the microphone.
 - The consent screens and Settings.
 - The invitation page and the demo landing.
-- The accent landing.
 
 No new words on these screens without the founder's OK.
 
@@ -42,4 +41,3 @@ No new words on these screens without the founder's OK.
 - `src/components/invite/`
 - `src/app/page.client.tsx`
 - `src/app/example-drill/`
-- `src/app/accent/`
