@@ -14,7 +14,9 @@ import { panelPreviewOpen } from "@/lib/panelPreview";
 // consent, allowlist) is server-side in `/v2/life/state`, which 404s: this
 // entry only decides that an anonymous visitor goes to login, exactly like
 // /dashboard does.
-const PROTECTED_ROUTES = ["/dashboard", "/profile", "/recordings", "/panel"];
+// "/coach": the coach's pages. Whether the person is a coach is the backend's
+// to say; signed out, they sign in first and come back.
+const PROTECTED_ROUTES = ["/dashboard", "/profile", "/recordings", "/panel", "/coach"];
 const ADMIN_ROUTES = ["/admin"];
 const AUTH_ROUTES = ["/login", "/signup", "/reset-password", "/update-password"];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function recorderMime(): string {
   if (typeof MediaRecorder === "undefined") return "";
@@ -14,14 +14,21 @@ export function fileName(type: string): string {
   return "recording.webm";
 }
 
-/** The microphone: start, stop with the recorded audio, and a 0..1 level for the button. */
-export function useRecorder() {
+/** The microphone: start, stop with the recorded audio, and a 0..1 level for the button.
+ *  `bitsPerSecond` keeps a long recording small enough to send. */
+export function useRecorder(bitsPerSecond?: number) {
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const meter = useRef<number | null>(null);
   const context = useRef<AudioContext | null>(null);
+
+  // Leaving the page turns the microphone off.
+  useEffect(() => () => {
+    if (meter.current) cancelAnimationFrame(meter.current);
+    recorder.current?.stream?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   function stopMeter() {
     if (meter.current) cancelAnimationFrame(meter.current);
@@ -62,7 +69,10 @@ export function useRecorder() {
       return false;
     }
     const mime = recorderMime();
-    const media = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    const media = new MediaRecorder(stream, {
+      ...(mime ? { mimeType: mime } : {}),
+      ...(bitsPerSecond ? { audioBitsPerSecond: bitsPerSecond } : {}),
+    });
     chunks.current = [];
     media.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
     media.start(250);
@@ -76,8 +86,11 @@ export function useRecorder() {
     const media = recorder.current;
     if (!media) return null;
     const audio = await new Promise<Blob>((resolve) => {
-      media.onstop = () => resolve(new Blob(chunks.current, { type: media.mimeType || "audio/webm" }));
-      media.stop();
+      const finish = () => resolve(new Blob(chunks.current, { type: media.mimeType || "audio/webm" }));
+      media.onstop = finish;
+      // A phone call ends the recording on its own; what was said is kept.
+      if (media.state === "inactive") finish();
+      else media.stop();
       media.stream.getTracks().forEach((track) => track.stop());
     });
     recorder.current = null;
