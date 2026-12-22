@@ -5,10 +5,12 @@ OUTCOME
   O2  Signed out, an app open of /chat is sent to the first page by the server (N568); a link into a chat goes to sign-in and comes back after it.
   O3  Signed in, an app open of /chat stays there, with no redirect.
   O4  On the website, a signed-out open of /chat is not redirected by the server, as before.
+  O5  A coach who is signed out signs in first and lands back on the student they opened.
 PROVES   O1 -> opens on the chats, a page Capacitor can start on
          O2 -> sends a signed-out app open to the first page, and a link in a chat through sign-in back to it
          O3 -> keeps a signed-in app open on the chats
          O4 -> leaves a signed-out website open of /chat as it was
+         O5 -> sends a signed-out coach through sign-in and back
 WHY      Backend N561 item 1 (amends N354 item 1): the app opened on /login, a stop and a sign-in check on every open. N568: signed out, the first page (N471 item 4).
 */
 import { existsSync } from "node:fs";
@@ -79,6 +81,14 @@ describe("the iPhone app opens on the chats (backend N561 item 1)", () => {
     const res = await open("/chat", SAFARI);
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+});
+
+describe("the coach's pages", () => {
+  it("sends a signed-out coach through sign-in and back", async () => {
+    const login = new URL((await open("/coach/students/s1", SAFARI)).headers.get("location")!);
+    expect(login.pathname).toBe("/login");
+    expect(login.searchParams.get("redirectTo")).toBe("/coach/students/s1");
   });
 });
 

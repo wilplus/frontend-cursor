@@ -188,6 +188,25 @@ number pad comes up with that tap.
 O3  A full number pasted with + picks its own country, and a leading 0 is
 dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the UK""
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
+src/components/practice/practice.test.tsx,Story,"A student records for their coach, gets one thing to fix with the coach's own video, tries again and hears the difference; the coach answers each one with a tap.","O1  The student sees the coach's prompt, records, hears it, and sends it for that prompt; then the page says it is with the coach.
+O2  A new student meets the consent screen before the microphone turns on.
+O3  A recording that does not send stays on the screen, ready to send again.
+O4  The student gets the one thing to fix with the coach's video, and records again under it.
+O5  After ""better"" the student hears before and after, then goes on to the next prompt.
+O6  The coach hears the take and picks one thing; it goes to that student. Nothing is picked or hinted at for the coach.
+O7  When the student has recorded again meanwhile, the coach is told and gets the new recording.
+O8  On a second try the coach hears before and after and says better or not yet.
+O9  While the student waits, the page looks for the answer without cutting off the recording they are playing.
+O10 Someone who is not a coach is told the page is for coaches.","O1 -> records for the coach's prompt and sends it
+O2 -> asks for consent before the microphone
+O3 -> keeps a recording that did not send
+O4 -> shows the one thing to fix, with the coach's video
+O5 -> plays before and after, then the next prompt
+O6 -> sends the one thing the coach picked
+O7 -> gives the coach the newer recording
+O8 -> asks the coach better or not yet
+O9 -> keeps a playing recording while it looks for the answer
+O10 -> turns away someone who is not a coach","Founder 2026-12-22: ""now we need an mvp that can be sold to the first clients""."
 src/components/voice/VoiceChat.test.tsx,Story,"A signed-in person opens the voice chat, reads the enrollment sentences, then climbs the ladder one sentence at a time.","O1  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
 O2  After a take, the person plays their own recording and the generated line, sees the coach's words, and the next sentence is on the screen.
 O3  The chats are listed on the left, and a new chat starts from the person's place on the ladder.",,
@@ -232,10 +251,12 @@ O3 -> ""an unanswered auth read releases the app instead of loading forever""",
 src/middleware.test.ts,Story,"As a person opening the iPhone app, I want it to open on my chats, or on the first page when I am signed out, so that I never stop at sign-in when I am in, and never see the chats flash when I am out; the website's /chat stays as it is.","O1  The app starts on /chat, a path Capacitor can start on (its folder is in webDir).
 O2  Signed out, an app open of /chat is sent to the first page by the server (N568); a link into a chat goes to sign-in and comes back after it.
 O3  Signed in, an app open of /chat stays there, with no redirect.
-O4  On the website, a signed-out open of /chat is not redirected by the server, as before.","O1 -> opens on the chats, a page Capacitor can start on
+O4  On the website, a signed-out open of /chat is not redirected by the server, as before.
+O5  A coach who is signed out signs in first and lands back on the student they opened.","O1 -> opens on the chats, a page Capacitor can start on
 O2 -> sends a signed-out app open to the first page, and a link in a chat through sign-in back to it
 O3 -> keeps a signed-in app open on the chats
-O4 -> leaves a signed-out website open of /chat as it was","Backend N561 item 1 (amends N354 item 1): the app opened on /login, a stop and a sign-in check on every open. N568: signed out, the first page (N471 item 4)."
+O4 -> leaves a signed-out website open of /chat as it was
+O5 -> sends a signed-out coach through sign-in and back","Backend N561 item 1 (amends N354 item 1): the app opened on /login, a stop and a sign-in check on every open. N568: signed out, the first page (N471 item 4)."
 src/services/api/accountDeletion.test.ts,Story,"As a speaker, I want ""delete my account"" to send one deletion request and show me how long I have to change my mind, and a refusal to change nothing, so that I can trust deletion and cancel it in time.","O1  Asking to delete sends one request with a one-time key and shows the
 pending deletion with its end date.
 O2  A refusal or no connection records nothing.
@@ -251,6 +272,13 @@ O2 -> ""withholds Practise when sensitive information is withdrawn (B6-3)""
 O3 -> ""withholds Practise when Personalised practice is off""
 O4 -> ""leaves the server to decide when there is no agreement yet""
 O4 -> ""leaves the server to decide when the read fails""","B6-3: a practice attempt is new recording, and withdrawing sensitive information stops new recording."
+src/services/api/practice.test.ts,Story,"A coach on a phone sends a video for one thing to fix, even when the connection drops on the way.","O1  The video goes in parts small enough for the website, in order, and nothing is missing.
+O2  A part that failed is sent again, so the coach does not start over.
+O3  When it cannot be sent, the video is not marked done, so no student gets half a video.
+O4  A video that is too long is refused before anything is sent.","O1 -> sends every part in order
+O2 -> sends a part again when the network drops
+O3 -> never finishes a video with a part missing
+O4 -> refuses a video that is too long","Founder 2026-12-22: simple for the coach. One request to the website carries at most about 4.5 MB, and a phone video is far larger."
 src/services/api/processingAuthorization.test.ts,Story,"As a speaker, I want to agree to exactly the terms the server stored, and be told plainly when there is nothing to agree to or I'm blocked, so that my consent is real and I'm never stuck in a loop.","O1  Terms waiting for my agreement are shown with their countries and
 minimum age.
 O2  No active terms means ""unavailable"", not ""please agree"".
