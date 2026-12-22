@@ -1,418 +1,236 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { DashboardAccountMenu } from "@/components/dashboard/DashboardHeader";
+import { ConsentCard, Ladder, MenuButton, MicButton, Prompt, Sidebar, TurnView, Working } from "./parts";
+import type { Chat, SessionBody, Step, Turn } from "./types";
+import { getJson, nextStep, postJson } from "./types";
+import { fileName, useRecorder } from "./useRecorder";
 
-type Copy = Record<string, string>;
-type Sentence = { id: string; text: string };
-type Consent = { placeholder?: string; recording?: string; voice_clone?: string };
-type SessionBody = {
-  copy?: Copy;
-  consent?: Consent;
-  has_consent?: boolean;
-  has_voice?: boolean;
-  enrollment?: Sentence[];
-  enrollment_count?: number;
-  sentence?: Sentence | null;
-  session_id?: string;
-};
+type Job = { status?: string; progress_json?: string[] };
 
-function enrollmentLine(body: SessionBody): Sentence | null {
-  const lines = body.enrollment || [];
-  if (body.has_voice || !lines.length) return null;
-  return lines[body.enrollment_count || 0] || null;
+function promptNote(session: SessionBody, step: Step, turns: Turn[]): string | null {
+  const copy = session.copy || {};
+  if (step.kind === "enroll") return copy.enrollment_intro || null;
+  if (step.kind === "retake") return null;
+  return (turns.length ? session.say?.next_sentence : session.say?.first_sentence) || null;
 }
 
-function nextLine(body: SessionBody): { kind: string; sentence: Sentence | null; note: string | null } {
-  const enrolled = enrollmentLine(body);
-  if (enrolled) return { kind: "enroll", sentence: enrolled, note: body.copy?.enrollment_intro || null };
-  const sentence = body.sentence || null;
-  return { kind: "first", sentence, note: sentence ? null : body.copy?.no_sentence || null };
+function runningJob(turns: Turn[]): string | null {
+  const last = turns[turns.length - 1];
+  if (!last?.job_id) return null;
+  return last.status === "queued" || last.status === "running" ? last.job_id : null;
 }
 
-function label(copy: Copy, key: string, fallback: string): string {
-  return copy[key] || fallback;
-}
-
-function recorderMime(): string {
-  if (typeof MediaRecorder === "undefined") return "";
-  const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"];
-  return types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
-}
-
-function fileName(type: string): string {
-  if (type.includes("mp4") || type.includes("aac") || type.includes("m4a")) return "recording.mp4";
-  if (type.includes("ogg")) return "recording.ogg";
-  return "recording.webm";
-}
-
-function lineTone(index: number, current: number): string {
-  if (index < current) return "text-muted-foreground/50";
-  return "text-muted-foreground";
-}
-
-function progressText(copy: Copy, current: number, total: number): string | null {
-  if (!copy.progress || total < 1) return null;
-  return copy.progress.replace("{n}", String(current)).replace("{total}", String(total));
-}
-
-function EnrollmentList({
-  lines,
-  current,
-}: {
-  lines: Sentence[];
-  current: number;
-}) {
-  const now = lines[current];
-  return (
-    <div className="flex flex-col gap-8">
-      {now ? (
-        <p className="font-heading text-[32px] leading-[1.15] tracking-tight text-foreground">{now.text}</p>
-      ) : null}
-      <ol className="flex flex-col gap-2">
-        {lines.map((line, index) => (
-          index === current ? null : (
-            <li key={line.id} className={`text-[14px] leading-5 ${lineTone(index, current)}`}>
-              {line.text}
-            </li>
-          )
-        ))}
-      </ol>
-    </div>
-  );
-}
-
-function TakePlayers({
-  takeUrl,
-  clipUrl,
-  youLabel,
-  lineLabel,
-}: {
-  takeUrl: string | null;
-  clipUrl: string | null;
-  youLabel: string;
-  lineLabel: string;
-}) {
-  if (!takeUrl && !clipUrl) return null;
-  return (
-    <div className="flex flex-col gap-3">
-      {takeUrl ? (
-        <div className="rounded-[28px] bg-muted px-5 py-4">
-          <p className="mb-2 text-[13px] text-muted-foreground">{youLabel}</p>
-          <audio controls src={takeUrl} className="w-full" />
-        </div>
-      ) : null}
-      {clipUrl ? (
-        <div className="rounded-[28px] bg-muted px-5 py-4">
-          <p className="mb-2 text-[13px] text-muted-foreground">{lineLabel}</p>
-          <audio controls autoPlay src={clipUrl} className="w-full" />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function VoiceStream({
-  lines,
-  current,
-  sentence,
-  note,
-  steps,
-  clipUrl,
-  takeUrl,
-  youLabel,
-  lineLabel,
-  progress,
-}: {
-  lines: Sentence[];
-  current: number;
-  sentence: Sentence | null;
-  note: string | null;
-  steps: string[];
-  clipUrl: string | null;
-  takeUrl: string | null;
-  youLabel: string;
-  lineLabel: string;
-  progress: string | null;
-}) {
-  const showList = lines.length > 0 && current < lines.length;
-  return (
-    <main className={`mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-8 overflow-y-auto px-6 py-8 ${showList ? "" : "justify-center"}`}>
-      {progress ? <p className="text-[13px] tracking-wide text-muted-foreground">{progress}</p> : null}
-      {note ? <p className="text-[16px] leading-7 text-muted-foreground">{note}</p> : null}
-      {showList ? <EnrollmentList lines={lines} current={current} /> : null}
-      {!showList && sentence ? (
-        <p className="font-heading text-[34px] leading-[1.12] tracking-tight text-foreground">{sentence.text}</p>
-      ) : null}
-      {steps.length ? (
-        <ol className="text-[14px] leading-6 text-muted-foreground" aria-live="polite">
-          {steps.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-      ) : null}
-      <TakePlayers takeUrl={takeUrl} clipUrl={clipUrl} youLabel={youLabel} lineLabel={lineLabel} />
-    </main>
-  );
-}
-
-function MicButton({
-  recording,
-  busy,
-  level,
-  onPress,
-}: {
-  recording: boolean;
-  busy: boolean;
-  level: number;
-  onPress: () => void;
-}) {
-  const glow = recording ? 18 + Math.round(level * 28) : 0;
-  return (
-    <button
-      type="button"
-      className={`relative flex h-[84px] w-[84px] items-center justify-center rounded-full transition ${recording ? "bg-primary text-primary-foreground" : "bg-foreground text-background"} disabled:opacity-40`}
-      style={recording ? { boxShadow: `0 0 0 ${glow}px rgba(255,106,20,0.16)` } : undefined}
-      aria-label={recording ? "Stop recording" : "Start recording"}
-      aria-pressed={recording}
-      disabled={busy}
-      onClick={onPress}
-    >
-      {recording ? (
-        <span className="block h-6 w-6 rounded-[6px] bg-primary-foreground" />
-      ) : (
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0" />
-          <path d="M12 17v3.5" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
-function ConsentCard({
-  consent,
-  onAccept,
-}: {
-  consent: Consent;
-  onAccept: () => void;
-}) {
-  return (
-    <main className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col justify-center gap-5 px-6">
-      <p className="font-heading text-[32px] leading-[1.15] text-foreground">{consent.placeholder}</p>
-      <p className="text-[16px] leading-7 text-muted-foreground">{consent.recording}</p>
-      <button type="button" className="self-start rounded-full bg-foreground px-5 py-3 text-[15px] text-background" onClick={onAccept}>
-        {consent.recording}
-      </button>
-    </main>
-  );
-}
-
+/** The voice chat: chats on the left, the ladder on top, one sentence at a time, microphone only. */
 export default function VoiceChat() {
-  const [copy, setCopy] = useState<Copy>({});
-  const [consent, setConsent] = useState<Consent | null>(null);
-  const [hasConsent, setHasConsent] = useState(false);
-  const [sentence, setSentence] = useState<Sentence | null>(null);
-  const [lines, setLines] = useState<Sentence[]>([]);
-  const [doneCount, setDoneCount] = useState(0);
-  const [kind, setKind] = useState("first");
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [note, setNote] = useState<string | null>(null);
+  const [session, setSession] = useState<SessionBody | null>(null);
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [steps, setSteps] = useState<string[]>([]);
-  const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [level, setLevel] = useState(0);
-  const [clipUrl, setClipUrl] = useState<string | null>(null);
-  const [takeUrl, setTakeUrl] = useState<string | null>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
+  const [note, setNote] = useState<string | null>(null);
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const following = useRef<string | null>(null);
-  const meter = useRef<number | null>(null);
-  const audioContext = useRef<AudioContext | null>(null);
+  const bottom = useRef<HTMLDivElement | null>(null);
+  const mic = useRecorder();
+  const copy = session?.copy || {};
 
-  function showSession(body: SessionBody) {
-    setCopy(body.copy || {});
-    setConsent(body.consent || null);
-    setHasConsent(Boolean(body.has_consent));
-    setSessionId(body.session_id || null);
-    setLines(body.has_voice ? [] : body.enrollment || []);
-    setDoneCount(body.enrollment_count || 0);
-    const next = nextLine(body);
-    setKind(next.kind);
-    setSentence(next.sentence);
-    setNote(next.note);
+  async function loadChats() {
+    const body = await getJson<{ chats?: Chat[] }>("/api/v2/voice/chats");
+    setChats(body?.chats || []);
   }
 
-  async function startSession() {
-    const response = await fetch("/api/v2/voice/session", { method: "POST" });
-    const body = await response.json();
-    showSession(body);
+  async function loadThread(sessionId: string | undefined): Promise<Turn[]> {
+    if (!sessionId) return [];
+    const body = await getJson<{ turns?: Turn[] }>(`/api/v2/voice/chats/${sessionId}`);
+    const list = body?.turns || [];
+    setTurns(list);
+    return list;
+  }
+
+  async function openChat(request: { session_id?: string; new?: boolean }) {
+    following.current = null;
+    setMenu(false);
+    setNote(null);
+    setFresh(null);
+    setSteps([]);
+    setBusy(false);
+    const body = await postJson<SessionBody>("/api/v2/voice/session", request);
+    if (!body) return;
+    setSession(body);
+    const list = await loadThread(body.session_id);
+    void loadChats();
+    const running = runningJob(list);
+    if (running) void follow(running, body.session_id);
   }
 
   useEffect(() => {
-    void startSession();
-    return () => {
-      following.current = null;
-    };
+    void openChat({});
+    return () => { following.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [turns, steps, session]);
+
   async function acceptConsent() {
-    const response = await fetch("/api/v2/voice/consent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recording: true, voice_clone: true }),
-    });
-    if (response.ok) setHasConsent(true);
+    const ok = await postJson<{ ok?: boolean }>("/api/v2/voice/consent", { recording: true, voice_clone: true });
+    if (ok?.ok && session) setSession({ ...session, has_consent: true });
   }
 
-  function stopMeter() {
-    if (meter.current) cancelAnimationFrame(meter.current);
-    meter.current = null;
-    void audioContext.current?.close();
-    audioContext.current = null;
-    setLevel(0);
-  }
-
-  function watchLevel(stream: MediaStream) {
-    const context = new AudioContext();
-    const source = context.createMediaStreamSource(stream);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 512;
-    source.connect(analyser);
-    audioContext.current = context;
-    const samples = new Uint8Array(analyser.fftSize);
-    const tick = () => {
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) {
-        const centered = (sample - 128) / 128;
-        sum += centered * centered;
-      }
-      setLevel(Math.min(1, Math.sqrt(sum / samples.length) * 4));
-      meter.current = requestAnimationFrame(tick);
-    };
-    meter.current = requestAnimationFrame(tick);
-  }
-
-  async function startRecording() {
-    if (recording || busy || !hasConsent) return;
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
-    } catch {
-      setNote(copy.mic_blocked || null);
-      return;
-    }
-    const mime = recorderMime();
-    const media = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-    chunks.current = [];
-    media.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
-    media.start(250);
-    recorder.current = media;
-    watchLevel(stream);
-    setClipUrl(null);
-    setTakeUrl(null);
-    setRecording(true);
-  }
-
-  async function stopRecording() {
-    const media = recorder.current;
-    if (!media) return;
-    const audio = await new Promise<Blob>((resolve) => {
-      media.onstop = () => resolve(new Blob(chunks.current, { type: media.mimeType || "audio/webm" }));
-      media.stop();
-      media.stream.getTracks().forEach((track) => track.stop());
-    });
-    recorder.current = null;
-    stopMeter();
-    setRecording(false);
-    if (!audio.size) return;
-    setBusy(true);
-    const form = new FormData();
-    form.append("audio", audio, fileName(audio.type));
-    form.append("kind", kind);
-    if (sessionId) form.append("session_id", sessionId);
-    if (sentence) form.append("sentence_id", sentence.id);
-    const response = await fetch("/api/v2/voice/recordings", { method: "POST", body: form });
-    const body = await response.json().catch(() => null);
-    if (body?.job_id) {
-      void follow(body.job_id);
-      return;
-    }
-    setNote(copy.alignment_failed || null);
-    setBusy(false);
-  }
-
-  function finishClip(jobId: string, result: { clip_path?: string }) {
-    const clip = result.clip_path ? `/api/v2/voice/jobs/${jobId}/clip` : null;
+  async function finish(jobId: string, sessionId: string | undefined, failed: boolean) {
     following.current = null;
-    setClipUrl(clip);
-    setTakeUrl(clip ? `/api/v2/voice/jobs/${jobId}/take` : null);
-    setBusy(false);
     setSteps([]);
-    void startSession();
-  }
-
-  function finishFailed() {
-    following.current = null;
-    setNote(copy.alignment_failed || copy.no_sentence || null);
+    const body = await postJson<SessionBody>("/api/v2/voice/session", { session_id: sessionId });
+    if (body) setSession(body);
+    const list = await loadThread(sessionId);
+    void loadChats();
+    setFresh(jobId);
+    // An enrollment take is not in the thread, so its failure is said here.
+    if (failed && !list.some((turn) => turn.job_id === jobId)) setNote(body?.copy?.alignment_failed || null);
     setBusy(false);
   }
 
-  async function follow(jobId: string) {
-    if (following.current) return;
+  async function follow(jobId: string, sessionId: string | undefined) {
+    if (following.current === jobId) return;
     following.current = jobId;
     setBusy(true);
     while (following.current === jobId) {
-      const response = await fetch(`/api/v2/voice/jobs/${jobId}`);
-      const body = await response.json().catch(() => null);
-      if (Array.isArray(body?.progress_json)) setSteps(body.progress_json);
-      if (body?.status === "done") {
-        finishClip(jobId, body.result_json || {});
-        return;
-      }
-      if (body?.status === "failed") {
-        finishFailed();
+      const job = await getJson<Job>(`/api/v2/voice/jobs/${jobId}`);
+      if (following.current !== jobId) return;
+      if (Array.isArray(job?.progress_json)) setSteps(job.progress_json);
+      if (job?.status === "done" || job?.status === "failed") {
+        await finish(jobId, sessionId, job.status === "failed");
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
 
+  async function send(audio: Blob) {
+    if (!session) return;
+    const step = nextStep(session);
+    const form = new FormData();
+    form.append("audio", audio, fileName(audio.type));
+    form.append("kind", step.kind);
+    if (session.session_id) form.append("session_id", session.session_id);
+    if (step.sentence) form.append("sentence_id", step.sentence.id);
+    setBusy(true);
+    const body = await getJson<{ job_id?: string }>("/api/v2/voice/recordings", { method: "POST", body: form });
+    if (body?.job_id) {
+      if (step.kind !== "enroll") await loadThread(session.session_id);
+      void follow(body.job_id, session.session_id);
+      return;
+    }
+    setNote(copy.alignment_failed || null);
+    setBusy(false);
+  }
+
+  async function pressMic() {
+    if (mic.recording) {
+      const audio = await mic.stop();
+      if (audio) await send(audio);
+      return;
+    }
+    if (busy || !session?.has_consent) return;
+    setNote(null);
+    setFresh(null);
+    if (!(await mic.start())) setNote(copy.mic_blocked || null);
+  }
+
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-background pt-[env(safe-area-inset-top)] text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between px-5 text-[15px] text-muted-foreground">
-        <span>{label(copy, "app_name", "WillpowerLab")}</span>
+    <div className="fixed inset-0 z-40 flex bg-[#f4f6f9] text-foreground">
+      <Sidebar
+        copy={copy}
+        chats={chats}
+        activeId={session?.session_id || null}
+        open={menu}
+        onPick={(id) => { void openChat({ session_id: id }); }}
+        onNew={() => { void openChat({ new: true }); }}
+        onClose={() => setMenu(false)}
+      />
+      <div className="flex min-w-0 flex-1 flex-col bg-[radial-gradient(120%_70%_at_50%_100%,#dfe7f1_0%,#f4f6f9_60%)] pt-[env(safe-area-inset-top)]">
+        <Pane
+          session={session}
+          turns={turns}
+          steps={steps}
+          busy={busy}
+          note={note}
+          fresh={fresh}
+          bottom={bottom}
+          onMenu={() => setMenu(true)}
+          onConsent={() => { void acceptConsent(); }}
+        />
+        {session?.has_consent ? (
+          <footer className="flex shrink-0 justify-center pb-[max(2rem,env(safe-area-inset-bottom))] pt-3">
+            <MicButton recording={mic.recording} busy={busy} level={mic.level} onPress={() => { void pressMic(); }} />
+          </footer>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Pane({
+  session,
+  turns,
+  steps,
+  busy,
+  note,
+  fresh,
+  bottom,
+  onMenu,
+  onConsent,
+}: {
+  session: SessionBody | null;
+  turns: Turn[];
+  steps: string[];
+  busy: boolean;
+  note: string | null;
+  fresh: string | null;
+  bottom: RefObject<HTMLDivElement | null>;
+  onMenu: () => void;
+  onConsent: () => void;
+}) {
+  const copy = session?.copy || {};
+  const step = session ? nextStep(session) : null;
+  return (
+    <>
+      <header className="flex h-16 shrink-0 items-center gap-3 px-4">
+        <MenuButton onPress={onMenu} />
+        <div className="flex flex-1 justify-center">{step ? <Ladder copy={copy} progress={step.progress} /> : null}</div>
         <DashboardAccountMenu />
       </header>
-      {hasConsent ? (
-        <VoiceStream
-          lines={lines}
-          current={doneCount}
-          sentence={sentence}
-          note={note}
-          steps={steps}
-          clipUrl={clipUrl}
-          takeUrl={takeUrl}
-          youLabel={label(copy, "segment_you", "You")}
-          lineLabel={label(copy, "segment_sentence", "Your sentence, fixed")}
-          progress={lines.length ? progressText(copy, doneCount + 1, lines.length) : null}
-        />
+      {session && !session.has_consent ? (
+        <ConsentCard consent={session.consent || {}} onAccept={onConsent} />
       ) : (
-        <ConsentCard consent={consent || {}} onAccept={() => { void acceptConsent(); }} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-5 py-6">
+            {turns.map((turn) => (
+              <TurnView key={turn.recording_id} turn={turn} copy={copy} fresh={turn.job_id === fresh} />
+            ))}
+            <Working steps={steps} />
+            {session && step && !busy ? <NextPrompt session={session} step={step} turns={turns} note={note} /> : null}
+            <div ref={bottom} />
+          </div>
+        </main>
       )}
-      {hasConsent ? (
-        <div className="flex shrink-0 flex-col items-center gap-3 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-2">
-          {busy ? <p className="text-[14px] text-muted-foreground">{label(copy, "making_clip", "")}</p> : null}
-          <MicButton
-            recording={recording}
-            busy={busy}
-            level={level}
-            onPress={() => { void (recording ? stopRecording() : startRecording()); }}
-          />
-        </div>
-      ) : null}
-    </div>
+    </>
+  );
+}
+
+function NextPrompt({ session, step, turns, note }: { session: SessionBody; step: Step; turns: Turn[]; note: string | null }) {
+  const enrolling = step.kind === "enroll";
+  return (
+    <Prompt
+      note={note || promptNote(session, step, turns)}
+      sentence={step.sentence}
+      others={enrolling ? session.enrollment : undefined}
+      current={session.enrollment_count || 0}
+    />
   );
 }

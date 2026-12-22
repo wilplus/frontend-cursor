@@ -5,7 +5,7 @@ import MvpChat from "@/components/mvp/MvpChat";
 import VoiceChat from "@/components/voice/VoiceChat";
 import MembersOnly from "@/components/invite/MembersOnly";
 
-/** /chat — today's chat, or the voice chat for an allowlisted pilot email. */
+/** /chat — the voice chat for every signed-in person once the backend opens it; today's chat until then. */
 export default function ChatPageClient() {
   return (
     <MembersOnly>
