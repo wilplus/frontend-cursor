@@ -1,6 +1,7 @@
 /* -------------------------------------------------------------------------- */
-/*  Every word on the coach's and the student's practice screens. DRAFTS until */
-/*  the founder approves them (Never 4), except the ones marked signed.        */
+/*  Every word on the coach's and the student's practice screens. Approved by  */
+/*  the founder, 22 December 2026 (backend docs/SPEC-DECISIONS-LOG.md). A new  */
+/*  or changed word needs the founder's OK (Never 4).                          */
 /* -------------------------------------------------------------------------- */
 
 export const STUDENT = {

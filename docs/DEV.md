@@ -10,7 +10,7 @@ The student: the coach's prompt and the microphone; hear it, then "Send to {coac
 
 The coach, `/coach`: the first time, a name and what they coach. Then three tabs: Students (who is waiting first, and the invite link), Videos (each thing to fix and its video), Prompts. One student: hear the take, pick one thing or "it sounds good", send; on a second try, before and after, "Better" or "Not yet". A thing with no video opens the camera; the video goes in parts of 4 MB (`src/services/api/practice.ts`) and is reused for every later student. `src/components/practice/coach/`, `src/app/coach/`.
 
-The app sends no mail, so "Tell {name}" opens the phone's share sheet, or copies the line and the link. The consent screen, unchanged, opens the first time someone starts to record or add a video (`src/components/practice/useAgreement.tsx`). Every word is in `src/components/practice/words.ts`; they are drafts until the founder approves them.
+The app sends no mail, so "Tell {name}" opens the phone's share sheet, or copies the line and the link. The consent screen, unchanged, opens the first time someone starts to record or add a video (`src/components/practice/useAgreement.tsx`). Every word is in `src/components/practice/words.ts`, approved by the founder on 22 December 2026.
 
 ## The voice chat
 
