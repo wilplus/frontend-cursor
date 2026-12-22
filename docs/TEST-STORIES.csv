@@ -188,8 +188,9 @@ number pad comes up with that tap.
 O3  A full number pasted with + picks its own country, and a leading 0 is
 dropped.","O1, O2 -> ""Poland first, then the US, then A to Z; search finds the UK""
 O3 -> ""a pasted number picks its country""","Founder 2026-10-28, backend N230."
-src/components/voice/VoiceChat.test.tsx,Story,An allowlisted person opens the voice chat and reads the enrollment sentences.,"O1  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
-O2  After a take, the person can play their own recording and the generated line, and the next sentence is on the screen.",,
+src/components/voice/VoiceChat.test.tsx,Story,"A signed-in person opens the voice chat, reads the enrollment sentences, then climbs the ladder one sentence at a time.","O1  All 6 enrollment sentences are on the screen, and the intro stays the existing line.
+O2  After a take, the person plays their own recording and the generated line, sees the coach's words, and the next sentence is on the screen.
+O3  The chats are listed on the left, and a new chat starts from the person's place on the ladder.",,
 src/components/willab/Phase1AcceptanceFlow.test.tsx,Story,"As a new speaker, I want the agree button to open only after I choose my country and tick the recordings consent, with the documents readable but never in the way, and ""Do not agree"" recording nothing, so that my consent is deliberate.","O1  The screen shows the agreement, the documents and the one tick, with
 the button closed; it opens only with country and tick, never by
 itself, and then saves my country.
