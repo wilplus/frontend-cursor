@@ -55,7 +55,7 @@ export const EXAMPLE_DRILL_COPY = {
         a: [
           "This page is only a demo. The real app is a different one, and it runs on your student's own phone or computer.",
           "Their voice stays on that device. It isn't sent to a server, so it can't leak from one. No one uses it to train AI, and nothing they say is written down.",
-          "One exception: to make the AI version of their voice, the recordings go to ElevenLabs, a voice AI company. Your students can skip that. Anything else that ever needs a server will ask first.",
+          "One exception: to make the AI version of their voice, the recordings go to our server. Your students can skip that. Anything else that ever needs a server will ask first.",
         ],
       },
       {
